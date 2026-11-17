@@ -37,7 +37,6 @@
     } from "./map/supplyAreaColours"
     import {
         type AssetDataResponse,
-        type BuildingAssetData,
         type BuildingSummary,
         type CapacitySharingPostResponse,
         type CustomGcResponse,
@@ -56,17 +55,21 @@
     import { t, tf, type LabelKey } from "./i18n/labels"
     import { langState } from "./i18n/lang.svelte"
     import {
+        type BuildingOverlayEntry,
         type MapOverlay,
+        type OverlayBuilding,
         bucketsFor,
         bucketOf,
-        overlayDef,
         loadedOverlays,
         resolveBuildingOverlays,
-        ordinalOf,
-        isCategorical,
         type SupplyAreaLevel,
         SUPPLY_AREA_LEVELS,
     } from "./overlays"
+    import {
+        libraryBuildingLayer,
+        type BuildingLayer,
+        type LegendItem,
+    } from "./buildingLayers"
     import type {
         CapacityDirection,
         CapacitySource,
@@ -399,11 +402,11 @@
     const supplyAreaLevels = $derived(
         SUPPLY_AREA_LEVELS.filter((level) => presentNodeTypes.has(level)),
     )
-    const overlayHasNodes = (id: MapOverlay) => {
-        if (id === "GRID_NEIGHBOURS") {
+    const overlayHasNodes = (entry: BuildingOverlayEntry) => {
+        if (entry === "GRID_NEIGHBOURS") {
             return presentNodeTypes.has("SUBMV")
         }
-        if (id === "SUPPLY_AREAS") {
+        if (entry === "SUPPLY_AREAS") {
             return supplyAreaLevels.length > 0
         }
         return true
@@ -436,20 +439,17 @@
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
     const overlaySlots = $derived(loadedOverlays(activeOverlayTypes))
     // Radio semantics (no deselect on re-click); refuses anything the project doesn't serve.
-    function selectOverlay(id: MapOverlay) {
+    function selectOverlay(id: string) {
         if (id === mapOverlay) {
-            return
-        }
-        const def = overlayDef(id)
-        if (!def.served) {
             return
         }
         // Guards against picking an overlay this project doesn't serve even via a call that bypasses the
         // strip (shared state, a future shortcut) — there is no button for it either way.
-        if (!overlaySlots.some((slot) => slot.def.id === id)) {
+        const slot = overlaySlots.find((offered) => offered.id === id)
+        if (!slot || !slot.enabled) {
             return
         }
-        if (def.requiresResults && !topState.results.resultsReady) {
+        if (slot.requiresResults && !topState.results.resultsReady) {
             overlayBlocked = t("map.overlay.needsYearRun")
             mapOverlay = "DEFAULT"
             return
@@ -462,9 +462,9 @@
     $effect(() => {
         const stillValid = overlaySlots.some(
             (slot) =>
-                slot.def.id === mapOverlay
+                slot.id === mapOverlay
                 && slot.enabled
-                && (!slot.def.requiresResults || topState.results.resultsReady),
+                && (!slot.requiresResults || topState.results.resultsReady),
         )
         if (mapOverlay !== "DEFAULT" && !stillValid) {
             mapOverlay = "DEFAULT"
@@ -600,7 +600,10 @@
     // with the results, the rest with what is installed. This block only puts each figure in its class; the
     // class boundaries come from lib/overlays.ts and the colours from lib/map/overlayPalette.ts.
     const overlayPaint = $derived.by(() => {
-        const id = mapOverlay
+        // Paint DEFAULT while the chosen colouring is no longer offered, for example right after a dataset
+        // switch, until the effect above resets the choice.
+        const chosenSlot = overlaySlots.find((slot) => slot.id === mapOverlay)
+        const id = chosenSlot ? mapOverlay : "DEFAULT"
         // DEFAULT carries no value, so no ranks: it colours each building by its type.
         if (id === "DEFAULT") {
             const buildingTypes: Record<string, string> = {}
@@ -617,6 +620,13 @@
                 nodeRanks: {},
                 buildingTypes,
             }
+        }
+        if (chosenSlot && "custom" in chosenSlot) {
+            return paintBuildingLayer(chosenSlot.custom)
+        }
+        const buildingLayer = libraryBuildingLayer(id)
+        if (buildingLayer) {
+            return paintBuildingLayer(buildingLayer)
         }
         // ranks = per building, nodeRanks = per transformer node, assetRanks = per loose asset.
         const ranks: Record<string, number> = {},
@@ -847,29 +857,6 @@
             }
         }
 
-        // The CATEGORICAL layers: the server says which label, parking kind or build year a building has,
-        // and this only looks up its class. PARKING_TYPE also colours the parking areas on the same scale;
-        // MapView reads those directly from /geo.parkingSpaces.
-        if (isCategorical(id as MapOverlay)) {
-            const overlay = id as MapOverlay
-            const valueOf = (building: BuildingAssetData) =>
-                overlay === "ENERGY_LABEL"
-                    ? building.energyLabel?.name
-                    : overlay === "PARKING_TYPE"
-                      ? building.parkingSpaceType?.name
-                      : building.buildYear
-            for (const building of assetData?.buildingsArray ?? []) {
-                const bucket = bucketOf(
-                    ordinalOf(overlay, valueOf(building)),
-                    buckets,
-                )
-                if (bucket) {
-                    ranks[String(building.id)] = bucket.rank
-                }
-            }
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
-        }
-
         // ELECTRICITY_CONSUMPTION: a building's yearly use, in MWh for every project type.
         for (const building of topState.results.areaData?.buildings ?? []) {
             const bucket = bucketOf(building.consumed_MWh, buckets)
@@ -890,6 +877,69 @@
         }
         return { id, ranks, rankList: [...ranksInUse], nodeRanks, assetRanks }
     })
+
+    /**
+     * Ask a building layer what each building looks like. A building whose colour matches a legend row gets
+     * that row's rank, as the other layers number their classes, so MapView gives it the row's hatch pattern
+     * and counts it. Any other colour is passed on as it is, in `buildingColors`.
+     */
+    function paintBuildingLayer(layer: BuildingLayer) {
+        const consumptionOf = new Map<string, number | null | undefined>()
+        for (const building of topState.results.areaData?.buildings ?? []) {
+            consumptionOf.set(String(building.id), building.consumed_MWh)
+        }
+        const buildings: OverlayBuilding[] = (
+            assetData?.buildingsArray ?? []
+        ).map((building) => ({
+            id: String(building.id),
+            buildingType: building.buildingType?.name ?? null,
+            energyLabel: building.energyLabel?.name ?? null,
+            buildYear: building.buildYear ?? null,
+            parkingType: building.parkingSpaceType?.name ?? null,
+            installedPvPower_kW: building.installedPVPower_kW,
+            consumed_MWh: consumptionOf.get(String(building.id)) ?? null,
+        }))
+        // Compare colours without case or spaces, so "#009E73" in a row matches "#009e73" from visualize.
+        const colorKey = (color: string) => color.trim().toLowerCase()
+        let legendItems: readonly LegendItem[] = []
+        let ranks: Record<string, number> = {}
+        let buildingColors: Record<string, string> = {}
+        try {
+            legendItems = layer.legendItems(buildings)
+            const rankByColor = new Map<string, number>()
+            legendItems.forEach((item, index) => {
+                if (!rankByColor.has(colorKey(item.color))) {
+                    rankByColor.set(colorKey(item.color), index + 1)
+                }
+            })
+            for (const building of buildings) {
+                const visualization = layer.visualize(building)
+                if (visualization?.type !== "color") {
+                    continue
+                }
+                const rank = rankByColor.get(colorKey(visualization.color))
+                if (rank) {
+                    ranks[building.id] = rank
+                } else {
+                    buildingColors[building.id] = visualization.color
+                }
+            }
+        } catch (error) {
+            console.error(`buildingOverlays: "${layer.id}" failed`, error)
+            // Show every building as unknown, so a broken layer can't show believable counts.
+            ranks = {}
+            buildingColors = {}
+        }
+        return {
+            id: layer.id,
+            ranks,
+            rankList: legendItems.map((_item, index) => index + 1),
+            nodeRanks: {},
+            buildingColors,
+            buildingLayer: layer,
+            legendItems,
+        }
+    }
 
     // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;
     // the state kept here is just what's active — filter panel open + mode, selected filter options,
@@ -1137,8 +1187,7 @@
                 }
                 if (
                     !overlaySlots.some(
-                        (slot) =>
-                            slot.def.id === GRID_LOOP_OVERLAY && slot.enabled,
+                        (slot) => slot.id === GRID_LOOP_OVERLAY && slot.enabled,
                     )
                 ) {
                     return
@@ -2667,9 +2716,9 @@
     <MapDrawer bind:open={mapDrawerOpen}>
         {#snippet layers()}
             <MapLayersControl
-                overlay={mapOverlay as MapOverlay}
+                overlay={mapOverlay}
                 resultsReady={topState.results.resultsReady}
-                {activeOverlayTypes}
+                {overlaySlots}
                 mapLayers={activeMapLayers}
                 {layerOn}
                 ontoggle={(id: MapLayerId) => (layerOn[id] = !layerOn[id])}

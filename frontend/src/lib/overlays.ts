@@ -34,6 +34,7 @@
 
 import { t } from "./i18n/labels"
 import type { LabelKey } from "./i18n/labels"
+import type { BuildingLayer } from "./buildingLayers"
 
 /** `OL_MapOverlayTypes` — the enum, in the remake's literal order (REMAKE_DELTA - interface.md §1). */
 export const MAP_OVERLAY_TYPES = [
@@ -185,6 +186,33 @@ export function overlayDef(id: MapOverlay): OverlayDef {
     return def
 }
 
+/** What the app knows about one building, for a project's colouring to read. */
+export interface OverlayBuilding {
+    readonly id: string
+    /** For example `HOUSE` or `OFFICE`. */
+    readonly buildingType: string | null
+    /** `A` to `G`, or null when the building has no known label. */
+    readonly energyLabel: string | null
+    readonly buildYear: number | null
+    /** For example `PRIVATE` for a house with its own driveway, or `PUBLIC`. */
+    readonly parkingType: string | null
+    readonly installedPvPower_kW: number
+    /** The yearly electricity use. Null until a year run has finished. */
+    readonly consumed_MWh: number | null
+}
+
+/** One item in a project's `buildingOverlays` list: a library colouring, or the project's own. */
+export type BuildingOverlayEntry = MapOverlay | BuildingLayer
+
+export function isBuildingLayer(
+    entry: BuildingOverlayEntry,
+): entry is BuildingLayer {
+    return (
+        typeof entry === "object"
+        && typeof (entry as Partial<BuildingLayer>).visualize === "function"
+    )
+}
+
 /**
  * `f_initializeMapOverlayButtons` (§3.2), verbatim rules:
  *  1. the project settings list, IN ITS OWN ORDER, with DEFAULT force-inserted at index 0 if absent;
@@ -194,26 +222,50 @@ export function overlayDef(id: MapOverlay): OverlayDef {
  * `enabled` is the CustomButton `setEnabled` of §1.2: a LISTED overlay whose data the engine does not serve
  * renders disabled with its reason, rather than vanishing from a list the project did write.
  */
-export interface OverlaySlot {
-    readonly def: OverlayDef
+interface OverlaySlotBase {
+    readonly id: string
     /** true = its data is served; a listed-but-unserved overlay renders disabled, with the reason */
     readonly enabled: boolean
+    readonly requiresResults: boolean
 }
 
+export type OverlaySlot =
+    | (OverlaySlotBase & { readonly def: OverlayDef })
+    | (OverlaySlotBase & { readonly custom: BuildingLayer })
+
 export function loadedOverlays(
-    buildingOverlays: readonly MapOverlay[] | null = null,
+    buildingOverlays: readonly BuildingOverlayEntry[] | null = null,
 ): readonly OverlaySlot[] {
-    let ordered = (buildingOverlays ?? []).filter((id) => byId.has(id))
+    let ordered = [...(buildingOverlays ?? [])]
     if (!ordered.includes("DEFAULT")) {
         ordered.unshift("DEFAULT")
     }
     if (ordered.length > MAP_OVERLAY_SLOTS) {
+        const droppedIds = ordered
+            .slice(MAP_OVERLAY_SLOTS)
+            .map((entry) => (isBuildingLayer(entry) ? entry.id : entry))
+        console.warn(
+            `buildingOverlays: the strip holds ${MAP_OVERLAY_SLOTS} colourings, so ${droppedIds.join(", ")} is not offered.`,
+        )
         ordered = ordered.slice(0, MAP_OVERLAY_SLOTS)
     }
 
-    return ordered.map((id) => {
-        const def = overlayDef(id)
-        return { def, enabled: def.served }
+    return ordered.map((entry): OverlaySlot => {
+        if (isBuildingLayer(entry)) {
+            return {
+                id: entry.id,
+                enabled: true,
+                requiresResults: entry.needsYearRun ?? false,
+                custom: entry,
+            }
+        }
+        const def = overlayDef(entry)
+        return {
+            id: def.id,
+            enabled: def.served,
+            requiresResults: def.requiresResults,
+            def,
+        }
     })
 }
 
@@ -231,7 +283,7 @@ export const defaultBuildingOverlays: readonly MapOverlay[] = [
 ] as const
 
 /**
- * The colourings a project asked for, as the enum values this frontend knows.
+ * The colourings a project asked for: the library colourings this frontend knows, and the project's own.
  *
  * The list crosses a package boundary from a project that may not be typed, so a typo or a value from a
  * newer engine arrives as an ordinary string. Unknown and duplicate entries are dropped here rather than at
@@ -242,14 +294,41 @@ export const defaultBuildingOverlays: readonly MapOverlay[] = [
  * `loadedOverlays()` reads as "no project list", which leaves DEFAULT only.
  */
 export function resolveBuildingOverlays(
-    raw: readonly string[] | null | undefined,
-): MapOverlay[] | null {
+    raw: readonly (string | BuildingLayer)[] | null | undefined,
+): BuildingOverlayEntry[] | null {
     if (!raw) {
         return null
     }
-    const seen = new Set<MapOverlay>()
-    const out: MapOverlay[] = []
+    const seen = new Set<string>()
+    const out: BuildingOverlayEntry[] = []
     for (const value of raw) {
+        if (
+            value
+            && typeof value === "object"
+            && isBuildingLayer(value)
+        ) {
+            // The list may come from untyped code, so check the fields the strip and the map read.
+            if (
+                typeof value.id !== "string"
+                || !value.id
+                || typeof value.legendItems !== "function"
+            ) {
+                console.error(
+                    `buildingOverlays: "${String(value.id)}" is not a valid colouring`,
+                )
+                continue
+            }
+            // Refuse a project id that clashes, so a project colouring can't hide a library one.
+            if (seen.has(value.id) || byId.has(value.id as MapOverlay)) {
+                console.error(
+                    `buildingOverlays: id "${value.id}" is already in use`,
+                )
+                continue
+            }
+            seen.add(value.id)
+            out.push(value)
+            continue
+        }
         const id = String(value) as MapOverlay
         if (!byId.has(id) || seen.has(id)) {
             continue
@@ -497,15 +576,6 @@ export function ordinalOf(overlay: MapOverlay, value: unknown): number | null {
         default:
             return null
     }
-}
-
-/** Is this overlay painted from categories rather than from a measured quantity? */
-export function isCategorical(overlay: MapOverlay): boolean {
-    return (
-        overlay === "ENERGY_LABEL"
-        || overlay === "PARKING_TYPE"
-        || overlay === "CUSTOM"
-    )
 }
 
 /**

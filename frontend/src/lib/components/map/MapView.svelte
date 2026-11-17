@@ -68,7 +68,8 @@
         ordinalOf,
         coloursAssets,
     } from "../../overlays"
-    import { t, tf, type LabelKey } from "../../i18n/labels"
+    import type { LegendItem } from "../../buildingLayers"
+    import { labelText, t, tf, type LabelKey } from "../../i18n/labels"
     import type { CapacityDirection, CapacitySource } from "../../mapLayers"
     import type { GeoConnection, GeoResponse } from "lux-shared"
 
@@ -689,6 +690,7 @@
     // The rings arrive CLOSED (measured: 162/162 and 658/658), as WKT polygons are supposed to be.
     function buildingsFC(geo: GeoResponse | null): LooseFC {
         const ranks = overlayActive() ? (overlayPaint.ranks ?? {}) : null
+        const buildingColors = resolvedBuildingColors()
         const buildingTypes = overlayPaint?.buildingTypes ?? {}
         // `height` = ridge height, taken from the 3D+ response roofs.js already holds (see `roofHeights` there).
         // Only filled while the roofs are up; `houses-ext` filters on it itself with ['has','h'].
@@ -708,6 +710,10 @@
                 const rank = ranks?.[String(building.id)]
                 if (rank) {
                     props.ovl = rank
+                }
+                const color = buildingColors[String(building.id)]
+                if (color) {
+                    props.ovlColor = color
                 }
                 const buildingType = buildingTypes[String(building.id)]
                 if (buildingType) {
@@ -792,12 +798,76 @@
     // them. App sends the ranks as a plain list, so there's no colour value anywhere that nothing reads.
     const colourSlotOf = (rank: number): number =>
         Number(overlayPaint?.colourSlotByRank?.[rank] ?? rank)
+    /**
+     * Turn a project's CSS colour into one MapLibre can draw. MapLibre can't read `var(--token)`, so let the
+     * browser work out the colour on a hidden element and hand over the result.
+     */
+    function resolveCssColor(color: string): string {
+        if (!CSS.supports("color", color)) {
+            console.error(`buildingOverlays: "${color}" is not a CSS colour`)
+            return overlayUnknown()
+        }
+        const probe = document.createElement("span")
+        probe.style.display = "none"
+        probe.style.color = color
+        document.body.append(probe)
+        const resolved = getComputedStyle(probe).color
+        probe.remove()
+        return resolved || overlayUnknown()
+    }
+    /** The fill colour of one class of the chosen layer, ready for MapLibre. */
+    function overlayClassColor(rank: number): string {
+        const legendItems: readonly LegendItem[] | undefined =
+            overlayPaint?.legendItems
+        if (legendItems) {
+            const color = legendItems[rank - 1]?.color
+            return color ? resolveCssColor(color) : overlayUnknown()
+        }
+        return dv(overlayToken(overlayPaint.id, colourSlotOf(rank)))
+    }
+    /** The outline colour of one class. A building layer's classes are outlined in their fill colour. */
+    function overlayClassLineColor(rank: number): string {
+        if (overlayPaint?.legendItems) {
+            return overlayClassColor(rank)
+        }
+        return dv(overlayLineToken(overlayPaint.id, colourSlotOf(rank)))
+    }
+    /**
+     * The buildings a building layer coloured outside its legend rows, ready for MapLibre. Resolve each
+     * colour once: a smooth scale often repeats a colour, and every resolve touches the page.
+     */
+    function resolvedBuildingColors(): Record<string, string> {
+        const resolved: Record<string, string> = {}
+        if (!overlayActive()) {
+            return resolved
+        }
+        const cache = new Map<string, string>()
+        for (const [pandid, color] of Object.entries(
+            (overlayPaint.buildingColors ?? {}) as Record<string, string>,
+        )) {
+            let resolvedColor = cache.get(color)
+            if (resolvedColor === undefined) {
+                resolvedColor = resolveCssColor(color)
+                cache.set(color, resolvedColor)
+            }
+            resolved[pandid] = resolvedColor
+        }
+        return resolved
+    }
+    /** A building's own colour when it has one, else the colour of its class. */
+    const withBuildingColor = (
+        classColor: ExpressionSpecification | string,
+    ): ExpressionSpecification =>
+        [
+            "case",
+            ["has", "ovlColor"],
+            ["to-color", ["get", "ovlColor"]],
+            classColor,
+        ] as ExpressionSpecification
     const ovlColors = () => {
         const out: Record<string, string> = {}
         for (const rank of overlayPaint?.rankList ?? []) {
-            out[rank] = dv(
-                overlayToken(overlayPaint.id, colourSlotOf(Number(rank))),
-            )
+            out[rank] = overlayClassColor(Number(rank))
         }
         return out
     }
@@ -805,9 +875,7 @@
     const ovlLineColors = () => {
         const out: Record<string, string> = {}
         for (const rank of overlayPaint?.rankList ?? []) {
-            out[rank] = dv(
-                overlayLineToken(overlayPaint.id, colourSlotOf(Number(rank))),
-            )
+            out[rank] = overlayClassLineColor(Number(rank))
         }
         return out
     }
@@ -992,9 +1060,14 @@
             if (members && !members.has(pandid)) {
                 continue
             }
-            colors[pandid] = dv(
-                overlayToken(overlayPaint.id, colourSlotOf(Number(rank))),
-            )
+            colors[pandid] = overlayClassColor(Number(rank))
+        }
+        for (const [pandid, color] of Object.entries(
+            resolvedBuildingColors(),
+        )) {
+            if (!members || members.has(pandid)) {
+                colors[pandid] = color
+            }
         }
         for (const pandid of members ?? []) {
             colors[pandid] ??= overlayUnknown()
@@ -1038,7 +1111,7 @@
                 "houses-fill",
                 "fill-color",
                 overlayIsActive
-                    ? ovlMatch(colors, overlayUnknown())
+                    ? withBuildingColor(ovlMatch(colors, overlayUnknown()))
                     : memberColor(buildingTypeColor()),
             )
             map.setPaintProperty(
@@ -1071,7 +1144,7 @@
         }
         if (map.getLayer("houses-line")) {
             const lineBase = overlayIsActive
-                ? ovlMatch(lineColors, overlayUnknown())
+                ? withBuildingColor(ovlMatch(lineColors, overlayUnknown()))
                 : dv(BUILDING_LINE_TOKEN)
             map.setPaintProperty(
                 "houses-line",
@@ -1145,7 +1218,7 @@
         }
         if (map.getLayer("houses-ext")) {
             const extBase = overlayIsActive
-                ? ovlMatch(colors, overlayUnknown())
+                ? withBuildingColor(ovlMatch(colors, overlayUnknown()))
                 : memberColor(buildingTypeColor())
             // A building in 3D cannot be made see-through on its own, so below a selected station the
             // lighter yellow and the fade are colours of their own.
@@ -3683,6 +3756,16 @@
                     count: counts.get(rank) ?? 0,
                 })
             }
+        } else if (overlayPaint?.legendItems) {
+            const legendItems: readonly LegendItem[] = overlayPaint.legendItems
+            legendItems.forEach((item, index) => {
+                rows.push({
+                    label: labelText(item.label),
+                    shape: "square",
+                    color: item.color,
+                    count: counts.get(index + 1) ?? 0,
+                })
+            })
         } else {
             // The classes and their text come from lib/overlays.ts bucketsFor, the definition App ranks with.
             for (const b of bucketsFor(overlayId)) {
@@ -3697,7 +3780,11 @@
         }
         // "No value" is never class 1 — only shown if buildings without a value actually exist, since a row
         // with a 0 would suggest a class the map doesn't draw.
-        let ranked = 0
+        // A building painted in a colour of its own has a value too, even though no row counts it.
+        const hubMembers = hub ? new Set(hubPandIds()) : null
+        let ranked = Object.keys(overlayPaint?.buildingColors ?? {}).filter(
+            (pandid) => !hubMembers || hubMembers.has(pandid),
+        ).length
         for (const count of counts.values()) {
             ranked += count
         }
@@ -3717,10 +3804,12 @@
                 count: unknown,
             })
         }
-        const def = overlayDef(overlayId)
+        const overlayName = overlayPaint?.buildingLayer
+            ? labelText(overlayPaint.buildingLayer.label)
+            : t(overlayDef(overlayId).labelKey)
         return {
             // For example "Gebouwlaag - PV opwek": the kind of layer, then its name.
-            title: `${t("map.legend.overlayTitle")} - ${t(def.labelKey)}`,
+            title: `${t("map.legend.overlayTitle")} - ${overlayName}`,
             rows,
         }
     })
