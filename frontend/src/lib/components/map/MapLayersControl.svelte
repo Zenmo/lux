@@ -176,6 +176,32 @@
             ),
         ),
     )
+
+    let strip: HTMLDivElement | undefined = $state()
+    let lowered: Record<string, boolean> = $state({})
+
+    function measureRows(): void {
+        if (!strip) {
+            return
+        }
+        const items = [...strip.querySelectorAll<HTMLElement>(".lyr__item")]
+        const tileTop = (item: HTMLElement) => item.querySelector(".lyr__tile")?.getBoundingClientRect().top ?? 0
+        const firstTop = items.length > 0 ? tileTop(items[0]) : 0
+        const next: Record<string, boolean> = {}
+        for (const item of items) {
+            next[item.dataset.key ?? ""] = tileTop(item) > firstTop + 1
+        }
+        lowered = next
+    }
+
+    $effect(() => {
+        if (!strip) {
+            return
+        }
+        const observer = new ResizeObserver(measureRows)
+        observer.observe(strip)
+        return () => observer.disconnect()
+    })
 </script>
 
 {#snippet buildings(colors: readonly string[])}
@@ -270,6 +296,7 @@
     id="map-layers-strip"
     data-testid="map-layers-strip"
     style:--lyr-opt-letters={longestChoice}
+    bind:this={strip}
 >
     <!-- GEBOUWLAGEN -->
     <div
@@ -280,7 +307,11 @@
     >
         {#each slots as s (s.def.id)}
             {@const enabled = enabledOf(s)}
-            <div class="lyr__item">
+            <div
+                class="lyr__item"
+                data-key="overlay:{s.def.id}"
+                data-lowered={lowered[`overlay:${s.def.id}`] ?? false}
+            >
                 <button
                     type="button"
                     class="lyr__tile"
@@ -354,7 +385,11 @@
         data-testid="map-layers-general"
     >
         {#each layers as layer (layer.id)}
-            <div class="lyr__item">
+            <div
+                class="lyr__item"
+                data-key="layer:{layer.id}"
+                data-lowered={lowered[`layer:${layer.id}`] ?? false}
+            >
                 <button
                     type="button"
                     class="lyr__tile"
@@ -450,11 +485,8 @@
     }
     /* On a window too narrow for one row of pictures, a sub-choice can belong to a picture in a lower row.
      The rows then move apart for as long as it shows, so it stands between them and covers nothing. */
-    .lyr:has(.lyr__set--map .lyr__opts),
-    .lyr__set:has(.lyr__opts) {
-        row-gap: calc(
-            var(--lyr-opt-len) + var(--lyr-rise) + var(--lux-space-1)
-        );
+    .lyr__item[data-lowered="true"]:has(.lyr__opts) {
+        margin-top: calc(var(--lyr-opt-len) + var(--lyr-rise));
     }
 
     .lyr__svg {
@@ -495,6 +527,8 @@
     .lyr__set {
         display: flex;
         flex-wrap: wrap;
+        align-items: flex-end;
+        align-content: flex-start;
         gap: var(--lux-space-1);
         padding-right: var(--lux-space-1);
     }
