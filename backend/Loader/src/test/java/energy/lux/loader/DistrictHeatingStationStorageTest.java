@@ -251,12 +251,12 @@ public class DistrictHeatingStationStorageTest {
         TestDataReader dr = new TestDataReader();
         dr.readElectricityNodes(tempDir, "MapFlag");
         dr.readNodes(tempDir, "MapFlag");
-        assertFalse(dr.c_gridNode_data.get(0).show_on_map());
-        assertTrue(dr.c_gridNode_data.get(1).show_on_map());
-        assertFalse(dr.c_districtHeatingNode_data.get(0).show_on_map());
-        assertTrue(dr.c_districtHeatingNode_data.get(1).show_on_map());
+        assertEquals(Boolean.FALSE, dr.c_gridNode_data.get(0).show_on_map());
+        assertNull(dr.c_gridNode_data.get(1).show_on_map());
+        assertEquals(Boolean.FALSE, dr.c_districtHeatingNode_data.get(0).show_on_map());
+        assertEquals(Boolean.TRUE, dr.c_districtHeatingNode_data.get(1).show_on_map());
 
-        // Legacy file without show_on_map column also defaults to true.
+        // Legacy file without show_on_map column leaves show_on_map null (treated as true in GridNodeBuilder).
         Files.writeString(tempDir.resolve("GridNodes_LegacyNodes.csv"),
                 gridHeader.replace(",show_on_map", "") + "\n"
                         + "T0,T0,TRUE,HVMV,Top,52.26,6.13,,FALSE,10000\n");
@@ -266,8 +266,16 @@ public class DistrictHeatingStationStorageTest {
         TestDataReader legacy = new TestDataReader();
         legacy.readElectricityNodes(tempDir, "LegacyNodes");
         legacy.readNodes(tempDir, "LegacyNodes");
-        assertTrue(legacy.c_gridNode_data.get(0).show_on_map());
-        assertTrue(legacy.c_districtHeatingNode_data.get(0).show_on_map());
+        assertNull(legacy.c_gridNode_data.get(0).show_on_map());
+        assertNull(legacy.c_districtHeatingNode_data.get(0).show_on_map());
+
+        EnergyModel legacyModel = createModel();
+        LoaderProjectSettings legacySettings = new TestProjectSettings("LegacyNodes", tempDir);
+        GridNodeBuilder legacyBuilder = new GridNodeBuilder();
+        legacyBuilder.createGridOperator(legacySettings, legacyModel);
+        legacyBuilder.f_createGridNodes(legacy, legacySettings, new EnergyAssetCreator(), new GISBuilder(), legacyModel);
+        assertTrue(legacyModel.pop_gridNodes.get(0).gisObject.p_showOnMap);
+        assertTrue(legacyModel.pop_gridNodes.get(1).gisObject.p_showOnMap);
 
         // Missing coordinates on top-level nodes must be rejected.
         Files.writeString(tempDir.resolve("GridNodes_MissingCoords.csv"),

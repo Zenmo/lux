@@ -144,7 +144,7 @@ public class GridNodeBuilder {
             GridNode GN,
             double latitude,
             double longitude,
-            boolean showOnMap,
+            Boolean showOnMap,
             GISBuilder gisBuilder,
             EnergyModel energyModel) {
         GN.p_latitude = latitude;
@@ -152,7 +152,9 @@ public class GridNodeBuilder {
         GN.setLatLon(latitude, longitude);
         GN.gisObject = gisBuilder.f_createGISObject(
                 GN.p_gridNodeID, latitude, longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
-        GN.gisObject.p_showOnMap = showOnMap;
+        if (showOnMap != null) {
+            GN.gisObject.p_showOnMap = showOnMap;
+        }
         GN.gisObject.containedGridNodes.add(GN);
     }
 

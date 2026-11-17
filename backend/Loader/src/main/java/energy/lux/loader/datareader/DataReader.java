@@ -305,7 +305,6 @@ public class DataReader implements AutoCloseable {
                 if (!r.getBoolean("status")) {
                     continue;   // faithful to the original WHERE STATUS=TRUE
                 }
-                Boolean showOnMap = r.getBooleanN("show_on_map");
                 c_gridNode_data.add(GridNodeData.builder()
                         .gridnode_id(r.getString("gridnode_id"))
                         .fid(r.getString("fid"))
@@ -317,7 +316,7 @@ public class DataReader implements AutoCloseable {
                         .parent_node_id(r.getString("parent_node_id"))
                         .is_capacity_available(r.getBoolean("is_capacity_available"))
                         .capacity_kw(r.getDouble("capacity_kw"))
-                        .show_on_map(showOnMap == null || showOnMap)
+                        .show_on_map(r.getBooleanN("show_on_map"))
                         .build());
             }
         }
@@ -329,7 +328,6 @@ public class DataReader implements AutoCloseable {
                 if (!r.getBoolean("status")) {
                     continue;
                 }
-                Boolean showOnMap = r.getBooleanN("show_on_map");
                 c_districtHeatingNode_data.add(DistrictHeatingNodeData.builder()
                         .gridnode_id(r.getString("gridnode_id"))
                         .fid(r.getString("fid"))
@@ -340,7 +338,7 @@ public class DataReader implements AutoCloseable {
                         .longitude(r.getDouble("longitude"))
                         .parent_node_id(r.getString("parent_node_id"))
                         .capacity_kw(r.getDouble("capacity_kw"))
-                        .show_on_map(showOnMap == null || showOnMap)
+                        .show_on_map(r.getBooleanN("show_on_map"))
                         .build());
             }
         }
