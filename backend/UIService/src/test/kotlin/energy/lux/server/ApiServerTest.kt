@@ -89,26 +89,9 @@ class ApiServerTest {
         assertTrue(body.contains("\"totalElectricityConsumed_MWh\":7.5"), body)
     }
 
-    @Test
-    fun theSameRouteAnswersTheBuildingTotalScope() {
-        val coop = ResultsData(
-            scope = ResultsScope.CoopScope(id = "PAND-9", memberIds = arrayOf("A", "B")),
-        )
-        val handler = createHandler(sessionsWith(FixtureSession(ResultsData(), mapOf("coop:A,B" to coop))))
-
-        val response = handler(Request(GET, "/results-data?dataset=businesspark&scope=coop&id=PAND-9&ids=A,B"))
-
-        assertEquals(OK, response.status)
-        assertTrue(response.bodyString().contains("\"kind\":\"coop\""), response.bodyString())
-    }
-
     /**
      * The same route, for a selection the session is HOLDING — an energy hub or a committed map filter,
      * named by its coop id instead of by its membership.
-     *
-     * Same `scope=coop`, because the answer is identical; what differs is who owns the coop's lifetime. The
-     * results column re-reads after every recompute, so sending one short id rather than a few hundred
-     * connection ids is the whole reason a committed selection gets a coop that stands.
      */
     @Test
     fun theSameRouteAnswersAHeldSelectionByItsCoopId() {
@@ -121,9 +104,6 @@ class ApiServerTest {
 
         assertEquals(OK, response.status)
         assertTrue(response.bodyString().contains("\"kind\":\"coop\""), response.bodyString())
-        // `coop` wins over `ids`: naming a held selection is the more specific of the two.
-        val both = handler(Request(GET, "/results-data?dataset=businesspark&scope=coop&coop=coop-1&ids=X,Y"))
-        assertEquals(OK, both.status)
     }
 
     /**
@@ -131,11 +111,11 @@ class ApiServerTest {
      * held — and a bare model carries none.
      */
     @Test
-    fun aFilterCoopOverUnknownConnectionsIsRejected() {
+    fun aCustomCoopOverUnknownConnectionsIsRejected() {
         val handler = createHandler(testSessionService(EnergyModel()))
 
         val response = handler(
-            Request(POST, "/filter-coop?dataset=businesspark")
+            Request(POST, "/custom-coop?dataset=businesspark")
                 .body("""{"action":"configure","ids":["A","B"]}""")
         )
 
@@ -145,23 +125,11 @@ class ApiServerTest {
 
     /** Clearing is quiet whether or not a selection stood, so the interface can send it unconditionally. */
     @Test
-    fun clearingAFilterCoopThatIsNotThereIsFine() {
+    fun removingACustomCoopThatIsNotThereIsFine() {
         val handler = createHandler(testSessionService(EnergyModel()))
 
         val response = handler(
-            Request(POST, "/filter-coop?dataset=businesspark").body("""{"action":"clear"}""")
-        )
-
-        assertEquals(OK, response.status)
-    }
-
-    /** A clear can name the coop it is meant for, and is just as quiet when that coop does not stand. */
-    @Test
-    fun clearingANamedFilterCoopThatIsNotThereIsFine() {
-        val handler = createHandler(testSessionService(EnergyModel()))
-
-        val response = handler(
-            Request(POST, "/filter-coop?dataset=businesspark").body("""{"action":"clear","coopId":"gone"}""")
+            Request(POST, "/custom-coop?dataset=businesspark").body("""{"action":"remove"}""")
         )
 
         assertEquals(OK, response.status)
@@ -411,6 +379,16 @@ class ApiServerTest {
         shape.containedGridNodes.add(shown)
         shown.gisObject = shape
 
+        val hidden = em.add_pop_gridNodes()
+        hidden.p_gridNodeID = "GN-HIDDEN"
+        val hiddenObj = em.add_pop_GIS_Objects()
+        hiddenObj.p_GISObjectType = OL_GISObjectType.GRIDNODE
+        hiddenObj.p_latitude = 52.2
+        hiddenObj.p_longitude = 4.2
+        hiddenObj.p_showOnMap = false
+        hiddenObj.containedGridNodes.add(hidden)
+        hidden.gisObject = hiddenObj
+
         val unplaced = em.add_pop_gridNodes()
         unplaced.p_gridNodeID = "GN-UNPLACED"
         unplaced.p_latitude = 52.0
@@ -418,12 +396,14 @@ class ApiServerTest {
 
         val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
 
+        assertTrue(position.p_showOnMap, "GIS_Object.p_showOnMap defaults to true")
         assertTrue(
             body.contains("""{"id":"GN-PLACED","type":null,"lat":52.5,"lon":4.5,"parentId":null,"polygon":null}"""),
             "a position without a shape",
         )
         assertTrue(body.contains("GN-SHOWN"))
         assertTrue(body.contains("\"polygon\":[[52.1,4.0],[51.9,4.1],[51.9,3.9]]"), "the shape travels with the node")
+        assertTrue(!body.contains("GN-HIDDEN"), "a grid node whose GIS object has p_showOnMap = false is not drawn")
         assertTrue(!body.contains("GN-UNPLACED"), "a grid node without a map object is not drawn")
     }
 

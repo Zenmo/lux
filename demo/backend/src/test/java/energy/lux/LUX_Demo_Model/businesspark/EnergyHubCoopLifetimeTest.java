@@ -136,14 +136,14 @@ public class EnergyHubCoopLifetimeTest {
         String hubCoopId = session.configureEnergyHub(pick).getCoopId();
         assertEquals(before + 1, em.pop_energyCoops.size());
 
-        String filterCoopId = session.configureFilterCoop(pick);
+        String filterCoopId = session.configureCustomCoop(pick);
 
         assertNotEquals(hubCoopId, filterCoopId, "a new selection is a new coop");
         assertEquals(before + 1, em.pop_energyCoops.size(), "and still only one of them");
         assertNull(EnergyHubInputs.getCoopByUid(em, hubCoopId), "the hub's coop is gone");
         assertNotNull(EnergyHubInputs.getCoopByUid(em, filterCoopId), "the filter's took its place");
 
-        session.clearFilterCoop();
+        session.removeCustomCoop();
         assertEquals(before, em.pop_energyCoops.size());
     }
 
@@ -166,7 +166,7 @@ public class EnergyHubCoopLifetimeTest {
         assertNotSame(em, session.em, "the scenario replaced the model");
         assertEquals(coopId, session.getEnergyHub().getCoopId(), "the hub goes by the same id");
         assertNotNull(session.getCatalog(coopId), "its sliders answer");
-        ResultsData results = session.getResultsData(new ResultsScopeRequest.NamedCoop(coopId));
+        ResultsData results = session.getResultsData(new ResultsScopeRequest.Coop(coopId));
         ResultsScope.CoopScope scope = (ResultsScope.CoopScope) results.getScope();
         assertTrue(List.of(scope.getMemberIds()).containsAll(pick), "its results are still about its members");
     }
@@ -176,12 +176,12 @@ public class EnergyHubCoopLifetimeTest {
     void aFilterSelectionKeepsItsIdWhenAScenarioReplacesTheModel() {
         SimulationSession session = session();
         em.f_runRapidSimulation();
-        String coopId = session.configureFilterCoop(pick);
+        String coopId = session.configureCustomCoop(pick);
 
         pickAnotherScenario(session);
 
         assertNotSame(em, session.em, "the scenario replaced the model");
-        ResultsData results = session.getResultsData(new ResultsScopeRequest.NamedCoop(coopId));
+        ResultsData results = session.getResultsData(new ResultsScopeRequest.Coop(coopId));
         ResultsScope.CoopScope scope = (ResultsScope.CoopScope) results.getScope();
         assertEquals(pick, List.of(scope.getMemberIds()), "the selection is the same after the scenario");
     }

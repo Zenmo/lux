@@ -53,13 +53,13 @@ public class ChargingStationBuilder {
             chargingStation.p_longitude = dataChargingStation.longitude();
             chargingStation.setLatLon(chargingStation.p_latitude, chargingStation.p_longitude);
 
-            double numberOfSockets = dataChargingStation.number_of_sockets() != null ? dataChargingStation.number_of_sockets() : avgc_data.defaultNrOfSocketsPerCharger();
+            int numberOfSockets = dataChargingStation.number_of_sockets() != null ? dataChargingStation.number_of_sockets() : avgc_data.defaultNrOfSocketsPerCharger();
             double maxPowerPerSocket_kW = dataChargingStation.power_per_socket_kw() != null ? dataChargingStation.power_per_socket_kw() : avgc_data.avgEVMaxChargePowerCar_kW();
 
             // V1G/V2G capability is hardcoded true in the source (the randomTrue draws are commented out).
             boolean V1GCapable = true;
             boolean V2GCapable = true;
-            chargingStation.f_setChargePoint(new J_ChargePoint(V1GCapable, V2GCapable, maxPowerPerSocket_kW));
+            chargingStation.f_setChargePoint(new J_ChargePoint(V1GCapable, V2GCapable, numberOfSockets, maxPowerPerSocket_kW));
             chargingStation.f_setChargingManagement(new J_ChargingManagementSimple(chargingStation, energyModel.p_timeParameters));
 
             if (dataChargingStation.uses_charging_sessions()) {

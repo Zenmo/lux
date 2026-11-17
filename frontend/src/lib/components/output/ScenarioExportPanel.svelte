@@ -22,7 +22,7 @@
             case "coop":
                 return scope.coopId
                     ? { scope: "coop", coop: scope.coopId }
-                    : { scope: "coop", ids: scope.gridConnectionIds.join(",") }
+                    : { scope: "coop" }
             case "node":
                 return { scope: "node", id: scope.gridNodeId }
             default:

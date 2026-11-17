@@ -14,8 +14,9 @@ public class DistrictHeatingNodeData {
 		boolean status;
 		OL_HeatNodeType type;
 		String description;
-		Double latitude;
-		Double longitude;
+		double latitude;
+		double longitude;
 		String parent_node_id;
 		double capacity_kw;
+		@lombok.Builder.Default boolean show_on_map = true;
 }

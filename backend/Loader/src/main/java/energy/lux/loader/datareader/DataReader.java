@@ -305,17 +305,19 @@ public class DataReader implements AutoCloseable {
                 if (!r.getBoolean("status")) {
                     continue;   // faithful to the original WHERE STATUS=TRUE
                 }
+                Boolean showOnMap = r.getBooleanN("show_on_map");
                 c_gridNode_data.add(GridNodeData.builder()
                         .gridnode_id(r.getString("gridnode_id"))
                         .fid(r.getString("fid"))
                         .status(r.getBoolean("status"))
                         .type(r.getEnum(OL_GridNodeType.class, "type"))
                         .description(r.getString("description"))
-                        .latitude(r.getDoubleN("latitude"))
-                        .longitude(r.getDoubleN("longitude"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
                         .parent_node_id(r.getString("parent_node_id"))
                         .is_capacity_available(r.getBoolean("is_capacity_available"))
                         .capacity_kw(r.getDouble("capacity_kw"))
+                        .show_on_map(showOnMap == null || showOnMap)
                         .build());
             }
         }
@@ -327,16 +329,18 @@ public class DataReader implements AutoCloseable {
                 if (!r.getBoolean("status")) {
                     continue;
                 }
+                Boolean showOnMap = r.getBooleanN("show_on_map");
                 c_districtHeatingNode_data.add(DistrictHeatingNodeData.builder()
                         .gridnode_id(r.getString("gridnode_id"))
                         .fid(r.getString("fid"))
                         .status(r.getBoolean("status"))
                         .type(r.getEnum(OL_HeatNodeType.class, "type"))
                         .description(r.getString("description"))
-                        .latitude(r.getDoubleN("latitude"))
-                        .longitude(r.getDoubleN("longitude"))
+                        .latitude(r.getDouble("latitude"))
+                        .longitude(r.getDouble("longitude"))
                         .parent_node_id(r.getString("parent_node_id"))
                         .capacity_kw(r.getDouble("capacity_kw"))
+                        .show_on_map(showOnMap == null || showOnMap)
                         .build());
             }
         }
@@ -602,6 +606,7 @@ public class DataReader implements AutoCloseable {
                         .capacity_electric_kw(r.getDouble("capacity_electric_kw"))
                         .connection_capacity_kw(r.getDouble("connection_capacity_kw"))
                         .contracted_delivery_capacity_kw(r.getDoubleN("contracted_delivery_capacity_kw"))
+                        .contracted_feedin_capacity_kw(r.getDoubleN("contracted_feedin_capacity_kw"))
                         .latitude(r.getDouble("latitude"))
                         .longitude(r.getDouble("longitude"))
                         .polygon(r.getString("polygon"))
@@ -804,11 +809,9 @@ public class DataReader implements AutoCloseable {
 
     protected void f_removeObjectsNotInActiveNBH(User user) {
         c_gridNode_data.removeIf(d ->
-                !d.gridnode_id().equals("T0") && d.parent_node_id() != null && !d.parent_node_id().isEmpty()
-                && d.latitude() != null && d.longitude() != null && !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+                !d.gridnode_id().equals("T0") && !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_districtHeatingNode_data.removeIf(d ->
-                d.type() != OL_HeatNodeType.ROOT && d.parent_node_id() != null && !d.parent_node_id().isEmpty()
-                && d.latitude() != null && d.longitude() != null && !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
+                d.type() != OL_HeatNodeType.ROOT && !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_companyBuilding_data.removeIf(d  -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_houseBuilding_data.removeIf(d    -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));
         c_remainingBuilding_data.removeIf(d -> !f_isLocatedInActiveNBH(d.latitude(), d.longitude(), user));

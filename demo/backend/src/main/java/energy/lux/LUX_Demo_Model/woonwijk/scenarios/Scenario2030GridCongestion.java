@@ -26,7 +26,6 @@ public class Scenario2030GridCongestion implements I_Scenario {
     private static final double ELECTRIC_COOKING_PCT = 40.0;
     private static final double HEAT_PUMP_PCT = 60.0;
     private static final double PRIVATE_EV_PCT = 30.0;
-    private static final double PUBLIC_CHARGERS_PCT = 100.0;
 
     //Seeds of the slider streams these presets stand in for
     private static final long COOKING_RNG_SEED = 20240701L;
@@ -93,7 +92,7 @@ public class Scenario2030GridCongestion implements I_Scenario {
         HouseholdPrivateEVSlider.setVehiclesPrivateParking_pct(energyModel, PRIVATE_EV_PCT, getActiveHouses(energyModel.f_getAllGridConnections()), energyModel.orderedCollections.orderedVehiclesPrivateParking, new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED));
         energyModel.f_updateActiveAssetsMetaData();
 
-        PublicChargerSlider.setPublicChargers_pct(energyModel, PUBLIC_CHARGERS_PCT, getPublicChargers(energyModel.f_getAllGridConnections()), energyModel.orderedCollections.orderedPublicChargers);
+        PublicChargerSlider.setNrOfPublicChargers(energyModel, PublicChargerSlider.nrOfPublicChargersRange(energyModel, getPublicChargers(energyModel.f_getAllGridConnections()))[1], getPublicChargers(energyModel.f_getAllGridConnections()), energyModel.orderedCollections.orderedPublicChargers);
         energyModel.f_updateActiveAssetsMetaData();
     }
 }

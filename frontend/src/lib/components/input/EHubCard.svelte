@@ -176,7 +176,7 @@
                     class="eh__btn eh__btn--on"
                     data-testid="ehub-add-nfato"
                     data-control-id={addNfato.id}
-                    disabled={!addNfato.served || ehubState.busy || selecting}
+                    disabled={!addNfato.served || ehubState.busy || selecting || ehubState.phase === "ACTIVE"}
                     onclick={() => onaddnfato?.()}
                 >
                     + {t(addNfato.labelKey)}
@@ -201,6 +201,7 @@
     <CapacitySharingContractsList
         contracts={ehubState.contracts}
         flows={ehubState.flows}
+        viewPairDisabled={ehubState.phase === "ACTIVE"}
         {onviewpair}
     />
 </div>

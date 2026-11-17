@@ -153,7 +153,7 @@ public class GroupContractResultsTest {
     void anEnergyHubIsServedItsGroupContract() {
         String hubId = session.configureEnergyHub(ids(withOwnData)).getCoopId();
         try {
-            ResultsData results = session.getResultsData(new ResultsScopeRequest.NamedCoop(hubId));
+            ResultsData results = session.getResultsData(new ResultsScopeRequest.Coop(hubId));
 
             assertNotNull(results.getGroupContract());
             assertNotNull(results.getGroupContract().getDelivery().getScenario().getGroupContractCapacity_kW());
@@ -177,9 +177,14 @@ public class GroupContractResultsTest {
     // ------------------------------------------------------------------ helpers
 
     private static GroupContract groupContractOf(List<GridConnection> members) {
-        ResultsData results = session.getResultsData(new ResultsScopeRequest.Coop(null, ids(members)));
-        assertNotNull(results.getGroupContract(), "a group carries its group contract");
-        return results.getGroupContract();
+        String coopId = session.configureCustomCoop(ids(members));
+        try {
+            ResultsData results = session.getResultsData(new ResultsScopeRequest.Coop(coopId));
+            assertNotNull(results.getGroupContract(), "a group carries its group contract");
+            return results.getGroupContract();
+        } finally {
+            session.removeCustomCoop();
+        }
     }
 
     private static List<String> ids(List<GridConnection> connections) {

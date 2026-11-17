@@ -15,13 +15,14 @@ public class GridNodeData {
 		boolean status;
 		OL_GridNodeType type;
 		String description;
-		Double latitude;
-		Double longitude;
+		double latitude;
+		double longitude;
 		String parent_node_id;
 		boolean is_capacity_available;
 		double capacity_kw;
 		String subscope;
 		String service_area_polygon;
+		@lombok.Builder.Default boolean show_on_map = true;
 
 		//Profile information (if present)
 		double[] profile_data_kWh;

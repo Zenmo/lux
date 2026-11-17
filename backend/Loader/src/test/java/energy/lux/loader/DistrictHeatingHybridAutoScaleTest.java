@@ -1,9 +1,9 @@
 package energy.lux.loader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
@@ -99,7 +99,10 @@ public class DistrictHeatingHybridAutoScaleTest {
                 .gridnode_id("H0")
                 .status(true)
                 .type(OL_HeatNodeType.ROOT)
+                .latitude(52.264)
+                .longitude(6.133)
                 .capacity_kw(100000.0)
+                .show_on_map(false)
                 .build());
         dr.c_districtHeatingNode_data.add(DistrictHeatingNodeData.builder()
                 .gridnode_id("H1")
@@ -131,8 +134,10 @@ public class DistrictHeatingHybridAutoScaleTest {
         GridNode defaultH1 = defaultModel.pop_gridNodes.stream().filter(n -> "H1".equals(n.p_gridNodeID)).findFirst().orElseThrow();
         GridNode defaultH2 = defaultModel.pop_gridNodes.stream().filter(n -> "H2".equals(n.p_gridNodeID)).findFirst().orElseThrow();
 
-        assertNull(defaultH0.gisObject, "Station node without coordinates must not create a GIS marker");
+        assertNotNull(defaultH0.gisObject);
+        assertFalse(defaultH0.gisObject.p_showOnMap, "Node with show_on_map = false must mark GIS_Object hidden");
         assertNotNull(defaultH1.gisObject);
+        assertTrue(defaultH1.gisObject.p_showOnMap);
         assertEquals(0.0, defaultH0.p_heatLossFactorDistribution_kW, 1e-9);
         assertEquals(0.0, defaultH0.p_heatLossFactorTransport_kWpm, 1e-9);
         assertEquals(0.0, defaultH1.p_heatLossFactorTransport_kWpm, 1e-9);

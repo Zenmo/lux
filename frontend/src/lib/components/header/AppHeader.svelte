@@ -23,6 +23,7 @@
         viewDim = $bindable(),
         basemap = $bindable(),
         blocked = false,
+        onendsession = undefined,
     }: {
         logoHeight: number
         logos: ProjectLogo[]
@@ -37,6 +38,7 @@
         viewDim?: string
         basemap?: string
         blocked?: boolean
+        onendsession?: () => void | Promise<void>
     } = $props()
 </script>
 
@@ -91,6 +93,16 @@
     <div class="flex items-center gap-2">
         <LanguageSwitch />
         <ThemeToggle />
+        {#if onendsession}
+            <button
+                type="button"
+                data-testid="end-session-button"
+                onclick={() => onendsession()}
+                class="rounded border border-border bg-surface-2 px-2.5 py-1 text-xs font-semibold text-text hover:bg-danger-bg hover:text-danger-fg"
+            >
+                ✕
+            </button>
+        {/if}
     </div>
     <div data-headbar="spacer" aria-hidden="true"></div>
     <!-- Project logo(s), then Zenmo — the last children of the bar. Zenmo drops first on a narrow window,
