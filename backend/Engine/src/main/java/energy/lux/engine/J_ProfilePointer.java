@@ -87,6 +87,22 @@ public class J_ProfilePointer {
         return dataStartTime_h;
     }
 
+    /**
+     * The values from [startTime_h] on, one every [timeStep_h], each read the way {@link #getValue} reads it.
+     * <p>
+     * A forecast needs this rather than indexing {@link #getAllValues()} with the simulation time: the data has a
+     * start of its own, which need not be the start of the simulation year. A profile stamped after it, like an
+     * ESDL profile stamped 00:00 UTC, is moved back a whole year, so its array index of a moment is off by that
+     * start, and a planner reading it there plans on another moment than the one it is billed for.
+     */
+    public double[] getValues(double startTime_h, double timeStep_h, int numberOfValues) {
+        double[] values = new double[numberOfValues];
+        for (int i = 0; i < numberOfValues; i++) {
+            values[i] = this.getValue(startTime_h + i * timeStep_h);
+        }
+        return values;
+    }
+
     public double[] getAllShiftedValues() {
         double[] shiftedValues = new double[a_profile.length];
         for (int i = 0; i < a_profile.length; i++) {

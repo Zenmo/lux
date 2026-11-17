@@ -386,7 +386,7 @@ class ResultsDataMapperTest {
 
         assertEquals("GC-1", assertInstanceOf(ResultsScope.ConnectionScope::class.java, results.scope).id)
         // A single connection carries no connection table, no node list, and no group contract.
-        assertEquals(listOf("gridConnections", "gridNodes", "buildings", "groupContract"), results.scope.notApplicable.toList())
+        assertEquals(listOf("gridConnections", "gridNodes", "buildings", "groupContract", "prices"), results.scope.notApplicable.toList())
     }
 
     @Test

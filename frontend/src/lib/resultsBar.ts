@@ -255,6 +255,7 @@ export const CHART_ICON: Readonly<Record<string, string>> = {
     capexMaintenance: "capex",
     connectionCosts: "connection",
     energyCosts: "energycost",
+    prices: "energycost",
     totalCosts: "totalcost",
     co2: "co2",
     kpiSummary: "totals",
@@ -511,6 +512,17 @@ export function periodChoicesFor(
                 lock: null,
             }
         }
+        // The same periods as Profielen, so a price reads next to the load it came with; there is no live price.
+        case "prices":
+            return {
+                opts: optsFromIds(
+                    context.profilePeriods.length
+                        ? context.profilePeriods
+                        : ["jaar"],
+                    PERIOD_OPTS,
+                ),
+                lock: null,
+            }
         case "aansluitingen": {
             const periods = context.totalsPeriods[selection.carrier ?? ""]
             return {

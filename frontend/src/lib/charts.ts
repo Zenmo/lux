@@ -4,7 +4,7 @@
 //
 // ChartPanel consumes a builder's return via `build: () => option` and calls setOption again on re-render, so
 // switching a chart's mode just re-runs the builder.
-import { cssVar } from "./format.js"
+import { cssVar, fmt1f } from "./format.js"
 import { t, tf } from "./i18n/labels.js"
 import type { LabelKey } from "./i18n/labels.js"
 import type {
@@ -28,6 +28,7 @@ import type {
 } from "lux-shared"
 import type { SankeyFlow, SankeyNode, SankeyNodeId } from "lux-shared"
 import type { ProfilesMember, ProfilesSeries, ProfilesSide } from "lux-shared"
+import type { PriceCurveStage, PricesWindow } from "lux-shared"
 import { EnergyCostVat } from "lux-shared"
 
 // Every user-visible string reads from the string table via t()/tf(), which reads the reactive language state
@@ -2919,6 +2920,104 @@ export function profileMembersOption(
             areaStyle: { color: gcColor(i), opacity: 1 },
             ...FADE_ON_FOCUS,
         })),
+    }
+}
+
+// ── DAY-AHEAD PRICES ───────────────────────────────────────────────────────────────────────────────────────
+// The price an aggregator planned on: the day-ahead price, and the curve after each kind of asset was planned on
+// it and moved it with its market feedback. Each stage takes the colour of the assets that moved it there.
+
+const PRICE_STAGE_LABEL: Readonly<Record<PriceCurveStage["name"], LabelKey>> = {
+    DAY_AHEAD: "results.prices.stage.dayAhead",
+    AFTER_HEAT_PUMPS: "results.prices.stage.afterHeatPumps",
+    AFTER_EVS: "results.prices.stage.afterEvs",
+    AFTER_BATTERIES: "results.prices.stage.afterBatteries",
+}
+const PRICE_STAGE_COLOR: Readonly<Record<PriceCurveStage["name"], string>> = {
+    DAY_AHEAD: "--dv-net",
+    AFTER_HEAT_PUMPS: "--dv-hp",
+    AFTER_EVS: "--dv-ev",
+    AFTER_BATTERIES: "--dv-batt",
+}
+
+export function priceStageLabel(stage: PriceCurveStage["name"]): string {
+    return t(PRICE_STAGE_LABEL[stage])
+}
+export function priceStageColorVar(stage: PriceCurveStage["name"]): string {
+    return PRICE_STAGE_COLOR[stage]
+}
+
+/**
+ * The price curves of one window, one line per stage. The day-ahead price is dashed, so it reads apart from
+ * the planned curves also where they lie on top of it. The year is drawn as daily averages; a day or time
+ * step the aggregator did not plan is a gap.
+ */
+export function pricesOption(window: PricesWindow) {
+    const year = window.period.name === "YEAR"
+    const axis: ProfileAxis = {
+        start_h: window.start_h,
+        hours: window.hours,
+        resolution_h: window.resolution_h,
+        year,
+    }
+    const stamp = (hour: number): string =>
+        year
+            ? `${dayStamp(hour)} (${t("chart.dailyAverage")})`
+            : timeStamp(hour)
+    return {
+        animation: false,
+        textStyle: chartTextStyle(),
+        grid: profileGrid(axis),
+        legend: { show: false },
+        ...HOVER_READS_ONLY,
+        tooltip: {
+            ...tooltipBase(),
+            formatter: (
+                params: Array<{
+                    seriesName: string
+                    value: [number, number | null]
+                }>,
+            ) =>
+                [
+                    stamp(params[0]?.value?.[0] ?? 0),
+                    ...params
+                        .filter((point) => point.value?.[1] != null)
+                        .map(
+                            (point) =>
+                                `${point.seriesName}: ${fmt1f(point.value[1])} €/MWh`,
+                        ),
+                ].join("<br/>"),
+        },
+        xAxis: profileXAxis(axis),
+        yAxis: {
+            type: "value",
+            scale: true,
+            ...yUnit("€/MWh", 56),
+            ...axisBase(),
+        },
+        series: window.curves.map((curve) => {
+            const color = cssVar(priceStageColorVar(curve.stage.name))
+            const dayAhead = curve.stage.name === "DAY_AHEAD"
+            return {
+                name: priceStageLabel(curve.stage.name),
+                type: "line",
+                data: curve.values_eurpMWh.map(
+                    (value, i) =>
+                        [window.start_h + i * window.resolution_h, value ?? null] as [
+                            number,
+                            number | null,
+                        ],
+                ),
+                showSymbol: false,
+                lineStyle: {
+                    color,
+                    width: dayAhead ? 1.5 : 1.8,
+                    type: dayAhead ? "dashed" : "solid",
+                },
+                itemStyle: { color },
+                ...FADE_ON_FOCUS,
+            }
+        }),
     }
 }
 

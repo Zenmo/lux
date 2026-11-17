@@ -8,6 +8,7 @@ import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.I_StoreStatesAndReset;
+import energy.lux.engine.dataclasses.J_PriceCurves;
 import energy.lux.engine.dataclasses.J_TimeVariables;
 import energy.lux.engine.managementclasses.aggregatormanagements.I_AggregatorAssetManagement;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargingManagement;
@@ -37,6 +38,15 @@ public interface I_AggregatorEnergyManagement extends I_StoreStatesAndReset {
     // code
     // Manage EMS (Called by GC)
     public void operateAggregatorEnergyManagement(J_TimeVariables timeVariables);
+
+    /**
+     * The price curves the last rapid run was planned on, for the results; null for an aggregator that keeps none,
+     * or before its first rapid run. Not part of a saved model: it is worked out again by the next rapid run.
+     */
+    @JsonIgnore
+    default J_PriceCurves getLastRapidRunPriceCurves() {
+        return null;
+    }
 
     // Set sub managements
     default void setExternalAggregatorAssetManagement(I_AggregatorAssetManagement aggregatorAssetManagementInstance) {

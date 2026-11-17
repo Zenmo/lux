@@ -4,6 +4,7 @@ import energy.lux.dto.*
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
 import energy.lux.engine.actors.EnergyCoop
+import energy.lux.engine.dataclasses.J_PriceCurves
 import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.ZeroAccumulator
@@ -17,6 +18,7 @@ import energy.lux.uiservices.charts.ConnectionCostsChart
 import energy.lux.uiservices.charts.EnergyCostsChart
 import energy.lux.uiservices.charts.LoadDurationCurveChart
 import energy.lux.uiservices.charts.NetLoadHeatmapChart
+import energy.lux.uiservices.charts.PricesChart
 import energy.lux.uiservices.charts.ProfilesChart
 import energy.lux.uiservices.charts.SankeyChart
 import energy.lux.uiservices.charts.TotalsChart
@@ -94,6 +96,20 @@ class ResultsBuilder {
 
     fun profiles(rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters, members: List<GridConnection> = emptyList()): Profiles =
         ProfilesChart.of(rapidRunData, timeParameters, members)
+
+    /**
+     * The price chart over the periods of [profiles]: the curves an aggregator planned on, or without
+     * [plannedCurves] the model's day-ahead price alone.
+     */
+    fun prices(energyModel: EnergyModel, plannedCurves: J_PriceCurves?, timeParameters: J_TimeParameters, profiles: Profiles): Prices? =
+        PricesChart.of(plannedCurves, energyModel.pp_dayAheadElectricityPricing_eurpMWh, timeParameters, profiles)
+
+    /**
+     * The planned curves of the area: those of its one aggregator that keeps them. With several such
+     * aggregators no single curve stands for the area, so it then gets the day-ahead price alone.
+     */
+    fun areaPriceCurves(energyModel: EnergyModel): J_PriceCurves? =
+        energyModel.pop_energyCoops.mapNotNull { it.p_aggregatorEnergyManagement?.lastRapidRunPriceCurves }.singleOrNull()
 
     fun nodeProfiles(gridNode: GridNode, timeParameters: J_TimeParameters): Profiles =
         ProfilesChart.ofGridNode(nodeBalanceAccumulator(gridNode), timeParameters)

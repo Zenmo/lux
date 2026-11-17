@@ -91,6 +91,9 @@
         WATERFALL_MAX_YEARS,
         longestAssetLifetime_yr,
         groupContractOption,
+        pricesOption,
+        priceStageLabel,
+        priceStageColorVar,
         seriesName,
         drawnYExtent,
         pinnedXWindow,
@@ -275,6 +278,12 @@
     )
     const profStack = $derived(
         profWindow?.stacks.find((stack) => stack.carrier.name === sel.carrier),
+    )
+    // The price windows follow the periods of the profiles, see PricesChart on the server.
+    const pricesWindow = $derived(
+        (data.prices?.windows ?? []).find(
+            (window) => PROFILES_PERIOD_ID[window.period.name] === sel.period,
+        ),
     )
     const profIsYear = $derived(sel.period === "jaar")
     const profAxis = $derived<ProfileAxis>({
@@ -1295,6 +1304,17 @@
             ]
             return g
         }
+        if (c === "prices") {
+            g.prices = (pricesWindow?.curves ?? []).map((curve) => {
+                const label = priceStageLabel(curve.stage.name)
+                return {
+                    label,
+                    colorVar: priceStageColorVar(curve.stage.name),
+                    toggle: label,
+                }
+            })
+            return g
+        }
         if (c === "energyCosts") {
             const importCosts = t("results.costs.importCosts")
             const exportRevenue = t("results.costs.exportRevenue")
@@ -1668,6 +1688,7 @@
         capexMaintenance: 0.5,
         capexPies: 0.75,
         energyCosts: 0.5,
+        prices: 0.5,
         connectionCosts: 0.5,
         totalCosts: 0.55,
         totalCostsOverTime: 0.55,
@@ -2552,6 +2573,24 @@
                                 {t("results.gto.noCurrentSituation")}
                             </p>
                         {/if}
+                    {/if}
+                {:else if sel.chart === "prices"}
+                    {#if !pricesWindow}
+                        <p class="rc-empty__note">{t("results.prices.noData")}</p>
+                    {:else}
+                        <div class="rc-panelblock">
+                            <ChartPanel
+                                build={() => pricesOption(pricesWindow)}
+                                height={chartH("prices")}
+                                hidden={hiddenSeries}
+                                label={`${t("results.chartTitle.prices")} ${cellValue("period", sel, ctx)}`}
+                            />
+                            <ChartLegend
+                                rows={legendGroups.prices ?? []}
+                                {hiddenSeries}
+                                ontoggle={toggleSeries}
+                            />
+                        </div>
                     {/if}
                 {:else if sel.chart === "co2"}
                     {#if !data.co2}

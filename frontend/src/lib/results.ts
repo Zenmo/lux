@@ -148,6 +148,16 @@ export const CHARTS: readonly ChartDef[] = [
         noteKey: "results.chartNote.energyCosts",
     },
     {
+        id: "prices",
+        titleKey: "results.chartTitle.prices",
+        labelKey: "results.chart.prices",
+        mode: "economic",
+        chartType: null,
+        source: "PricesChart",
+        available: true,
+        noteKey: "results.chartNote.prices",
+    },
+    {
         id: "totalCosts",
         titleKey: "results.chartTitle.totalCosts",
         labelKey: "results.chart.totalCosts",
@@ -274,6 +284,8 @@ const CHART_NEEDS: Readonly<Record<string, readonly string[]>> = {
     aansluitingen: ["totals"],
     // Only a group of connections has group contract numbers.
     gto: ["groupContract"],
+    // Only the area and a group of connections have an aggregator that plans on a price.
+    prices: ["prices"],
 }
 
 /** The charts a scope cannot answer, given the payload fields it says it cannot produce. */

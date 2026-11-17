@@ -311,7 +311,7 @@ class ClientRoundTripTest {
             assertEquals("GC-1", gcScope.id)
             // The results heading shows this name instead of the id.
             assertEquals("Demo bedrijf D", gcScope.name)
-            assertEquals(listOf("gridConnections", "gridNodes", "buildings", "groupContract"), readGc.scope.notApplicable.toList())
+            assertEquals(listOf("gridConnections", "gridNodes", "buildings", "groupContract", "prices"), readGc.scope.notApplicable.toList())
             assertEquals(7.5, readGc.kpis.totalElectricityConsumed_MWh)
 
             val readCoop = await { client.fetchCoopResultsData("businesspark", "PAND-9", arrayOf("A", "B")) }

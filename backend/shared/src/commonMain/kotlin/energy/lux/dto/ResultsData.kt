@@ -44,6 +44,8 @@ data class ResultsData(
     val gridNodes: Array<GridNodeSummary> = emptyArray(),
     val buildings: Array<BuildingSummary> = emptyArray(),
     val groupContract: GroupContract? = null,
+    /** The day-ahead price, and the price curves an aggregator planned on. Null where the scope has no price. */
+    val prices: Prices? = null,
 ) {
     fun toJsonString(): String = encodeDto(serializer())
 }
@@ -116,12 +118,12 @@ sealed interface ResultsScope {
     val notApplicable: Array<String>
         get() = when (this) {
             is ModelScope -> arrayOf("groupContract")
-            is ConnectionScope -> arrayOf("gridConnections", "gridNodes", "buildings", "groupContract")
+            is ConnectionScope -> arrayOf("gridConnections", "gridNodes", "buildings", "groupContract", "prices")
             is CoopScope -> arrayOf("gridConnections", "gridNodes", "buildings")
             // A grid node has no J_RapidRunData, only its own year balance and what is read off it.
             is NodeScope -> arrayOf(
                 "totals", "sankey", "costs",
-                "gridConnections", "gridNodes", "buildings", "connectionCosts", "totalCosts", "groupContract",
+                "gridConnections", "gridNodes", "buildings", "connectionCosts", "totalCosts", "groupContract", "prices",
             )
         }
 
@@ -283,6 +285,46 @@ enum class CarrierSelection {
     HEAT,
     ALL,
 }
+
+/**
+ * The prices chart — the day-ahead price, and the price curves an aggregator with market feedback planned on: after
+ * each kind of asset it planned, the price is raised where those assets consume and lowered where they feed in. Cut
+ * into the same periods as [Profiles], so the prices line up with the loads that moved them.
+ */
+@JsExport
+@Serializable
+data class Prices(
+    val windows: Array<PricesWindow> = emptyArray(),
+)
+
+/** Which price curve: the day-ahead price itself, or the curve after a kind of asset was planned on it. */
+@JsExport
+@Serializable
+enum class PriceCurveStage {
+    DAY_AHEAD,
+    AFTER_HEAT_PUMPS,
+    AFTER_EVS,
+    AFTER_BATTERIES,
+}
+
+@JsExport
+@Serializable
+data class PricesWindow(
+    val period: ProfilesPeriod,
+    val start_h: Double = 0.0,
+    val hours: Double = 0.0,
+    /** Hours between two values: a time step, or 24 for the daily averages over the year. */
+    val resolution_h: Double = 0.25,
+    val curves: Array<PriceCurve> = emptyArray(),
+)
+
+@JsExport
+@Serializable
+data class PriceCurve(
+    val stage: PriceCurveStage,
+    /** Null where no plan covered the time step, or where none of the day was planned in a daily average. */
+    val values_eurpMWh: Array<Double?> = emptyArray(),
+)
 
 /** ChartProfielen — per period, where it starts and the series it draws for each carrier selection. */
 @JsExport

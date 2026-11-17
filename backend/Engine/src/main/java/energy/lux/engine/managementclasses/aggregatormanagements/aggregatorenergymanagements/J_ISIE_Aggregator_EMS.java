@@ -10,7 +10,9 @@ import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.TripRecord;
 import energy.lux.engine.actors.EnergyCoop;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import energy.lux.engine.dataclasses.J_HeatingPreferences;
+import energy.lux.engine.dataclasses.J_PriceCurves;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
 import energy.lux.engine.energyassets.*;
@@ -153,6 +155,15 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private int lastRapidRunHeatingTimeStepsChecked = 0;
     @Getter
     private int lastRapidRunHeatingTimeStepsWithChangedSetpoints = 0;
+
+    // The price curves the plans were made on, see J_PriceCurves. The live simulation and a rapid run each keep their
+    // own; created at the first plan, so a simulation that never plans keeps none.
+    @JsonIgnore
+    private J_PriceCurves priceCurves;
+    @JsonIgnore
+    private J_PriceCurves priceCurvesStored;
+    @JsonIgnore
+    private J_PriceCurves lastRapidRunPriceCurves;
 
     private static final long SCHEDULE_SEED = 20260916L;
     private Random scheduleRandom = new Random(SCHEDULE_SEED);
@@ -451,12 +462,28 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         Collections.shuffle(gcList, this.scheduleRandom);
 
         EnergyPosition energyPosition = new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, gridConnectionLoads_kW);
+        this.recordPriceCurve(J_PriceCurves.Stage.DAY_AHEAD, timeAtStartForecast_h, energyPosition);
 
         // Heat pumps first: their windows are the shortest, a few hours of buffer, and their demand cannot move to
         // another day.
         energyPosition = this.createHeatPumpSchedules(timeAtStartForecast_h, gcList, energyPosition);
+        this.recordPriceCurve(J_PriceCurves.Stage.AFTER_HEAT_PUMPS, timeAtStartForecast_h, energyPosition);
         energyPosition = this.createEVSchedules(timeAtStartForecast_h, gcList, energyPosition);
+        this.recordPriceCurve(J_PriceCurves.Stage.AFTER_EVS, timeAtStartForecast_h, energyPosition);
         energyPosition = this.createBatterySchedules(timeAtStartForecast_h, gcList, energyPosition);
+        this.recordPriceCurve(J_PriceCurves.Stage.AFTER_BATTERIES, timeAtStartForecast_h, energyPosition);
+    }
+
+    private void recordPriceCurve(J_PriceCurves.Stage stage, double timeAtStartForecast_h, EnergyPosition position) {
+        if (this.priceCurves == null) {
+            this.priceCurves = J_PriceCurves.forRun(this.timeParameters);
+        }
+        this.priceCurves.record(stage, timeAtStartForecast_h, position.marketPriceCurve_eurpMWh());
+    }
+
+    @Override
+    public J_PriceCurves getLastRapidRunPriceCurves() {
+        return this.lastRapidRunPriceCurves;
     }
 
     private EnergyPosition createHeatPumpSchedules(
@@ -1305,16 +1332,14 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         J_ProfilePointer pp_dayAheadElectricityPricing_eurpMWh =
                 this.energyCoop.energyModel.pp_dayAheadElectricityPricing_eurpMWh;
 
-        int priceProfileTimeStepsInForecast =
-                roundToInt(this.FORECAST_TIME_H / pp_dayAheadElectricityPricing_eurpMWh.getDataTimeStep_h());
-        int indexAtStartForecast =
-                roundToInt(timeAtStartForecast_h / pp_dayAheadElectricityPricing_eurpMWh.getDataTimeStep_h());
-        int indexAtEndForecast = indexAtStartForecast + priceProfileTimeStepsInForecast;
+        double priceProfileTimeStep_h = pp_dayAheadElectricityPricing_eurpMWh.getDataTimeStep_h();
+        int priceProfileTimeStepsInForecast = roundToInt(this.FORECAST_TIME_H / priceProfileTimeStep_h);
 
-        double[] dailyPriceCurve_eurpMWh = Arrays.copyOfRange(
-                pp_dayAheadElectricityPricing_eurpMWh.getAllValues(),
-                indexAtStartForecast,
-                indexAtEndForecast
+        // The price the assets are billed for, so the planner sees the same moment, see J_ProfilePointer.getValues.
+        double[] dailyPriceCurve_eurpMWh = pp_dayAheadElectricityPricing_eurpMWh.getValues(
+                timeAtStartForecast_h,
+                priceProfileTimeStep_h,
+                priceProfileTimeStepsInForecast
         );
         if (priceProfileTimeStepsInForecast != this.TIMESTEPS_IN_FORECAST) {
             int profileTimeStep_min = roundToInt(pp_dayAheadElectricityPricing_eurpMWh.getDataTimeStep_h() * 60);
@@ -1707,6 +1732,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         plannedUnmetHeatStored_kWh = plannedUnmetHeat_kWh;
         heatingTimeStepsCheckedStored = heatingTimeStepsChecked;
         heatingTimeStepsWithChangedSetpointsStored = heatingTimeStepsWithChangedSetpoints;
+        priceCurvesStored = priceCurves;
+        priceCurves = null;
         hotWaterHeatProfilesMap = new HashMap<>();
         spaceHeatingHeatProfilesMap = new HashMap<>();
         plannedUnmetHeat_kWh = 0;
@@ -1749,6 +1776,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         plannedUnmetHeat_kWh = plannedUnmetHeatStored_kWh;
         heatingTimeStepsChecked = heatingTimeStepsCheckedStored;
         heatingTimeStepsWithChangedSetpoints = heatingTimeStepsWithChangedSetpointsStored;
+        lastRapidRunPriceCurves = priceCurves;
+        priceCurves = priceCurvesStored;
     }
 
     /**

@@ -26,6 +26,7 @@ object ResultsDataMapper {
         gridNodes: Array<GridNodeSummary> = emptyArray(),
         buildings: Array<BuildingSummary> = emptyArray(),
         groupContract: GroupContract? = null,
+        prices: Prices? = null,
     ): ResultsData = ResultsData(
         scope = scope,
         scenarioUUID = scenarioUUID,
@@ -45,6 +46,7 @@ object ResultsDataMapper {
         gridNodes = gridNodes,
         buildings = buildings,
         groupContract = groupContract,
+        prices = prices,
     )
 
     private fun timeParameters(dto: TimeParametersDto?): ResultsTimeParameters = ResultsTimeParameters(

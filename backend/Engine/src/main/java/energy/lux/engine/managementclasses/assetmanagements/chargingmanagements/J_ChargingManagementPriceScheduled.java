@@ -96,11 +96,11 @@ public class J_ChargingManagementPriceScheduled implements I_ChargingManagement 
                 double chargeNeedForNextTrip_kWh =
                         chargingRequest.getStorageCapacity_kWh() - chargingRequest.getCurrentSOC_kWh();
                 double maxChargePower_kW = chargePoint.getMaxChargingCapacity_kW(chargingRequest);
-                int indexAtCurrentTime = roundToInt(t_h / timeStep_h);
-                double[] priceCurve = Arrays.copyOfRange(
-                        gc.energyModel.pp_dayAheadElectricityPricing_eurpMWh.getAllValues(),
-                        indexAtCurrentTime,
-                        indexAtCurrentTime + length
+                // The price the charging is billed for, see J_ProfilePointer.getValues.
+                double[] priceCurve = gc.energyModel.pp_dayAheadElectricityPricing_eurpMWh.getValues(
+                        t_h,
+                        timeStep_h,
+                        length
                 );
 
                 // The last three Market arguments are zero: no self consumption saving and no congestion.

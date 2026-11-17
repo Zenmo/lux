@@ -95,6 +95,10 @@ export const LABELS = {
         nl: "Energiekosten",
         en: "Energy costs",
     },
+    "results.chart.prices": {
+        nl: "Prijzen",
+        en: "Prices",
+    },
     /** remake — OL_ChartTypes.CONNECTION_COSTS */
     "results.chart.connectionCosts": {
         nl: "Netaansluiting",
@@ -3284,6 +3288,30 @@ export const LABELS = {
         nl: "Energiekosten",
         en: "Energy costs",
     },
+    "results.chartTitle.prices": {
+        nl: "Day-ahead-prijs en marktterugkoppeling",
+        en: "Day-ahead price and market feedback",
+    },
+    "results.prices.stage.dayAhead": {
+        nl: "Day-ahead-prijs",
+        en: "Day-ahead price",
+    },
+    "results.prices.stage.afterHeatPumps": {
+        nl: "Na warmtepompen",
+        en: "After heat pumps",
+    },
+    "results.prices.stage.afterEvs": {
+        nl: "Na EV's",
+        en: "After EVs",
+    },
+    "results.prices.stage.afterBatteries": {
+        nl: "Na batterijen",
+        en: "After batteries",
+    },
+    "results.prices.noData": {
+        nl: "Er is geen prijs voor deze selectie.",
+        en: "There is no price for this selection.",
+    },
     "results.chartTitle.totalCosts": {
         nl: "Totale kosten",
         en: "Total costs",
@@ -3323,6 +3351,10 @@ export const LABELS = {
     "results.chartNote.connectionCosts": {
         nl: "Nettarieven per aansluiting (fysiek, contract, transport, maandpiek) — alleen per individuele aansluiting, en alleen met een tariefblad van de netbeheerder.",
         en: "Grid tariffs per connection (physical, contract, transport, monthly peak) — only per individual connection, and only with a tariff sheet of the grid operator.",
+    },
+    "results.chartNote.prices": {
+        nl: "De day-ahead-prijs waarop een aggregator plant, en de prijs nadat warmtepompen, EV's en batterijen er achter elkaar op zijn gepland en hem met hun marktterugkoppeling hebben verschoven.",
+        en: "The day-ahead price an aggregator plans on, and the price after heat pumps, EVs and batteries were planned on it in turn and moved it with their market feedback.",
     },
     "results.chartNote.energyCosts": {
         nl: "Importkosten, exportopbrengst en netto energiekosten per maand en per drager (day-ahead-prijs, energiebelasting-staffel en btw).",
