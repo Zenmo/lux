@@ -313,7 +313,7 @@ data class PricesWindow(
     val period: ProfilesPeriod,
     val start_h: Double = 0.0,
     val hours: Double = 0.0,
-    /** Hours between two values: a time step, or 24 for the daily averages over the year. */
+    /** Hours between two values of [PriceCurve.values_eurpMWh]: a time step. */
     val resolution_h: Double = 0.25,
     val curves: Array<PriceCurve> = emptyArray(),
 )
@@ -322,7 +322,7 @@ data class PricesWindow(
 @Serializable
 data class PriceCurve(
     val stage: PriceCurveStage,
-    /** Null where no plan covered the time step, or where none of the day was planned in a daily average. */
+    /** One value per time step; null where no plan covered the time step. */
     val values_eurpMWh: Array<Double?> = emptyArray(),
 )
 

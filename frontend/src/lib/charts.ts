@@ -2949,21 +2949,19 @@ export function priceStageColorVar(stage: PriceCurveStage["name"]): string {
 
 /**
  * The price curves of one window, one line per stage. The day-ahead price is dashed, so it reads apart from
- * the planned curves also where they lie on top of it. The year is drawn as daily averages; a day or time
- * step the aggregator did not plan is a gap.
+ * the planned curves also where they lie on top of it. A day or time step the aggregator did not plan is a
+ * gap. [range] is the zoomed x range, in hours of the year.
  */
-export function pricesOption(window: PricesWindow) {
-    const year = window.period.name === "YEAR"
+export function pricesOption(
+    window: PricesWindow,
+    range?: { min: number; max: number } | null,
+) {
     const axis: ProfileAxis = {
         start_h: window.start_h,
         hours: window.hours,
         resolution_h: window.resolution_h,
-        year,
+        year: window.period.name === "YEAR",
     }
-    const stamp = (hour: number): string =>
-        year
-            ? `${dayStamp(hour)} (${t("chart.dailyAverage")})`
-            : timeStamp(hour)
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -2979,7 +2977,7 @@ export function pricesOption(window: PricesWindow) {
                 }>,
             ) =>
                 [
-                    stamp(params[0]?.value?.[0] ?? 0),
+                    timeStamp(params[0]?.value?.[0] ?? 0),
                     ...params
                         .filter((point) => point.value?.[1] != null)
                         .map(
@@ -2988,7 +2986,7 @@ export function pricesOption(window: PricesWindow) {
                         ),
                 ].join("<br/>"),
         },
-        xAxis: profileXAxis(axis),
+        xAxis: profileXAxis(axis, range),
         yAxis: {
             type: "value",
             scale: true,

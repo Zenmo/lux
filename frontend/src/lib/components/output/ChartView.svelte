@@ -532,6 +532,8 @@
     const onWeekWindow = (w: { min: number; max: number } | null): void => {
         xWindow = w
     }
+    // The year zooms through the time bar under it, like the year profiles; a week or day zooms on its own.
+    const pricesYear = $derived(pricesWindow?.period.name === "YEAR")
     // The plot edges of the chart just above the time bar, so the handles line up with it.
     let barEdges = $state({ left: 90, right: 16 })
 
@@ -2580,17 +2582,35 @@
                     {:else}
                         <div class="rc-panelblock">
                             <ChartPanel
-                                build={() => pricesOption(pricesWindow)}
+                                build={() => pricesOption(pricesWindow, pricesYear ? chartRange : xWindow)}
                                 height={chartH("prices")}
                                 hidden={hiddenSeries}
                                 label={`${t("results.chartTitle.prices")} ${cellValue("period", sel, ctx)}`}
+                                zoomable
+                                xWindow={pricesYear ? yearRange : xWindow}
+                                {focusSeries}
+                                onwindow={pricesYear ? onYearWindow : onWeekWindow}
+                                onplot={(e) => (barEdges = e)}
                             />
                             <ChartLegend
                                 rows={legendGroups.prices ?? []}
                                 {hiddenSeries}
                                 ontoggle={toggleSeries}
+                                onhover={(name) => (legendHover = name)}
                             />
                         </div>
+                        {#if pricesYear}
+                            <!-- The chart redraws a year per time step when a drag on the bar ends, not on every move. -->
+                            <TimeBar
+                                hours={8760}
+                                range={yearRange}
+                                shadow={(pricesWindow.curves[0]?.values_eurpMWh ?? []).map((value) => value ?? 0)}
+                                shadowStep_h={pricesWindow.resolution_h}
+                                edges={barEdges}
+                                realtime={false}
+                                onrange={(r) => (chartRange = r)}
+                            />
+                        {/if}
                     {/if}
                 {:else if sel.chart === "co2"}
                     {#if !data.co2}

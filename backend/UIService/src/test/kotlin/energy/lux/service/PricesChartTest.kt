@@ -28,7 +28,7 @@ class PricesChartTest {
     )
 
     @Test
-    fun theYearIsSentPerDayAndAPeakDayPerTimeStep() {
+    fun eachPeriodIsCutFromTheRunPerTimeStep() {
         val planned = J_PriceCurves(0.0, 1.0, 48)
         planned.record(J_PriceCurves.Stage.DAY_AHEAD, 0.0, DoubleArray(48) { it.toDouble() })
         planned.record(J_PriceCurves.Stage.AFTER_EVS, 24.0, DoubleArray(24) { 100.0 })
@@ -36,11 +36,11 @@ class PricesChartTest {
         val prices = PricesChart.of(planned, null, twoDays, profiles)!!
 
         val year = prices.windows[0]
-        assertEquals(24.0, year.resolution_h)
+        assertEquals(1.0, year.resolution_h)
         assertEquals(listOf(PriceCurveStage.DAY_AHEAD, PriceCurveStage.AFTER_EVS), year.curves.map { it.stage })
-        assertEquals(listOf(11.5, 35.5), year.curves[0].values_eurpMWh.toList())
-        // The first day was not planned after the EVs, so it has no average.
-        assertEquals(listOf(null, 100.0), year.curves[1].values_eurpMWh.toList())
+        assertEquals((0 until 48).map { it.toDouble() }, year.curves[0].values_eurpMWh.toList())
+        // The first day was not planned after the EVs, so it has no price after them.
+        assertEquals(List(24) { null } + List(24) { 100.0 }, year.curves[1].values_eurpMWh.toList())
 
         val day = prices.windows[1]
         assertEquals(ProfilesPeriod.PEAK_DAY_DELIVERY, day.period)
@@ -58,7 +58,7 @@ class PricesChartTest {
         assertEquals(ProfilesPeriod.YEAR, year.period)
         assertEquals(48.0, year.hours)
         assertEquals(PriceCurveStage.DAY_AHEAD, year.curves.single().stage)
-        assertEquals(listOf(11.5, 35.5), year.curves.single().values_eurpMWh.toList())
+        assertEquals((0 until 48).map { it.toDouble() }, year.curves.single().values_eurpMWh.toList())
     }
 
     @Test

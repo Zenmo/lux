@@ -20,13 +20,11 @@ import java.util.Map;
  * each kind of asset moved the price with its market feedback.
  *
  * The chart shows the same periods as the profile charts, so a price can be read next to the load it caused: the
- * windows are taken from the {@link Profiles} of the same scope. The year is sent as daily averages, the other
- * periods per time step. A scope without an aggregator that records its curves only gets the day-ahead price.
+ * windows are taken from the {@link Profiles} of the same scope. Unlike the profiles, every period is sent per time
+ * step: the curves are kept per time step for every scope that has them. A scope without an aggregator that records its curves only gets the day-ahead price.
  * Worked out on every request, nothing is kept.
  */
 public final class PricesChart {
-    private static final double HOURS_PER_DAY = 24.0;
-
     private PricesChart() {
     }
 
@@ -100,16 +98,11 @@ public final class PricesChart {
             Map<PriceCurveStage, double[]> curves_eurpMWh,
             double timeStep_h
     ) {
-        boolean daily = period == ProfilesPeriod.YEAR;
         List<PriceCurve> curves = new ArrayList<>();
         for (Map.Entry<PriceCurveStage, double[]> curve : curves_eurpMWh.entrySet()) {
-            double[] values_eurpMWh = daily
-                    ? dailyAverages(curve.getValue(), timeStep_h)
-                    : cut(curve.getValue(), start_h, hours, timeStep_h);
-            curves.add(new PriceCurve(curve.getKey(), rounded(values_eurpMWh)));
+            curves.add(new PriceCurve(curve.getKey(), rounded(cut(curve.getValue(), start_h, hours, timeStep_h))));
         }
-        double resolution_h = daily ? HOURS_PER_DAY : timeStep_h;
-        return new PricesWindow(period, start_h, hours, resolution_h, curves.toArray(new PriceCurve[0]));
+        return new PricesWindow(period, start_h, hours, timeStep_h, curves.toArray(new PriceCurve[0]));
     }
 
     /**
@@ -123,29 +116,6 @@ public final class PricesChart {
             window[i] = curve_eurpMWh[Math.floorMod(from + i, curve_eurpMWh.length)];
         }
         return window;
-    }
-
-    /** The average of each day, over the time steps that were planned; NaN for a day without any. */
-    private static double[] dailyAverages(double[] curve_eurpMWh, double timeStep_h) {
-        int stepsPerDay = (int) Math.round(HOURS_PER_DAY / timeStep_h);
-        int days = (curve_eurpMWh.length + stepsPerDay - 1) / stepsPerDay;
-        double[] averages = new double[days];
-        for (int day = 0; day < days; day++) {
-            averages[day] = averageOfFinite(curve_eurpMWh, day * stepsPerDay, Math.min(curve_eurpMWh.length, (day + 1) * stepsPerDay));
-        }
-        return averages;
-    }
-
-    private static double averageOfFinite(double[] values, int from, int to) {
-        double sum = 0.0;
-        int count = 0;
-        for (int i = from; i < to; i++) {
-            if (Double.isFinite(values[i])) {
-                sum += values[i];
-                count++;
-            }
-        }
-        return count == 0 ? Double.NaN : sum / count;
     }
 
     /** Rounded to a cent per MWh; a time step that was not planned becomes null. */
