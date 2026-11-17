@@ -22,7 +22,7 @@ public class GridNodeData {
 		double capacity_kw;
 		String subscope;
 		String service_area_polygon;
-		@lombok.Builder.Default boolean show_on_map = true;
+		Boolean show_on_map;
 
 		//Profile information (if present)
 		double[] profile_data_kWh;
