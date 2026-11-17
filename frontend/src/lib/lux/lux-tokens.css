@@ -368,9 +368,10 @@
 @media (min-width: 1700px) {
     .lux-root,
     [data-theme] {
-        --lux-map-edge-right: calc(
+        --lux-dock-right-clear: calc(
             var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap)
         );
+        --lux-map-edge-right: var(--lux-dock-right-clear);
     }
 }
 

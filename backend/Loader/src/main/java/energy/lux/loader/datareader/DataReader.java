@@ -316,6 +316,7 @@ public class DataReader implements AutoCloseable {
                         .parent_node_id(r.getString("parent_node_id"))
                         .is_capacity_available(r.getBoolean("is_capacity_available"))
                         .capacity_kw(r.getDouble("capacity_kw"))
+                        .show_on_map(r.getBooleanN("show_on_map"))
                         .build());
             }
         }
@@ -337,6 +338,7 @@ public class DataReader implements AutoCloseable {
                         .longitude(r.getDouble("longitude"))
                         .parent_node_id(r.getString("parent_node_id"))
                         .capacity_kw(r.getDouble("capacity_kw"))
+                        .show_on_map(r.getBooleanN("show_on_map"))
                         .build());
             }
         }

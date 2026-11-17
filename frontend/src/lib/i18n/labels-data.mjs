@@ -2131,6 +2131,10 @@ export const LABELS = {
         nl: "Gas generator",
         en: "Gas generator",
     },
+    "asset.districtHeating": {
+        nl: "Warmtestation",
+        en: "District heating station",
+    },
     "asset.gasBurner": {
         nl: "Gasbrander",
         en: "Gas burner",
@@ -3402,6 +3406,18 @@ export const LABELS = {
         nl: "Warmtenet-knooppunt",
         en: "District-heating node",
     },
+    "scope.nodeType.DISTRIBUTION": {
+        nl: "Warmtedistributieknooppunt",
+        en: "Heat distribution node",
+    },
+    "scope.nodeType.TRANSPORT": {
+        nl: "Warmtetransportknooppunt",
+        en: "Heat transport node",
+    },
+    "scope.nodeType.ROOT": {
+        nl: "Warmtenet-hoofdknooppunt",
+        en: "District heating root node",
+    },
     "scope.nodeType.fallback": {
         nl: "Trafo/station",
         en: "Transformer/station",
@@ -3708,6 +3724,18 @@ export const LABELS = {
     "map.legend.hvhvStation": {
         nl: "HS-HS station",
         en: "HV-HV station",
+    },
+    "map.legend.distributionHeatStation": {
+        nl: "Warmtedistributie station",
+        en: "Heat distribution station",
+    },
+    "map.legend.transportHeatStation": {
+        nl: "Warmtetransport station",
+        en: "Heat transport station",
+    },
+    "map.legend.heatStation": {
+        nl: "Warmtebron station",
+        en: "Heat source station",
     },
     "map.legend.buildingsTitle": {
         nl: "Gebouwen & Aansluitingen",

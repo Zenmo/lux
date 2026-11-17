@@ -379,6 +379,16 @@ class ApiServerTest {
         shape.containedGridNodes.add(shown)
         shown.gisObject = shape
 
+        val hidden = em.add_pop_gridNodes()
+        hidden.p_gridNodeID = "GN-HIDDEN"
+        val hiddenObj = em.add_pop_GIS_Objects()
+        hiddenObj.p_GISObjectType = OL_GISObjectType.GRIDNODE
+        hiddenObj.p_latitude = 52.2
+        hiddenObj.p_longitude = 4.2
+        hiddenObj.p_showOnMap = false
+        hiddenObj.containedGridNodes.add(hidden)
+        hidden.gisObject = hiddenObj
+
         val unplaced = em.add_pop_gridNodes()
         unplaced.p_gridNodeID = "GN-UNPLACED"
         unplaced.p_latitude = 52.0
@@ -386,12 +396,14 @@ class ApiServerTest {
 
         val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
 
+        assertTrue(position.p_showOnMap, "GIS_Object.p_showOnMap defaults to true")
         assertTrue(
             body.contains("""{"id":"GN-PLACED","type":null,"lat":52.5,"lon":4.5,"parentId":null,"polygon":null}"""),
             "a position without a shape",
         )
         assertTrue(body.contains("GN-SHOWN"))
         assertTrue(body.contains("\"polygon\":[[52.1,4.0],[51.9,4.1],[51.9,3.9]]"), "the shape travels with the node")
+        assertTrue(!body.contains("GN-HIDDEN"), "a grid node whose GIS object has p_showOnMap = false is not drawn")
         assertTrue(!body.contains("GN-UNPLACED"), "a grid node without a map object is not drawn")
     }
 

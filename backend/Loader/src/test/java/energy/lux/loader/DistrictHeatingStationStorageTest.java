@@ -111,20 +111,22 @@ public class DistrictHeatingStationStorageTest {
         try (XSSFWorkbook wb = new XSSFWorkbook(OPCPackage.open(nodesXlsx.toFile(), PackageAccess.READ))) {
             Sheet sheet = wb.getSheetAt(0);
             Row header = sheet.getRow(0);
-            assertEquals(9, header.getLastCellNum());
+            assertEquals(10, header.getLastCellNum());
             assertEquals("gridnode_id", header.getCell(0).getStringCellValue());
             assertEquals("fid", header.getCell(1).getStringCellValue());
             assertEquals("type", header.getCell(3).getStringCellValue());
             assertEquals("parent_node_id", header.getCell(7).getStringCellValue());
             assertEquals("capacity_kw", header.getCell(8).getStringCellValue());
+            assertEquals("show_on_map", header.getCell(9).getStringCellValue());
 
-            for (int col = 0; col < 9; col++) {
+            for (int col = 0; col < 10; col++) {
                 assertNotNull(header.getCell(col).getCellComment(),
                         "Missing header cell comment at col " + col + " in " + nodesXlsx.getFileName());
             }
             String typeComment = header.getCell(3).getCellComment().getString().getString();
             assertTrue(typeComment.contains("ROOT"));
             assertFalse(typeComment.contains("STATION"));
+            assertTrue(header.getCell(9).getCellComment().getString().getString().contains("TRUE"));
         }
 
         TestDataReader reader = new TestDataReader();
@@ -233,6 +235,78 @@ public class DistrictHeatingStationStorageTest {
         assertSame(OL_HeatNodeType.ROOT, h0.p_heatNodeType);
         assertFalse(h0.p_realCapacityAvailable);
         assertEquals(50000.0, h0.p_capacity_kW, TOL);
+    }
+
+    @Test
+    void showOnMapDefaultsToTrueKeepsGisObjectAndRequiresCoordinates(@TempDir Path tempDir) throws IOException {
+        String gridHeader = "gridnode_id,fid,status,type,description,latitude,longitude,parent_node_id,is_capacity_available,capacity_kw,show_on_map";
+        String dhHeader = "gridnode_id,fid,status,type,description,latitude,longitude,parent_node_id,capacity_kw,show_on_map";
+        Files.writeString(tempDir.resolve("GridNodes_MapFlag.csv"), gridHeader + "\n"
+                + "T0,T0,TRUE,HVMV,Top,52.26,6.13,,FALSE,10000,FALSE\n"
+                + "T1,T1,TRUE,MVLV,Sub,52.261,6.131,T0,TRUE,630,\n");
+        Files.writeString(tempDir.resolve("DistrictHeatingNodes_MapFlag.csv"), dhHeader + "\n"
+                + "H0,H0,TRUE,ROOT,Root,52.264,6.133,,100000,FALSE\n"
+                + "H1,H1,TRUE,TRANSPORT,Transport,52.265,6.134,H0,100000,TRUE\n");
+
+        TestDataReader dr = new TestDataReader();
+        dr.readElectricityNodes(tempDir, "MapFlag");
+        dr.readNodes(tempDir, "MapFlag");
+        assertEquals(Boolean.FALSE, dr.c_gridNode_data.get(0).show_on_map());
+        assertNull(dr.c_gridNode_data.get(1).show_on_map());
+        assertEquals(Boolean.FALSE, dr.c_districtHeatingNode_data.get(0).show_on_map());
+        assertEquals(Boolean.TRUE, dr.c_districtHeatingNode_data.get(1).show_on_map());
+
+        // Legacy file without show_on_map column leaves show_on_map null (treated as true in GridNodeBuilder).
+        Files.writeString(tempDir.resolve("GridNodes_LegacyNodes.csv"),
+                gridHeader.replace(",show_on_map", "") + "\n"
+                        + "T0,T0,TRUE,HVMV,Top,52.26,6.13,,FALSE,10000\n");
+        Files.writeString(tempDir.resolve("DistrictHeatingNodes_LegacyNodes.csv"),
+                dhHeader.replace(",show_on_map", "") + "\n"
+                        + "H0,H0,TRUE,ROOT,Root,52.264,6.133,,100000\n");
+        TestDataReader legacy = new TestDataReader();
+        legacy.readElectricityNodes(tempDir, "LegacyNodes");
+        legacy.readNodes(tempDir, "LegacyNodes");
+        assertNull(legacy.c_gridNode_data.get(0).show_on_map());
+        assertNull(legacy.c_districtHeatingNode_data.get(0).show_on_map());
+
+        EnergyModel legacyModel = createModel();
+        LoaderProjectSettings legacySettings = new TestProjectSettings("LegacyNodes", tempDir);
+        GridNodeBuilder legacyBuilder = new GridNodeBuilder();
+        legacyBuilder.createGridOperator(legacySettings, legacyModel);
+        legacyBuilder.f_createGridNodes(legacy, legacySettings, new EnergyAssetCreator(), new GISBuilder(), legacyModel);
+        assertTrue(legacyModel.pop_gridNodes.get(0).gisObject.p_showOnMap);
+        assertTrue(legacyModel.pop_gridNodes.get(1).gisObject.p_showOnMap);
+
+        // Missing coordinates on top-level nodes must be rejected.
+        Files.writeString(tempDir.resolve("GridNodes_MissingCoords.csv"),
+                gridHeader + "\nT0,T0,TRUE,HVMV,Top,,,,FALSE,10000,FALSE\n");
+        Files.writeString(tempDir.resolve("DistrictHeatingNodes_MissingCoords.csv"),
+                dhHeader + "\nH0,H0,TRUE,ROOT,Root,,,,100000,FALSE\n");
+        assertThrows(RuntimeException.class, () -> new TestDataReader().readElectricityNodes(tempDir, "MissingCoords"));
+        assertThrows(RuntimeException.class, () -> new TestDataReader().readNodes(tempDir, "MissingCoords"));
+
+        EnergyModel em = createModel();
+        LoaderProjectSettings settings = new TestProjectSettings("MapFlag", tempDir);
+        GridNodeBuilder builder = new GridNodeBuilder();
+        builder.createGridOperator(settings, em);
+        builder.f_createGridNodes(dr, settings, new EnergyAssetCreator(), new GISBuilder(), em);
+
+        GridNode t0 = em.pop_gridNodes.stream().filter(n -> "T0".equals(n.p_gridNodeID)).findFirst().orElseThrow();
+        GridNode t1 = em.pop_gridNodes.stream().filter(n -> "T1".equals(n.p_gridNodeID)).findFirst().orElseThrow();
+        GridNode h0 = em.pop_gridNodes.stream().filter(n -> "H0".equals(n.p_gridNodeID)).findFirst().orElseThrow();
+        GridNode h1 = em.pop_gridNodes.stream().filter(n -> "H1".equals(n.p_gridNodeID)).findFirst().orElseThrow();
+
+        assertEquals(52.26, t0.p_latitude, TOL);
+        assertEquals(6.13, t0.p_longitude, TOL);
+        assertNotNull(t0.gisObject);
+        assertFalse(t0.gisObject.p_showOnMap);
+        assertTrue(t1.gisObject.p_showOnMap);
+
+        assertEquals(52.264, h0.p_latitude, TOL);
+        assertEquals(6.133, h0.p_longitude, TOL);
+        assertNotNull(h0.gisObject);
+        assertFalse(h0.gisObject.p_showOnMap);
+        assertTrue(h1.gisObject.p_showOnMap);
     }
 
     @Test
@@ -379,6 +453,11 @@ public class DistrictHeatingStationStorageTest {
         void readStations(Path dataDir, String projectName) throws IOException {
             LoaderProjectSettings settings = new TestProjectSettings(projectName, dataDir);
             readDistrictHeatingStationData(dataDir, settings);
+        }
+
+        void readElectricityNodes(Path dataDir, String projectName) throws IOException {
+            LoaderProjectSettings settings = new TestProjectSettings(projectName, dataDir);
+            readGridNodeData(dataDir, settings);
         }
 
         void readNodes(Path dataDir, String projectName) throws IOException {

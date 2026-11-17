@@ -466,7 +466,7 @@ open class SimulationSession(
         val carrier = if (gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT) OL_EnergyCarriers.HEAT else OL_EnergyCarriers.ELECTRICITY
         val scope = ResultsScope.NodeScope(
             id = gridNodeId,
-            nodeType = gridNode.p_nodeType?.toString(),
+            nodeType = (gridNode.p_nodeType ?: gridNode.p_heatNodeType)?.toString(),
             carrier = carrier.toString(),
             downstreamGridNodeIds = gridNode.f_getLowerLVLConnectedGridNodes()
                 .mapNotNull { it.p_gridNodeID }
@@ -971,7 +971,7 @@ open class SimulationSession(
      * are kept in lockstep and this is the field `/geo` already reports.
      */
     private fun isDrawn(b: GIS_Building): Boolean =
-        b.c_containedGridConnections.any { it.v_isActive }
+        b.p_showOnMap && b.c_containedGridConnections.any { it.v_isActive }
 
     /**
      * `MULTIPOLYGON Z` WKT to surfaces of `[lat, lon, height]` triples, holes included. Parsing happens
@@ -1038,13 +1038,14 @@ open class SimulationSession(
         val nodes = ArrayList<GeoGridNode>()
         for (obj: GIS_Object in em.pop_GIS_Objects) {
             if (obj.p_GISObjectType != OL_GISObjectType.GRIDNODE) continue
+            if (!obj.p_showOnMap) continue
             if (obj.p_latitude == 0.0 && obj.p_longitude == 0.0) continue
             val ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType)
             for (n: GridNode in obj.containedGridNodes) {
                 nodes.add(
                     GeoGridNode(
                         id = n.p_gridNodeID,
-                        type = n.p_nodeType?.toString(),
+                        type = (n.p_nodeType ?: n.p_heatNodeType)?.toString(),
                         lat = obj.p_latitude,
                         lon = obj.p_longitude,
                         parentId = n.p_parentNodeID,
@@ -1063,7 +1064,7 @@ open class SimulationSession(
                     scope = gc.getScope()?.toString(),
                     lat = gc.p_latitude,
                     lon = gc.p_longitude,
-                    parentId = gc.p_parentNodeElectricID,
+                    parentId = gc.p_parentNodeElectricID ?: gc.p_parentNodeHeatID,
                     regionId = regionOfGc[gc.p_gridConnectionID],
                     gisType = shapes.firstOrNull()?.p_GISObjectType?.toString(),
                     active = if (shapes.isEmpty()) null else gc.v_isActive,
@@ -1099,6 +1100,7 @@ open class SimulationSession(
         val out = ArrayList<GeoParkingSpace>()
         for (obj: GIS_Object in em.pop_GIS_Objects) {
             if (obj.p_GISObjectType != OL_GISObjectType.PARKING) continue
+            if (!obj.p_showOnMap) continue
             val ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType) ?: continue
             out.add(
                 GeoParkingSpace(
@@ -1117,12 +1119,13 @@ open class SimulationSession(
 
     private fun regionObjects(regionOfGc: MutableMap<String, String>): List<GeoRegion> {
         val regionGisObjects = em.pop_GIS_Objects.filter { region ->
-            region.p_GISObjectType in listOf(
+            region.p_showOnMap
+                && region.p_GISObjectType in listOf(
                 OL_GISObjectType.REGION,
                 OL_GISObjectType.NEIGHBOURHOOD
             )
-                    && region.p_id != null
-                    && region.p_id != ""
+                && region.p_id != null
+                && region.p_id != ""
         }
 
         return regionGisObjects.map { regionGisObject: GIS_Object ->
@@ -1217,6 +1220,7 @@ open class SimulationSession(
     private fun assetShapes(gc: GridConnection): List<GIS_Object> {
         val out = ArrayList<GIS_Object>()
         for (obj in gc.c_connectedGISObjects) {
+            if (!obj.p_showOnMap) continue
             val type = obj.p_GISObjectType ?: continue
             if (type in ASSET_SHAPES) out.add(obj)
         }
@@ -1246,6 +1250,7 @@ open class SimulationSession(
     private fun cables(): List<GeoCable> {
         val out = ArrayList<GeoCable>()
         for (obj: GIS_Object in em.pop_GIS_Objects) {
+            if (!obj.p_showOnMap) continue
             val type = obj.p_GISObjectType
             if (type !in CABLE_TYPES) continue
             val lines = cableLines(obj.p_GISRegion_coords, type)
@@ -1279,6 +1284,7 @@ open class SimulationSession(
             OL_GISObjectType.DIESEL_GEN,
             OL_GISObjectType.METHANE_GEN,
             OL_GISObjectType.FUEL_CELL,
+            OL_GISObjectType.DISTRICTHEATING,
             OL_GISObjectType.NEIGHBOURHOOD,
         )
 

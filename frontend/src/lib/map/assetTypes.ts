@@ -16,6 +16,7 @@ export const ASSET_TYPES = [
     "DIESEL_GEN",
     "METHANE_GEN",
     "FUEL_CELL",
+    "DISTRICTHEATING",
 ] as const
 
 export type AssetType = (typeof ASSET_TYPES)[number]
@@ -30,6 +31,7 @@ export const ASSET_TYPE_TOKENS: Readonly<Record<AssetType, DvToken>> = {
     DIESEL_GEN: "--dv-gis-diesel-gen",
     METHANE_GEN: "--dv-gis-methane-gen",
     FUEL_CELL: "--dv-gis-fuel-cell",
+    DISTRICTHEATING: "--dv-gis-district-heating",
 }
 
 /** The outline colour of an asset type: a darker shade of its fill, so the shape reads on any map. */
@@ -46,6 +48,7 @@ export const ASSET_TYPE_LABEL_KEYS: Readonly<Record<AssetType, LabelKey>> = {
     DIESEL_GEN: "asset.dieselGenerator",
     METHANE_GEN: "asset.methaneGenerator",
     FUEL_CELL: "asset.fuelCell",
+    DISTRICTHEATING: "asset.districtHeating",
 }
 
 /** Does the model give this connection a shape of its own? */
