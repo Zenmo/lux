@@ -3805,7 +3805,6 @@
         }
         const def = overlayDef(overlayId)
         return {
-            // For example "Gebouwlaag - PV opwek": the kind of layer, then its name.
             title: `${t("map.legend.overlayTitle")} - ${t(def.labelKey)}`,
             rows,
         }

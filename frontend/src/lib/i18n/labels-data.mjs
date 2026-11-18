@@ -3839,8 +3839,8 @@ export const LABELS = {
     },
     /** The legend heading of the active building layer. The layer's own name follows it. */
     "map.legend.overlayTitle": {
-        nl: "Gebouwlaag",
-        en: "Building layer",
+        nl: "Kaartlaag",
+        en: "Map layer",
     },
     "map.legend.netTitle": {
         nl: "Elektriciteitsnet",

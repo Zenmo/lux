@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
+import energy.lux.engine.dataclasses.J_ConnectionMetaData;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.datastructures.ZeroAccumulator;
@@ -69,15 +70,32 @@ public class YearFigureLayersTest {
         assertNull(CongestionLayer.feedinLoadOf(gridNode));
     }
 
+    private static GridConnection loadedConnection(EnergyModel energyModel, double capacity_kW, double peakDelivery_kW, double peakFeedin_kW) {
+        GridConnection gridConnection = energyModel.add_pop_gridConnections();
+        gridConnection.v_isActive = true;
+        gridConnection.v_rapidRunData = new J_RapidRunData(new J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), false) {
+            @Override
+            public double getPeakDelivery_kW() {
+                return peakDelivery_kW;
+            }
+
+            @Override
+            public double getPeakFeedin_kW() {
+                return peakFeedin_kW;
+            }
+        };
+        gridConnection.v_rapidRunData.connectionMetaData = new J_ConnectionMetaData();
+        gridConnection.v_rapidRunData.connectionMetaData.setCapacities_kW(capacity_kW, capacity_kW, capacity_kW);
+        return gridConnection;
+    }
+
     @Test
-    void aBuildingTakesTheBusiestGridNodeItsConnectionsHangFrom() {
+    void aBuildingTakesItsBusiestConnectionAgainstThatConnectionsOwnCapacity() {
         EnergyModel energyModel = new EnergyModel();
-        GridNode quiet = node(energyModel, 1000.0, 200.0, -900.0);
-        GridNode busy = node(energyModel, 500.0, 600.0, -100.0);
         GIS_Building building = building(
                 energyModel,
-                connection(energyModel, quiet, 0.0),
-                connection(energyModel, busy, 0.0)
+                loadedConnection(energyModel, 1000.0, 200.0, 900.0),
+                loadedConnection(energyModel, 500.0, 600.0, 100.0)
         );
 
         assertEquals(1.2, CongestionLayer.offtakeLoadOf(building), ROUNDING);
