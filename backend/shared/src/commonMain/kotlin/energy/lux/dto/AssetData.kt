@@ -48,6 +48,7 @@ data class BuildingAssetData(
     val supplyAreaIds: SupplyAreaIds? = null,
     val heatingType: HeatingType? = null,
     val heatGridIds: HeatGridIds? = null,
+    val heatStrategy: HeatStrategy? = null,
 )
 
 @JsExport
@@ -56,10 +57,6 @@ data class GridConnectionAssetData(
     val id: String?,
     val installedPVPower_kW: Double,
     val gridLoopId: String?,
-    val supplyAreaIds: SupplyAreaIds? = null,
-    val heatingType: HeatingType? = null,
-    val heatStrategy: HeatStrategy? = null,
-    val heatGridIds: HeatGridIds? = null,
 )
 
 @JsExport

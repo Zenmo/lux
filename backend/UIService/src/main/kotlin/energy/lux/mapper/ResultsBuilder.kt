@@ -7,7 +7,7 @@ import energy.lux.engine.actors.EnergyCoop
 import energy.lux.engine.dataclasses.J_RapidRunData
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.datastructures.ZeroAccumulator
-import energy.lux.engine.gis.GIS_Building
+import energy.lux.engine.gis.GIS_Object
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
@@ -395,7 +395,7 @@ class ResultsBuilder {
         )
     }
 
-    fun buildingSummary(building: GIS_Building): BuildingSummary =
+    fun buildingSummary(building: GIS_Object): BuildingSummary =
         BuildingSummary(
             id = building.p_id ?: "",
             consumed_MWh = ElectricityConsumptionLayer.consumedOf(building),

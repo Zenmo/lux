@@ -83,7 +83,6 @@
         type LuxRenderOptions,
         type OptionContext,
     } from "./render-options"
-    import { assetConnectionsOf } from "./map/assetTypes"
     import type { ResultsView } from "./resultsUi"
     import {
         registerMapClickHandler,
@@ -242,8 +241,6 @@
     // The shared scenario from the URL, applied once after the first load.
     let pendingHashApply = hash0.scenario ? { scenario: hash0.scenario } : null
     let geo = $state<GeoResponse | null>(null) // grid topology for the map
-    // What is installed on each building and connection (GET /asset-data) — see the $effect near
-    // `assetConnections` below, which reads it again whenever the map data is read again.
     let assetData = $state<AssetDataResponse | null>(null)
     // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
     // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for
@@ -405,7 +402,7 @@
         SUPPLY_AREA_LEVELS.filter((level) => presentNodeTypes.has(level)),
     )
     const heatGridAreas = $derived.by(() => {
-        const all = [...(assetData?.buildingsArray ?? []).map((building) => building.heatGridIds), ...(assetData?.gridConnectionsArray ?? []).map((connection) => connection.heatGridIds), ...(assetData?.gridNodesArray ?? []).map((node) => node.heatGridIds)]
+        const all = [...(assetData?.buildingsArray ?? []).map((building) => building.heatGridIds), ...(assetData?.gridNodesArray ?? []).map((node) => node.heatGridIds)]
         const areas = new Map<HeatGridLevel, string[]>()
         for (const level of HEAT_GRID_LEVELS) {
             const key = level.toLowerCase() as Lowercase<HeatGridLevel>
@@ -522,6 +519,14 @@
                 building.gridConnectionIdsArray.map(String),
             )
         }
+        for (const gisObject of geo?.gisObjectsArray ?? []) {
+            if (gisObject.id) {
+                buildingToConns.set(
+                    String(gisObject.id),
+                    gisObject.gridConnectionIdsArray.map(String),
+                )
+            }
+        }
         return buildingToConns
     })
     // The connections the model holds right now. The map is read again after every change, so it knows a
@@ -584,9 +589,6 @@
               : row.load_fr
     }
 
-    /** The loose assets on the map: charging areas, solar farms, wind farms and batteries. */
-    const assetConnections = $derived(assetConnectionsOf(geo))
-
     // What is installed changes with the same edits that change the map: a slider, a scenario, a placed
     // asset. So it is read again every time the map data is.
     $effect(() => {
@@ -611,12 +613,7 @@
             cancelled = true
         }
     })
-    /** Installed PV in kW, per building and per connection. */
     const installedPV = $derived.by(() => {
-        const ofBuilding = new Map<string, number>()
-        for (const building of assetData?.buildingsArray ?? []) {
-            ofBuilding.set(String(building.id), building.installedPVPower_kW)
-        }
         const ofConnection = new Map<string, number>()
         for (const connection of assetData?.gridConnectionsArray ?? []) {
             ofConnection.set(
@@ -624,8 +621,38 @@
                 connection.installedPVPower_kW,
             )
         }
-        return { ofBuilding, ofConnection }
+        return { ofConnection }
     })
+
+    const areaColourSlots = (areaRanks: number[], ranks: Record<string, number>, nodeRanks: Record<string, number>) => {
+        const rings: RankedRing[] = []
+        const members: RankedPoint[] = []
+        for (const building of geo?.buildingsArray ?? []) {
+            const rank = ranks[String(building.id)]
+            if (rank) {
+                members.push({ rank, lat: building.lat, lon: building.lon })
+            }
+        }
+        for (const node of geo?.gridNodesArray ?? []) {
+            const rank = nodeRanks[String(node.id)]
+            if (rank) {
+                members.push({ rank, lat: node.lat, lon: node.lon })
+            }
+        }
+        for (const gisObject of geo?.gisObjectsArray ?? []) {
+            const rank = gisObject.id ? ranks[gisObject.id] : undefined
+            if (!rank) {
+                continue
+            }
+            const ring = gisObject.pointsArray
+            if (ring && ring.length > 2) {
+                rings.push({ rank, ring })
+            } else {
+                members.push({ rank, lat: gisObject.lat, lon: gisObject.lon })
+            }
+        }
+        return supplyAreaColourSlots(areaRanks, rings, members)
+    }
 
     // What the map should paint: rank per building (+ per transformer node, + per loose asset under the
     // layers that apply to assets) and which ranks exist. The figures come from the server: the year figures
@@ -650,11 +677,9 @@
                 buildingTypes,
             }
         }
-        // ranks = per building, nodeRanks = per transformer node, assetRanks = per loose asset.
         const ranks: Record<string, number> = {},
             ranksInUse = new Set<number>(),
-            nodeRanks: Record<string, number> = {},
-            assetRanks: Record<string, number> = {}
+            nodeRanks: Record<string, number> = {}
 
         if (id === "GRID_NEIGHBOURS") {
             // One class per MS ring (SUBMV node); ranks are keyed to the ring's node id (sorted), not to
@@ -685,13 +710,6 @@
                     nodeRanks[String(node.id)] = rank
                 }
             }
-            // A loose asset takes the colour of the ring its transformer is on.
-            for (const asset of assetConnections) {
-                const rank = rankOfRing(ringOfConn(String(asset.id)))
-                if (rank) {
-                    assetRanks[String(asset.id)] = rank
-                }
-            }
             // Which SUBMV node corresponds to each rank — the legend makes one row per ring from this, rather
             // than reverse-engineering the rings from nodeRanks (which also holds the ring's transformers).
             const ringByRank: Record<number, string> = {}
@@ -703,7 +721,6 @@
                 ranks,
                 rankList: [...ranksInUse],
                 nodeRanks,
-                assetRanks,
                 ringByRank,
             }
         }
@@ -739,61 +756,16 @@
                     nodeRanks[String(node.id)] = rank
                 }
             }
-            const nbhIds = new Set(
-                (geo?.connectionsArray ?? [])
-                    .filter((conn) => conn.gisType === "NEIGHBOURHOOD")
-                    .map((conn) => String(conn.id)),
-            )
-            const nbhRanks: Record<string, number> = {}
-            for (const connection of assetData?.gridConnectionsArray ?? []) {
-                if (!nbhIds.has(String(connection.id))) {
-                    continue
-                }
-                const rank = rankOfArea(connection.supplyAreaIds)
-                if (rank) {
-                    nbhRanks[String(connection.id)] = rank
-                }
-            }
             const areaByRank: Record<number, string> = {}
             for (const [areaId, rank] of rankByArea) {
                 areaByRank[rank] = areaId
             }
-            const rings: RankedRing[] = []
-            const members: RankedPoint[] = []
-            for (const building of geo?.buildingsArray ?? []) {
-                const rank = ranks[String(building.id)]
-                if (rank) {
-                    members.push({ rank, lat: building.lat, lon: building.lon })
-                }
-            }
-            for (const node of geo?.gridNodesArray ?? []) {
-                const rank = nodeRanks[String(node.id)]
-                if (rank) {
-                    members.push({ rank, lat: node.lat, lon: node.lon })
-                }
-            }
-            for (const conn of geo?.connectionsArray ?? []) {
-                const rank = nbhRanks[String(conn.id)]
-                if (!rank) {
-                    continue
-                }
-                for (const ring of conn.ringsArray) {
-                    if (ring.length > 2) {
-                        rings.push({ rank, ring })
-                    }
-                }
-            }
-            const colourSlotByRank = supplyAreaColourSlots(
-                [...rankByArea.values()],
-                rings,
-                members,
-            )
+            const colourSlotByRank = areaColourSlots([...rankByArea.values()], ranks, nodeRanks)
             return {
                 id,
                 ranks,
                 rankList: [...ranksInUse],
                 nodeRanks,
-                nbhRanks,
                 areaByRank,
                 colourSlotByRank,
                 supplyAreaLevel: level,
@@ -828,46 +800,21 @@
                     ranks[String(building.id)] = bucket.rank
                 }
             }
-            // A loose asset takes the class of the transformer it hangs from.
-            for (const asset of assetConnections) {
-                const bucket = bucketOf(
-                    loadByNode.get(asset.parentId ?? ""),
-                    buckets,
-                )
-                if (bucket) {
-                    assetRanks[String(asset.id)] = bucket.rank
-                }
-            }
             return {
                 id,
                 ranks,
                 rankList: [...ranksInUse],
                 nodeRanks,
-                assetRanks,
             }
         }
 
         // PV_PRODUCTION shows how much PV is installed. The engine adds that up per building and serves it
         // next to the map, so the layer follows the model as it is now and needs no year run.
         if (id === "PV_PRODUCTION") {
-            for (const building of geo?.buildingsArray ?? []) {
-                const buildingId = String(building.id)
-                const bucket = bucketOf(
-                    installedPV.ofBuilding.get(buildingId),
-                    buckets,
-                )
+            for (const building of assetData?.buildingsArray ?? []) {
+                const bucket = bucketOf(building.installedPVPower_kW, buckets)
                 if (bucket) {
-                    ranks[buildingId] = bucket.rank
-                }
-            }
-            for (const asset of assetConnections) {
-                const assetId = String(asset.id)
-                const bucket = bucketOf(
-                    installedPV.ofConnection.get(assetId),
-                    buckets,
-                )
-                if (bucket) {
-                    assetRanks[assetId] = bucket.rank
+                    ranks[String(building.id)] = bucket.rank
                 }
             }
             return {
@@ -875,7 +822,6 @@
                 ranks,
                 rankList: [...ranksInUse],
                 nodeRanks,
-                assetRanks,
             }
         }
 
@@ -887,18 +833,7 @@
                     ranks[String(building.id)] = bucket.rank
                 }
             }
-            const nbhRanks: Record<string, number> = {}
-            for (const conn of geo?.connectionsArray ?? []) {
-                if (conn.gisType !== "NEIGHBOURHOOD") {
-                    continue
-                }
-                const row = topState.results.gcRows.get(String(conn.id))
-                const bucket = gridImpactBucket(delivery ? row?.peakDelivery_kW : row?.peakFeedin_kW, delivery ? row?.originalPeakDelivery_kW : row?.originalPeakFeedin_kW)
-                if (bucket) {
-                    nbhRanks[String(conn.id)] = bucket.rank
-                }
-            }
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks, nbhRanks }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
         if (id === "HEAT_GRID") {
@@ -925,63 +860,22 @@
                     nodeRanks[String(node.id)] = rank
                 }
             }
-            const nbhIds = new Set((geo?.connectionsArray ?? []).filter((conn) => conn.gisType === "NEIGHBOURHOOD").map((conn) => String(conn.id)))
-            const nbhRanks: Record<string, number> = {}
-            for (const connection of assetData?.gridConnectionsArray ?? []) {
-                if (!nbhIds.has(String(connection.id))) {
-                    continue
-                }
-                const rank = rankOfArea(connection.heatGridIds)
-                if (rank) {
-                    nbhRanks[String(connection.id)] = rank
-                }
-            }
             const areaByRank: Record<number, string> = {}
             for (const [areaId, rank] of rankByArea) {
                 areaByRank[rank] = areaId
             }
-            const rings: RankedRing[] = []
-            const members: RankedPoint[] = []
-            for (const building of geo?.buildingsArray ?? []) {
-                const rank = ranks[String(building.id)]
-                if (rank) {
-                    members.push({ rank, lat: building.lat, lon: building.lon })
-                }
-            }
-            for (const node of geo?.gridNodesArray ?? []) {
-                const rank = nodeRanks[String(node.id)]
-                if (rank) {
-                    members.push({ rank, lat: node.lat, lon: node.lon })
-                }
-            }
-            for (const conn of geo?.connectionsArray ?? []) {
-                const rank = nbhRanks[String(conn.id)]
-                if (!rank) {
-                    continue
-                }
-                for (const ring of conn.ringsArray) {
-                    if (ring.length > 2) {
-                        rings.push({ rank, ring })
-                    }
-                }
-            }
-            const colourSlotByRank = supplyAreaColourSlots([...rankByArea.values()], rings, members)
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks, nbhRanks, areaByRank, colourSlotByRank }
+            const colourSlotByRank = areaColourSlots([...rankByArea.values()], ranks, nodeRanks)
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks, areaByRank, colourSlotByRank, heatGridLevel: level }
         }
 
         if (id === "HEAT_STRATEGY") {
-            const nbhIds = new Set((geo?.connectionsArray ?? []).filter((conn) => conn.gisType === "NEIGHBOURHOOD").map((conn) => String(conn.id)))
-            const nbhRanks: Record<string, number> = {}
-            for (const connection of assetData?.gridConnectionsArray ?? []) {
-                if (!nbhIds.has(String(connection.id))) {
-                    continue
-                }
-                const bucket = bucketOf(ordinalOf("HEAT_STRATEGY", connection.heatStrategy?.name), buckets)
+            for (const building of assetData?.buildingsArray ?? []) {
+                const bucket = bucketOf(ordinalOf("HEAT_STRATEGY", building.heatStrategy?.name), buckets)
                 if (bucket) {
-                    nbhRanks[String(connection.id)] = bucket.rank
+                    ranks[String(building.id)] = bucket.rank
                 }
             }
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks, nbhRanks }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
         if (id === "HEATING_TYPE") {
@@ -991,18 +885,7 @@
                     ranks[String(building.id)] = bucket.rank
                 }
             }
-            const nbhIds = new Set((geo?.connectionsArray ?? []).filter((conn) => conn.gisType === "NEIGHBOURHOOD").map((conn) => String(conn.id)))
-            const nbhRanks: Record<string, number> = {}
-            for (const connection of assetData?.gridConnectionsArray ?? []) {
-                if (!nbhIds.has(String(connection.id))) {
-                    continue
-                }
-                const bucket = bucketOf(ordinalOf("HEATING_TYPE", connection.heatingType?.name), buckets)
-                if (bucket) {
-                    nbhRanks[String(connection.id)] = bucket.rank
-                }
-            }
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks, nbhRanks }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
         }
 
         if (id === "SELF_CONSUMPTION") {
@@ -1046,18 +929,7 @@
                 ranks[String(building.id)] = bucket.rank
             }
         }
-        // A loose asset takes the class of its own yearly use. One without a year run yet has no class.
-        for (const asset of assetConnections) {
-            const assetId = String(asset.id)
-            const bucket = bucketOf(
-                topState.results.gcRows.get(assetId)?.consumed_MWh,
-                buckets,
-            )
-            if (bucket) {
-                assetRanks[assetId] = bucket.rank
-            }
-        }
-        return { id, ranks, rankList: [...ranksInUse], nodeRanks, assetRanks }
+        return { id, ranks, rankList: [...ranksInUse], nodeRanks }
     })
 
     // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;

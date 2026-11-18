@@ -4,7 +4,7 @@ import energy.lux.dto.HeatGridIds;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.energyassets.I_ProfileAsset;
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -30,14 +30,14 @@ public final class HeatGridLayer {
         return idsFrom(energyModel, gridNode);
     }
 
-    public static HeatGridIds idsOf(EnergyModel energyModel, GridConnection gridConnection) {
+    private static HeatGridIds idsOf(EnergyModel energyModel, GridConnection gridConnection) {
         if (gridConnection.p_parentNodeHeat == null || !takesDistrictHeat(gridConnection)) {
             return null;
         }
         return idsFrom(energyModel, gridConnection.p_parentNodeHeat);
     }
 
-    public static HeatGridIds idsOf(EnergyModel energyModel, GIS_Building building) {
+    public static HeatGridIds idsOf(EnergyModel energyModel, GIS_Object building) {
         for (GridConnection gridConnection : building.c_containedGridConnections) {
             if (!gridConnection.v_isActive) {
                 continue;

@@ -455,11 +455,11 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                 label,
             }))
         case "GRID_IMPACT":
-            return GRID_IMPACT_BUCKETS.map(({ min, max, label }, index) => ({
+            return GRID_IMPACT_BUCKETS.map(({ min, max, range, direction }, index) => ({
                 rank: index + 1,
                 min,
                 max,
-                label: label ?? t("map.overlay.bucket.noChange"),
+                label: range == null || direction == null ? t("map.overlay.bucket.noChange") : `${range} ${t(direction === "lower" ? "map.overlay.bucket.lower" : "map.overlay.bucket.higher")}`,
             }))
         case "HEAT_STRATEGY":
             return HEAT_STRATEGIES.map((strategy, index) => ({
@@ -578,16 +578,16 @@ export type GridImpactDirection = (typeof GRID_IMPACT_DIRECTIONS)[number]
 
 const NO_CHANGE_FR = 0.01
 
-const GRID_IMPACT_BUCKETS: ReadonlyArray<{ min: number; max: number | null; label: string | null }> = [
-    { min: Number.NEGATIVE_INFINITY, max: -0.5, label: "< −50 %" },
-    { min: -0.5, max: -0.25, label: "−50 – −25 %" },
-    { min: -0.25, max: -0.1, label: "−25 – −10 %" },
-    { min: -0.1, max: -NO_CHANGE_FR, label: "−10 – −1 %" },
-    { min: -NO_CHANGE_FR, max: NO_CHANGE_FR, label: null },
-    { min: NO_CHANGE_FR, max: 0.1, label: "+1 – +10 %" },
-    { min: 0.1, max: 0.25, label: "+10 – +25 %" },
-    { min: 0.25, max: 0.5, label: "+25 – +50 %" },
-    { min: 0.5, max: null, label: "≥ +50 %" },
+const GRID_IMPACT_BUCKETS: ReadonlyArray<{ min: number; max: number | null; range: string | null; direction: "lower" | "higher" | null }> = [
+    { min: Number.NEGATIVE_INFINITY, max: -0.5, range: "> 50 %", direction: "lower" },
+    { min: -0.5, max: -0.25, range: "25–50 %", direction: "lower" },
+    { min: -0.25, max: -0.1, range: "10–25 %", direction: "lower" },
+    { min: -0.1, max: -NO_CHANGE_FR, range: "1–10 %", direction: "lower" },
+    { min: -NO_CHANGE_FR, max: NO_CHANGE_FR, range: null, direction: null },
+    { min: NO_CHANGE_FR, max: 0.1, range: "1–10 %", direction: "higher" },
+    { min: 0.1, max: 0.25, range: "10–25 %", direction: "higher" },
+    { min: 0.25, max: 0.5, range: "25–50 %", direction: "higher" },
+    { min: 0.5, max: null, range: "> 50 %", direction: "higher" },
 ]
 
 export function gridImpactBucket(current: number | null | undefined, original: number | null | undefined): OverlayBucket | null {
@@ -720,18 +720,8 @@ export function isCategorical(overlay: MapOverlay): boolean {
     )
 }
 
-/**
- * Does this layer also colour the loose assets: charging areas, solar farms, wind farms and batteries?
- * These four layers say something about every grid connection, so an asset takes a class there just like
- * a building. The other layers are about buildings only, and an asset keeps its own colour under them.
- */
 export function coloursAssets(overlay: MapOverlay | string): boolean {
-    return (
-        overlay === "ELECTRICITY_CONSUMPTION"
-        || overlay === "PV_PRODUCTION"
-        || overlay === "GRID_NEIGHBOURS"
-        || overlay === "CONGESTION"
-    )
+    return overlay !== "DEFAULT"
 }
 
 export const SUPPLY_AREA_LEVELS = [

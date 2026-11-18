@@ -2,7 +2,7 @@ package energy.lux.uiservices.maplayers;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GridNodeType;
 import java.util.HashSet;
@@ -45,7 +45,7 @@ public final class GridNeighboursLayer {
     /**
      * The ring of a building: that of the first connection in it, switched on, that hangs under a ring.
      */
-    public static String loopIdOf(EnergyModel energyModel, GIS_Building building) {
+    public static String loopIdOf(EnergyModel energyModel, GIS_Object building) {
         for (GridConnection gridConnection : building.c_containedGridConnections) {
             if (!gridConnection.v_isActive) {
                 continue;

@@ -2,7 +2,7 @@
 // batteries. MapView paints them with this table and builds their legend rows from it, so a legend swatch
 // cannot promise a colour the map does not draw.
 
-import type { GeoConnection, GeoResponse } from "lux-shared"
+import type { GeoConnection, GeoGisObject, GeoResponse } from "lux-shared"
 import type { LabelKey } from "../i18n/labels"
 import type { DvToken } from "./overlayPalette"
 
@@ -51,17 +51,21 @@ export const ASSET_TYPE_LABEL_KEYS: Readonly<Record<AssetType, LabelKey>> = {
     DISTRICTHEATING: "asset.districtHeating",
 }
 
-/** Does the model give this connection a shape of its own? */
-export function hasOwnShape(conn: GeoConnection): boolean {
-    return conn.ringsArray.some((ring) => ring.length > 2)
+export function hasOwnShape(gisObject: GeoGisObject): boolean {
+    return (gisObject.pointsArray?.length ?? 0) > 2
+}
+
+export function assetObjectsOf(geo: GeoResponse | null): GeoGisObject[] {
+    return (geo?.gisObjectsArray ?? []).filter(
+        (gisObject) =>
+            (ASSET_TYPES as readonly string[]).includes(gisObject.type ?? "")
+            && (hasOwnShape(gisObject) || gisObject.type === "CHARGER"),
+    )
 }
 
 /** The connections of a `/geo` payload that the map draws as a loose asset: the right type, and a shape. A
  *  charging station needs no shape of its own: the map then draws it itself. */
 export function assetConnectionsOf(geo: GeoResponse | null): GeoConnection[] {
-    return (geo?.connectionsArray ?? []).filter(
-        (conn) =>
-            (ASSET_TYPES as readonly string[]).includes(conn.gisType ?? "")
-            && (hasOwnShape(conn) || conn.gisType === "CHARGER"),
-    )
+    const connectionIds = new Set(assetObjectsOf(geo).flatMap((gisObject) => gisObject.gridConnectionIdsArray))
+    return (geo?.connectionsArray ?? []).filter((conn) => connectionIds.has(String(conn.id)))
 }

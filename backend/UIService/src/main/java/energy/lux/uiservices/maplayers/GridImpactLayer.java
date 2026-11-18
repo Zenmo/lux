@@ -1,7 +1,7 @@
 package energy.lux.uiservices.maplayers;
 
 import energy.lux.engine.dataclasses.J_RapidRunData;
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
 import java.util.function.ToDoubleFunction;
 
@@ -10,23 +10,23 @@ public final class GridImpactLayer {
     private GridImpactLayer() {
     }
 
-    public static Double peakDeliveryOf(GIS_Building building) {
+    public static Double peakDeliveryOf(GIS_Object building) {
         return sumOf(building, false, J_RapidRunData::getPeakDelivery_kW);
     }
 
-    public static Double originalPeakDeliveryOf(GIS_Building building) {
+    public static Double originalPeakDeliveryOf(GIS_Object building) {
         return sumOf(building, true, J_RapidRunData::getPeakDelivery_kW);
     }
 
-    public static Double peakFeedinOf(GIS_Building building) {
+    public static Double peakFeedinOf(GIS_Object building) {
         return sumOf(building, false, J_RapidRunData::getPeakFeedin_kW);
     }
 
-    public static Double originalPeakFeedinOf(GIS_Building building) {
+    public static Double originalPeakFeedinOf(GIS_Object building) {
         return sumOf(building, true, J_RapidRunData::getPeakFeedin_kW);
     }
 
-    private static Double sumOf(GIS_Building building, boolean original, ToDoubleFunction<J_RapidRunData> peakOf) {
+    private static Double sumOf(GIS_Object building, boolean original, ToDoubleFunction<J_RapidRunData> peakOf) {
         Double total_kW = null;
         for (GridConnection gridConnection : building.c_containedGridConnections) {
             J_RapidRunData current = gridConnection.getRapidRunData();

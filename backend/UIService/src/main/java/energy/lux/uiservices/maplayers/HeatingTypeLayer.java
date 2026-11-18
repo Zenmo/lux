@@ -2,7 +2,7 @@ package energy.lux.uiservices.maplayers;
 
 import energy.lux.dto.HeatingType;
 import energy.lux.engine.energyassets.I_ProfileAsset;
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
@@ -13,13 +13,13 @@ import java.util.Map;
 
 public final class HeatingTypeLayer {
 
-    private static final double DOMINANT_SHARE_FR = 0.9;
+    private static final double DOMINANT_SHARE_FR = 0.75;
     private static final List<OL_Sectors> NEIGHBOURHOOD_SECTORS = List.of(OL_Sectors.HOUSEHOLDS, OL_Sectors.SERVICES, OL_Sectors.INDUSTRY, OL_Sectors.AGRICULTURE);
 
     private HeatingTypeLayer() {
     }
 
-    public static HeatingType of(GIS_Building building) {
+    public static HeatingType of(GIS_Object building) {
         boolean hasNone = false;
         HeatingType heated = null;
         for (GridConnection gridConnection : building.c_containedGridConnections) {
@@ -45,7 +45,7 @@ public final class HeatingTypeLayer {
         return hasNone ? HeatingType.NONE : null;
     }
 
-    public static HeatingType of(GridConnection gridConnection) {
+    private static HeatingType of(GridConnection gridConnection) {
         if (gridConnection.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood neighbourhood) {
             return dominantOf(neighbourhood);
         }

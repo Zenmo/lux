@@ -298,6 +298,30 @@ export const LABELS = {
         nl: "geen warmtenet",
         en: "no heat grid",
     },
+    "map.overlay.heatGrid.row.root": {
+        nl: "Warmtenet",
+        en: "Heat grid",
+    },
+    "map.overlay.heatGrid.row.transport": {
+        nl: "Transportnet",
+        en: "Transport network",
+    },
+    "map.overlay.heatGrid.row.distribution": {
+        nl: "Distributienet",
+        en: "Distribution network",
+    },
+    "map.overlay.heatGrid.many.root": {
+        nl: "warmtenetten",
+        en: "heat grids",
+    },
+    "map.overlay.heatGrid.many.transport": {
+        nl: "transportnetten",
+        en: "transport networks",
+    },
+    "map.overlay.heatGrid.many.distribution": {
+        nl: "distributienetten",
+        en: "distribution networks",
+    },
     "map.overlay.heatStrategy": {
         nl: "Warmtestrategie",
         en: "Heat strategy",
@@ -4426,6 +4450,14 @@ export const LABELS = {
     "map.overlay.bucket.noChange": {
         nl: "geen verandering",
         en: "no change",
+    },
+    "map.overlay.bucket.lower": {
+        nl: "lager",
+        en: "lower",
+    },
+    "map.overlay.bucket.higher": {
+        nl: "hoger",
+        en: "higher",
     },
     "map.overlay.bucket.heating.gasBurner": {
         nl: "gasketel",

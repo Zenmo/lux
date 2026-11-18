@@ -346,7 +346,7 @@ open class SimulationSession(
             costs = rapidRunData?.takeIf { em.avgc_data?.economicAVGC() != null }?.let { builder.areaCostsDto(em, it) },
             gridConnections = em.c_gridConnections.map { builder.gridConnectionSummary(it) }.toTypedArray(),
             gridNodes = em.pop_gridNodes.map { builder.gridNodeSummary(it) }.toTypedArray(),
-            buildings = em.pop_GIS_Buildings.filter { isDrawn(it) }.map { builder.buildingSummary(it) }.toTypedArray(),
+            buildings = mapObjects().map { builder.buildingSummary(it) }.toTypedArray(),
         )
     }
 
@@ -886,36 +886,26 @@ open class SimulationSession(
      * connections that are switched on, and reads the model as it is now, so it needs no year run.
      */
     private fun assetDataPayload(): AssetDataResponse {
-        val buildings = ArrayList<BuildingAssetData>()
-        for (b: GIS_Building in em.pop_GIS_Buildings) {
-            if (!isDrawn(b)) continue
-            buildings.add(
-                BuildingAssetData(
-                    id = b.p_id,
-                    installedPVPower_kW = PvProductionLayer.installedOf(b),
-                    buildingType = BuildingTypeLayer.of(b),
-                    energyLabel = EnergyLabelLayer.worstOf(b),
-                    buildYear = BuildYearLayer.oldestOf(b),
-                    parkingSpaceType = ParkingTypeLayer.of(b),
-                    gridLoopId = GridNeighboursLayer.loopIdOf(em, b),
-                    supplyAreaIds = supplyAreaIdsOf { GNSupplyAreaLayer.nodeIdOf(em, b, it) },
-                    heatingType = HeatingTypeLayer.of(b),
-                    heatGridIds = HeatGridLayer.idsOf(em, b),
-                ),
+        val buildings = mapObjects().map { b ->
+            BuildingAssetData(
+                id = b.p_id,
+                installedPVPower_kW = PvProductionLayer.installedOf(b),
+                buildingType = BuildingTypeLayer.of(b),
+                energyLabel = EnergyLabelLayer.worstOf(b),
+                buildYear = BuildYearLayer.oldestOf(b),
+                parkingSpaceType = ParkingTypeLayer.of(b),
+                gridLoopId = GridNeighboursLayer.loopIdOf(em, b),
+                supplyAreaIds = supplyAreaIdsOf { GNSupplyAreaLayer.nodeIdOf(em, b, it) },
+                heatingType = HeatingTypeLayer.of(b),
+                heatGridIds = HeatGridLayer.idsOf(em, b),
+                heatStrategy = HeatStrategyLayer.of(b),
             )
         }
-        val gridConnections = ArrayList<GridConnectionAssetData>()
-        for (gc: GridConnection in em.c_gridConnections) {
-            gridConnections.add(
-                GridConnectionAssetData(
-                    id = gc.p_gridConnectionID,
-                    installedPVPower_kW = PvProductionLayer.installedOf(gc),
-                    gridLoopId = GridNeighboursLayer.loopIdOf(em, gc),
-                    supplyAreaIds = supplyAreaIdsOf { GNSupplyAreaLayer.nodeIdOf(em, gc, it) },
-                    heatingType = HeatingTypeLayer.of(gc),
-                    heatStrategy = HeatStrategyLayer.of(gc),
-                    heatGridIds = HeatGridLayer.idsOf(em, gc),
-                ),
+        val gridConnections = em.c_gridConnections.map { gc ->
+            GridConnectionAssetData(
+                id = gc.p_gridConnectionID,
+                installedPVPower_kW = gc.f_getInstalledPVPower_kW(),
+                gridLoopId = GridNeighboursLayer.loopIdOf(em, gc),
             )
         }
         val gridNodes = em.pop_gridNodes.map { node ->
@@ -981,6 +971,45 @@ open class SimulationSession(
      */
     private fun isDrawn(b: GIS_Building): Boolean =
         b.p_showOnMap && b.c_containedGridConnections.any { it.v_isActive }
+
+    private fun mapObjects(): List<GIS_Object> {
+        val out = ArrayList<GIS_Object>()
+        for (b: GIS_Building in em.pop_GIS_Buildings) {
+            if (isDrawn(b)) {
+                out.add(b)
+            }
+        }
+        for (gisObject in drawnGisObjects().keys) {
+            if (gisObject.p_id != null) {
+                out.add(gisObject)
+            }
+        }
+        return out
+    }
+
+    private fun drawnGisObjects(): Map<GIS_Object, List<GridConnection>> {
+        val connectionsOf = LinkedHashMap<GIS_Object, ArrayList<GridConnection>>()
+        for (gc: GridConnection in em.c_gridConnections) {
+            if (gc.p_latitude == 0.0 && gc.p_longitude == 0.0) continue
+            for (gisObject in assetShapes(gc)) {
+                connectionsOf.getOrPut(gisObject) { ArrayList() }.add(gc)
+            }
+        }
+        return connectionsOf
+    }
+
+    private fun gisObjects(): List<GeoGisObject> =
+        drawnGisObjects().map { (gisObject, connections) ->
+            GeoGisObject(
+                id = gisObject.p_id,
+                type = gisObject.p_GISObjectType?.toString(),
+                annotation = gisObject.p_annotation,
+                lat = gisObject.p_latitude,
+                lon = gisObject.p_longitude,
+                polygon = polygonRing(gisObject.p_GISRegion_coords, gisObject.p_GISObjectType),
+                gridConnectionIds = connections.map { it.p_gridConnectionID },
+            )
+        }
 
     /**
      * `MULTIPOLYGON Z` WKT to surfaces of `[lat, lon, height]` triples, holes included. Parsing happens
@@ -1077,7 +1106,6 @@ open class SimulationSession(
                     regionId = regionOfGc[gc.p_gridConnectionID],
                     gisType = shapes.firstOrNull()?.p_GISObjectType?.toString(),
                     active = if (shapes.isEmpty()) null else gc.v_isActive,
-                    polygons = shapes.mapNotNull { polygonRing(it.p_GISRegion_coords, it.p_GISObjectType) },
                     name = gc.displayName,
                     custom = CustomGcUtil.kindOf(gc) != null,
                 ),
@@ -1090,6 +1118,7 @@ open class SimulationSession(
             regions = regions,
             parkingSpaces = parkingSpaces(),
             cables = cables(),
+            gisObjects = gisObjects(),
         )
     }
 
