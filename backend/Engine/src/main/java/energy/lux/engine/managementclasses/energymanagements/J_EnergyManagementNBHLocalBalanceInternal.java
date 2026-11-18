@@ -250,8 +250,7 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
 
             boolean v2gAllowed = chargingRequest.getV2GCapable() && chargePoint.getV2GCapable();
             double energyConsumption_kWhpkm = 0.0;
-            double distanceScaling_fr = 1.0;
-            List<J_ActivityTrackerTrips.TripRecord> tripsInHorizon = new ArrayList<>();
+            List<J_EAEV.EVTrip> tripsInHorizon = new ArrayList<>();
 
             double windowStart_h = horizonStart_h;
             double socEnteringWindow_kWh = chargingRequest.getCurrentSOC_kWh();
@@ -261,29 +260,25 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
                 J_ActivityTrackerTrips tracker = ev.getTripTracker();
                 v2gAllowed = v2gAllowed && this.V2GActive;
                 energyConsumption_kWhpkm = ev.getEnergyConsumption_kWhpkm();
-                distanceScaling_fr = tracker.getDistanceScaling_fr();
-                tripsInHorizon = tracker.getTripsActiveBetween_h(horizonStart_h, horizonEnd_h);
+                List<J_ActivityTrackerTrips.TripRecord> tripsActiveInHorizon = tracker.getTripsActiveBetween_h(horizonStart_h, horizonEnd_h);
+                if (!tripsActiveInHorizon.isEmpty()) {
+                    tripsInHorizon = ev.getEVTripsStartingBetween(tripsActiveInHorizon.get(0).startTime_h(), horizonEnd_h);
+                }
 
                 if (!tripsInHorizon.isEmpty()) {
-                    J_ActivityTrackerTrips.TripRecord first = tripsInHorizon.get(0);
+                    J_EAEV.EVTrip first = tripsInHorizon.get(0);
                     double firstStart_h = first.startTime_h();
                     double firstEnd_h = first.endTime_h();
 
                     if (firstStart_h <= horizonStart_h && firstEnd_h > horizonStart_h) {
                         windowStart_h = firstEnd_h;
-                        socEnteringWindow_kWh = max(
-                                0.0,
-                                socEnteringWindow_kWh - energyConsumption_kWhpkm * distanceScaling_fr * first.distance_km()
-                        );
+                        socEnteringWindow_kWh = socEnteringWindow_kWh - energyConsumption_kWhpkm * first.drivenDistance_km();
                         firstUpcomingTripIndex = 1;
                     }
                 }
             }
 
-            List<J_ActivityTrackerTrips.TripRecord> upcomingTrips = tripsInHorizon.subList(
-                    firstUpcomingTripIndex,
-                    tripsInHorizon.size()
-            );
+            List<J_EAEV.EVTrip> upcomingTrips = tripsInHorizon.subList(firstUpcomingTripIndex, tripsInHorizon.size());
 
             if (upcomingTrips.isEmpty()) {
                 if (windowStart_h < horizonEnd_h) {
@@ -315,7 +310,20 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
                     );
                 }
             } else {
-                for (J_ActivityTrackerTrips.TripRecord trip : upcomingTrips) {
+                double[] departureNeed_kWh = new double[upcomingTrips.size()];
+                for (int k = upcomingTrips.size() - 1; k >= 0; k--) {
+                    J_EAEV.EVTrip trip = upcomingTrips.get(k);
+                    double need_kWh = trip.energyNeedAtDeparture_kWh();
+                    if (k + 1 < upcomingTrips.size()) {
+                        int[] nextWindow = eligibleSteps(trip.endTime_h(), upcomingTrips.get(k + 1).startTime_h(), horizonStart_h, timeStep_h, numberOfTimeSteps);
+                        double chargeableBeforeNextTrip_kWh = (nextWindow[1] - nextWindow[0]) * maxChargePower_kW * timeStep_h;
+                        need_kWh = max(need_kWh, energyConsumption_kWhpkm * trip.drivenDistance_km() + max(0.0, departureNeed_kWh[k + 1] - chargeableBeforeNextTrip_kWh));
+                    }
+                    departureNeed_kWh[k] = min(need_kWh, storageCapacity_kWh);
+                }
+
+                for (int k = 0; k < upcomingTrips.size(); k++) {
+                    J_EAEV.EVTrip trip = upcomingTrips.get(k);
                     if (windowStart_h >= horizonEnd_h) {
                         break;
                     }
@@ -325,8 +333,8 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
                         continue;
                     }
 
-                    double tripEnergy_kWh = energyConsumption_kWhpkm * distanceScaling_fr * trip.distance_km();
-                    double demand_kWh = max(0.0, tripEnergy_kWh - socEnteringWindow_kWh);
+                    double tripEnergy_kWh = energyConsumption_kWhpkm * trip.drivenDistance_km();
+                    double demand_kWh = max(0.0, departureNeed_kWh[k] - socEnteringWindow_kWh);
 
                     int[] window = eligibleSteps(
                             windowStart_h,
@@ -360,13 +368,7 @@ public class J_EnergyManagementNBHLocalBalanceInternal implements I_EnergyManage
                             numberOfTimeSteps
                     );
 
-                    socEnteringWindow_kWh = max(
-                            0.0,
-                            min(
-                                    storageCapacity_kWh,
-                                    socEnteringWindow_kWh + delivered_kWh
-                            ) - tripEnergy_kWh
-                    );
+                    socEnteringWindow_kWh = min(storageCapacity_kWh, socEnteringWindow_kWh + delivered_kWh) - tripEnergy_kWh;
 
                     windowStart_h = trip.endTime_h();
                 }
