@@ -144,20 +144,32 @@ public class GCNeighbourhoodBuilder {
 		final int numberOfEAPerCarType = 20;
 		final int numberOfEAPerVanOrTruckType = 8;
 
-		//Personenauto's staan gesplitst op de data; het model telt ze voorlopig per brandstoftype bij elkaar op.
-		VehicleFleetData companyCars = nbhData.companyCars(), personalCars = nbhData.personalCars();
+		//Get Vehicle fleet data
+		VehicleFleetData companyCars = nbhData.companyCars();
+		VehicleFleetData personalCars = nbhData.personalCars();
 
 		//Time classes
 		J_TimeParameters timeParameters = energyModel.p_timeParameters;
 		J_TimeVariables timeVariables = energyModel.p_timeVariables;
 
-		//Trip data
+		////Create triptrackers
+		//Get random seed based on nbh code
+		Random tripProfileRandom = new Random(nbhData.neighbourhoodcode().trim().hashCode());
 
-		//Create triptrackers
-		int[] vehicleTripsIndexNrs=  {1, 12, 23, 37, 48, 55, 69, 77, 86, 97, 103, 115, 126, 137, 144, 159, 168, 173, 185, 197}; // Randomly selected trip tracker numbers
-		if (vehicleTripsIndexNrs.length != numberOfEAPerCarType) {
-			throw new RuntimeException("vehicleTripsIndexNrs holds " + vehicleTripsIndexNrs.length + " trip tracker numbers, but every car type needs exactly " + numberOfEAPerCarType + " of them.");
-		}
+		//Temporary: Get infeasable car trips:
+		List<Integer> infeasibleCarTripRows = List.of(28, 42, 150, 445, 457, 483, 540, 563);
+
+		//Get trips with less than 2 trips per week
+		List<Integer> carTripRowsWithLessThanTwoTrips = List.of(10, 42, 72, 94, 123, 137, 139, 150, 151, 156, 158, 166, 177, 200, 235, 242, 272, 284, 290, 310, 313, 321, 366, 371, 416, 450, 453, 474, 526, 560, 563, 577);
+
+		//Get the vehicle trip index nrs for this nbh for cars
+		int[] vehicleTripsIndexNrs = tripProfileRandom.ints(0, 583)
+				.distinct()
+				.filter(row -> !infeasibleCarTripRows.contains(row) && !carTripRowsWithLessThanTwoTrips.contains(row))
+				.limit(numberOfEAPerCarType)
+				.toArray();
+
+		//Initialize triptracker arrays
 		J_ActivityTrackerTrips[] tripTrackersVehiclesEV = new J_ActivityTrackerTrips[numberOfEAPerCarType];
 		//J_ActivityTrackerTrips[] tripTrackersVehiclesHydrogen = new J_ActivityTrackerTrips[numberOfEAPerVehicleType];
 		J_ActivityTrackerTrips[] tripTrackersVehiclesDiesel = new J_ActivityTrackerTrips[numberOfEAPerCarType];
@@ -221,7 +233,7 @@ public class GCNeighbourhoodBuilder {
 		//Additional Electric vehicle parameters
 		double capacityElectricity_kW = 0;
 		double storageCapacity_kWh = 0;
-		double stateOfCharge_r = 1;
+		double stateOfCharge_r = 1; //Should never be less than 1, to prevent massive peak at start of year.
 
 		for (int j = 0; j < 3; j++) {
 			switch(j){
