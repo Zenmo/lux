@@ -214,6 +214,7 @@ public class HeatingSystemsUtil {
                             "orderedHeatingSystemGClist does not contain a GC found by this function!"
                     );
                 }
+                changingGC.f_disconnectFromHeatGridNode();
                 changingGC.f_removeAllHeatingAssets();
                 addHeatAsset(em, changingGC, changedSliderHeatingType, calculatePeakHeatDemand_kW(changingGC));
                 changingGC.f_addHeatManagement(changedSliderHeatingType, false);
@@ -242,6 +243,7 @@ public class HeatingSystemsUtil {
                     LTHeatGridGCs.remove(changingGC);
                     newHeatingType = initialRestoreHeatingType(changingGC);
                 }
+                changingGC.f_disconnectFromHeatGridNode();
                 changingGC.f_removeAllHeatingAssets();
                 addHeatAsset(em, changingGC, newHeatingType, calculatePeakHeatDemand_kW(changingGC));
                 changingGC.f_addHeatManagement(newHeatingType, false);
@@ -376,19 +378,27 @@ public class HeatingSystemsUtil {
                             timeParameters,
                             outputTemperature_degC
                     );
-                    // Add GC to heat grid (search ALL pop_gridNodes — tabHeating variant, not the root-only company variant).
-                    if (parentGC.p_parentNodeHeatID == null) {
-                        GridNode heatgrid =
-                                findFirst(em.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
-                        if (heatgrid == null) {
-                            heatgrid = createNewHeatGrid(em);
-                        }
-                        parentGC.p_parentNodeHeatID = heatgrid.p_gridNodeID;
-                    }
-                    parentGC.f_connectToHeatGridNode();
+                    connectToDesignatedOrDefaultHeatGrid(em, parentGC);
                     break;
                 }
         }
+    }
+
+    /**
+     * Connects {@code gc} to its designated {@code v_scenarioMetaData.heatNodeID}, or falls back to
+     * an existing HEAT {@link GridNode} (creating {@code "Heatgrid"} if none exists).
+     */
+    public static void connectToDesignatedOrDefaultHeatGrid(EnergyModel em, GridConnection gc) {
+        String heatNodeId = gc.v_scenarioMetaData != null ? gc.v_scenarioMetaData.heatNodeID : null;
+        if (heatNodeId == null) {
+            GridNode heatgrid =
+                    findFirst(em.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
+            if (heatgrid == null) {
+                heatgrid = createNewHeatGrid(em);
+            }
+            heatNodeId = heatgrid.p_gridNodeID;
+        }
+        gc.f_connectToHeatGridNode(heatNodeId);
     }
 
     /**
@@ -433,8 +443,8 @@ public class HeatingSystemsUtil {
     }
 
     private static OL_GridConnectionHeatingType initialRestoreHeatingType(GridConnection gc) {
-        if (gc != null && gc.v_liveAssetsMetaData != null) {
-            OL_GridConnectionHeatingType initialType = gc.v_liveAssetsMetaData.initialHeatingType;
+        if (gc != null && gc.v_scenarioMetaData != null) {
+            OL_GridConnectionHeatingType initialType = gc.v_scenarioMetaData.initialHeatingType;
             if (initialType == OL_GridConnectionHeatingType.GAS_BURNER
                     || initialType == OL_GridConnectionHeatingType.HYBRID_HEATPUMP
                     || initialType == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP

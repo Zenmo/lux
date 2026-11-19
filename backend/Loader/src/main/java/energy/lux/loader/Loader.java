@@ -182,7 +182,6 @@ public class Loader {
 
         //After all 'agents' are created, initialize the engine: Last connections will be made.
         energyModel.f_initializeEngine();
-        districtHeatingStationBuilder.f_autoScaleHybridDistrictHeatingStations(SubScope.f_getDistrictHeatingStationsInSubScope(db.c_districtHeatingStation_data, GNIDsInScope, project), energyModel, avgc_data);
 
         //Initialize the asset ordering for the buttons.
         InterfaceStartup.initialAssetOrdering(energyModel);

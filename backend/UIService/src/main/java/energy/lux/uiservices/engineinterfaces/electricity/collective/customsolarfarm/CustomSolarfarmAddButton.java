@@ -56,7 +56,7 @@ public final class CustomSolarfarmAddButton {
 
         solarpark.v_liveConnectionMetaData.setCapacities_kW(0.0, maxContractedCapacity_kW, maxContractedCapacity_kW);
         solarpark.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
-        solarpark.v_liveAssetsMetaData.PVOrientation = OL_PVOrientation.SOUTH;
+        solarpark.v_scenarioMetaData.PVOrientation = OL_PVOrientation.SOUTH;
 
         new J_EAProduction(
                 solarpark,

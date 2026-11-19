@@ -76,6 +76,6 @@ public class CustomSolarfarmOrientationDropdown implements I_InputDefImplementat
                 em.p_timeParameters,
                 south ? em.pp_PVProduction35DegSouth_fr : em.pp_PVProduction15DegEastWest_fr
         );
-        gc.v_liveAssetsMetaData.PVOrientation = south ? OL_PVOrientation.SOUTH : OL_PVOrientation.EASTWEST;
+        gc.v_scenarioMetaData.PVOrientation = south ? OL_PVOrientation.SOUTH : OL_PVOrientation.EASTWEST;
     }
 }

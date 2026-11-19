@@ -17,7 +17,7 @@ import java.util.*;
  */
 public class J_HeatingManagementDistrictHeating implements I_HeatingManagement {
     private boolean isInitialized = false;
-    private GridConnection gc;
+    private GCDistrictHeating gc;
     private J_TimeParameters timeParameters;
     private List<OL_GridConnectionHeatingType> validHeatingTypes = Arrays.asList(
             OL_GridConnectionHeatingType.GAS_BURNER,
@@ -48,7 +48,7 @@ public class J_HeatingManagementDistrictHeating implements I_HeatingManagement {
                     "Impossible to connect " + this.getClass() + " to a GC that is not GCDistrictHeating"
             );
         }
-        this.gc = gc;
+        this.gc = (GCDistrictHeating) gc;
         this.timeParameters = timeParameters;
         this.currentHeatingType = heatingType;
     }

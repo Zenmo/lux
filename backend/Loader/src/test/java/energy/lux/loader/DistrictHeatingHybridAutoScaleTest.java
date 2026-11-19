@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
@@ -13,35 +14,36 @@ import energy.lux.engine.actors.ConnectionOwner;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
-import energy.lux.engine.energyassets.J_EABuilding;
 import energy.lux.engine.energyassets.J_EAConversionGasBurner;
 import energy.lux.engine.energyassets.J_EAConversionHeatPump;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
-import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.I_HeatingManagement;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeatingHybridHeatPump;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementGhost;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
 import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.engine.optionlists.OL_HeatNodeType;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
+import energy.lux.loader.datareader.AVGCDataReader;
 import energy.lux.loader.datareader.DataReader;
 import energy.lux.loader.datarecords.DistrictHeatingNodeData;
 import energy.lux.loader.datarecords.DistrictHeatingStationData;
 import energy.lux.loader.gridconnectionbuilders.DistrictHeatingStationBuilder;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests for Loader district heating node heat-loss fields, station buffer fields,
- * CUSTOM station hook, and hybrid heat pump post-building auto-scaling.
+ * Tests for AVGC heat-loss factor loading on heat grid nodes, explicit station capacities,
+ * and CUSTOM district heating station hooks.
  */
 public class DistrictHeatingHybridAutoScaleTest {
 
-    private static J_AVGC_data testAvgcData() {
+    private static J_AVGC_data testAvgcData(double distLoss_kW, double transLoss_kWpm) {
         return J_AVGC_data.builder()
                 .minHeatpumpElectricCapacity_kW(1.0)
                 .minGasBurnerOutputCapacity_kW(5.0)
@@ -51,6 +53,8 @@ public class DistrictHeatingHybridAutoScaleTest {
                 .avgOutputTemperatureGasBurner_degC(70.0)
                 .avgEfficiencyDistrictHeatingDeliverySet_fr(0.8)
                 .minDistrictHeatingDeliverySetOutputCapacity_kW(25.0)
+                .heatLossFactorDistribution_kW(distLoss_kW)
+                .heatLossFactorTransport_kWpm(transLoss_kWpm)
                 .build();
     }
 
@@ -63,16 +67,8 @@ public class DistrictHeatingHybridAutoScaleTest {
         return em;
     }
 
-    private static LoaderProjectSettings projectSettings(OL_GridOperator gridOperator) {
-        return projectSettings(gridOperator, null, null);
-    }
-
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static LoaderProjectSettings projectSettings(
-            OL_GridOperator gridOperator,
-            Double heatLossFactorDistribution_kW,
-            Double heatLossFactorTransport_kWpm
-    ) {
+    private static LoaderProjectSettings projectSettings(OL_GridOperator gridOperator) {
         LoaderProjectSettings.LoaderProjectSettingsBuilder builder =
                 new LoaderProjectSettings.LoaderProjectSettingsBuilder() {
                     @Override
@@ -87,8 +83,6 @@ public class DistrictHeatingHybridAutoScaleTest {
                 };
         builder.grid_operator(gridOperator);
         builder.has_congestion_pricing(false);
-        builder.heat_loss_factor_distribution_kw(heatLossFactorDistribution_kW);
-        builder.heat_loss_factor_transport_kwpm(heatLossFactorTransport_kWpm);
         return builder.build();
     }
 
@@ -123,12 +117,12 @@ public class DistrictHeatingHybridAutoScaleTest {
                 .capacity_kw(100000.0)
                 .build());
 
-        // Default project settings leave both heat-loss factors at 0.0.
+        // Absent avgc_data leaves both heat-loss factors at 0.0.
         EnergyModel defaultModel = modelWithParams();
-        LoaderProjectSettings defaultProject = projectSettings(OL_GridOperator.ENEXIS);
+        LoaderProjectSettings project = projectSettings(OL_GridOperator.ENEXIS);
         GridNodeBuilder defaultBuilder = new GridNodeBuilder();
-        defaultBuilder.createGridOperator(defaultProject, defaultModel);
-        defaultBuilder.f_createGridNodes(dr, defaultProject, new EnergyAssetCreator(), new GISBuilder(), defaultModel);
+        defaultBuilder.createGridOperator(project, defaultModel);
+        defaultBuilder.f_createGridNodes(dr, project, new EnergyAssetCreator(), new GISBuilder(), defaultModel);
 
         GridNode defaultH0 = defaultModel.pop_gridNodes.stream().filter(n -> "H0".equals(n.p_gridNodeID)).findFirst().orElseThrow();
         GridNode defaultH1 = defaultModel.pop_gridNodes.stream().filter(n -> "H1".equals(n.p_gridNodeID)).findFirst().orElseThrow();
@@ -143,32 +137,54 @@ public class DistrictHeatingHybridAutoScaleTest {
         assertEquals(0.0, defaultH1.p_heatLossFactorTransport_kWpm, 1e-9);
         assertEquals(0.0, defaultH2.p_heatLossFactorDistribution_kW, 1e-9);
 
-        // Project-level overrides assign uniform values by OL_HeatNodeType without Excel columns.
-        EnergyModel configuredModel = modelWithParams();
-        LoaderProjectSettings configuredProject = projectSettings(OL_GridOperator.ENEXIS, 0.15, 0.0006);
-        GridNodeBuilder configuredBuilder = new GridNodeBuilder();
-        configuredBuilder.createGridOperator(configuredProject, configuredModel);
-        configuredBuilder.f_createGridNodes(dr, configuredProject, new EnergyAssetCreator(), new GISBuilder(), configuredModel);
+        // AVGCDataReader loads defaults from AVGC_data.xlsx and assigns them by OL_HeatNodeType.
+        EnergyModel excelAvgcModel = modelWithParams();
+        Path genericDir = Files.isDirectory(DataReader.GENERIC_DATA_DIR)
+                ? DataReader.GENERIC_DATA_DIR
+                : Path.of("data");
+        AVGCDataReader reader = new AVGCDataReader() {
+            @Override
+            protected Map<String, String> readAVGCValues(String fileName) {
+                return super.readAVGCValues(genericDir, fileName);
+            }
+        };
+        excelAvgcModel.avgc_data = reader.buildAVGCData(project);
+        assertEquals(0.2, excelAvgcModel.avgc_data.heatLossFactorDistribution_kW(), 1e-9);
+        assertEquals(0.002, excelAvgcModel.avgc_data.heatLossFactorTransport_kWpm(), 1e-9);
+        GridNodeBuilder excelBuilder = new GridNodeBuilder();
+        excelBuilder.createGridOperator(project, excelAvgcModel);
+        excelBuilder.f_createGridNodes(dr, project, new EnergyAssetCreator(), new GISBuilder(), excelAvgcModel);
 
-        GridNode h0 = configuredModel.pop_gridNodes.stream().filter(n -> "H0".equals(n.p_gridNodeID)).findFirst().orElseThrow();
+        GridNode excelH0 = excelAvgcModel.pop_gridNodes.stream().filter(n -> "H0".equals(n.p_gridNodeID)).findFirst().orElseThrow();
+        GridNode excelH1 = excelAvgcModel.pop_gridNodes.stream().filter(n -> "H1".equals(n.p_gridNodeID)).findFirst().orElseThrow();
+        GridNode excelH2 = excelAvgcModel.pop_gridNodes.stream().filter(n -> "H2".equals(n.p_gridNodeID)).findFirst().orElseThrow();
+
+        assertEquals(0.0, excelH0.p_heatLossFactorDistribution_kW, 1e-9);
+        assertEquals(0.0, excelH0.p_heatLossFactorTransport_kWpm, 1e-9);
+        assertEquals(0.0, excelH1.p_heatLossFactorDistribution_kW, 1e-9);
+        assertEquals(0.002, excelH1.p_heatLossFactorTransport_kWpm, 1e-9);
+        assertEquals(0.2, excelH2.p_heatLossFactorDistribution_kW, 1e-9);
+        assertEquals(0.0, excelH2.p_heatLossFactorTransport_kWpm, 1e-9);
+
+        // Overridden J_AVGC_data values apply uniformly without project-settings fields.
+        EnergyModel configuredModel = modelWithParams();
+        configuredModel.avgc_data = testAvgcData(0.15, 0.0006);
+        GridNodeBuilder configuredBuilder = new GridNodeBuilder();
+        configuredBuilder.createGridOperator(project, configuredModel);
+        configuredBuilder.f_createGridNodes(dr, project, new EnergyAssetCreator(), new GISBuilder(), configuredModel);
+
         GridNode h1 = configuredModel.pop_gridNodes.stream().filter(n -> "H1".equals(n.p_gridNodeID)).findFirst().orElseThrow();
         GridNode h2 = configuredModel.pop_gridNodes.stream().filter(n -> "H2".equals(n.p_gridNodeID)).findFirst().orElseThrow();
-
-        assertEquals(0.0, h0.p_heatLossFactorDistribution_kW, 1e-9);
-        assertEquals(0.0, h0.p_heatLossFactorTransport_kWpm, 1e-9);
-        assertEquals(0.0, h1.p_heatLossFactorDistribution_kW, 1e-9);
         assertEquals(0.0006, h1.p_heatLossFactorTransport_kWpm, 1e-9);
         assertEquals(0.15, h2.p_heatLossFactorDistribution_kW, 1e-9);
-        assertEquals(0.0, h2.p_heatLossFactorTransport_kWpm, 1e-9);
     }
 
     @Test
-    void autoScaleHybridDistrictHeatingStationAdjustsCapacitiesAndInvokesCustomHook() {
+    void hybridStationUsesExcelCapacitiesAndCustomRequiresOverride() {
         EnergyModel em = modelWithParams();
         ConnectionOwner owner = em.add_pop_connectionOwners();
         owner.p_actorID = "WarmteStad";
 
-        // Attach a house on H2 drawing 300 kW of space heating capacity (10000 W/K * 30 K / 1000).
         GridNode e1 = em.add_pop_gridNodes();
         e1.energyModel = em;
         e1.onCreate();
@@ -182,34 +198,6 @@ public class DistrictHeatingHybridAutoScaleTest {
         h0.p_gridNodeID = "H0";
         h0.p_energyCarrier = OL_EnergyCarriers.HEAT;
 
-        GridNode h2 = em.add_pop_gridNodes();
-        h2.energyModel = em;
-        h2.onCreate();
-        h2.p_gridNodeID = "H2";
-        h2.p_energyCarrier = OL_EnergyCarriers.HEAT;
-        h2.p_parentNodeID = "H0";
-        h0.f_connectToChild(h2);
-
-        GCHouse house = em.add_Houses();
-        house.energyModel = em;
-        house.onCreate();
-        house.v_isActive = true;
-        house.p_parentNodeElectricID = "E1";
-        house.p_parentNodeHeatID = "H2";
-        house.p_BuildingThermalAsset = new J_EABuilding(
-                house, 300.0, 10000.0, em.p_timeParameters, 20.0, 1.0e7, 0.0);
-        house.f_setHeatingManagement(new J_HeatingManagementGhost(
-                house, em.p_timeParameters, OL_GridConnectionHeatingType.GAS_BURNER));
-
-        GCHouse unheatedBuilding = em.add_Houses();
-        unheatedBuilding.energyModel = em;
-        unheatedBuilding.onCreate();
-        unheatedBuilding.v_isActive = true;
-        unheatedBuilding.p_parentNodeElectricID = "E1";
-        unheatedBuilding.p_parentNodeHeatID = "H2";
-        unheatedBuilding.p_BuildingThermalAsset = new J_EABuilding(
-                unheatedBuilding, 100.0, 5000.0, em.p_timeParameters, 20.0, 1.0e7, 0.0);
-
         DistrictHeatingStationData hybridStation = DistrictHeatingStationData.builder()
                 .gc_id("DH_HYBRID")
                 .gc_name("Hybrid Station")
@@ -218,18 +206,21 @@ public class DistrictHeatingHybridAutoScaleTest {
                 .heatnode_id("H0")
                 .heating_type(OL_GridConnectionHeatingType.HYBRID_HEATPUMP)
                 .initially_active(true)
+                .capacity_electricity_kw(250.0)
+                .capacity_heat_kw(750.0)
                 .latitude(52.264)
                 .longitude(6.133)
                 .build();
 
+        J_AVGC_data avgc = testAvgcData(0.2, 0.002);
         DistrictHeatingStationBuilder builder = new DistrictHeatingStationBuilder();
-        builder.f_createDistrictHeatingStations(List.of(hybridStation), new GISBuilder(), testAvgcData(), em);
+        builder.f_createDistrictHeatingStations(List.of(hybridStation), new GISBuilder(), avgc, em);
         GCDistrictHeating dh = em.DistrictHeatingSystems.get(0);
-        house.f_initialize(em.p_timeParameters, em.p_timeVariables);
-        unheatedBuilding.f_initialize(em.p_timeParameters, em.p_timeVariables);
         dh.f_initialize(em.p_timeParameters, em.p_timeVariables);
-        em.b_isInitialized = true;
-        builder.f_autoScaleHybridDistrictHeatingStations(List.of(hybridStation), em, testAvgcData());
+        assertEquals(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, dh.v_scenarioMetaData.initialHeatingType);
+        assertEquals("H0", dh.v_scenarioMetaData.heatNodeID);
+        assertEquals("H0", dh.p_parentNodeHeatID);
+
         I_HeatingManagement hm = dh.p_energyManagement.getExternalAssetManagement(I_HeatingManagement.class);
         assertInstanceOf(J_HeatingManagementDistrictHeatingHybridHeatPump.class, hm);
 
@@ -244,23 +235,9 @@ public class DistrictHeatingHybridAutoScaleTest {
                 .findFirst()
                 .orElseThrow();
 
-        // Expect 300 kW peak scaled by the 2x delivery set factor and 0.8 efficiency (750 kW total).
         assertEquals(250.0, hp.getInputCapacity_kW(), 1e-6);
         assertEquals(750.0, burner.getOutputCapacity_kW(), 1e-6);
 
-        // Verify CUSTOM hook invocation with optional heat storage.
-        AtomicBoolean customCalled = new AtomicBoolean(false);
-        DistrictHeatingStationBuilder customBuilder = new DistrictHeatingStationBuilder() {
-            @Override
-            protected void f_addCustomHeatingAssetsAndManagement(
-                    GCDistrictHeating districtHeatingGC,
-                    DistrictHeatingStationData dataStation,
-                    J_AVGC_data avgcData,
-                    EnergyModel energyModel
-            ) {
-                customCalled.set(true);
-            }
-        };
         DistrictHeatingStationData customStation = DistrictHeatingStationData.builder()
                 .gc_id("DH_CUSTOM")
                 .gc_name("Custom Station")
@@ -273,9 +250,27 @@ public class DistrictHeatingHybridAutoScaleTest {
                 .latitude(52.264)
                 .longitude(6.133)
                 .build();
-        customBuilder.f_createDistrictHeatingStations(List.of(customStation), new GISBuilder(), testAvgcData(), em);
+
+        // Base builder throws for CUSTOM unless overridden.
+        assertThrows(
+                RuntimeException.class,
+                () -> builder.f_createDistrictHeatingStations(List.of(customStation), new GISBuilder(), avgc, em)
+        );
+
+        // Verify overridden CUSTOM hook invocation with optional heat storage.
+        AtomicBoolean customCalled = new AtomicBoolean(false);
+        DistrictHeatingStationBuilder customBuilder = new DistrictHeatingStationBuilder() {
+            @Override
+            protected void f_addCustomHeatingAssetsAndManagement(
+                    GCDistrictHeating districtHeatingGC,
+                    DistrictHeatingStationData dataStation,
+                    J_AVGC_data avgcData,
+                    EnergyModel energyModel
+            ) {
+                customCalled.set(true);
+            }
+        };
+        customBuilder.f_createDistrictHeatingStations(List.of(customStation), new GISBuilder(), avgc, em);
         assertTrue(customCalled.get(), "CUSTOM heating_type must invoke f_addCustomHeatingAssetsAndManagement");
-        assertEquals(8000.0, customStation.storage_power_kw(), 1e-9);
-        assertEquals(120556.0, customStation.storage_capacity_kwh(), 1e-9);
     }
 }

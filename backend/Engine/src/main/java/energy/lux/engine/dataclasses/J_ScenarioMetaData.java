@@ -1,0 +1,46 @@
+package energy.lux.engine.dataclasses;
+
+import com.anylogic.engine.Agent;
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
+import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
+import energy.lux.engine.optionlists.OL_PVOrientation;
+
+/**
+ * Scenario-related initial and potential metadata for a {@code GridConnection}.
+ */
+@JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
+public class J_ScenarioMetaData {
+    public Agent parentAgent;
+    public Double initialPV_kW;
+    public Double initialBatteryStorageCapacity_MWh = 0.0;
+    public OL_GridConnectionHeatingType initialHeatingType = OL_GridConnectionHeatingType.NONE;
+    public String heatNodeID;
+    public Double PVPotential_kW;
+    public OL_PVOrientation PVOrientation;
+    public Double windPotential_kW;
+
+    /**
+     * Default constructor for serialization.
+     */
+    public J_ScenarioMetaData() {
+    }
+
+    public J_ScenarioMetaData(Agent parentAgent) {
+        this.parentAgent = parentAgent;
+    }
+
+    public J_ScenarioMetaData getClone() {
+        J_ScenarioMetaData clone = new J_ScenarioMetaData(this.parentAgent);
+        clone.initialPV_kW = this.initialPV_kW != null ? this.initialPV_kW.doubleValue() : null;
+        clone.initialBatteryStorageCapacity_MWh = this.initialBatteryStorageCapacity_MWh != null
+                ? this.initialBatteryStorageCapacity_MWh.doubleValue()
+                : null;
+        clone.initialHeatingType = this.initialHeatingType;
+        clone.heatNodeID = this.heatNodeID;
+        clone.PVPotential_kW = this.PVPotential_kW != null ? this.PVPotential_kW.doubleValue() : null;
+        clone.PVOrientation = this.PVOrientation;
+        clone.windPotential_kW = this.windPotential_kW != null ? this.windPotential_kW.doubleValue() : null;
+        return clone;
+    }
+}

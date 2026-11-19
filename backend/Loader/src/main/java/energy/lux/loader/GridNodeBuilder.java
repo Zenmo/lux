@@ -129,13 +129,13 @@ public class GridNodeBuilder {
                 GN.p_energyCarrier = OL_EnergyCarriers.HEAT;
                 if (GN.p_heatNodeType == OL_HeatNodeType.DISTRIBUTION) {
                     GN.p_heatLossFactorDistribution_kW =
-                            projectSettings != null && projectSettings.heat_loss_factor_distribution_kw() != null
-                                    ? projectSettings.heat_loss_factor_distribution_kw()
+                            energyModel.avgc_data != null
+                                    ? energyModel.avgc_data.heatLossFactorDistribution_kW()
                                     : 0.0;
                 } else if (GN.p_heatNodeType == OL_HeatNodeType.TRANSPORT) {
                     GN.p_heatLossFactorTransport_kWpm =
-                            projectSettings != null && projectSettings.heat_loss_factor_transport_kwpm() != null
-                                    ? projectSettings.heat_loss_factor_transport_kwpm()
+                            energyModel.avgc_data != null
+                                    ? energyModel.avgc_data.heatLossFactorTransport_kWpm()
                                     : 0.0;
                 }
 

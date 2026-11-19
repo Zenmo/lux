@@ -15,7 +15,7 @@ import java.util.*;
  */
 public class J_HeatingManagementDistrictHeatingHybridHeatPump implements I_HeatingManagement {
     private boolean isInitialized = false;
-    private GridConnection gc;
+    private GCDistrictHeating gc;
     private J_TimeParameters timeParameters;
     private final List<OL_GridConnectionHeatingType> validHeatingTypes =
             Arrays.asList(OL_GridConnectionHeatingType.HYBRID_HEATPUMP);
@@ -35,10 +35,13 @@ public class J_HeatingManagementDistrictHeatingHybridHeatPump implements I_Heati
             J_TimeParameters timeParameters,
             OL_GridConnectionHeatingType heatingType
     ) {
+        if (!(gc instanceof GCDistrictHeating)) {
+            throw new RuntimeException(this.getClass() + " can only be used on GCDistrictHeating connections.");
+        }
         if (!validHeatingTypes.contains(heatingType)) {
             throw new RuntimeException(heatingType + " is not a valid heating type for " + this.getClass());
         }
-        this.gc = gc;
+        this.gc = (GCDistrictHeating) gc;
         this.timeParameters = timeParameters;
         this.currentHeatingType = heatingType;
     }

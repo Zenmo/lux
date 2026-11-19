@@ -133,7 +133,7 @@ public class HouseBuilder {
             GCH.setLatLon(GCH.p_latitude, GCH.p_longitude);
 
             GCH.p_parentNodeElectricID = houseBuildingData.gridnode_id();
-            GCH.p_parentNodeHeatID = houseBuildingData.heatnode_id();
+            GCH.v_scenarioMetaData.heatNodeID = houseBuildingData.heatnode_id();
 
             COH.p_actorID = GCH.p_ownerID;
             COH.p_detailedCompany = false;
@@ -158,10 +158,10 @@ public class HouseBuilder {
 
             // PV metadata. Woonwijk leaves pv_installed_kwp/pv_potential_kwp null (builder comments them out) ->
             // initialPV_kW = 0, PVPotential_kW = null (backfilled below). No house PV asset is created.
-            GCH.v_liveAssetsMetaData.initialPV_kW = houseBuildingData.pv_installed_kwp() != null ? houseBuildingData.pv_installed_kwp() : 0;
-            GCH.v_liveAssetsMetaData.PVPotential_kW = GCH.v_liveAssetsMetaData.initialPV_kW > 0
-                    ? GCH.v_liveAssetsMetaData.initialPV_kW : houseBuildingData.pv_potential_kwp();
-            GCH.v_liveAssetsMetaData.PVOrientation = houseBuildingData.pv_orientation() != null
+            GCH.v_scenarioMetaData.initialPV_kW = houseBuildingData.pv_installed_kwp() != null ? houseBuildingData.pv_installed_kwp() : 0;
+            GCH.v_scenarioMetaData.PVPotential_kW = GCH.v_scenarioMetaData.initialPV_kW > 0
+                    ? GCH.v_scenarioMetaData.initialPV_kW : houseBuildingData.pv_potential_kwp();
+            GCH.v_scenarioMetaData.PVOrientation = houseBuildingData.pv_orientation() != null
                     ? houseBuildingData.pv_orientation() : avgc_data.defaultPVOrientation();
 
             f_addEnergyAssetsToHouses(GCH, houseBuildingData.electricity_consumption_kwhpa(),
@@ -174,8 +174,8 @@ public class HouseBuilder {
 
         // PV-potential backfill (after all houses built, so roof surface is distributed correctly).
         for (GCHouse GCH : energyModel.Houses) {
-            if (GCH.v_liveAssetsMetaData.PVPotential_kW == null) {
-                GCH.v_liveAssetsMetaData.PVPotential_kW =
+            if (GCH.v_scenarioMetaData.PVPotential_kW == null) {
+                GCH.v_scenarioMetaData.PVPotential_kW =
                         GCH.p_roofSurfaceArea_m2 * avgc_data.avgRatioRoofPotentialPV() * avgc_data.avgPVPower_kWpm2();
             }
         }
@@ -218,8 +218,8 @@ public class HouseBuilder {
     /** f_addPVToHouses (Functions.java:5144). Woonwijk houses have initialPV_kW = 0 (no installed PV), so no PV
      *  asset is created; ported faithfully (the INCLUDE_PV/NET_LOAD zero-out never bites — NO_PROFILE nodes). */
     protected void f_addPVToHouses(GCHouse house, GridNode gn, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator) {
-        double installedRooftopSolar_kW = house.v_liveAssetsMetaData.initialPV_kW != null ? house.v_liveAssetsMetaData.initialPV_kW : 0;
-        OL_PVOrientation pvOrientation = house.v_liveAssetsMetaData.PVOrientation;
+        double installedRooftopSolar_kW = house.v_scenarioMetaData.initialPV_kW != null ? house.v_scenarioMetaData.initialPV_kW : 0;
+        OL_PVOrientation pvOrientation = house.v_scenarioMetaData.PVOrientation;
         if (gn.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV || gn.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD) {
             installedRooftopSolar_kW = 0;
         }
@@ -361,6 +361,11 @@ public class HouseBuilder {
         // Check if heating type is known: Else: take avgc
         if (heatingType == null || heatingType == OL_GridConnectionHeatingType.UNKNOWN) {
             heatingType = avgc_data.avgHouseHeatingMethod();
+        }
+        house.v_scenarioMetaData.initialHeatingType = heatingType;
+        if (heatingType == OL_GridConnectionHeatingType.DISTRICTHEAT
+                || heatingType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
+            house.p_parentNodeHeatID = house.v_scenarioMetaData.heatNodeID;
         }
 
         // Add heating asset

@@ -53,14 +53,14 @@ public class GenericCompanyBuilder {
                         genericCompany.house_letter(), genericCompany.house_addition(), genericCompany.postalcode(), genericCompany.city());
                 companyGC.p_latitude = genericCompany.latitude();
                 companyGC.p_longitude = genericCompany.longitude();
-                companyGC.v_liveAssetsMetaData.initialPV_kW = genericCompany.pv_installed_kwp() != null ? genericCompany.pv_installed_kwp() : 0;
-                companyGC.v_liveAssetsMetaData.PVPotential_kW = genericCompany.pv_potential_kwp();
-                companyGC.v_liveAssetsMetaData.PVOrientation = genericCompany.pv_orientation() != null ? genericCompany.pv_orientation() : avgc_data.defaultPVOrientation();
+                companyGC.v_scenarioMetaData.initialPV_kW = genericCompany.pv_installed_kwp() != null ? genericCompany.pv_installed_kwp() : 0;
+                companyGC.v_scenarioMetaData.PVPotential_kW = genericCompany.pv_potential_kwp();
+                companyGC.v_scenarioMetaData.PVOrientation = genericCompany.pv_orientation() != null ? genericCompany.pv_orientation() : avgc_data.defaultPVOrientation();
                 // Update remaining totals AFTER lat/lon set (getNBHIdOfGC uses them).
                 remainingTotals.adjustTotalNumberOfAnonymousCompanies(companyGC, 1);
                 remainingTotals.adjustTotalFloorSurfaceAnonymousCompanies_m2(companyGC, genericCompany.address_floor_surface_m2());
                 companyGC.p_parentNodeElectricID = genericCompany.gridnode_id();
-                companyGC.p_parentNodeHeatID = genericCompany.heatnode_id();
+                companyGC.v_scenarioMetaData.heatNodeID = genericCompany.heatnode_id();
                 ConnectionOwner COC = energyModel.add_pop_connectionOwners();
                 COC.energyModel = energyModel;
                 COC.onCreate();
@@ -133,6 +133,11 @@ public class GenericCompanyBuilder {
                 double yearlyGasDemand_m3 = Remaining_gas_demand_m3_p_m2_yr * companyGC.p_floorSurfaceArea_m2;
                 double ratioGasUsedForHeating = 1;
                 OL_GridConnectionHeatingType heatingType = avgc_data.avgCompanyHeatingMethod();
+                companyGC.v_scenarioMetaData.initialHeatingType = heatingType;
+                if (heatingType == OL_GridConnectionHeatingType.DISTRICTHEAT
+                        || heatingType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
+                    companyGC.p_parentNodeHeatID = companyGC.v_scenarioMetaData.heatNodeID;
+                }
                 // NO gas-pool subtraction here: the source gates it on p_owner.p_detailedCompany, which every
                 // generic company sets false (line 65) and nothing ever flips -> only ZormCompanyBuilder's survey
                 // companies (p_detailedCompany = true) give their gas back to the pool.
@@ -147,17 +152,17 @@ public class GenericCompanyBuilder {
         }
 
         // Production asset (PV): initialPV_kW is 0 for demo companies, so no PV is attached.
-        Double pv_installed_kwp = companyGC.v_liveAssetsMetaData.initialPV_kW;
+        Double pv_installed_kwp = companyGC.v_scenarioMetaData.initialPV_kW;
         if (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.INCLUDE_PV || gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NET_LOAD) {
             pv_installed_kwp = 0.0;
         }
         if (pv_installed_kwp != null && pv_installed_kwp > 0) {
-            energyAssetCreator.f_addPVProductionAsset(companyGC, "Rooftop Solar", pv_installed_kwp, companyGC.v_liveAssetsMetaData.PVOrientation, energyModel);
+            energyAssetCreator.f_addPVProductionAsset(companyGC, "Rooftop Solar", pv_installed_kwp, companyGC.v_scenarioMetaData.PVOrientation, energyModel);
             // Scenario PV (Functions.java:1495-1498) — Current == Future (no PV plan on generic companies).
             current_scenario_list.setCurrentPV_kW(Utilities.roundToInt(pv_installed_kwp));
-            current_scenario_list.setCurrentPV_orientation(companyGC.v_liveAssetsMetaData.PVOrientation);
+            current_scenario_list.setCurrentPV_orientation(companyGC.v_scenarioMetaData.PVOrientation);
             future_scenario_list.setPlannedPV_kW(Utilities.roundToInt(pv_installed_kwp));
-            future_scenario_list.setPlannedPV_orientation(companyGC.v_liveAssetsMetaData.PVOrientation);
+            future_scenario_list.setPlannedPV_orientation(companyGC.v_scenarioMetaData.PVOrientation);
         }
 
         // Scenario battery (Functions.java:1503-1506): generic companies have no battery -> current == future == 0.

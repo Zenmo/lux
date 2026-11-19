@@ -115,7 +115,7 @@ public class CustomGcTest {
         assertNotNull(pv, "a solar park has a PV asset");
         assertEquals(energyModel.avgc_data.avgSolarFieldPower_kWppha(), pv.getCapacityElectric_kW(),
                 energyModel.avgc_data.avgSolarFieldPower_kWppha() * AREA_TOLERANCE);
-        assertEquals(OL_PVOrientation.SOUTH, park.v_liveAssetsMetaData.PVOrientation);
+        assertEquals(OL_PVOrientation.SOUTH, park.v_scenarioMetaData.PVOrientation);
 
         double expectedContracted_kW = Math.ceil(pv.getCapacityElectric_kW() / 10.0) * 10.0;
         assertEquals(expectedContracted_kW, park.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(), 1e-9);
@@ -368,7 +368,7 @@ public class CustomGcTest {
         assertEquals(1, livePvAssets(park), "the old panel is gone, not left alongside the new one");
         assertEquals(capacity_kW, pv.getCapacityElectric_kW(), 1e-9);
         assertEquals(energyModel.pp_PVProduction15DegEastWest_fr, pv.getProfilePointer());
-        assertEquals(OL_PVOrientation.EASTWEST, park.v_liveAssetsMetaData.PVOrientation);
+        assertEquals(OL_PVOrientation.EASTWEST, park.v_scenarioMetaData.PVOrientation);
         assertEquals(1.0, control(CustomGcMapper.INSTANCE.toSettings(energyModel, park),
                 CustomSolarfarmOrientationDropdown.ID).getValue(), 1e-9);
     }

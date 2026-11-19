@@ -131,7 +131,7 @@ public abstract class J_HeatingFunctionLibrary {
     /**
      * Calculates the total heat balance demand and losses across the heat grid connected to the given district heating connection.
      */
-    public static double calculateCurrentHeatBalanceOnHeatGrid_kW(GridConnection gc) {
+    public static double calculateCurrentHeatBalanceOnHeatGrid_kW(GCDistrictHeating gc) {
         if (gc.p_parentNodeHeat == null) {
             return 0.0;
         }

@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import energy.lux.engine.dataclasses.J_AssetsMetaData;
+import energy.lux.engine.dataclasses.J_ScenarioMetaData;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
 import energy.lux.engine.energyassets.J_EAConversionGasBurner;
@@ -200,7 +200,8 @@ public class DistrictHeatingHybridTest {
         house.onCreate();
         house.p_gridConnectionID = "HOUSE_1";
         house.p_parentNodeElectricID = "E1";
-        house.p_parentNodeHeatID = "H2";
+        house.v_scenarioMetaData.heatNodeID = "H2";
+        house.v_scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.GAS_BURNER;
         house.v_isActive = true;
         house.f_setHeatingManagement(
                 new J_HeatingManagementSimple(house, TIME_PARAMS, OL_GridConnectionHeatingType.GAS_BURNER));
@@ -209,21 +210,38 @@ public class DistrictHeatingHybridTest {
 
         assertSame(e1, house.p_parentNodeElectric);
         assertNull(house.p_parentNodeHeat, "Non-DH building must stay detached from heat node at startup");
+        assertNull(house.p_parentNodeHeatID, "p_parentNodeHeatID must stay null when detached");
         assertTrue(h2.c_connectedGridConnections.isEmpty());
-        assertEquals("H2", house.p_parentNodeHeatID, "Heat node ID must remain remembered for later switch");
+        assertEquals("H2", house.v_scenarioMetaData.heatNodeID, "Heat node ID must remain remembered in scenario metadata");
 
-        house.f_connectToHeatGridNode();
+        house.f_connectToHeatGridNode(house.v_scenarioMetaData.heatNodeID);
         assertSame(h2, house.p_parentNodeHeat);
+        assertEquals("H2", house.p_parentNodeHeatID);
         assertTrue(h2.c_connectedGridConnections.contains(house));
 
         house.f_disconnectFromHeatGridNode();
         assertNull(house.p_parentNodeHeat);
+        assertNull(house.p_parentNodeHeatID);
         assertTrue(h2.c_connectedGridConnections.isEmpty());
-        assertEquals("H2", house.p_parentNodeHeatID);
+        assertEquals("H2", house.v_scenarioMetaData.heatNodeID);
 
-        J_AssetsMetaData meta = new J_AssetsMetaData(house);
+        GridNode h3 = heatNode(em, "H3", OL_HeatNodeType.DISTRIBUTION, null, 52.266, 6.135);
+        house.f_connectToHeatGridNode(h3);
+        assertSame(h3, house.p_parentNodeHeat);
+        assertEquals("H3", house.p_parentNodeHeatID);
+        assertTrue(h3.c_connectedGridConnections.contains(house));
+        assertThrows(RuntimeException.class, () -> house.f_connectToHeatGridNode("UNKNOWN_HEAT_NODE"));
+        assertThrows(RuntimeException.class, () -> house.f_connectToHeatGridNode(e1));
+        house.f_disconnectFromHeatGridNode();
+        assertThrows(RuntimeException.class, () -> house.f_connectToHeatGridNode());
+
+        J_ScenarioMetaData meta = new J_ScenarioMetaData(house);
         meta.initialHeatingType = OL_GridConnectionHeatingType.HYBRID_HEATPUMP;
-        J_AssetsMetaData cloned = meta.getClone();
+        meta.heatNodeID = "H2";
+        meta.initialPV_kW = 4.0;
+        J_ScenarioMetaData cloned = meta.getClone();
         assertEquals(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, cloned.initialHeatingType);
+        assertEquals("H2", cloned.heatNodeID);
+        assertEquals(4.0, cloned.initialPV_kW, 1e-9);
     }
 }

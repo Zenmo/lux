@@ -98,7 +98,7 @@ class AssetDataEndpointTest {
         // PV on the connection. The map still has to show that the roof has panels.
         val em = EnergyModel()
         val connection = em.addConnection("GC-1", 0.0)
-        connection.v_liveAssetsMetaData.initialPV_kW = 4.0
+        connection.v_scenarioMetaData.initialPV_kW = 4.0
         connection.p_parentNodeElectric = em.add_pop_gridNodes().also {
             it.p_profileType = OL_GridNodeProfileLoaderType.NET_LOAD
         }

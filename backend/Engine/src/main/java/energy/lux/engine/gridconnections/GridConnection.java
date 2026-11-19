@@ -58,6 +58,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     public J_LiveData v_liveData;
     public J_RapidRunData v_previousRunData = null;
     public J_AssetsMetaData v_liveAssetsMetaData = new J_AssetsMetaData(this);
+    public J_ScenarioMetaData v_scenarioMetaData = new J_ScenarioMetaData(this);
     public J_ConnectionMetaData v_liveConnectionMetaData = new J_ConnectionMetaData(this);
     public J_ValueMap fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
     public J_RapidRunData v_originalRapidRunData;
@@ -208,9 +209,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             myParentNodeElectric.f_connectToChild(this);
         }
 
-        if (this instanceof GCDistrictHeating
-                || f_getCurrentHeatingType() == OL_GridConnectionHeatingType.DISTRICTHEAT
-                || f_getCurrentHeatingType() == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
+        if (p_parentNodeHeatID != null) {
             f_connectToHeatGridNode();
         }
 
@@ -431,9 +430,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         }
 
         f_setOperatingSwitches();
-        if (v_liveAssetsMetaData.initialHeatingType == OL_GridConnectionHeatingType.NONE) {
-            v_liveAssetsMetaData.initialHeatingType = f_getCurrentHeatingType();
-        }
         // Initializing Live Data Class
         v_liveAssetsMetaData.updateActiveAssetData(new ArrayList<>(List.of(this)));
         v_liveData.createNewLiveDataSets(timeParameters, timeVariables);
@@ -776,18 +772,55 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     public void f_connectToHeatGridNode() {
-        GridNode myParentNodeHeat = p_parentNodeHeatID != null
-                ? findFirst(energyModel.pop_gridNodes, p -> p.p_gridNodeID.equals(p_parentNodeHeatID))
-                : null;
-        if (myParentNodeHeat == null) {
-            myParentNodeHeat = findFirst(energyModel.pop_gridNodes, p -> p.p_energyCarrier == OL_EnergyCarriers.HEAT);
+        if (p_parentNodeHeatID == null) {
+            throw new RuntimeException(
+                    "Cannot connect GridConnection " + p_gridConnectionID
+                            + " to a heat grid node: p_parentNodeHeatID is null."
+            );
         }
-        if (myParentNodeHeat != null) {
-            p_parentNodeHeatID = myParentNodeHeat.p_gridNodeID;
-            p_parentNodeHeat = myParentNodeHeat;
-            if (!myParentNodeHeat.c_connectedGridConnections.contains(this)) {
-                myParentNodeHeat.f_connectToChild(this);
-            }
+        GridNode myParentNodeHeat = findFirst(
+                energyModel.pop_gridNodes,
+                p -> p_parentNodeHeatID.equals(p.p_gridNodeID)
+        );
+        if (myParentNodeHeat == null) {
+            throw new RuntimeException(
+                    "GridConnection " + p_gridConnectionID
+                            + " references unknown heat grid node: " + p_parentNodeHeatID
+            );
+        }
+        f_connectToHeatGridNode(myParentNodeHeat);
+    }
+
+    public void f_connectToHeatGridNode(String heatNodeID) {
+        if (heatNodeID == null) {
+            throw new RuntimeException(
+                    "Cannot connect GridConnection " + p_gridConnectionID + " to a null heatNodeID."
+            );
+        }
+        f_disconnectFromHeatGridNode();
+        p_parentNodeHeatID = heatNodeID;
+        f_connectToHeatGridNode();
+    }
+
+    public void f_connectToHeatGridNode(GridNode heatNode) {
+        if (heatNode == null) {
+            throw new RuntimeException(
+                    "Cannot connect GridConnection " + p_gridConnectionID + " to a null heat GridNode."
+            );
+        }
+        if (heatNode.p_energyCarrier != OL_EnergyCarriers.HEAT) {
+            throw new RuntimeException(
+                    "Cannot connect GridConnection " + p_gridConnectionID
+                            + " to non-HEAT GridNode: " + heatNode.p_gridNodeID
+            );
+        }
+        if (p_parentNodeHeat != null && p_parentNodeHeat != heatNode) {
+            f_disconnectFromHeatGridNode();
+        }
+        p_parentNodeHeatID = heatNode.p_gridNodeID;
+        p_parentNodeHeat = heatNode;
+        if (!heatNode.c_connectedGridConnections.contains(this)) {
+            heatNode.f_connectToChild(this);
         }
     }
 
@@ -796,14 +829,12 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             p_parentNodeHeat.c_connectedGridConnections.remove(this);
             p_parentNodeHeat = null;
         }
+        p_parentNodeHeatID = null;
     }
 
     public void f_removeAllHeatingAssets() {
         while (c_heatingAssets.size() > 0) {
             c_heatingAssets.get(0).removeEnergyAsset();
-        }
-        if (!(this instanceof GCDistrictHeating)) {
-            f_disconnectFromHeatGridNode();
         }
     }
 
@@ -1068,7 +1099,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         if (placedPVPower_kW != null && placedPVPower_kW > 0) {
             return placedPVPower_kW;
         }
-        Double initialPV_kW = v_liveAssetsMetaData.initialPV_kW;
+        Double initialPV_kW = v_scenarioMetaData.initialPV_kW;
         if (initialPV_kW != null && f_hasPVInsideMeasuredLoad()) {
             return initialPV_kW;
         }

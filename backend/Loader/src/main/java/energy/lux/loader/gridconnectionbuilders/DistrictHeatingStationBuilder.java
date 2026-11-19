@@ -1,36 +1,25 @@
 package energy.lux.loader.gridconnectionbuilders;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.GridNode;
 import energy.lux.engine.actors.ConnectionOwner;
 import energy.lux.engine.dataclasses.J_AVGC_data;
-import energy.lux.engine.energyassets.I_ProfileAsset;
-import energy.lux.engine.energyassets.J_EAConversion;
 import energy.lux.engine.energyassets.J_EAConversionGasBurner;
 import energy.lux.engine.energyassets.J_EAConversionHeatPump;
 import energy.lux.engine.energyassets.J_EAConversionHydrogenBurner;
 import energy.lux.engine.energyassets.J_EAStorageHeat;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
-import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeating;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeatingHybridHeatPump;
 import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
-import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
-import energy.lux.engine.optionlists.OL_HeatNodeType;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.datarecords.DistrictHeatingStationData;
 
@@ -71,6 +60,7 @@ public class DistrictHeatingStationBuilder {
 
                 districtHeatingGC.p_ownerID = dataStation.owner_id();
                 districtHeatingGC.p_parentNodeElectricID = dataStation.gridnode_id();
+                districtHeatingGC.v_scenarioMetaData.heatNodeID = dataStation.heatnode_id();
                 districtHeatingGC.p_parentNodeHeatID = dataStation.heatnode_id();
 
                 districtHeatingGC.p_latitude = dataStation.latitude();
@@ -117,6 +107,7 @@ public class DistrictHeatingStationBuilder {
         if (heatingType == null) {
             throw new RuntimeException("District heating station " + dataStation.gc_id() + " has no heating_type.");
         }
+        districtHeatingGC.v_scenarioMetaData.initialHeatingType = heatingType;
         f_validateDistrictHeatingStorageConfig(dataStation);
         switch (heatingType) {
             case GAS_BURNER:
@@ -136,17 +127,11 @@ public class DistrictHeatingStationBuilder {
                 break;
             case HYBRID_HEATPUMP:
                 f_rejectUnsupportedHeatStorage(dataStation, heatingType);
-                double initialHeatPumpElectricCapacity_kW = dataStation.capacity_electricity_kw() != null && dataStation.capacity_electricity_kw() > 0
-                        ? dataStation.capacity_electricity_kw()
-                        : (dataStation.capacity_heat_kw() != null && dataStation.capacity_heat_kw() > 0
-                                ? dataStation.capacity_heat_kw() / 3.0
-                                : avgcData.minHeatpumpElectricCapacity_kW());
-                double initialGasBurnerCapacity_kW = dataStation.capacity_heat_kw() != null && dataStation.capacity_heat_kw() > 0
-                        ? dataStation.capacity_heat_kw()
-                        : avgcData.minGasBurnerOutputCapacity_kW();
+                double hybridHeatPumpElectricCapacity_kW = dataStation.capacity_electricity_kw() != null ? dataStation.capacity_electricity_kw() : 0;
+                double gasBurnerOutputCapacity_kW = dataStation.capacity_heat_kw() != null ? dataStation.capacity_heat_kw() : 0;
                 double hybridBaseTemperature_degC = energyModel.pp_ambientTemperature_degC.getCurrentValue();
-                new J_EAConversionHeatPump(districtHeatingGC, initialHeatPumpElectricCapacity_kW, avgcData.avgEfficiencyHeatpump_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureHybridHeatpump_degC(), hybridBaseTemperature_degC, 0, 1, OL_AmbientTempType.AMBIENT_AIR);
-                new J_EAConversionGasBurner(districtHeatingGC, initialGasBurnerCapacity_kW, avgcData.avgEfficiencyGasBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureGasBurner_degC());
+                new J_EAConversionHeatPump(districtHeatingGC, hybridHeatPumpElectricCapacity_kW, avgcData.avgEfficiencyHeatpump_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureHybridHeatpump_degC(), hybridBaseTemperature_degC, 0, 1, OL_AmbientTempType.AMBIENT_AIR);
+                new J_EAConversionGasBurner(districtHeatingGC, gasBurnerOutputCapacity_kW, avgcData.avgEfficiencyGasBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureGasBurner_degC());
                 districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeatingHybridHeatPump(districtHeatingGC, energyModel.p_timeParameters, heatingType));
                 break;
             case HYDROGENBURNER:
@@ -167,133 +152,10 @@ public class DistrictHeatingStationBuilder {
      * Override in project subclasses to configure assets and heating management for CUSTOM district heating stations.
      */
     protected void f_addCustomHeatingAssetsAndManagement(GCDistrictHeating districtHeatingGC, DistrictHeatingStationData dataStation, J_AVGC_data avgcData, EnergyModel energyModel) {
-    }
-
-    /**
-     * Sizes HYBRID_HEATPUMP district heating stations whose heat or electric capacities were omitted in input data
-     * to match the peak heat demand and losses of their downstream heat grid connections.
-     */
-    public void f_autoScaleHybridDistrictHeatingStations(List<DistrictHeatingStationData> stationsData, EnergyModel energyModel, J_AVGC_data avgcData) {
-        if (stationsData == null || stationsData.isEmpty()) {
-            return;
-        }
-        for (DistrictHeatingStationData dataStation : stationsData) {
-            if (dataStation.heating_type() != OL_GridConnectionHeatingType.HYBRID_HEATPUMP) {
-                continue;
-            }
-            boolean autoScaleHP = dataStation.capacity_electricity_kw() == null || dataStation.capacity_electricity_kw() <= 0;
-            boolean autoScaleGB = dataStation.capacity_heat_kw() == null || dataStation.capacity_heat_kw() <= 0;
-            if (!autoScaleHP && !autoScaleGB) {
-                continue;
-            }
-            GCDistrictHeating station = findFirst(
-                    energyModel.DistrictHeatingSystems,
-                    s -> Objects.equals(s.p_gridConnectionID, dataStation.gc_id())
-            );
-            if (station == null) {
-                continue;
-            }
-            double requiredHeatCapacity_kW = f_estimateHeatGridPeakDemand_kW(station, energyModel, avgcData);
-            if (requiredHeatCapacity_kW <= 0) {
-                continue;
-            }
-            for (J_EAConversion asset : station.c_heatingAssets) {
-                if (autoScaleHP && autoScaleGB && asset instanceof J_EAConversionHeatPump hp) {
-                    hp.setInputCapacity_kW(Math.max(avgcData.minHeatpumpElectricCapacity_kW(), requiredHeatCapacity_kW / 3.0));
-                } else if (autoScaleGB && asset instanceof J_EAConversionGasBurner gb) {
-                    gb.setOutputCapacity_kW(Math.max(avgcData.minGasBurnerOutputCapacity_kW(), requiredHeatCapacity_kW));
-                }
-            }
-        }
-    }
-
-    protected double f_estimateHeatGridPeakDemand_kW(GCDistrictHeating station, EnergyModel energyModel) {
-        return f_estimateHeatGridPeakDemand_kW(station, energyModel, energyModel.avgc_data);
-    }
-
-    protected double f_estimateHeatGridPeakDemand_kW(
-            GCDistrictHeating station,
-            EnergyModel energyModel,
-            J_AVGC_data avgcData
-    ) {
-        if (station.p_parentNodeHeat == null) {
-            return 0.0;
-        }
-        Map<String, GridNode> heatNodesById = new HashMap<>();
-        heatNodesById.put(station.p_parentNodeHeat.p_gridNodeID, station.p_parentNodeHeat);
-        for (GridNode lowerNode : station.p_parentNodeHeat.f_getLowerLVLConnectedGridNodes()) {
-            heatNodesById.put(lowerNode.p_gridNodeID, lowerNode);
-        }
-
-        double peakHeatDemand_kW = 0.0;
-        Set<String> nodesWithConsumers = new HashSet<>();
-        for (GridConnection consumer : energyModel.f_getAllGridConnections()) {
-            if (consumer instanceof GCDistrictHeating
-                    || (consumer.p_parentNodeHeat == null
-                            && consumer.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE)) {
-                continue;
-            }
-            String nodeId = consumer.p_parentNodeHeat != null
-                    ? consumer.p_parentNodeHeat.p_gridNodeID
-                    : consumer.p_parentNodeHeatID;
-            if (nodeId == null || !heatNodesById.containsKey(nodeId)) {
-                continue;
-            }
-            nodesWithConsumers.add(nodeId);
-            GridNode distributionNode = heatNodesById.get(nodeId);
-            peakHeatDemand_kW += f_estimateConsumerPeakHeatDemand_kW(consumer, avgcData)
-                    + distributionNode.p_heatLossFactorDistribution_kW;
-        }
-
-        for (GridNode node : heatNodesById.values()) {
-            if (node.p_heatNodeType != OL_HeatNodeType.TRANSPORT) {
-                continue;
-            }
-            for (GridNode childNode : node.f_getConnectedGridNodes()) {
-                boolean hasConsumers = nodesWithConsumers.contains(childNode.p_gridNodeID)
-                        || childNode.f_getLowerLVLConnectedGridNodes().stream().anyMatch(n -> nodesWithConsumers.contains(n.p_gridNodeID));
-                if (hasConsumers) {
-                    peakHeatDemand_kW += node.f_calculateHeatNodeTransportLoss_kW(childNode.p_latitude, childNode.p_longitude);
-                }
-            }
-        }
-        return peakHeatDemand_kW;
-    }
-
-    private double f_estimateConsumerPeakHeatDemand_kW(GridConnection gc, J_AVGC_data avgcData) {
-        double basePeakHeatDemand_kW = 0.0;
-        for (I_ProfileAsset profile : gc.getAllProfileAssets()) {
-            if (profile.getEnergyCarrier() == OL_EnergyCarriers.HEAT) {
-                basePeakHeatDemand_kW += profile.getPeakConsumptionPower_kW();
-            }
-        }
-        if (gc.p_BuildingThermalAsset != null) {
-            basePeakHeatDemand_kW += gc.p_BuildingThermalAsset.getLossFactor_WpK() * 30.0 / 1000.0;
-        }
-        if (basePeakHeatDemand_kW <= 0.0) {
-            for (J_EAConversion asset : gc.c_heatingAssets) {
-                basePeakHeatDemand_kW = Math.max(basePeakHeatDemand_kW, asset.getOutputCapacity_kW());
-            }
-        }
-        if (basePeakHeatDemand_kW <= 0.0) {
-            return 0.0;
-        }
-        // Match the 2x delivery set sizing and efficiency applied when connecting buildings to district heat.
-        double deliverySetOutput_kW = 2.0 * basePeakHeatDemand_kW;
-        double deliverySetEfficiency = 1.0;
-        if (avgcData != null) {
-            deliverySetOutput_kW = Math.max(avgcData.minDistrictHeatingDeliverySetOutputCapacity_kW(), deliverySetOutput_kW);
-            if (avgcData.avgEfficiencyDistrictHeatingDeliverySet_fr() > 0.0) {
-                deliverySetEfficiency = avgcData.avgEfficiencyDistrictHeatingDeliverySet_fr();
-            }
-        }
-        double peakHeatInput_kW = deliverySetOutput_kW / deliverySetEfficiency;
-        if (gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.DISTRICTHEAT) {
-            for (J_EAConversion asset : gc.c_heatingAssets) {
-                peakHeatInput_kW = Math.max(peakHeatInput_kW, asset.getInputCapacity_kW());
-            }
-        }
-        return peakHeatInput_kW;
+        throw new RuntimeException(
+                "District heating station " + dataStation.gc_id()
+                        + " has heating_type CUSTOM, which requires overriding f_addCustomHeatingAssetsAndManagement."
+        );
     }
 
     protected void f_validateDistrictHeatingStorageConfig(DistrictHeatingStationData dataStation) {
