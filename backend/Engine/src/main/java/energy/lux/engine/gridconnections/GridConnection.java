@@ -778,17 +778,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                             + " to a heat grid node: p_parentNodeHeatID is null."
             );
         }
-        GridNode myParentNodeHeat = findFirst(
-                energyModel.pop_gridNodes,
-                p -> p_parentNodeHeatID.equals(p.p_gridNodeID)
-        );
-        if (myParentNodeHeat == null) {
-            throw new RuntimeException(
-                    "GridConnection " + p_gridConnectionID
-                            + " references unknown heat grid node: " + p_parentNodeHeatID
-            );
-        }
-        f_connectToHeatGridNode(myParentNodeHeat);
+        f_connectToHeatGridNode(resolveHeatGridNode(p_parentNodeHeatID));
     }
 
     public void f_connectToHeatGridNode(String heatNodeID) {
@@ -797,9 +787,31 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                     "Cannot connect GridConnection " + p_gridConnectionID + " to a null heatNodeID."
             );
         }
-        f_disconnectFromHeatGridNode();
-        p_parentNodeHeatID = heatNodeID;
-        f_connectToHeatGridNode();
+        f_connectToHeatGridNode(resolveHeatGridNode(heatNodeID));
+    }
+
+    private GridNode resolveHeatGridNode(String heatNodeID) {
+        GridNode heatNode = findFirst(
+                energyModel.pop_gridNodes,
+                p -> heatNodeID.equals(p.p_gridNodeID) && p.p_energyCarrier == OL_EnergyCarriers.HEAT
+        );
+        if (heatNode == null) {
+            GridNode nonHeatNode = findFirst(
+                    energyModel.pop_gridNodes,
+                    p -> heatNodeID.equals(p.p_gridNodeID)
+            );
+            if (nonHeatNode != null) {
+                throw new RuntimeException(
+                        "Cannot connect GridConnection " + p_gridConnectionID
+                                + " to non-HEAT GridNode: " + heatNodeID
+                );
+            }
+            throw new RuntimeException(
+                    "GridConnection " + p_gridConnectionID
+                            + " references unknown heat grid node: " + heatNodeID
+            );
+        }
+        return heatNode;
     }
 
     public void f_connectToHeatGridNode(GridNode heatNode) {

@@ -231,7 +231,11 @@ public class DistrictHeatingHybridTest {
         assertEquals("H3", house.p_parentNodeHeatID);
         assertTrue(h3.c_connectedGridConnections.contains(house));
         assertThrows(RuntimeException.class, () -> house.f_connectToHeatGridNode("UNKNOWN_HEAT_NODE"));
+        assertThrows(RuntimeException.class, () -> house.f_connectToHeatGridNode("E1"));
         assertThrows(RuntimeException.class, () -> house.f_connectToHeatGridNode(e1));
+        assertSame(h3, house.p_parentNodeHeat, "Failed heat-node connection must preserve existing heat node");
+        assertEquals("H3", house.p_parentNodeHeatID, "Failed heat-node connection must preserve existing heatNodeID");
+        assertTrue(h3.c_connectedGridConnections.contains(house));
         house.f_disconnectFromHeatGridNode();
         assertThrows(RuntimeException.class, () -> house.f_connectToHeatGridNode());
 
