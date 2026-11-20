@@ -11,6 +11,7 @@ import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.energyassets.J_EAConversionGasBurner;
 import energy.lux.engine.energyassets.J_EAConversionHeatPump;
 import energy.lux.engine.energyassets.J_EAConversionHydrogenBurner;
+import energy.lux.engine.energyassets.J_EAConversionIronPowderBurner;
 import energy.lux.engine.energyassets.J_EAStorageHeat;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
@@ -138,6 +139,12 @@ public class DistrictHeatingStationBuilder {
                 f_rejectUnsupportedHeatStorage(dataStation, heatingType);
                 double hydrogenBurnerCapacity_kW = dataStation.capacity_heat_kw() != null ? dataStation.capacity_heat_kw() : 0;
                 new J_EAConversionHydrogenBurner(districtHeatingGC, hydrogenBurnerCapacity_kW, avgcData.avgEfficiencyHydrogenBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureHydrogenBurner_degC());
+                districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
+                break;
+            case IRON_POWDER_BURNER:
+                f_rejectUnsupportedHeatStorage(dataStation, heatingType);
+                double ironPowderBurnerCapacity_kW = dataStation.capacity_heat_kw() != null ? dataStation.capacity_heat_kw() : 0;
+                new J_EAConversionIronPowderBurner(districtHeatingGC, ironPowderBurnerCapacity_kW, avgcData.avgEfficiencyIronPowderBurner_fr(), avgcData.avgMinimumPowerIronPowderBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureIronPowderBurner_degC());
                 districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
                 break;
             case CUSTOM:

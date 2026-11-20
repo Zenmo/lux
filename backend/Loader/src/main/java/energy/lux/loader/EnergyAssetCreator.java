@@ -477,6 +477,10 @@ public class EnergyAssetCreator {
                 new J_EAConversionGasCHP(parentGC, outputCapacityElectric_kW, maxHeatOutputPower_kW, efficiency, energyModel.p_timeParameters, outputTemperature_degC);
                 break;
 
+            case IRON_POWDER_BURNER:
+                new J_EAConversionIronPowderBurner(parentGC, maxHeatOutputPower_kW, avgcData.avgEfficiencyIronPowderBurner_fr(), avgcData.avgMinimumPowerIronPowderBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureIronPowderBurner_degC());
+                break;
+
             case DISTRICTHEAT:
                 double heatOutputCapacityDeliverySet_kW = Math.max(avgcData.minDistrictHeatingDeliverySetOutputCapacity_kW(), maxHeatOutputPower_kW);
                 outputTemperature_degC = avgcData.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
