@@ -2351,6 +2351,10 @@ export const LABELS = {
         nl: "import waterstof",
         en: "import hydrogen",
     },
+    "chart.sankey.importIronPowder": {
+        nl: "import ijzerpoeder",
+        en: "import iron powder",
+    },
     "chart.sankey.exportElectricity": {
         nl: "export stroom",
         en: "export electricity",

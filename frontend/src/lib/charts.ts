@@ -1144,6 +1144,10 @@ export const SANKEY_NODE: Readonly<
         labelKey: "chart.sankey.importHydrogen",
         colorVar: "--dv-cat-3",
     },
+    IMPORT_IRON_POWDER: {
+        labelKey: "chart.sankey.importIronPowder",
+        colorVar: "--dv-cat-6",
+    },
     EXPORT_ELECTRICITY: {
         labelKey: "chart.sankey.exportElectricity",
         colorVar: "--dv-cat-1",
@@ -1473,7 +1477,6 @@ export function ecName(carrier: string): string {
 }
 
 // Carrier colours: the same token assignment as the sankey import nodes, for consistency within the panel.
-// IRON_POWDER has no sankey counterpart, so it gets its own token.
 const CO2_CARRIER_COLOR: Readonly<Record<string, string>> = {
     ELECTRICITY: "--dv-cat-2",
     METHANE: "--dv-cat-4",
@@ -2697,6 +2700,7 @@ const CARRIER_TOKEN: Readonly<Record<string, string>> = {
     PETROLEUM_FUEL: "--lux-total-fuel",
     HEAT: "--lux-series-gas",
     HYDROGEN: "--lux-series-electrolyser",
+    IRON_POWDER: "--dv-cat-6",
 }
 export function carrierColorVar(carrier: string): string {
     return CARRIER_TOKEN[carrier] ?? "--dv-unknown"
