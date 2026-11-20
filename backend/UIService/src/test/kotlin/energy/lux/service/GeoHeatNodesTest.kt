@@ -6,8 +6,12 @@ import energy.lux.engine.J_ProfilePointer
 import energy.lux.engine.dataclasses.J_AVGC_data
 import energy.lux.engine.dataclasses.J_TimeParameters
 import energy.lux.engine.energyassets.J_EAConsumption
+import energy.lux.engine.energyassets.J_EAConversionGasBurner
+import energy.lux.engine.energyassets.J_EAConversionHeatDeliverySet
+import energy.lux.engine.energyassets.J_EAConversionHeatPump
 import energy.lux.engine.gridconnections.GCHouse
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementSimple
+import energy.lux.engine.optionlists.OL_AmbientTempType
 import energy.lux.engine.optionlists.OL_EnergyAssetType
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
@@ -15,6 +19,7 @@ import energy.lux.engine.optionlists.OL_GridConnectionHeatingType
 import energy.lux.engine.optionlists.OL_GridNodeType
 import energy.lux.engine.optionlists.OL_HeatNodeType
 import energy.lux.engine.optionlists.OL_ProfileUnits
+import energy.lux.inputs.HeatSliderIds
 import energy.lux.loader.DefaultHeatingStrategySettings
 import energy.lux.mapper.CatalogMapper
 import energy.lux.uiservices.ProjectSettings
@@ -32,6 +37,8 @@ import energy.lux.uiservices.inputs.MobilityInputs
 import energy.lux.uiservices.inputs.MobilityInputsFactory
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -48,6 +55,7 @@ class GeoHeatNodesTest {
         .avgEfficiencyGasBurner_fr(0.9)
         .avgOutputTemperatureGasBurner_degC(70.0)
         .minHeatpumpElectricCapacity_kW(1.0)
+        .avgLowTempHeatGridHPCOP(5.0)
         .avgEfficiencyHeatpump_fr(0.5)
         .avgOutputTemperatureHybridHeatpump_degC(45.0)
         .avgOutputTemperatureElectricHeatpump_degC(45.0)
@@ -300,5 +308,281 @@ class GeoHeatNodesTest {
         val warmteTab = response.tabs.first { it.id == "warmte" }
         val group = warmteTab.groups.first { it.id == "wm_district_heating" }
         assertEquals("Warmtenet", group.label)
+    }
+
+    @Test
+    fun ltDistrictHeatingConnectsSwitchesBetweenTypesAndRestoresInitialType() {
+        val em = newHeatModel()
+        val h2 = heatNode(em, "H2", OL_HeatNodeType.DISTRIBUTION, 52.265, 6.134)
+        val house = activeHouse(
+            em,
+            "HOUSE_LT",
+            heatNodeId = "H2",
+            initialType = OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
+            yearlyHeatDemand_kWh = 15_000.0,
+        )
+        em.orderedCollections.orderedHeatingHouses = ArrayList(listOf(house))
+        val gcs = listOf<energy.lux.engine.gridconnections.GridConnection>(house)
+        val ordered = em.orderedCollections.orderedHeatingHouses
+
+        // Switch house to LT district heating -> creates HEAT_GRID heat pump with configured COP and attaches to H2.
+        HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.LT_DISTRICTHEAT, 100.0)
+        assertEquals(OL_GridConnectionHeatingType.LT_DISTRICTHEAT, house.f_getCurrentHeatingType())
+        assertSame(h2, house.p_parentNodeHeat)
+        assertEquals("H2", house.p_parentNodeHeatID)
+        assertTrue(h2.c_connectedGridConnections.contains(house))
+
+        val ltPump = house.c_heatingAssets.filterIsInstance<J_EAConversionHeatPump>().single()
+        assertSame(OL_AmbientTempType.HEAT_GRID, ltPump.getAmbientTempType())
+        assertEquals(5.0, ltPump.getCOP(), 1e-9)
+        assertTrue(ltPump.getOutputCapacity_kW() >= 1.0 * 5.0 - 1e-9)
+
+        // Switch from LT DH directly to HT DH -> replaces asset with delivery set while staying connected to H2.
+        HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 100.0)
+        assertEquals(OL_GridConnectionHeatingType.DISTRICTHEAT, house.f_getCurrentHeatingType())
+        assertTrue(house.c_heatingAssets.any { it is J_EAConversionHeatDeliverySet })
+        assertSame(h2, house.p_parentNodeHeat)
+        assertTrue(h2.c_connectedGridConnections.contains(house))
+
+        // Lowering HT DH back restores initial ELECTRIC_HEATPUMP and disconnects cleanly while remembering H2.
+        HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 0.0)
+        assertEquals(OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, house.f_getCurrentHeatingType())
+        assertNull(house.p_parentNodeHeat)
+        assertNull(house.p_parentNodeHeatID)
+        assertFalse(h2.c_connectedGridConnections.contains(house))
+        assertEquals("H2", house.v_scenarioMetaData.heatNodeID)
+    }
+
+    @Test
+    fun missingScenarioHeatNodeFallsBackToRootHeatNodeOrInitializesSyntheticHeatGrid() {
+        // Subcase A: existing project heat nodes where DISTRIBUTION appears before ROOT -> falls back to ROOT.
+        val emExisting = newHeatModel()
+        val dist = heatNode(emExisting, "H2_FIRST", OL_HeatNodeType.DISTRIBUTION, 52.265, 6.134)
+        val root = heatNode(emExisting, "H0_ROOT", OL_HeatNodeType.ROOT, 52.263, 6.132)
+        val houseWithNullHeatNode = activeHouse(
+            emExisting,
+            "HOUSE_NO_HEATNODE",
+            heatNodeId = null,
+            initialType = OL_GridConnectionHeatingType.GAS_BURNER,
+        )
+        emExisting.orderedCollections.orderedHeatingHouses = ArrayList(listOf(houseWithNullHeatNode))
+        val gcs = listOf<energy.lux.engine.gridconnections.GridConnection>(houseWithNullHeatNode)
+        HeatingSystemsUtil.setHeatingClamped(
+            emExisting,
+            gcs,
+            emExisting.orderedCollections.orderedHeatingHouses,
+            OL_GridConnectionHeatingType.LT_DISTRICTHEAT,
+            100.0,
+        )
+        assertSame(root, houseWithNullHeatNode.p_parentNodeHeat)
+        assertEquals("H0_ROOT", houseWithNullHeatNode.p_parentNodeHeatID)
+        assertTrue(root.c_connectedGridConnections.contains(houseWithNullHeatNode))
+        assertFalse(dist.c_connectedGridConnections.contains(houseWithNullHeatNode))
+
+        // Subcase B: project without any heat nodes -> creates one initialized ROOT Heatgrid shared by HT and LT.
+        val emFallback = newHeatModel()
+        val houseHt = activeHouse(emFallback, "H_HT", heatNodeId = null, initialType = OL_GridConnectionHeatingType.GAS_BURNER)
+        val houseLt = activeHouse(emFallback, "H_LT", heatNodeId = null, initialType = OL_GridConnectionHeatingType.GAS_BURNER)
+        val houses = listOf<energy.lux.engine.gridconnections.GridConnection>(houseHt, houseLt)
+        emFallback.orderedCollections.orderedHeatingHouses = ArrayList(listOf(houseHt, houseLt))
+
+        HeatingSystemsUtil.setHeatingClamped(
+            emFallback,
+            houses,
+            emFallback.orderedCollections.orderedHeatingHouses,
+            OL_GridConnectionHeatingType.DISTRICTHEAT,
+            50.0,
+        )
+        HeatingSystemsUtil.setHeatingClamped(
+            emFallback,
+            houses,
+            emFallback.orderedCollections.orderedHeatingHouses,
+            OL_GridConnectionHeatingType.LT_DISTRICTHEAT,
+            50.0,
+        )
+
+        val heatNodes = emFallback.pop_gridNodes.filter { it.p_energyCarrier == OL_EnergyCarriers.HEAT }
+        assertEquals(1, heatNodes.size)
+        val heatGrid = heatNodes.single()
+        assertEquals("Heatgrid", heatGrid.p_gridNodeID)
+        assertSame(OL_HeatNodeType.ROOT, heatGrid.p_heatNodeType)
+        assertTrue(emFallback.c_gridNodeExecutionList.contains(heatGrid))
+        assertTrue(emFallback.c_gridNodeExecutionListReverse.contains(heatGrid))
+        assertNotNull(heatGrid.data_liveLoad_kW)
+        assertNotNull(heatGrid.acc_annualHeatBalance_kW)
+        assertEquals(setOf(houseHt, houseLt), heatGrid.c_connectedGridConnections.toSet())
+    }
+
+    @Test
+    fun heatInputsFactoryExposesHouseholdDistrictHeatingSlidersAndCoupling() {
+        val em = newHeatModel()
+        val gas1 = activeHouse(em, "H1", heatNodeId = null, initialType = OL_GridConnectionHeatingType.GAS_BURNER)
+        val gas2 = activeHouse(em, "H2", heatNodeId = null, initialType = OL_GridConnectionHeatingType.GAS_BURNER)
+        val ghostHt = activeHouse(
+            em,
+            "H3_GHOST",
+            heatNodeId = null,
+            initialType = OL_GridConnectionHeatingType.DISTRICTHEAT,
+            isGhost = true,
+        )
+        val hybrid = activeHouse(em, "H4", heatNodeId = null, initialType = OL_GridConnectionHeatingType.HYBRID_HEATPUMP)
+        val houses = listOf(gas1, gas2, ghostHt, hybrid)
+        val gcs = listOf<energy.lux.engine.gridconnections.GridConnection>(gas1, gas2, ghostHt, hybrid)
+        em.orderedCollections.orderedHeatingHouses = ArrayList(houses)
+
+        val heatInputs = HeatInputsFactory().create(em)
+        val defsById = heatInputs.inputObjects.associateBy { it.id() }
+        val heatingSliderIds = heatInputs.inputObjects.filter { it.group() == "wm_households" }.map { it.id() }
+
+        val expectedOrder = listOf(
+            HeatSliderIds.HOUSEHOLD_GAS_BURNER_PCT,
+            HeatSliderIds.HOUSEHOLD_HEAT_PUMP_PCT,
+            HeatSliderIds.HOUSEHOLD_HYBRID_HEATPUMP_PCT,
+            HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING,
+            HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING,
+        )
+        val indices = expectedOrder.map { id ->
+            val idx = heatingSliderIds.indexOf(id)
+            assertTrue(idx >= 0, "Expected $id in wm_households")
+            idx
+        }
+        assertEquals(indices.sorted(), indices, "Household heating sliders must follow the configured order")
+
+        for (dhId in listOf(HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING, HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING)) {
+            val def = defsById.getValue(dhId)
+            assertFalse(def.infoDutch().contains("knop", ignoreCase = true))
+            assertFalse(def.infoDutch().contains("alle huizen", ignoreCase = true))
+            assertFalse(def.infoEnglish().contains("button", ignoreCase = true))
+            assertFalse(def.infoEnglish().contains("all homes", ignoreCase = true))
+        }
+
+        val htDef = defsById.getValue(HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING)
+        val ltDef = defsById.getValue(HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING)
+        val gasDef = defsById.getValue(HeatSliderIds.HOUSEHOLD_GAS_BURNER_PCT)
+
+        // With 1 ghost HT house out of 4 houses, HT DH starts at 25% and min reachable slider % is 13% (round(4 * 13%) = 1).
+        assertEquals(25.0, htDef.reader().read(em, gcs), 1e-6)
+        assertEquals(13.0, htDef.range().read(em, gcs)[0], 1e-6)
+        assertEquals(0.0, ltDef.reader().read(em, gcs), 1e-6)
+
+        // Increasing LT DH to 50% lowers convertible gas/hybrid houses while leaving the ghost HT house untouched.
+        ltDef.effect().apply(em, 50.0, gcs)
+        assertEquals(50.0, ltDef.reader().read(em, gcs), 1e-6)
+        assertEquals(25.0, htDef.reader().read(em, gcs), 1e-6)
+        assertEquals(0.0, gasDef.reader().read(em, gcs), 1e-6)
+
+        // Increasing HT DH to 75% pushes LT DH down to 25%.
+        htDef.effect().apply(em, 75.0, gcs)
+        assertEquals(75.0, htDef.reader().read(em, gcs), 1e-6)
+        assertEquals(25.0, ltDef.reader().read(em, gcs), 1e-6)
+
+        // Attempting to lower HT DH below its 25% ghost minimum clamps at 25%.
+        htDef.effect().apply(em, 0.0, gcs)
+        assertEquals(25.0, htDef.reader().read(em, gcs), 1e-6)
+    }
+
+    private fun newHeatModel(): EnergyModel {
+        val em = EnergyModel()
+        em.p_timeParameters = J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
+        em.p_timeVariables = energy.lux.engine.dataclasses.J_TimeVariables(0, em.p_timeParameters)
+        em.pp_ambientTemperature_degC = J_ProfilePointer(
+            "ambient",
+            doubleArrayOf(10.0),
+            1.0,
+            0.0,
+            OL_ProfileUnits.TEMPERATURE_DEGC,
+        )
+        em.avgc_data = testAvgcData()
+        DefaultHeatingStrategySettings().setDefaultHeatingStrategies(em)
+        em.add_pop_gridNodes().apply {
+            energyModel = em
+            onCreate()
+            p_gridNodeID = "E1"
+            p_nodeType = OL_GridNodeType.MVLV
+            p_energyCarrier = OL_EnergyCarriers.ELECTRICITY
+        }
+        return em
+    }
+
+    private fun activeHouse(
+        em: EnergyModel,
+        id: String,
+        heatNodeId: String?,
+        initialType: OL_GridConnectionHeatingType,
+        yearlyHeatDemand_kWh: Double = 0.0,
+        isGhost: Boolean = false,
+    ): GCHouse {
+        val house = em.add_Houses().apply {
+            energyModel = em
+            onCreate()
+            p_gridConnectionID = id
+            p_parentNodeElectricID = "E1"
+            v_scenarioMetaData.heatNodeID = heatNodeId
+            v_scenarioMetaData.initialHeatingType = initialType
+            if (initialType == OL_GridConnectionHeatingType.DISTRICTHEAT ||
+                initialType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT
+            ) {
+                p_parentNodeHeatID = heatNodeId
+            }
+            v_isActive = true
+        }
+        if (yearlyHeatDemand_kWh > 0.0) {
+            val heatDemandProfile = J_ProfilePointer(
+                "heat_$id",
+                doubleArrayOf(1.0 / 35040.0),
+                1.0,
+                0.0,
+                OL_ProfileUnits.YEARLYTOTALFRACTION,
+            )
+            J_EAConsumption(
+                house,
+                OL_EnergyAssetType.HEAT_DEMAND,
+                "Heat demand",
+                yearlyHeatDemand_kWh,
+                OL_EnergyCarriers.HEAT,
+                em.p_timeParameters,
+                heatDemandProfile,
+            )
+        }
+        when (initialType) {
+            OL_GridConnectionHeatingType.GAS_BURNER -> {
+                J_EAConversionGasBurner(house, 10.0, 0.9, em.p_timeParameters, 70.0)
+            }
+            OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP -> {
+                J_EAConversionHeatPump(
+                    house,
+                    3.0,
+                    0.5,
+                    em.p_timeParameters,
+                    45.0,
+                    10.0,
+                    0.0,
+                    1.0,
+                    OL_AmbientTempType.AMBIENT_AIR,
+                )
+            }
+            OL_GridConnectionHeatingType.HYBRID_HEATPUMP -> {
+                J_EAConversionHeatPump(
+                    house,
+                    2.0,
+                    0.5,
+                    em.p_timeParameters,
+                    45.0,
+                    10.0,
+                    0.0,
+                    1.0,
+                    OL_AmbientTempType.AMBIENT_AIR,
+                )
+                J_EAConversionGasBurner(house, 10.0, 0.9, em.p_timeParameters, 70.0)
+            }
+            OL_GridConnectionHeatingType.DISTRICTHEAT -> {
+                J_EAConversionHeatDeliverySet(house, 10.0, 0.95, em.p_timeParameters, 70.0)
+                HeatingSystemsUtil.connectToDesignatedOrDefaultHeatGrid(em, house)
+            }
+            else -> {}
+        }
+        house.f_addHeatManagement(initialType, isGhost)
+        house.f_initialize(em.p_timeParameters, em.p_timeVariables)
+        return house
     }
 }
