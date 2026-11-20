@@ -6,7 +6,6 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.datastructures.ZeroAccumulator;
-import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -44,11 +43,8 @@ public final class Co2Chart {
             if (!rapidRunData.activeConsumptionEnergyCarriers.contains(carrier)) {
                 continue;
             }
-            // Heat only counts when a heat grid delivers it.
-            if (carrier == OL_EnergyCarriers.HEAT
-                    && !rapidRunData.assetsMetaData.activeAssetFlows.contains(
-                            OL_AssetFlowCategories.districtHeatDelivery_kW
-            )) {
+            // Heat only counts when external heat-network flows are present.
+            if (carrier == OL_EnergyCarriers.HEAT && !ChartUtil.hasHeatNetwork(rapidRunData)) {
                 continue;
             }
             ZeroAccumulator balance = rapidRunData.am_totalBalanceAccumulators_kW.get(carrier);

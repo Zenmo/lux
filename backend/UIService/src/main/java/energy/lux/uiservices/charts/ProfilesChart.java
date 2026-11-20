@@ -41,6 +41,7 @@ import java.util.Map;
 public final class ProfilesChart {
     private static final double HOURS_PER_DAY = 24.0;
     private static final double HOURS_PER_WEEK = 7 * HOURS_PER_DAY;
+    private static final double HEAT_POWER_EPSILON_KW = 1e-4;
 
     private ProfilesChart() {
     }
@@ -238,6 +239,11 @@ public final class ProfilesChart {
                 }
             }
         }
+        otherThanElectricity |= addExternalHeatSeries(
+                consumption,
+                production,
+                externalHeatYearSides(data, flows)
+        );
         if (otherThanElectricity) {
             stacks.add(
                     new ProfilesStack(
@@ -335,6 +341,7 @@ public final class ProfilesChart {
             Map<String, String> labels
     ) {
         Cut cut = Cut.of(start_h, hours, timeStep_h);
+        double[][] externalHeatYear = externalHeatYearSides(data, data.am_assetFlowsAccumulators_kW);
         WindowSource source = new WindowSource() {
             @Override
             public double[] device(OL_AssetFlowCategories category) {
@@ -349,6 +356,17 @@ public final class ProfilesChart {
                         : data.am_dailyAverageProductionAccumulators_kW)
                     .get(carrier);
                 return daily_kW == null || !daily_kW.hasTimeSeries ? null : cut.ofDaily(daily_kW.getTimeSeries_kW());
+            }
+
+            @Override
+            public double[][] externalHeat() {
+                if (externalHeatYear == null) {
+                    return null;
+                }
+                return new double[][] {
+                    externalHeatYear[0] == null ? null : cut.ofDaily(externalHeatYear[0]),
+                    externalHeatYear[1] == null ? null : cut.ofDaily(externalHeatYear[1])
+                };
             }
 
             @Override
@@ -502,6 +520,23 @@ public final class ProfilesChart {
             }
 
             @Override
+            public double[][] externalHeat() {
+                if (!ChartUtil.hasHeatNetwork(data)) {
+                    return null;
+                }
+                double[] heatWeek = series((summer
+                        ? data.am_summerWeekBalanceAccumulators_kW
+                        : data.am_winterWeekBalanceAccumulators_kW)
+                    .get(OL_EnergyCarriers.HEAT)
+                );
+                if (heatWeek == null) {
+                    return null;
+                }
+                double[] dhWeek = device(OL_AssetFlowCategories.districtHeatDelivery_kW);
+                return splitResidualHeat(cut.of(heatWeek), dhWeek);
+            }
+
+            @Override
             public double[] balance() {
                 double[] week_kW = series((summer
                         ? data.am_summerWeekBalanceAccumulators_kW
@@ -544,6 +579,8 @@ public final class ProfilesChart {
         double[] device(OL_AssetFlowCategories category);
 
         double[] carrier(OL_EnergyCarriers carrier, AssetFlowSide side);
+
+        double[][] externalHeat();
 
         double[] balance();
     }
@@ -606,6 +643,7 @@ public final class ProfilesChart {
                 }
             }
         }
+        otherThanElectricity |= addExternalHeatSeries(allConsumption, allProduction, source.externalHeat());
         if (!electricityConsumption.isEmpty() || !electricityProduction.isEmpty()) {
             stacks.add(
                     new ProfilesStack(
@@ -736,8 +774,7 @@ public final class ProfilesChart {
      */
     private static CarrierBalance[] carrierBalances(J_RapidRunData data, J_TimeParameters timeParameters) {
         double duration_h = timeParameters.getRunEndTime_h() - timeParameters.getRunStartTime_h();
-        boolean heatNetwork =
-                data.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW);
+        boolean heatNetwork = ChartUtil.hasHeatNetwork(data);
         List<CarrierBalance> balances = new ArrayList<>();
         for (EnergyCarrier carrier : EnergyCarrier.values()) {
             OL_EnergyCarriers engineCarrier = ResultsEnums.engineCarrierOf(carrier);
@@ -771,6 +808,76 @@ public final class ProfilesChart {
         return device.getCarrier() == EnergyCarrier.ELECTRICITY
                 || device == AssetFlowCategory.districtHeatDelivery_kW
                 || device == AssetFlowCategory.ptProductionHeat_kW;
+    }
+
+    private static double[][] externalHeatYearSides(
+            J_RapidRunData data,
+            J_AccumulatorMap<OL_AssetFlowCategories> flows
+    ) {
+        if (!ChartUtil.hasHeatNetwork(data)) {
+            return null;
+        }
+        double[] heatBalanceDaily_kW = dailyAveragesOf(data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT));
+        if (heatBalanceDaily_kW == null) {
+            return null;
+        }
+        double[] dhDaily_kW = data.assetsMetaData != null
+                && data.assetsMetaData.activeAssetFlows != null
+                && data.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)
+                ? dailyAveragesOf(flows.get(OL_AssetFlowCategories.districtHeatDelivery_kW))
+                : null;
+        return splitResidualHeat(heatBalanceDaily_kW, dhDaily_kW);
+    }
+
+    private static double[][] splitResidualHeat(double[] heatBalance_kW, double[] coveredByDeliverySets_kW) {
+        double[] cons = new double[heatBalance_kW.length];
+        double[] prod = new double[heatBalance_kW.length];
+        boolean hasCons = false;
+        boolean hasProd = false;
+        for (int i = 0; i < heatBalance_kW.length; i++) {
+            double dh = coveredByDeliverySets_kW != null && i < coveredByDeliverySets_kW.length
+                    ? coveredByDeliverySets_kW[i]
+                    : 0.0;
+            double remainingImport = Math.max(0.0, heatBalance_kW[i] - dh);
+            double netExport = Math.max(0.0, -heatBalance_kW[i]);
+            cons[i] = remainingImport;
+            prod[i] = netExport;
+            hasCons |= remainingImport > HEAT_POWER_EPSILON_KW;
+            hasProd |= netExport > HEAT_POWER_EPSILON_KW;
+        }
+        if (!hasCons && !hasProd) {
+            return null;
+        }
+        return new double[][] {hasCons ? cons : null, hasProd ? prod : null};
+    }
+
+    private static boolean addExternalHeatSeries(
+            List<ProfilesSeries> consumption,
+            List<ProfilesSeries> production,
+            double[][] sides
+    ) {
+        if (sides == null) {
+            return false;
+        }
+        boolean added = false;
+        if (sides[0] != null && hasFlowAbove(sides[0], HEAT_POWER_EPSILON_KW)) {
+            consumption.add(new ProfilesSeries.Carrier(EnergyCarrier.HEAT, rounded(sides[0]), new Double[0]));
+            added = true;
+        }
+        if (sides[1] != null && hasFlowAbove(sides[1], HEAT_POWER_EPSILON_KW)) {
+            production.add(new ProfilesSeries.Carrier(EnergyCarrier.HEAT, rounded(sides[1]), new Double[0]));
+            added = true;
+        }
+        return added;
+    }
+
+    private static boolean hasFlowAbove(double[] values_kW, double threshold_kW) {
+        for (double v : values_kW) {
+            if (v > threshold_kW) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static double[] series(ZeroAccumulator accumulator) {

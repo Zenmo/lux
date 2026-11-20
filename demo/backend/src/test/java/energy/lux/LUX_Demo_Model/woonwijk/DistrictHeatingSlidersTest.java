@@ -7,6 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.LUX_Demo_Model.AnchorCheck;
+import energy.lux.dto.CarrierSelection;
+import energy.lux.dto.EnergyCarrier;
+import energy.lux.dto.Profiles;
+import energy.lux.dto.ProfilesSeries;
+import energy.lux.dto.ProfilesStack;
+import energy.lux.dto.ProfilesWindow;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.energyassets.J_EAConversionHeatDeliverySet;
@@ -18,8 +24,12 @@ import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_HeatNodeType;
 import energy.lux.inputs.HeatSliderIds;
 import energy.lux.loader.Loader;
+import energy.lux.uiservices.charts.Co2Chart;
+import energy.lux.uiservices.charts.EnergyCostsChart;
+import energy.lux.uiservices.charts.ProfilesChart;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.inputs.InputCatalogFactory;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -97,8 +107,34 @@ public class DistrictHeatingSlidersTest {
         assertTrue(em.v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).getIntegralPos_kWh() > 0);
         assertTrue(heatGrid.acc_annualHeatBalance_kW.getIntegralPos_kWh() > 0);
 
-        // Lowering both sliders back disconnects homes cleanly and keeps the simulation balanced.
+        // With both HT and LT DH active, CO2, energy costs, and profiles all include external heat without double counting.
+        assertTrue(Arrays.stream(Co2Chart.of(em, em.v_rapidRunData).getCarriers().toArray(new energy.lux.dto.Co2CarrierDto[0]))
+                .anyMatch(c -> "HEAT".equals(c.getCarrier()) && c.getTotal_kg() != null && c.getTotal_kg() > 0));
+        assertTrue(Arrays.stream(EnergyCostsChart.of(em, em.v_rapidRunData, null).getCarriers())
+                .anyMatch(c -> "HEAT".equals(c.getCarrier()) && c.getAmounts().getImportCosts().getScenario_eur() > 0));
+        Profiles mixedProfiles = ProfilesChart.of(em.v_rapidRunData, em.p_timeParameters, List.of());
+        assertTrue(Arrays.stream(mixedProfiles.getCarrierBalances()).anyMatch(b -> b.getCarrier() == EnergyCarrier.HEAT));
+        ProfilesStack mixedAllYear = findAllYearStack(mixedProfiles.getWindows()[0]);
+        double htSeriesMWh = sumDailyMWh(mixedAllYear, "districtHeatDelivery_kW");
+        double ltHeatSeriesMWh = sumDailyMWh(mixedAllYear, EnergyCarrier.HEAT.name());
+        assertTrue(htSeriesMWh > 0 && ltHeatSeriesMWh > 0);
+        double totalHeatImportMWh = em.v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).getIntegralPos_MWh();
+        assertEquals(totalHeatImportMWh, htSeriesMWh + ltHeatSeriesMWh, 1.0);
+
+        // Lowering HT DH back to 0% leaves only LT DH active, which still appears across all charts.
         catalog.applyValue(em, HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING, 0.0, null);
+        em.f_runRapidSimulation();
+        AnchorCheck.assertBalanceCloses("WOONWIJK with LT DH only", em);
+        assertTrue(Arrays.stream(Co2Chart.of(em, em.v_rapidRunData).getCarriers().toArray(new energy.lux.dto.Co2CarrierDto[0]))
+                .anyMatch(c -> "HEAT".equals(c.getCarrier()) && c.getTotal_kg() != null && c.getTotal_kg() > 0));
+        assertTrue(Arrays.stream(EnergyCostsChart.of(em, em.v_rapidRunData, null).getCarriers())
+                .anyMatch(c -> "HEAT".equals(c.getCarrier()) && c.getAmounts().getImportCosts().getScenario_eur() > 0));
+        Profiles ltProfiles = ProfilesChart.of(em.v_rapidRunData, em.p_timeParameters, List.of());
+        assertTrue(Arrays.stream(ltProfiles.getCarrierBalances()).anyMatch(b -> b.getCarrier() == EnergyCarrier.HEAT));
+        ProfilesStack ltAllYear = findAllYearStack(ltProfiles.getWindows()[0]);
+        assertTrue(sumDailyMWh(ltAllYear, EnergyCarrier.HEAT.name()) > 0);
+
+        // Lowering LT slider back disconnects remaining homes cleanly and keeps the simulation balanced.
         catalog.applyValue(em, HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING, 0.0, null);
         assertTrue(heatGrid.c_connectedGridConnections.isEmpty());
         for (GCHouse house : em.Houses) {
@@ -110,6 +146,21 @@ public class DistrictHeatingSlidersTest {
 
         em.f_runRapidSimulation();
         AnchorCheck.assertBalanceCloses("WOONWIJK after resetting HT+LT DH", em);
+    }
+
+    private static ProfilesStack findAllYearStack(ProfilesWindow window) {
+        return Arrays.stream(window.getStacks())
+                .filter(stack -> stack.getCarrier() == CarrierSelection.ALL)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static double sumDailyMWh(ProfilesStack stack, String seriesKey) {
+        ProfilesSeries match = Arrays.stream(stack.getConsumption().getSeries())
+                .filter(series -> seriesKey.equals(series.getKey()))
+                .findFirst()
+                .orElseThrow();
+        return Arrays.stream(match.getKW()).mapToDouble(Double::doubleValue).sum() * 24.0 / 1000.0;
     }
 
     private static List<GCHouse> housesWithType(EnergyModel em, OL_GridConnectionHeatingType type) {

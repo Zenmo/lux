@@ -7,7 +7,6 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.datastructures.ZeroAccumulator;
-import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.utils.LUXMath;
 import java.util.ArrayList;
@@ -83,8 +82,7 @@ public final class EnergyCostsChart {
         if (rapidRunData == null || !rapidRunData.activeEnergyCarriers.contains(carrier)) {
             return false;
         }
-        if (carrier == OL_EnergyCarriers.HEAT
-                && !rapidRunData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) {
+        if (carrier == OL_EnergyCarriers.HEAT && !ChartUtil.hasHeatNetwork(rapidRunData)) {
             return false;
         }
         return rapidRunData.am_totalBalanceAccumulators_kW.get(carrier) != null;
