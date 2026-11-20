@@ -97,6 +97,9 @@ public class AVGCDataReader {
         avgcData.minGasBurnerOutputCapacity_kW(getDouble(avgc, "minGasBurnerOutputCapacity_kW"));
         avgcData.avgEfficiencyHydrogenBurner_fr(getDouble(avgc, "avgEfficiencyHydrogenBurner_fr"));
         avgcData.avgOutputTemperatureHydrogenBurner_degC(getDouble(avgc, "avgOutputTemperatureHydrogenBurner_degC"));
+        avgcData.avgEfficiencyIronPowderBurner_fr(getDouble(avgc, "avgEfficiencyIronPowderBurner_fr"));
+        avgcData.avgOutputTemperatureIronPowderBurner_degC(getDouble(avgc, "avgOutputTemperatureIronPowderBurner_degC"));
+        avgcData.avgMinimumPowerIronPowderBurner_fr(getDouble(avgc, "avgMinimumPowerIronPowderBurner_fr"));
         avgcData.avgLowTempHeatGridHPCOP(getDouble(avgc, "avgLowTempHeatGridHPCOP"));
         avgcData.avgEfficiencyHeatpump_fr(getDouble(avgc, "avgEfficiencyHeatpump_fr"));
         avgcData.avgOutputTemperatureElectricHeatpump_degC(getDouble(avgc, "avgOutputTemperatureElectricHeatpump_degC"));
