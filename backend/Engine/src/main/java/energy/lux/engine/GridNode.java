@@ -108,6 +108,7 @@ public class GridNode extends Agent {
     public double v_lowPassedLoadFilter_kW = 0;
     public ZeroAccumulator acc_annualHeatBalance_kW;
     public double v_currentLoss_kW = 0;
+    public boolean v_isSliderHeatGrid = false;
     public String p_gridNodeID;
     public String p_parentNodeID;
     public OL_GridNodeType p_nodeType;

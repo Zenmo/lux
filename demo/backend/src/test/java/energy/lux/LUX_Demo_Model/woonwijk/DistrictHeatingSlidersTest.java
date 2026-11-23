@@ -68,8 +68,10 @@ public class DistrictHeatingSlidersTest {
         assertEquals(1, heatNodes.size(), "both district heating types share the fallback heat node");
         GridNode heatGrid = heatNodes.get(0);
         assertSame(OL_HeatNodeType.ROOT, heatGrid.p_heatNodeType);
+        assertTrue(heatGrid.v_isSliderHeatGrid);
         assertTrue(em.c_gridNodeExecutionList.contains(heatGrid));
         assertTrue(em.c_gridNodeExecutionListReverse.contains(heatGrid));
+        assertNull(heatGrid.acc_annualHeatBalance_kW);
 
         List<GCHouse> htHouses = housesWithType(em, OL_GridConnectionHeatingType.DISTRICTHEAT);
         List<GCHouse> ltHouses = housesWithType(em, OL_GridConnectionHeatingType.LT_DISTRICTHEAT);

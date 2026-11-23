@@ -32,7 +32,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
     }
 
     /**
-     * Links and initializes a grid node created after startup so it participates in simulation steps.
+     * Links and initializes a standalone grid node created after startup so it participates in simulation steps.
      */
     public void f_registerRuntimeGridNode(GridNode node) {
         if (node == null) {
@@ -43,12 +43,14 @@ public class EnergyModel extends Agent implements I_EnergyData {
         if (!c_gridNodeExecutionList.contains(node)) {
             c_gridNodeExecutionList.add(node);
         }
-        if (!c_gridNodeExecutionListReverse.contains(node)) {
-            c_gridNodeExecutionListReverse.add(node);
+        // f_buildGridNodeTree() aliases c_gridNodeExecutionListReverse to c_gridNodeExecutionList; only update
+        // separately (in reverse position) when an unbuilt model keeps them as distinct lists.
+        if (c_gridNodeExecutionListReverse != c_gridNodeExecutionList
+                && !c_gridNodeExecutionListReverse.contains(node)) {
+            c_gridNodeExecutionListReverse.add(0, node);
         }
         if (p_timeParameters != null) {
             node.f_initializeGridnode();
-            node.f_resetStates(p_timeParameters);
         }
     }
 

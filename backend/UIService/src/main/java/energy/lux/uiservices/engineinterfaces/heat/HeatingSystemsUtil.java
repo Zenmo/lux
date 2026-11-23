@@ -350,7 +350,7 @@ public class HeatingSystemsUtil {
                             timeParameters,
                             outputTemperature_degC
                     );
-                    connectToDesignatedOrDefaultHeatGrid(em, parentGC);
+                    connectToSliderHeatGrid(em, parentGC);
                     break;
                 }
             case LT_DISTRICTHEAT:
@@ -372,7 +372,7 @@ public class HeatingSystemsUtil {
                     );
                     // Heat-grid heat pumps keep a fixed configured COP because ambient temperature updates skip them.
                     heatPump.setCOP(cop);
-                    connectToDesignatedOrDefaultHeatGrid(em, parentGC);
+                    connectToSliderHeatGrid(em, parentGC);
                     break;
                 }
         }
@@ -401,8 +401,25 @@ public class HeatingSystemsUtil {
     }
 
     /**
+     * Connects {@code gc} to the dedicated ROOT HEAT {@link GridNode} created for district-heating sliders,
+     * creating and registering it first if it does not yet exist. Never connects to pre-existing Excel heat nodes.
+     */
+    public static void connectToSliderHeatGrid(EnergyModel em, GridConnection gc) {
+        GridNode sliderHeatGrid = findFirst(
+                em.pop_gridNodes,
+                node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT
+                        && node.p_heatNodeType == OL_HeatNodeType.ROOT
+                        && node.v_isSliderHeatGrid
+        );
+        if (sliderHeatGrid == null) {
+            sliderHeatGrid = createNewHeatGrid(em, true);
+        }
+        gc.f_connectToHeatGridNode(sliderHeatGrid);
+    }
+
+    /**
      * Connects {@code gc} to its designated {@code v_scenarioMetaData.heatNodeID}, or falls back to
-     * an existing ROOT HEAT {@link GridNode} (creating {@code "Heatgrid"} if none exists).
+     * an existing ROOT HEAT {@link GridNode} (creating one if none exists).
      */
     public static void connectToDesignatedOrDefaultHeatGrid(EnergyModel em, GridConnection gc) {
         String heatNodeId = gc.v_scenarioMetaData != null ? gc.v_scenarioMetaData.heatNodeID : null;
@@ -413,7 +430,7 @@ public class HeatingSystemsUtil {
                             && node.p_heatNodeType == OL_HeatNodeType.ROOT
             );
             if (heatgrid == null) {
-                heatgrid = createNewHeatGrid(em);
+                heatgrid = createNewHeatGrid(em, false);
             }
             heatNodeId = heatgrid.p_gridNodeID;
         }
@@ -421,17 +438,19 @@ public class HeatingSystemsUtil {
     }
 
     /**
-     * Adds and initializes a fallback high-capacity root heat node when a project has no preconfigured heat grid.
+     * Adds and initializes a fallback high-capacity root heat node when a project has no preconfigured heat grid,
+     * or when sliders need an isolated heat node separate from Excel heat networks.
      */
-    private static GridNode createNewHeatGrid(EnergyModel em) {
+    private static GridNode createNewHeatGrid(EnergyModel em, boolean isSliderHeatGrid) {
         GridNode GN_heat = em.add_pop_gridNodes();
-        GN_heat.p_gridNodeID = "Heatgrid";
+        GN_heat.p_gridNodeID = uniqueHeatGridId(em);
         GN_heat.p_capacity_kW = 1000000;
         GN_heat.p_realCapacityAvailable = false;
         GN_heat.p_description = "Custom toegevoegde Warmtenet";
         GN_heat.p_nodeType = OL_GridNodeType.HT;
         GN_heat.p_heatNodeType = OL_HeatNodeType.ROOT;
         GN_heat.p_energyCarrier = OL_EnergyCarriers.HEAT;
+        GN_heat.v_isSliderHeatGrid = isSliderHeatGrid;
         GN_heat.p_latitude = 0;
         GN_heat.p_longitude = 0;
         GN_heat.setLatLon(GN_heat.p_latitude, GN_heat.p_longitude);
@@ -442,6 +461,21 @@ public class HeatingSystemsUtil {
                 + "als warmte import."
         );
         return GN_heat;
+    }
+
+    private static String uniqueHeatGridId(EnergyModel em) {
+        String baseId = "Heatgrid";
+        if (findFirst(em.pop_gridNodes, node -> baseId.equals(node.p_gridNodeID)) == null) {
+            return baseId;
+        }
+        int suffix = 2;
+        while (true) {
+            String candidate = baseId + "_" + suffix;
+            if (findFirst(em.pop_gridNodes, node -> candidate.equals(node.p_gridNodeID)) == null) {
+                return candidate;
+            }
+            suffix++;
+        }
     }
 
     private static double calculatePeakHeatDemand_kW(GridConnection gc) {
