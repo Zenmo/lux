@@ -1,4 +1,4 @@
-const COLOUR_SLOTS = 8
+export const COLOUR_SLOTS = 8
 const METRES_PER_DEGREE = 111320
 const OUTLINE_STEP_M = 25
 const OUTLINE_REACH_M = 50

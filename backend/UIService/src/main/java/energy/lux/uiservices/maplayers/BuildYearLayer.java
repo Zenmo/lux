@@ -1,6 +1,6 @@
 package energy.lux.uiservices.maplayers;
 
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
 
 /**
@@ -15,7 +15,7 @@ public final class BuildYearLayer {
      * The oldest build year among the connections in the building that are switched on. Empty when none of
      * them has one.
      */
-    public static Integer oldestOf(GIS_Building building) {
+    public static Integer oldestOf(GIS_Object building) {
         Integer oldest = null;
         for (GridConnection gridConnection : building.c_containedGridConnections) {
             int buildYear = gridConnection.p_buildYear;

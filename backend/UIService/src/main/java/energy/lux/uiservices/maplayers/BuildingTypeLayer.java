@@ -1,7 +1,7 @@
 package energy.lux.uiservices.maplayers;
 
 import energy.lux.dto.BuildingType;
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
@@ -20,7 +20,7 @@ public final class BuildingTypeLayer {
      * detailed company as soon as one of them filled in the survey. Empty when it holds no house and no
      * company.
      */
-    public static BuildingType of(GIS_Building building) {
+    public static BuildingType of(GIS_Object building) {
         boolean hasHouse = false;
         BuildingType company = null;
         for (GridConnection gridConnection : building.c_containedGridConnections) {
