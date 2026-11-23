@@ -46,7 +46,6 @@ public class DistrictHeatingHybridTest {
         gn.onCreate();
         gn.p_gridNodeID = id;
         gn.p_energyCarrier = OL_EnergyCarriers.HEAT;
-        gn.p_nodeType = OL_GridNodeType.MT;
         gn.p_heatNodeType = heatNodeType;
         gn.p_latitude = lat;
         gn.p_longitude = lon;

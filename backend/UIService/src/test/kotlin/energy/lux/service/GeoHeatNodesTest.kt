@@ -66,7 +66,6 @@ class GeoHeatNodesTest {
         val node = this
         energyModel = em
         p_gridNodeID = id
-        p_nodeType = OL_GridNodeType.MT
         p_heatNodeType = type
         p_energyCarrier = OL_EnergyCarriers.HEAT
         p_latitude = lat

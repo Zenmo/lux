@@ -38,7 +38,12 @@
                     >
                         <!-- class:-directives instead of a composed class string, so the compiler sees all the
              shape classes and doesn't prune them as "unused CSS". -->
-                        <span
+                        {#if row.colors?.length}<span class="mlg__strip">
+                                {#each row.colors as stripColor, index (index)}<span
+                                        class="mlg__strip-cell"
+                                        style:background={stripColor}
+                                    ></span>{/each}
+                            </span>{:else}<span
                             class="mlg__sw"
                             class:mlg__sw--square={(row.shape || "square")
                                 === "square"}
@@ -53,7 +58,7 @@
                             style:--sw-outline={row.outline}
                             style:opacity={row.opacity}
                             style:scale={row.size}
-                        ></span>
+                        ></span>{/if}
                         <span class="mlg__label">{row.label}</span>
                         {#if row.count != null}<span class="mlg__n">
                                 {row.count}
@@ -183,6 +188,17 @@
         width: 13px;
         height: 13px;
         clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    }
+    .mlg__strip {
+        display: inline-flex;
+        flex: none;
+        height: 10px;
+        border-radius: 2px;
+        overflow: hidden;
+    }
+    .mlg__strip-cell {
+        width: 5px;
+        height: 100%;
     }
     .mlg__sw--dashed {
         background: repeating-linear-gradient(

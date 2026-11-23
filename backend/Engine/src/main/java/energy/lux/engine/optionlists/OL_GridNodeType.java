@@ -9,9 +9,5 @@ public enum OL_GridNodeType {
     SUBMV,
     MVMV,
     HVMV,
-    HVHV,
-    HT,
-    MT,
-    LT,
-    LT5thgen
+    HVHV
 }

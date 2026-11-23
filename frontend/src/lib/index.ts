@@ -21,7 +21,16 @@ export type { ProjectLabel } from "./i18n/labels"
 export { defaultBuildingOverlays } from "./overlays"
 export { defaultMapLayers } from "./mapLayers"
 export type { MapLayerId } from "./mapLayers"
-export type { MapOverlay } from "./overlays"
+export type {
+    BuildingOverlayEntry,
+    MapOverlay,
+    OverlayBuilding,
+} from "./overlays"
+export type {
+    BuildingLayer,
+    BuildingVisualization,
+    LegendItem,
+} from "./buildingLayers"
 
 // For a project's own control: the rail's context is how it reads the value it edits and commits a new one.
 export { default as StandardControl } from "./components/input/StandardControl.svelte"

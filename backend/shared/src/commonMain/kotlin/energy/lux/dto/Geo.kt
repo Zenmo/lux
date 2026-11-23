@@ -16,6 +16,7 @@ data class GeoResponse(
     /** `OL_GISObjectType.PARKING` GIS objects — the Parkeertype overlay paints these by their own type. */
     val parkingSpaces: List<GeoParkingSpace> = emptyList(),
     val cables: List<GeoCable> = emptyList(),
+    val gisObjects: List<GeoGisObject> = emptyList(),
 ) {
     /** JS interop */
     val gridNodesArray get() = gridNodes.toTypedArray()
@@ -34,6 +35,9 @@ data class GeoResponse(
 
     /** JS interop */
     val cablesArray get() = cables.toTypedArray()
+
+    /** JS interop */
+    val gisObjectsArray get() = gisObjects.toTypedArray()
 
     fun toJsonString(): String = encodeDto(serializer())
 }
@@ -63,13 +67,26 @@ data class GeoConnection(
     val regionId: String? = null,
     val gisType: String? = null,
     val active: Boolean? = null,
-    /** Rings as `[lat, lon]` pairs. */
-    val polygons: List<List<List<Double>>> = emptyList(),
     val name: String? = null,
     val custom: Boolean = false,
+)
+
+@JsExport
+@Serializable
+data class GeoGisObject(
+    val id: String?,
+    val type: String?,
+    val annotation: String?,
+    val lat: Double,
+    val lon: Double,
+    val polygon: List<List<Double>>? = null,
+    val gridConnectionIds: List<String> = emptyList(),
 ) {
     /** JS interop */
-    val ringsArray get() = polygons.map { ring -> ring.map { it.toTypedArray() }.toTypedArray() }.toTypedArray()
+    val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
+
+    /** JS interop */
+    val gridConnectionIdsArray get() = gridConnectionIds.toTypedArray()
 }
 
 @JsExport
