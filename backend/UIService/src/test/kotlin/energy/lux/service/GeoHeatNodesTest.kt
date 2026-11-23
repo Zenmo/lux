@@ -411,6 +411,30 @@ class GeoHeatNodesTest {
         assertNotNull(heatGrid.data_liveLoad_kW)
         assertNotNull(heatGrid.acc_annualHeatBalance_kW)
         assertEquals(setOf(houseHt, houseLt), heatGrid.c_connectedGridConnections.toSet())
+
+        // Subcase C: non-ROOT HEAT node without a ROOT node -> creates fallback ROOT Heatgrid instead of attaching to DISTRIBUTION.
+        val emDistOnly = newHeatModel()
+        val distOnly = heatNode(emDistOnly, "H2_ONLY", OL_HeatNodeType.DISTRIBUTION, 52.265, 6.134)
+        val houseDistOnly = activeHouse(
+            emDistOnly,
+            "HOUSE_NO_ROOT",
+            heatNodeId = null,
+            initialType = OL_GridConnectionHeatingType.GAS_BURNER,
+        )
+        emDistOnly.orderedCollections.orderedHeatingHouses = ArrayList(listOf(houseDistOnly))
+        HeatingSystemsUtil.setHeatingClamped(
+            emDistOnly,
+            listOf(houseDistOnly),
+            emDistOnly.orderedCollections.orderedHeatingHouses,
+            OL_GridConnectionHeatingType.DISTRICTHEAT,
+            100.0,
+        )
+        val createdRoot = emDistOnly.pop_gridNodes.single {
+            it.p_energyCarrier == OL_EnergyCarriers.HEAT && it.p_heatNodeType == OL_HeatNodeType.ROOT
+        }
+        assertEquals("Heatgrid", createdRoot.p_gridNodeID)
+        assertSame(createdRoot, houseDistOnly.p_parentNodeHeat)
+        assertFalse(distOnly.c_connectedGridConnections.contains(houseDistOnly))
     }
 
     @Test

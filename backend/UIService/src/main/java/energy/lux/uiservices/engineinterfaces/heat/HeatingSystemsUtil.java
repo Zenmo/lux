@@ -402,7 +402,7 @@ public class HeatingSystemsUtil {
 
     /**
      * Connects {@code gc} to its designated {@code v_scenarioMetaData.heatNodeID}, or falls back to
-     * an existing ROOT HEAT {@link GridNode} (or any HEAT node, or creates {@code "Heatgrid"} if none exists).
+     * an existing ROOT HEAT {@link GridNode} (creating {@code "Heatgrid"} if none exists).
      */
     public static void connectToDesignatedOrDefaultHeatGrid(EnergyModel em, GridConnection gc) {
         String heatNodeId = gc.v_scenarioMetaData != null ? gc.v_scenarioMetaData.heatNodeID : null;
@@ -412,9 +412,6 @@ public class HeatingSystemsUtil {
                     node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT
                             && node.p_heatNodeType == OL_HeatNodeType.ROOT
             );
-            if (heatgrid == null) {
-                heatgrid = findFirst(em.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
-            }
             if (heatgrid == null) {
                 heatgrid = createNewHeatGrid(em);
             }
