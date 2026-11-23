@@ -341,14 +341,17 @@ class ApiServerTest {
         shaped.c_connectedGISObjects.add(shape)
 
         val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
-        val connections = dtoJson.decodeFromString(GeoResponse.serializer(), body).connections.associateBy { it.id }
+        val geo = dtoJson.decodeFromString(GeoResponse.serializer(), body)
+        val connections = geo.connections.associateBy { it.id }
+        val gisObjects = geo.gisObjects.associateBy { it.gridConnectionIds.single() }
 
         assertEquals("CHARGER", connections["CS-PLAIN"]?.gisType)
-        assertEquals(emptyList<List<List<Double>>>(), connections["CS-PLAIN"]?.polygons, "no shape of its own")
+        assertEquals("CHARGER", gisObjects["CS-PLAIN"]?.type)
+        assertEquals(null, gisObjects["CS-PLAIN"]?.polygon, "no shape of its own")
         assertEquals("CHARGER", connections["CS-SHAPED"]?.gisType)
         assertEquals(
-            listOf(listOf(listOf(52.1, 4.0), listOf(51.9, 4.1), listOf(51.9, 3.9))),
-            connections["CS-SHAPED"]?.polygons,
+            listOf(listOf(52.1, 4.0), listOf(51.9, 4.1), listOf(51.9, 3.9)),
+            gisObjects["CS-SHAPED"]?.polygon,
             "the shape travels with the charging station",
         )
     }

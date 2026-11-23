@@ -931,6 +931,11 @@ public class EnergyModel extends Agent implements I_EnergyData {
                 GC.v_originalRapidRunData = GC.v_rapidRunData;
             }
         }
+        for (GCNeighborhood GC : Neighborhoods) {
+            if (GC.v_originalRapidRunData == null) {
+                GC.v_originalRapidRunData = GC.v_rapidRunData;
+            }
+        }
     }
 
     public void f_calculateKPIs() {

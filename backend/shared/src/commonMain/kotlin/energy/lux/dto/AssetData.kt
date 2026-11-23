@@ -46,6 +46,9 @@ data class BuildingAssetData(
     val parkingSpaceType: ParkingSpaceType?,
     val gridLoopId: String?,
     val supplyAreaIds: SupplyAreaIds? = null,
+    val heatingType: HeatingType? = null,
+    val heatGridIds: HeatGridIds? = null,
+    val heatStrategy: HeatStrategy? = null,
 )
 
 @JsExport
@@ -54,7 +57,6 @@ data class GridConnectionAssetData(
     val id: String?,
     val installedPVPower_kW: Double,
     val gridLoopId: String?,
-    val supplyAreaIds: SupplyAreaIds? = null,
 )
 
 @JsExport
@@ -63,6 +65,15 @@ data class GridNodeAssetData(
     val id: String?,
     val gridLoopId: String?,
     val supplyAreaIds: SupplyAreaIds? = null,
+    val heatGridIds: HeatGridIds? = null,
+)
+
+@JsExport
+@Serializable
+data class HeatGridIds(
+    val root: String? = null,
+    val transport: String? = null,
+    val distribution: String? = null,
 )
 
 @JsExport
@@ -94,6 +105,35 @@ enum class EnergyLabel {
     E,
     F,
     G,
+}
+
+@JsExport
+@Serializable
+enum class HeatingType {
+    NONE,
+    GAS_BURNER,
+    HYBRID_HEATPUMP,
+    ELECTRIC_HEATPUMP,
+    HYDROGENBURNER,
+    GAS_CHP,
+    DISTRICTHEAT,
+    LT_DISTRICTHEAT,
+    CUSTOM,
+    MIXED,
+}
+
+@JsExport
+@Serializable
+enum class HeatStrategy {
+    UNKNOWN,
+    SAVINGS,
+    GAS_GRID,
+    ALL_ELECTRIC_2040,
+    ALL_ELECTRIC_2050,
+    DH_SHORT_TERM,
+    DH_LONG_TERM,
+    NEW_CONSTRUCTION,
+    BUSINESS_PARK,
 }
 
 @JsExport

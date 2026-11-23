@@ -22,6 +22,7 @@ export type MapLegendRow = {
      *  have the same shape and colour and differ only in size on the map. */
     size?: number
     color?: string
+    colors?: readonly string[]
     /** The colour of the outline the map draws around this shape, when that is not its fill colour. It also
      *  keeps a white swatch visible on a white panel. */
     outline?: string

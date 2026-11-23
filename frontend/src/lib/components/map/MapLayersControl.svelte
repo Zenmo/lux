@@ -22,6 +22,9 @@
     import { labelText, t } from "../../i18n/labels"
     import {
         SUPPLY_AREA_LEVELS,
+        GRID_IMPACT_DIRECTIONS,
+        type GridImpactDirection,
+        type HeatGridLevel,
         type OverlaySlot,
         type SupplyAreaLevel,
     } from "../../overlays"
@@ -47,6 +50,9 @@
         congestionDirection = "afname" as CongestionDirection,
         supplyAreaLevel = "MVLV" as SupplyAreaLevel,
         supplyAreaLevels = SUPPLY_AREA_LEVELS,
+        gridImpactDirection = "delivery" as GridImpactDirection,
+        heatGridLevel = "ROOT" as HeatGridLevel,
+        heatGridLevels = [] as readonly HeatGridLevel[],
         mapLayers = undefined,
         layerOn,
         ontoggle,
@@ -55,6 +61,8 @@
         onselect,
         ondirection,
         onsupplylevel,
+        ongridimpactdirection,
+        onheatgridlevel,
     }: {
         /** The id of the chosen colouring. */
         overlay?: string
@@ -65,6 +73,9 @@
         congestionDirection?: CongestionDirection
         supplyAreaLevel?: SupplyAreaLevel
         supplyAreaLevels?: readonly SupplyAreaLevel[]
+        gridImpactDirection?: GridImpactDirection
+        heatGridLevel?: HeatGridLevel
+        heatGridLevels?: readonly HeatGridLevel[]
         /** Which layers this project offers, in order. Unset means the default two. */
         mapLayers?: readonly MapLayerId[]
         /** Which layers are switched on, by id. */
@@ -75,6 +86,8 @@
         onselect?: (id: string) => void
         ondirection?: (d: CongestionDirection) => void
         onsupplylevel?: (level: SupplyAreaLevel) => void
+        ongridimpactdirection?: (direction: GridImpactDirection) => void
+        onheatgridlevel?: (level: HeatGridLevel) => void
     } = $props()
 
     /** The layers the strip draws, in the project's own order. */
@@ -193,6 +206,15 @@
         { id: "teruglevering", key: "map.overlay.congestion.teruglevering" },
         { id: "beide", key: "map.overlay.congestion.beide" },
     ]
+    const GRID_IMPACT_KEYS: Readonly<Record<GridImpactDirection, "map.overlay.gridImpact.delivery" | "map.overlay.gridImpact.feedin">> = {
+        delivery: "map.overlay.gridImpact.delivery",
+        feedin: "map.overlay.gridImpact.feedin",
+    }
+    const HEAT_GRID_KEYS: Readonly<Record<HeatGridLevel, "map.overlay.heatGrid.root" | "map.overlay.heatGrid.transport" | "map.overlay.heatGrid.distribution">> = {
+        ROOT: "map.overlay.heatGrid.root",
+        TRANSPORT: "map.overlay.heatGrid.transport",
+        DISTRIBUTION: "map.overlay.heatGrid.distribution",
+    }
     // The longest word among the sub-choices, in letters. Every sub-choice is made that long, so the two
     // groups are equally high.
     const longestChoice = $derived(
@@ -200,8 +222,36 @@
             ...[...CONG_MODES, ...CONG_SOURCES, ...DIRECTIONS].map(
                 (choice) => t(choice.key).length,
             ),
+            ...Object.values(GRID_IMPACT_KEYS).map((key) => t(key).length),
+            ...Object.values(HEAT_GRID_KEYS).map((key) => t(key).length),
         ),
     )
+
+    let strip: HTMLDivElement | undefined = $state()
+    let lowered: Record<string, boolean> = $state({})
+
+    function measureRows(): void {
+        if (!strip) {
+            return
+        }
+        const items = [...strip.querySelectorAll<HTMLElement>(".lyr__item")]
+        const tileTop = (item: HTMLElement) => item.querySelector(".lyr__tile")?.getBoundingClientRect().top ?? 0
+        const firstTop = items.length > 0 ? tileTop(items[0]) : 0
+        const next: Record<string, boolean> = {}
+        for (const item of items) {
+            next[item.dataset.key ?? ""] = tileTop(item) > firstTop + 1
+        }
+        lowered = next
+    }
+
+    $effect(() => {
+        if (!strip) {
+            return
+        }
+        const observer = new ResizeObserver(measureRows)
+        observer.observe(strip)
+        return () => observer.disconnect()
+    })
 </script>
 
 {#snippet buildings(colors: readonly string[])}
@@ -296,6 +346,7 @@
     id="map-layers-strip"
     data-testid="map-layers-strip"
     style:--lyr-opt-letters={longestChoice}
+    bind:this={strip}
 >
     <!-- GEBOUWLAGEN -->
     <div
@@ -306,7 +357,11 @@
     >
         {#each overlaySlots as s (s.id)}
             {@const enabled = enabledOf(s)}
-            <div class="lyr__item">
+            <div
+                class="lyr__item"
+                data-key="overlay:{s.id}"
+                data-lowered={lowered[`overlay:${s.id}`] ?? false}
+            >
                 <button
                     type="button"
                     class="lyr__tile"
@@ -347,6 +402,48 @@
                         {/each}
                     </div>
                 {/if}
+                {#if s.id === "HEAT_GRID" && overlay === "HEAT_GRID" && heatGridLevels.length > 1}
+                    <div
+                        class="lyr__opts"
+                        role="radiogroup"
+                        aria-label={t("map.overlay.heatGrid.level")}
+                        transition:slide={{ axis: "x", duration: motion }}
+                    >
+                        {#each heatGridLevels as level (level)}
+                            <button
+                                type="button"
+                                class="lyr__opt"
+                                role="radio"
+                                aria-checked={heatGridLevel === level}
+                                data-testid="heat-grid-level"
+                                onclick={() => onheatgridlevel?.(level)}
+                            >
+                                {@render optFace(t(HEAT_GRID_KEYS[level]))}
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
+                {#if s.id === "GRID_IMPACT" && overlay === "GRID_IMPACT"}
+                    <div
+                        class="lyr__opts"
+                        role="radiogroup"
+                        aria-label={t("map.overlay.gridImpact.direction")}
+                        transition:slide={{ axis: "x", duration: motion }}
+                    >
+                        {#each GRID_IMPACT_DIRECTIONS as direction (direction)}
+                            <button
+                                type="button"
+                                class="lyr__opt"
+                                role="radio"
+                                aria-checked={gridImpactDirection === direction}
+                                data-testid="grid-impact-direction"
+                                onclick={() => ongridimpactdirection?.(direction)}
+                            >
+                                {@render optFace(t(GRID_IMPACT_KEYS[direction]))}
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
                 {#if s.id === "SUPPLY_AREAS" && overlay === "SUPPLY_AREAS"}
                     <div
                         class="lyr__opts"
@@ -380,7 +477,11 @@
         data-testid="map-layers-general"
     >
         {#each layers as layer (layer.id)}
-            <div class="lyr__item">
+            <div
+                class="lyr__item"
+                data-key="layer:{layer.id}"
+                data-lowered={lowered[`layer:${layer.id}`] ?? false}
+            >
                 <button
                     type="button"
                     class="lyr__tile"
@@ -476,11 +577,8 @@
     }
     /* On a window too narrow for one row of pictures, a sub-choice can belong to a picture in a lower row.
      The rows then move apart for as long as it shows, so it stands between them and covers nothing. */
-    .lyr:has(.lyr__set--map .lyr__opts),
-    .lyr__set:has(.lyr__opts) {
-        row-gap: calc(
-            var(--lyr-opt-len) + var(--lyr-rise) + var(--lux-space-1)
-        );
+    .lyr__item[data-lowered="true"]:has(.lyr__opts) {
+        margin-top: calc(var(--lyr-opt-len) + var(--lyr-rise));
     }
 
     .lyr__svg {
@@ -521,6 +619,8 @@
     .lyr__set {
         display: flex;
         flex-wrap: wrap;
+        align-items: flex-end;
+        align-content: flex-start;
         gap: var(--lux-space-1);
         padding-right: var(--lux-space-1);
     }

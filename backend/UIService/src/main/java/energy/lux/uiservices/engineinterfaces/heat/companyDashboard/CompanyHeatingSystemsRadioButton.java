@@ -213,7 +213,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                     GN_heat.p_description = "Warmtenet";
 
                     // Define node type
-                    GN_heat.p_nodeType = OL_GridNodeType.HT;
+                    GN_heat.p_heatNodeType = OL_HeatNodeType.ROOT;
                     GN_heat.p_energyCarrier = OL_EnergyCarriers.HEAT;
 
                     // Define GN location
