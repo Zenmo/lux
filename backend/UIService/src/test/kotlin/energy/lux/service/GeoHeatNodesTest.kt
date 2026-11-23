@@ -185,19 +185,24 @@ class GeoHeatNodesTest {
         val gcs = listOf<energy.lux.engine.gridconnections.GridConnection>(house)
         val ordered = em.orderedCollections.orderedHeatingHouses
 
-        // Connect to district heating.
+        // Connect to district heating via slider -> creates a dedicated ROOT node rather than attaching to H2.
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 100.0)
         assertEquals(OL_GridConnectionHeatingType.DISTRICTHEAT, house.f_getCurrentHeatingType())
-        assertSame(h2, house.p_parentNodeHeat)
-        assertEquals("H2", house.p_parentNodeHeatID)
-        assertTrue(h2.c_connectedGridConnections.contains(house))
+        val sliderHeatGrid = house.p_parentNodeHeat
+        assertNotNull(sliderHeatGrid)
+        assertEquals("Heatgrid", sliderHeatGrid?.p_gridNodeID)
+        assertSame(OL_HeatNodeType.ROOT, sliderHeatGrid?.p_heatNodeType)
+        assertTrue(sliderHeatGrid?.v_isSliderHeatGrid == true)
+        assertEquals("Heatgrid", house.p_parentNodeHeatID)
+        assertFalse(h2.c_connectedGridConnections.contains(house))
+        assertTrue(sliderHeatGrid!!.c_connectedGridConnections.contains(house))
 
         // Disconnect back to initial heating type -> clears both p_parentNodeHeat and p_parentNodeHeatID while keeping scenario heatNodeID.
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 0.0)
         assertEquals(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, house.f_getCurrentHeatingType())
         assertNull(house.p_parentNodeHeat)
         assertNull(house.p_parentNodeHeatID)
-        assertFalse(h2.c_connectedGridConnections.contains(house))
+        assertFalse(sliderHeatGrid.c_connectedGridConnections.contains(house))
         assertEquals("H2", house.v_scenarioMetaData.heatNodeID)
     }
 
@@ -325,59 +330,79 @@ class GeoHeatNodesTest {
         val gcs = listOf<energy.lux.engine.gridconnections.GridConnection>(house)
         val ordered = em.orderedCollections.orderedHeatingHouses
 
-        // Switch house to LT district heating -> creates HEAT_GRID heat pump with configured COP and attaches to H2.
+        // Switch house to LT district heating -> creates HEAT_GRID heat pump with configured COP and attaches to new slider ROOT node (not H2).
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.LT_DISTRICTHEAT, 100.0)
         assertEquals(OL_GridConnectionHeatingType.LT_DISTRICTHEAT, house.f_getCurrentHeatingType())
-        assertSame(h2, house.p_parentNodeHeat)
-        assertEquals("H2", house.p_parentNodeHeatID)
-        assertTrue(h2.c_connectedGridConnections.contains(house))
+        val sliderHeatGrid = house.p_parentNodeHeat
+        assertNotNull(sliderHeatGrid)
+        assertEquals("Heatgrid", sliderHeatGrid?.p_gridNodeID)
+        assertSame(OL_HeatNodeType.ROOT, sliderHeatGrid?.p_heatNodeType)
+        assertTrue(sliderHeatGrid?.v_isSliderHeatGrid == true)
+        assertFalse(h2.c_connectedGridConnections.contains(house))
+        assertTrue(sliderHeatGrid!!.c_connectedGridConnections.contains(house))
 
         val ltPump = house.c_heatingAssets.filterIsInstance<J_EAConversionHeatPump>().single()
         assertSame(OL_AmbientTempType.HEAT_GRID, ltPump.getAmbientTempType())
         assertEquals(5.0, ltPump.getCOP(), 1e-9)
         assertTrue(ltPump.getOutputCapacity_kW() >= 1.0 * 5.0 - 1e-9)
 
-        // Switch from LT DH directly to HT DH -> replaces asset with delivery set while staying connected to H2.
+        // Switch from LT DH directly to HT DH -> replaces asset with delivery set and reuses the same slider ROOT node.
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 100.0)
         assertEquals(OL_GridConnectionHeatingType.DISTRICTHEAT, house.f_getCurrentHeatingType())
         assertTrue(house.c_heatingAssets.any { it is J_EAConversionHeatDeliverySet })
-        assertSame(h2, house.p_parentNodeHeat)
-        assertTrue(h2.c_connectedGridConnections.contains(house))
+        assertSame(sliderHeatGrid, house.p_parentNodeHeat)
+        assertTrue(sliderHeatGrid.c_connectedGridConnections.contains(house))
+        assertFalse(h2.c_connectedGridConnections.contains(house))
 
         // Lowering HT DH back restores initial ELECTRIC_HEATPUMP and disconnects cleanly while remembering H2.
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 0.0)
         assertEquals(OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, house.f_getCurrentHeatingType())
         assertNull(house.p_parentNodeHeat)
         assertNull(house.p_parentNodeHeatID)
-        assertFalse(h2.c_connectedGridConnections.contains(house))
+        assertFalse(sliderHeatGrid.c_connectedGridConnections.contains(house))
         assertEquals("H2", house.v_scenarioMetaData.heatNodeID)
     }
 
     @Test
-    fun missingScenarioHeatNodeFallsBackToRootHeatNodeOrInitializesSyntheticHeatGrid() {
-        // Subcase A: existing project heat nodes where DISTRIBUTION appears before ROOT -> falls back to ROOT.
+    fun districtHeatingSlidersAlwaysConnectToDedicatedSliderRootGridNode() {
+        // Subcase A: Excel defines ROOT + DISTRIBUTION heat nodes and a house designates H2_FIRST -> HT & LT sliders still create and share one new slider ROOT node.
         val emExisting = newHeatModel()
         val dist = heatNode(emExisting, "H2_FIRST", OL_HeatNodeType.DISTRIBUTION, 52.265, 6.134)
-        val root = heatNode(emExisting, "H0_ROOT", OL_HeatNodeType.ROOT, 52.263, 6.132)
-        val houseWithNullHeatNode = activeHouse(
+        val excelRoot = heatNode(emExisting, "H0_ROOT", OL_HeatNodeType.ROOT, 52.263, 6.132)
+        val houseNull = activeHouse(
             emExisting,
             "HOUSE_NO_HEATNODE",
             heatNodeId = null,
             initialType = OL_GridConnectionHeatingType.GAS_BURNER,
         )
-        emExisting.orderedCollections.orderedHeatingHouses = ArrayList(listOf(houseWithNullHeatNode))
-        val gcs = listOf<energy.lux.engine.gridconnections.GridConnection>(houseWithNullHeatNode)
+        val houseDesignated = activeHouse(
+            emExisting,
+            "HOUSE_DESIGNATED",
+            heatNodeId = "H2_FIRST",
+            initialType = OL_GridConnectionHeatingType.GAS_BURNER,
+        )
+        val existingHouses = listOf<energy.lux.engine.gridconnections.GridConnection>(houseNull, houseDesignated)
+        emExisting.orderedCollections.orderedHeatingHouses = ArrayList(existingHouses)
         HeatingSystemsUtil.setHeatingClamped(
             emExisting,
-            gcs,
+            existingHouses,
             emExisting.orderedCollections.orderedHeatingHouses,
             OL_GridConnectionHeatingType.LT_DISTRICTHEAT,
-            100.0,
+            50.0,
         )
-        assertSame(root, houseWithNullHeatNode.p_parentNodeHeat)
-        assertEquals("H0_ROOT", houseWithNullHeatNode.p_parentNodeHeatID)
-        assertTrue(root.c_connectedGridConnections.contains(houseWithNullHeatNode))
-        assertFalse(dist.c_connectedGridConnections.contains(houseWithNullHeatNode))
+        HeatingSystemsUtil.setHeatingClamped(
+            emExisting,
+            existingHouses,
+            emExisting.orderedCollections.orderedHeatingHouses,
+            OL_GridConnectionHeatingType.DISTRICTHEAT,
+            50.0,
+        )
+        val createdForExisting = emExisting.pop_gridNodes.single { it.v_isSliderHeatGrid }
+        assertEquals("Heatgrid", createdForExisting.p_gridNodeID)
+        assertSame(OL_HeatNodeType.ROOT, createdForExisting.p_heatNodeType)
+        assertEquals(setOf(houseNull, houseDesignated), createdForExisting.c_connectedGridConnections.toSet())
+        assertTrue(excelRoot.c_connectedGridConnections.isEmpty())
+        assertTrue(dist.c_connectedGridConnections.isEmpty())
 
         // Subcase B: project without any heat nodes -> creates one initialized ROOT Heatgrid shared by HT and LT.
         val emFallback = newHeatModel()
@@ -406,35 +431,35 @@ class GeoHeatNodesTest {
         val heatGrid = heatNodes.single()
         assertEquals("Heatgrid", heatGrid.p_gridNodeID)
         assertSame(OL_HeatNodeType.ROOT, heatGrid.p_heatNodeType)
+        assertTrue(heatGrid.v_isSliderHeatGrid)
         assertTrue(emFallback.c_gridNodeExecutionList.contains(heatGrid))
         assertTrue(emFallback.c_gridNodeExecutionListReverse.contains(heatGrid))
         assertNotNull(heatGrid.data_liveLoad_kW)
-        assertNotNull(heatGrid.acc_annualHeatBalance_kW)
+        assertNull(heatGrid.acc_annualHeatBalance_kW)
         assertEquals(setOf(houseHt, houseLt), heatGrid.c_connectedGridConnections.toSet())
 
-        // Subcase C: non-ROOT HEAT node without a ROOT node -> creates fallback ROOT Heatgrid instead of attaching to DISTRIBUTION.
-        val emDistOnly = newHeatModel()
-        val distOnly = heatNode(emDistOnly, "H2_ONLY", OL_HeatNodeType.DISTRIBUTION, 52.265, 6.134)
-        val houseDistOnly = activeHouse(
-            emDistOnly,
-            "HOUSE_NO_ROOT",
-            heatNodeId = null,
+        // Subcase C: Excel already defines a ROOT node named "Heatgrid" -> sliders create a separate "Heatgrid_2" ROOT node.
+        val emCollision = newHeatModel()
+        val excelNamedHeatgrid = heatNode(emCollision, "Heatgrid", OL_HeatNodeType.ROOT, 52.265, 6.134)
+        val houseCollision = activeHouse(
+            emCollision,
+            "HOUSE_COLLISION",
+            heatNodeId = "Heatgrid",
             initialType = OL_GridConnectionHeatingType.GAS_BURNER,
         )
-        emDistOnly.orderedCollections.orderedHeatingHouses = ArrayList(listOf(houseDistOnly))
+        emCollision.orderedCollections.orderedHeatingHouses = ArrayList(listOf(houseCollision))
         HeatingSystemsUtil.setHeatingClamped(
-            emDistOnly,
-            listOf(houseDistOnly),
-            emDistOnly.orderedCollections.orderedHeatingHouses,
+            emCollision,
+            listOf<energy.lux.engine.gridconnections.GridConnection>(houseCollision),
+            emCollision.orderedCollections.orderedHeatingHouses,
             OL_GridConnectionHeatingType.DISTRICTHEAT,
             100.0,
         )
-        val createdRoot = emDistOnly.pop_gridNodes.single {
-            it.p_energyCarrier == OL_EnergyCarriers.HEAT && it.p_heatNodeType == OL_HeatNodeType.ROOT
-        }
-        assertEquals("Heatgrid", createdRoot.p_gridNodeID)
-        assertSame(createdRoot, houseDistOnly.p_parentNodeHeat)
-        assertFalse(distOnly.c_connectedGridConnections.contains(houseDistOnly))
+        val createdUniqueRoot = emCollision.pop_gridNodes.single { it.v_isSliderHeatGrid }
+        assertEquals("Heatgrid_2", createdUniqueRoot.p_gridNodeID)
+        assertSame(OL_HeatNodeType.ROOT, createdUniqueRoot.p_heatNodeType)
+        assertSame(createdUniqueRoot, houseCollision.p_parentNodeHeat)
+        assertFalse(excelNamedHeatgrid.c_connectedGridConnections.contains(houseCollision))
     }
 
     @Test
