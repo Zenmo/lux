@@ -1,8 +1,9 @@
 package energy.lux.uiservices.maplayers;
 
 import energy.lux.engine.GridNode;
+import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.datastructures.ZeroAccumulator;
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.function.Function;
@@ -44,28 +45,44 @@ public final class CongestionLayer {
         return Math.max(-lowest_kW, 0.0) / capacity_kW;
     }
 
-    /**
-     * A building takes the highest offtake share of the grid nodes its connections hang from, so the
-     * busiest one shows.
-     */
-    public static Double offtakeLoadOf(GIS_Building building) {
+    public static Double offtakeLoadOf(GIS_Object building) {
         return highestOf(building, CongestionLayer::offtakeLoadOf);
     }
 
-    /**
-     * A building takes the highest feed-in share of the grid nodes its connections hang from.
-     */
-    public static Double feedinLoadOf(GIS_Building building) {
+    public static Double feedinLoadOf(GIS_Object building) {
         return highestOf(building, CongestionLayer::feedinLoadOf);
     }
 
-    private static Double highestOf(GIS_Building building, Function<GridNode, Double> loadOf) {
+    private static Double offtakeLoadOf(GridConnection gridConnection) {
+        J_RapidRunData rapidRunData = gridConnection.getRapidRunData();
+        if (rapidRunData == null || rapidRunData.connectionMetaData == null) {
+            return null;
+        }
+        return shareOf(rapidRunData.getPeakDelivery_kW(), rapidRunData.connectionMetaData.getContractedDeliveryCapacity_kW());
+    }
+
+    private static Double feedinLoadOf(GridConnection gridConnection) {
+        J_RapidRunData rapidRunData = gridConnection.getRapidRunData();
+        if (rapidRunData == null || rapidRunData.connectionMetaData == null) {
+            return null;
+        }
+        return shareOf(rapidRunData.getPeakFeedin_kW(), rapidRunData.connectionMetaData.getContractedFeedinCapacity_kW());
+    }
+
+    private static Double shareOf(double peak_kW, double capacity_kW) {
+        if (!Double.isFinite(capacity_kW) || capacity_kW <= 0) {
+            return null;
+        }
+        return Math.max(finiteOrZero(peak_kW), 0.0) / capacity_kW;
+    }
+
+    private static Double highestOf(GIS_Object building, Function<GridConnection, Double> loadOf) {
         Double highest = null;
         for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (!gridConnection.v_isActive || gridConnection.p_parentNodeElectric == null) {
+            if (!gridConnection.v_isActive) {
                 continue;
             }
-            Double load = loadOf.apply(gridConnection.p_parentNodeElectric);
+            Double load = loadOf.apply(gridConnection);
             if (load != null && (highest == null || load > highest)) {
                 highest = load;
             }

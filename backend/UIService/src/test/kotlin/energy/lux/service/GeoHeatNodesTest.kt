@@ -45,7 +45,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * Tests for dynamic heat-node visibility in /geo, Option 2B initialHeatingType restoration,
+ * Tests for dynamic heat-node visibility in /geo, uniform slider heat-node connect/disconnect,
  * and catalog mapping of the Warmtenet group.
  */
 class GeoHeatNodesTest {
@@ -74,7 +74,6 @@ class GeoHeatNodesTest {
         val node = this
         energyModel = em
         p_gridNodeID = id
-        p_nodeType = OL_GridNodeType.MT
         p_heatNodeType = type
         p_energyCarrier = OL_EnergyCarriers.HEAT
         p_latitude = lat
@@ -140,7 +139,7 @@ class GeoHeatNodesTest {
     }
 
     @Test
-    fun heatingSystemsUtilRestoresInitialHeatingTypeAndPreservesHeatNodeId() {
+    fun heatingSystemsUtilConnectsAndDisconnectsHeatNodeCleanly() {
         val em = EnergyModel()
         em.p_timeParameters = J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
         val tv = energy.lux.engine.dataclasses.J_TimeVariables(0, em.p_timeParameters)
@@ -197,13 +196,14 @@ class GeoHeatNodesTest {
         assertFalse(h2.c_connectedGridConnections.contains(house))
         assertTrue(sliderHeatGrid!!.c_connectedGridConnections.contains(house))
 
-        // Disconnect back to initial heating type -> clears both p_parentNodeHeat and p_parentNodeHeatID while keeping scenario heatNodeID.
+        // Lowering district heating converts back to GAS_BURNER (consistent with other sliders) and disconnects heat node while preserving scenario metadata.
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 0.0)
-        assertEquals(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, house.f_getCurrentHeatingType())
+        assertEquals(OL_GridConnectionHeatingType.GAS_BURNER, house.f_getCurrentHeatingType())
         assertNull(house.p_parentNodeHeat)
         assertNull(house.p_parentNodeHeatID)
         assertFalse(sliderHeatGrid.c_connectedGridConnections.contains(house))
         assertEquals("H2", house.v_scenarioMetaData.heatNodeID)
+        assertEquals(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, house.v_scenarioMetaData.initialHeatingType)
     }
 
     @Test
@@ -316,7 +316,7 @@ class GeoHeatNodesTest {
     }
 
     @Test
-    fun ltDistrictHeatingConnectsSwitchesBetweenTypesAndRestoresInitialType() {
+    fun ltDistrictHeatingConnectsSwitchesBetweenTypesAndFallsBackToGasBurner() {
         val em = newHeatModel()
         val h2 = heatNode(em, "H2", OL_HeatNodeType.DISTRIBUTION, 52.265, 6.134)
         val house = activeHouse(
@@ -354,13 +354,14 @@ class GeoHeatNodesTest {
         assertTrue(sliderHeatGrid.c_connectedGridConnections.contains(house))
         assertFalse(h2.c_connectedGridConnections.contains(house))
 
-        // Lowering HT DH back restores initial ELECTRIC_HEATPUMP and disconnects cleanly while remembering H2.
+        // Lowering HT DH back falls back to GAS_BURNER (consistent with other sliders) and disconnects cleanly while preserving scenario metadata.
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 0.0)
-        assertEquals(OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, house.f_getCurrentHeatingType())
+        assertEquals(OL_GridConnectionHeatingType.GAS_BURNER, house.f_getCurrentHeatingType())
         assertNull(house.p_parentNodeHeat)
         assertNull(house.p_parentNodeHeatID)
         assertFalse(sliderHeatGrid.c_connectedGridConnections.contains(house))
         assertEquals("H2", house.v_scenarioMetaData.heatNodeID)
+        assertEquals(OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, house.v_scenarioMetaData.initialHeatingType)
     }
 
     @Test

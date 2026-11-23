@@ -11,7 +11,6 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
-import energy.lux.engine.optionlists.OL_GridNodeType;
 import energy.lux.engine.optionlists.OL_HeatNodeType;
 import java.util.ArrayList;
 import java.util.List;
@@ -238,11 +237,9 @@ public class HeatingSystemsUtil {
                 } else if (changedSliderHeatingType == OL_GridConnectionHeatingType.DISTRICTHEAT) {
                     changingGC = findFirst(orderedHeatingSystemGCList, gc -> HTHeatGridGCs.contains(gc));
                     HTHeatGridGCs.remove(changingGC);
-                    newHeatingType = initialRestoreHeatingType(changingGC);
                 } else if (changedSliderHeatingType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
                     changingGC = findFirst(orderedHeatingSystemGCList, gc -> LTHeatGridGCs.contains(gc));
                     LTHeatGridGCs.remove(changingGC);
-                    newHeatingType = initialRestoreHeatingType(changingGC);
                 }
                 changingGC.f_disconnectFromHeatGridNode();
                 changingGC.f_removeAllHeatingAssets();
@@ -447,7 +444,6 @@ public class HeatingSystemsUtil {
         GN_heat.p_capacity_kW = 1000000;
         GN_heat.p_realCapacityAvailable = false;
         GN_heat.p_description = "Custom toegevoegde Warmtenet";
-        GN_heat.p_nodeType = OL_GridNodeType.HT;
         GN_heat.p_heatNodeType = OL_HeatNodeType.ROOT;
         GN_heat.p_energyCarrier = OL_EnergyCarriers.HEAT;
         GN_heat.v_isSliderHeatGrid = isSliderHeatGrid;
@@ -490,18 +486,5 @@ public class HeatingSystemsUtil {
             peakHeatDemand_kW += gc.p_BuildingThermalAsset.getLossFactor_WpK() * maximalTemperatureDifference_K / 1000;
         }
         return peakHeatDemand_kW;
-    }
-
-    private static OL_GridConnectionHeatingType initialRestoreHeatingType(GridConnection gc) {
-        if (gc != null && gc.v_scenarioMetaData != null) {
-            OL_GridConnectionHeatingType initialType = gc.v_scenarioMetaData.initialHeatingType;
-            if (initialType == OL_GridConnectionHeatingType.GAS_BURNER
-                    || initialType == OL_GridConnectionHeatingType.HYBRID_HEATPUMP
-                    || initialType == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
-                    || initialType == OL_GridConnectionHeatingType.GAS_CHP) {
-                return initialType;
-            }
-        }
-        return OL_GridConnectionHeatingType.GAS_BURNER;
     }
 }

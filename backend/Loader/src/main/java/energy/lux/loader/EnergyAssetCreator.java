@@ -22,7 +22,7 @@ import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_GridConnectionInsulationLabel;
-import energy.lux.engine.optionlists.OL_GridNodeType;
+import energy.lux.engine.optionlists.OL_HeatNodeType;
 import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
@@ -525,7 +525,7 @@ public class EnergyAssetCreator {
         GN_heat.p_description = "Warmtenet";
 
         //Define node type
-        GN_heat.p_nodeType = OL_GridNodeType.HT;
+        GN_heat.p_heatNodeType = OL_HeatNodeType.ROOT;
         GN_heat.p_energyCarrier = OL_EnergyCarriers.HEAT;
 
         //Define GN location

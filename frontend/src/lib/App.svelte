@@ -37,7 +37,6 @@
     } from "./map/supplyAreaColours"
     import {
         type AssetDataResponse,
-        type BuildingAssetData,
         type BuildingSummary,
         type CapacitySharingPostResponse,
         type CustomGcResponse,
@@ -45,6 +44,7 @@
         type GeoConnection,
         type GeoResponse,
         type GridNodeSummary,
+        type HeatGridIds,
         type SupplyAreaIds,
     } from "lux-shared"
     import { client, resolveAssetUrl } from "./client.js"
@@ -56,17 +56,26 @@
     import { t, tf, type LabelKey } from "./i18n/labels"
     import { langState } from "./i18n/lang.svelte"
     import {
+        type BuildingOverlayEntry,
         type MapOverlay,
+        type OverlayBuilding,
         bucketsFor,
         bucketOf,
-        overlayDef,
         loadedOverlays,
-        resolveBuildingOverlays,
         ordinalOf,
-        isCategorical,
+        resolveBuildingOverlays,
         type SupplyAreaLevel,
         SUPPLY_AREA_LEVELS,
+        gridImpactBucket,
+        type GridImpactDirection,
+        HEAT_GRID_LEVELS,
+        type HeatGridLevel,
     } from "./overlays"
+    import {
+        libraryBuildingLayer,
+        type BuildingLayer,
+        type LegendItem,
+    } from "./buildingLayers"
     import type {
         CapacityDirection,
         CapacitySource,
@@ -78,7 +87,6 @@
         type LuxRenderOptions,
         type OptionContext,
     } from "./render-options"
-    import { assetConnectionsOf } from "./map/assetTypes"
     import type { ResultsView } from "./resultsUi"
     import {
         registerMapClickHandler,
@@ -237,8 +245,6 @@
     // The shared scenario from the URL, applied once after the first load.
     let pendingHashApply = hash0.scenario ? { scenario: hash0.scenario } : null
     let geo = $state<GeoResponse | null>(null) // grid topology for the map
-    // What is installed on each building and connection (GET /asset-data) — see the $effect near
-    // `assetConnections` below, which reads it again whenever the map data is read again.
     let assetData = $state<AssetDataResponse | null>(null)
     // (`buildings` used to live here: the static BAG footprints from `data/<ds>.buildings.geojson`. WP1
     // retired that layer — the map draws its buildings from `/geo.buildings[]`, and the build year for
@@ -399,12 +405,32 @@
     const supplyAreaLevels = $derived(
         SUPPLY_AREA_LEVELS.filter((level) => presentNodeTypes.has(level)),
     )
-    const overlayHasNodes = (id: MapOverlay) => {
-        if (id === "GRID_NEIGHBOURS") {
+    const heatGridAreas = $derived.by(() => {
+        const all = [...(assetData?.buildingsArray ?? []).map((building) => building.heatGridIds), ...(assetData?.gridNodesArray ?? []).map((node) => node.heatGridIds)]
+        const areas = new Map<HeatGridLevel, string[]>()
+        for (const level of HEAT_GRID_LEVELS) {
+            const key = level.toLowerCase() as Lowercase<HeatGridLevel>
+            const ids = new Set<string>()
+            for (const heatGridIds of all) {
+                const areaId = heatGridIds?.[key]
+                if (areaId) {
+                    ids.add(areaId)
+                }
+            }
+            areas.set(level, [...ids].sort((idA, idB) => idA.localeCompare(idB, "en", { numeric: true })))
+        }
+        return areas
+    })
+    const heatGridLevels = $derived(HEAT_GRID_LEVELS.filter((level) => (heatGridAreas.get(level) ?? []).length > 0))
+    const overlayHasNodes = (entry: BuildingOverlayEntry) => {
+        if (entry === "GRID_NEIGHBOURS") {
             return presentNodeTypes.has("SUBMV")
         }
-        if (id === "SUPPLY_AREAS") {
+        if (entry === "SUPPLY_AREAS") {
             return supplyAreaLevels.length > 0
+        }
+        if (entry === "HEAT_GRID") {
+            return heatGridLevels.length > 0
         }
         return true
     }
@@ -421,6 +447,13 @@
     type CongestionDirection = "afname" | "teruglevering" | "beide"
     let congestionDirection = $state<CongestionDirection>("afname")
     let supplyAreaLevel = $state<SupplyAreaLevel>("MVLV")
+    let gridImpactDirection = $state<GridImpactDirection>("delivery")
+    let heatGridLevel = $state<HeatGridLevel>("ROOT")
+    $effect(() => {
+        if (heatGridLevels.length > 0 && !heatGridLevels.includes(heatGridLevel)) {
+            heatGridLevel = heatGridLevels[0]
+        }
+    })
     $effect(() => {
         if (
             supplyAreaLevels.length > 0
@@ -436,20 +469,17 @@
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
     const overlaySlots = $derived(loadedOverlays(activeOverlayTypes))
     // Radio semantics (no deselect on re-click); refuses anything the project doesn't serve.
-    function selectOverlay(id: MapOverlay) {
+    function selectOverlay(id: string) {
         if (id === mapOverlay) {
-            return
-        }
-        const def = overlayDef(id)
-        if (!def.served) {
             return
         }
         // Guards against picking an overlay this project doesn't serve even via a call that bypasses the
         // strip (shared state, a future shortcut) — there is no button for it either way.
-        if (!overlaySlots.some((slot) => slot.def.id === id)) {
+        const slot = overlaySlots.find((offered) => offered.id === id)
+        if (!slot || !slot.enabled) {
             return
         }
-        if (def.requiresResults && !topState.results.resultsReady) {
+        if (slot.requiresResults && !topState.results.resultsReady) {
             overlayBlocked = t("map.overlay.needsYearRun")
             mapOverlay = "DEFAULT"
             return
@@ -462,9 +492,9 @@
     $effect(() => {
         const stillValid = overlaySlots.some(
             (slot) =>
-                slot.def.id === mapOverlay
+                slot.id === mapOverlay
                 && slot.enabled
-                && (!slot.def.requiresResults || topState.results.resultsReady),
+                && (!slot.requiresResults || topState.results.resultsReady),
         )
         if (mapOverlay !== "DEFAULT" && !stillValid) {
             mapOverlay = "DEFAULT"
@@ -489,6 +519,14 @@
                 String(building.id),
                 building.gridConnectionIdsArray.map(String),
             )
+        }
+        for (const gisObject of geo?.gisObjectsArray ?? []) {
+            if (gisObject.id) {
+                buildingToConns.set(
+                    String(gisObject.id),
+                    gisObject.gridConnectionIdsArray.map(String),
+                )
+            }
         }
         return buildingToConns
     })
@@ -552,9 +590,6 @@
               : row.load_fr
     }
 
-    /** The loose assets on the map: charging areas, solar farms, wind farms and batteries. */
-    const assetConnections = $derived(assetConnectionsOf(geo))
-
     // What is installed changes with the same edits that change the map: a slider, a scenario, a placed
     // asset. So it is read again every time the map data is.
     $effect(() => {
@@ -579,12 +614,7 @@
             cancelled = true
         }
     })
-    /** Installed PV in kW, per building and per connection. */
     const installedPV = $derived.by(() => {
-        const ofBuilding = new Map<string, number>()
-        for (const building of assetData?.buildingsArray ?? []) {
-            ofBuilding.set(String(building.id), building.installedPVPower_kW)
-        }
         const ofConnection = new Map<string, number>()
         for (const connection of assetData?.gridConnectionsArray ?? []) {
             ofConnection.set(
@@ -592,15 +622,48 @@
                 connection.installedPVPower_kW,
             )
         }
-        return { ofBuilding, ofConnection }
+        return { ofConnection }
     })
+
+    const areaColourSlots = (areaRanks: number[], ranks: Record<string, number>, nodeRanks: Record<string, number>) => {
+        const rings: RankedRing[] = []
+        const members: RankedPoint[] = []
+        for (const building of geo?.buildingsArray ?? []) {
+            const rank = ranks[String(building.id)]
+            if (rank) {
+                members.push({ rank, lat: building.lat, lon: building.lon })
+            }
+        }
+        for (const node of geo?.gridNodesArray ?? []) {
+            const rank = nodeRanks[String(node.id)]
+            if (rank) {
+                members.push({ rank, lat: node.lat, lon: node.lon })
+            }
+        }
+        for (const gisObject of geo?.gisObjectsArray ?? []) {
+            const rank = gisObject.id ? ranks[gisObject.id] : undefined
+            if (!rank) {
+                continue
+            }
+            const ring = gisObject.pointsArray
+            if (ring && ring.length > 2) {
+                rings.push({ rank, ring })
+            } else {
+                members.push({ rank, lat: gisObject.lat, lon: gisObject.lon })
+            }
+        }
+        return supplyAreaColourSlots(areaRanks, rings, members)
+    }
 
     // What the map should paint: rank per building (+ per transformer node, + per loose asset under the
     // layers that apply to assets) and which ranks exist. The figures come from the server: the year figures
     // with the results, the rest with what is installed. This block only puts each figure in its class; the
     // class boundaries come from lib/overlays.ts and the colours from lib/map/overlayPalette.ts.
     const overlayPaint = $derived.by(() => {
-        const id = mapOverlay
+        // Paint DEFAULT while the chosen colouring is no longer offered, for example right after a dataset
+        // switch, until the effect above resets the choice.
+        const chosenSlot = overlaySlots.find((slot) => slot.id === mapOverlay)
+        const id = chosenSlot ? mapOverlay : "DEFAULT"
         // DEFAULT carries no value, so no ranks: it colours each building by its type.
         if (id === "DEFAULT") {
             const buildingTypes: Record<string, string> = {}
@@ -618,11 +681,16 @@
                 buildingTypes,
             }
         }
-        // ranks = per building, nodeRanks = per transformer node, assetRanks = per loose asset.
+        if (chosenSlot && "custom" in chosenSlot) {
+            return paintBuildingLayer(chosenSlot.custom)
+        }
+        const buildingLayer = libraryBuildingLayer(id)
+        if (buildingLayer) {
+            return paintBuildingLayer(buildingLayer)
+        }
         const ranks: Record<string, number> = {},
             ranksInUse = new Set<number>(),
-            nodeRanks: Record<string, number> = {},
-            assetRanks: Record<string, number> = {}
+            nodeRanks: Record<string, number> = {}
 
         if (id === "GRID_NEIGHBOURS") {
             // One class per MS ring (SUBMV node); ranks are keyed to the ring's node id (sorted), not to
@@ -653,13 +721,6 @@
                     nodeRanks[String(node.id)] = rank
                 }
             }
-            // A loose asset takes the colour of the ring its transformer is on.
-            for (const asset of assetConnections) {
-                const rank = rankOfRing(ringOfConn(String(asset.id)))
-                if (rank) {
-                    assetRanks[String(asset.id)] = rank
-                }
-            }
             // Which SUBMV node corresponds to each rank — the legend makes one row per ring from this, rather
             // than reverse-engineering the rings from nodeRanks (which also holds the ring's transformers).
             const ringByRank: Record<number, string> = {}
@@ -671,7 +732,6 @@
                 ranks,
                 rankList: [...ranksInUse],
                 nodeRanks,
-                assetRanks,
                 ringByRank,
             }
         }
@@ -707,61 +767,16 @@
                     nodeRanks[String(node.id)] = rank
                 }
             }
-            const nbhIds = new Set(
-                (geo?.connectionsArray ?? [])
-                    .filter((conn) => conn.gisType === "NEIGHBOURHOOD")
-                    .map((conn) => String(conn.id)),
-            )
-            const nbhRanks: Record<string, number> = {}
-            for (const connection of assetData?.gridConnectionsArray ?? []) {
-                if (!nbhIds.has(String(connection.id))) {
-                    continue
-                }
-                const rank = rankOfArea(connection.supplyAreaIds)
-                if (rank) {
-                    nbhRanks[String(connection.id)] = rank
-                }
-            }
             const areaByRank: Record<number, string> = {}
             for (const [areaId, rank] of rankByArea) {
                 areaByRank[rank] = areaId
             }
-            const rings: RankedRing[] = []
-            const members: RankedPoint[] = []
-            for (const building of geo?.buildingsArray ?? []) {
-                const rank = ranks[String(building.id)]
-                if (rank) {
-                    members.push({ rank, lat: building.lat, lon: building.lon })
-                }
-            }
-            for (const node of geo?.gridNodesArray ?? []) {
-                const rank = nodeRanks[String(node.id)]
-                if (rank) {
-                    members.push({ rank, lat: node.lat, lon: node.lon })
-                }
-            }
-            for (const conn of geo?.connectionsArray ?? []) {
-                const rank = nbhRanks[String(conn.id)]
-                if (!rank) {
-                    continue
-                }
-                for (const ring of conn.ringsArray) {
-                    if (ring.length > 2) {
-                        rings.push({ rank, ring })
-                    }
-                }
-            }
-            const colourSlotByRank = supplyAreaColourSlots(
-                [...rankByArea.values()],
-                rings,
-                members,
-            )
+            const colourSlotByRank = areaColourSlots([...rankByArea.values()], ranks, nodeRanks)
             return {
                 id,
                 ranks,
                 rankList: [...ranksInUse],
                 nodeRanks,
-                nbhRanks,
                 areaByRank,
                 colourSlotByRank,
                 supplyAreaLevel: level,
@@ -796,46 +811,21 @@
                     ranks[String(building.id)] = bucket.rank
                 }
             }
-            // A loose asset takes the class of the transformer it hangs from.
-            for (const asset of assetConnections) {
-                const bucket = bucketOf(
-                    loadByNode.get(asset.parentId ?? ""),
-                    buckets,
-                )
-                if (bucket) {
-                    assetRanks[String(asset.id)] = bucket.rank
-                }
-            }
             return {
                 id,
                 ranks,
                 rankList: [...ranksInUse],
                 nodeRanks,
-                assetRanks,
             }
         }
 
         // PV_PRODUCTION shows how much PV is installed. The engine adds that up per building and serves it
         // next to the map, so the layer follows the model as it is now and needs no year run.
         if (id === "PV_PRODUCTION") {
-            for (const building of geo?.buildingsArray ?? []) {
-                const buildingId = String(building.id)
-                const bucket = bucketOf(
-                    installedPV.ofBuilding.get(buildingId),
-                    buckets,
-                )
+            for (const building of assetData?.buildingsArray ?? []) {
+                const bucket = bucketOf(building.installedPVPower_kW, buckets)
                 if (bucket) {
-                    ranks[buildingId] = bucket.rank
-                }
-            }
-            for (const asset of assetConnections) {
-                const assetId = String(asset.id)
-                const bucket = bucketOf(
-                    installedPV.ofConnection.get(assetId),
-                    buckets,
-                )
-                if (bucket) {
-                    assetRanks[assetId] = bucket.rank
+                    ranks[String(building.id)] = bucket.rank
                 }
             }
             return {
@@ -843,26 +833,76 @@
                 ranks,
                 rankList: [...ranksInUse],
                 nodeRanks,
-                assetRanks,
             }
         }
 
-        // The CATEGORICAL layers: the server says which label, parking kind or build year a building has,
-        // and this only looks up its class. PARKING_TYPE also colours the parking areas on the same scale;
-        // MapView reads those directly from /geo.parkingSpaces.
-        if (isCategorical(id as MapOverlay)) {
-            const overlay = id as MapOverlay
-            const valueOf = (building: BuildingAssetData) =>
-                overlay === "ENERGY_LABEL"
-                    ? building.energyLabel?.name
-                    : overlay === "PARKING_TYPE"
-                      ? building.parkingSpaceType?.name
-                      : building.buildYear
+        if (id === "GRID_IMPACT") {
+            const delivery = gridImpactDirection === "delivery"
+            for (const building of topState.results.areaData?.buildings ?? []) {
+                const bucket = gridImpactBucket(delivery ? building.peakDelivery_kW : building.peakFeedin_kW, delivery ? building.originalPeakDelivery_kW : building.originalPeakFeedin_kW)
+                if (bucket) {
+                    ranks[String(building.id)] = bucket.rank
+                }
+            }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
+        }
+
+        if (id === "HEAT_GRID") {
+            const level = heatGridLevel
+            const key = level.toLowerCase() as Lowercase<HeatGridLevel>
+            const areaIds = heatGridAreas.get(level) ?? []
+            const rankByArea = new Map<string, number>(areaIds.map((areaId, index) => [areaId, index + 1]))
+            for (const rank of rankByArea.values()) {
+                ranksInUse.add(rank)
+            }
+            const rankOfArea = (ids: HeatGridIds | null | undefined) => {
+                const areaId = ids?.[key]
+                return areaId ? rankByArea.get(areaId) : undefined
+            }
             for (const building of assetData?.buildingsArray ?? []) {
-                const bucket = bucketOf(
-                    ordinalOf(overlay, valueOf(building)),
-                    buckets,
-                )
+                const rank = rankOfArea(building.heatGridIds)
+                if (rank) {
+                    ranks[String(building.id)] = rank
+                }
+            }
+            for (const node of assetData?.gridNodesArray ?? []) {
+                const rank = rankOfArea(node.heatGridIds)
+                if (rank) {
+                    nodeRanks[String(node.id)] = rank
+                }
+            }
+            const areaByRank: Record<number, string> = {}
+            for (const [areaId, rank] of rankByArea) {
+                areaByRank[rank] = areaId
+            }
+            const colourSlotByRank = areaColourSlots([...rankByArea.values()], ranks, nodeRanks)
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks, areaByRank, colourSlotByRank, heatGridLevel: level }
+        }
+
+        if (id === "HEAT_STRATEGY") {
+            for (const building of assetData?.buildingsArray ?? []) {
+                const bucket = bucketOf(ordinalOf("HEAT_STRATEGY", building.heatStrategy?.name), buckets)
+                if (bucket) {
+                    ranks[String(building.id)] = bucket.rank
+                }
+            }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
+        }
+
+        if (id === "HEATING_TYPE") {
+            for (const building of assetData?.buildingsArray ?? []) {
+                const bucket = bucketOf(ordinalOf("HEATING_TYPE", building.heatingType?.name), buckets)
+                if (bucket) {
+                    ranks[String(building.id)] = bucket.rank
+                }
+            }
+            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
+        }
+
+        if (id === "SELF_CONSUMPTION") {
+            for (const building of topState.results.areaData?.buildings ?? []) {
+                const share = building.selfConsumption_fr
+                const bucket = share == null ? buckets[0] : bucketOf(share, buckets)
                 if (bucket) {
                     ranks[String(building.id)] = bucket.rank
                 }
@@ -877,19 +917,71 @@
                 ranks[String(building.id)] = bucket.rank
             }
         }
-        // A loose asset takes the class of its own yearly use. One without a year run yet has no class.
-        for (const asset of assetConnections) {
-            const assetId = String(asset.id)
-            const bucket = bucketOf(
-                topState.results.gcRows.get(assetId)?.consumed_MWh,
-                buckets,
-            )
-            if (bucket) {
-                assetRanks[assetId] = bucket.rank
-            }
-        }
-        return { id, ranks, rankList: [...ranksInUse], nodeRanks, assetRanks }
+        return { id, ranks, rankList: [...ranksInUse], nodeRanks }
     })
+
+    /**
+     * Ask a building layer what each building looks like. A building whose colour matches a legend row gets
+     * that row's rank, as the other layers number their classes, so MapView gives it the row's hatch pattern
+     * and counts it. Any other colour is passed on as it is, in `buildingColors`.
+     */
+    function paintBuildingLayer(layer: BuildingLayer) {
+        const consumptionOf = new Map<string, number | null | undefined>()
+        for (const building of topState.results.areaData?.buildings ?? []) {
+            consumptionOf.set(String(building.id), building.consumed_MWh)
+        }
+        const buildings: OverlayBuilding[] = (
+            assetData?.buildingsArray ?? []
+        ).map((building) => ({
+            id: String(building.id),
+            buildingType: building.buildingType?.name ?? null,
+            energyLabel: building.energyLabel?.name ?? null,
+            buildYear: building.buildYear ?? null,
+            parkingType: building.parkingSpaceType?.name ?? null,
+            installedPvPower_kW: building.installedPVPower_kW,
+            consumed_MWh: consumptionOf.get(String(building.id)) ?? null,
+        }))
+        // Compare colours without case or spaces, so "#009E73" in a row matches "#009e73" from visualize.
+        const colorKey = (color: string) => color.trim().toLowerCase()
+        let legendItems: readonly LegendItem[] = []
+        let ranks: Record<string, number> = {}
+        let buildingColors: Record<string, string> = {}
+        try {
+            legendItems = layer.legendItems(buildings)
+            const rankByColor = new Map<string, number>()
+            legendItems.forEach((item, index) => {
+                if (!rankByColor.has(colorKey(item.color))) {
+                    rankByColor.set(colorKey(item.color), index + 1)
+                }
+            })
+            for (const building of buildings) {
+                const visualization = layer.visualize(building)
+                if (visualization?.type !== "color") {
+                    continue
+                }
+                const rank = rankByColor.get(colorKey(visualization.color))
+                if (rank) {
+                    ranks[building.id] = rank
+                } else {
+                    buildingColors[building.id] = visualization.color
+                }
+            }
+        } catch (error) {
+            console.error(`buildingOverlays: "${layer.id}" failed`, error)
+            // Show every building as unknown, so a broken layer can't show believable counts.
+            ranks = {}
+            buildingColors = {}
+        }
+        return {
+            id: layer.id,
+            ranks,
+            rankList: legendItems.map((_item, index) => index + 1),
+            nodeRanks: {},
+            buildingColors,
+            buildingLayer: layer,
+            legendItems,
+        }
+    }
 
     // FILTER mode: the connection filter / group-selection screen. All the rules live in lib/filters.ts;
     // the state kept here is just what's active — filter panel open + mode, selected filter options,
@@ -1137,8 +1229,7 @@
                 }
                 if (
                     !overlaySlots.some(
-                        (slot) =>
-                            slot.def.id === GRID_LOOP_OVERLAY && slot.enabled,
+                        (slot) => slot.id === GRID_LOOP_OVERLAY && slot.enabled,
                     )
                 ) {
                     return
@@ -2667,9 +2758,9 @@
     <MapDrawer bind:open={mapDrawerOpen}>
         {#snippet layers()}
             <MapLayersControl
-                overlay={mapOverlay as MapOverlay}
+                overlay={mapOverlay}
                 resultsReady={topState.results.resultsReady}
-                {activeOverlayTypes}
+                {overlaySlots}
                 mapLayers={activeMapLayers}
                 {layerOn}
                 ontoggle={(id: MapLayerId) => (layerOn[id] = !layerOn[id])}
@@ -2678,9 +2769,14 @@
                 {congestionDirection}
                 {supplyAreaLevel}
                 {supplyAreaLevels}
+                {gridImpactDirection}
+                {heatGridLevel}
+                {heatGridLevels}
                 onselect={selectOverlay}
                 ondirection={(d) => (congestionDirection = d)}
                 onsupplylevel={(level) => (supplyAreaLevel = level)}
+                ongridimpactdirection={(d) => (gridImpactDirection = d)}
+                onheatgridlevel={(level) => (heatGridLevel = level)}
             />
         {/snippet}
     </MapDrawer>

@@ -4,7 +4,7 @@ import type { TypeIconId } from "./components/common/TypeIcon.svelte"
 import type { ProjectLabel } from "./i18n/labels"
 import type { LuxScope } from "./luxContext"
 import type { MapLayerId } from "./mapLayers"
-import type { MapOverlay } from "./overlays"
+import type { BuildingOverlayEntry } from "./overlays"
 import type { ChartSelection } from "./results"
 
 /** Content a project can override on top of the shared LUX layout. */
@@ -20,8 +20,11 @@ export interface LuxRenderOptions {
      * Which building colourings the Gebouwlagen strip offers, in the order it shows them. DEFAULT is always
      * offered, so a list that leaves it out still gets it first. Start from `defaultBuildingOverlays`;
      * left out, the strip holds DEFAULT alone.
+     *
+     * Add a colouring of your own by putting a `BuildingLayer` in the list, for example
+     * `[...defaultBuildingOverlays, myColouring]`. The strip holds at most eight colourings.
      */
-    buildingOverlays?: Provider<readonly MapOverlay[]>
+    buildingOverlays?: Provider<readonly BuildingOverlayEntry[]>
     /**
      * Which layers the Kaartlagen strip offers, in the order it shows them. Start from `defaultMapLayers`.
      * A layer the strip has no tile for is skipped with a console warning.

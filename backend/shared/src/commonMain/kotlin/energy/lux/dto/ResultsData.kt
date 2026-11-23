@@ -1202,6 +1202,8 @@ data class GridConnectionSummary(
     val export_MWh: Double? = null,
     val peakDelivery_kW: Double? = null,
     val peakFeedin_kW: Double? = null,
+    val originalPeakDelivery_kW: Double? = null,
+    val originalPeakFeedin_kW: Double? = null,
 )
 
 /** One grid node (transformer or station): topology and rapid-run metering scalars for the map overlay. */
@@ -1231,8 +1233,13 @@ data class GridNodeSummary(
 data class BuildingSummary(
     val id: String = "",
     val consumed_MWh: Double? = null,
+    val selfConsumption_fr: Double? = null,
     val offtakeLoad_fr: Double? = null,
     val feedinLoad_fr: Double? = null,
+    val peakDelivery_kW: Double? = null,
+    val peakFeedin_kW: Double? = null,
+    val originalPeakDelivery_kW: Double? = null,
+    val originalPeakFeedin_kW: Double? = null,
 ) {
     val load_fr: Double? get() = largerLoad_fr(offtakeLoad_fr, feedinLoad_fr)
 }

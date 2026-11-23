@@ -39,7 +39,7 @@ public class GridNodeBuilder {
         // Grid operator (for now only one in the area)
         GridOperator Grid_Operator = findFirst(energyModel.pop_gridOperators, p -> p.p_actorID.equals(projectSettings.grid_operator().toString()));
         f_createElectricityGridNodes(dataReader, projectSettings, energyAssetCreator, gisBuilder, energyModel, Grid_Operator, gridNodeIDsInScope);
-        f_createHeatGridNodes(dataReader, projectSettings, gisBuilder, energyModel, Grid_Operator, gridNodeIDsInScope);
+        f_createHeatGridNodes(dataReader, gisBuilder, energyModel, Grid_Operator, gridNodeIDsInScope);
         return gridNodeIDsInScope;
     }
 
@@ -100,7 +100,7 @@ public class GridNodeBuilder {
         }
     }
 
-    protected void f_createHeatGridNodes(DataReader dataReader, LoaderProjectSettings projectSettings, GISBuilder gisBuilder, EnergyModel energyModel, GridOperator Grid_Operator, Set<String> gridNodeIDsInScope) {
+    protected void f_createHeatGridNodes(DataReader dataReader, GISBuilder gisBuilder, EnergyModel energyModel, GridOperator Grid_Operator, Set<String> gridNodeIDsInScope) {
         for (DistrictHeatingNodeData DHN_data : dataReader.c_districtHeatingNode_data) {
             if (DHN_data.status()) {
                 GridNode GN = energyModel.add_pop_gridNodes();
