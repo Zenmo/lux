@@ -4432,8 +4432,8 @@ export const LABELS = {
         en: "district heating, long term",
     },
     "map.overlay.bucket.heatStrategy.savings": {
-        nl: "besparen",
-        en: "savings",
+        nl: "besparingsbuurt",
+        en: "savings neighbourhood",
     },
     "map.overlay.bucket.heatStrategy.newConstruction": {
         nl: "nieuwbouw",
@@ -4444,8 +4444,8 @@ export const LABELS = {
         en: "business park",
     },
     "map.overlay.bucket.heatStrategy.excluded": {
-        nl: "uitgesloten",
-        en: "excluded",
+        nl: "onbekend",
+        en: "unknown",
     },
     "map.overlay.bucket.noChange": {
         nl: "geen verandering",
@@ -4488,7 +4488,7 @@ export const LABELS = {
         en: "hydrogen boiler",
     },
     "map.overlay.bucket.heating.custom": {
-        nl: "eigen invulling",
+        nl: "custom systeem",
         en: "custom",
     },
     "map.overlay.bucket.heating.none": {

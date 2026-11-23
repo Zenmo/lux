@@ -358,7 +358,6 @@ const CONSUMPTION_CUTS_MWH = [3, 10, 50, 150, 500] as const
 // Classes of installed PV. A home roof stays below 10 kWp; a solar farm is far above 500 kWp.
 const PV_CUTS_KWP = [10, 25, 100, 500] as const
 const NO_PV_KWP = 0.0005
-const NO_SELF_CONSUMPTION_FR = 0.005
 
 export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
     switch (overlay) {
@@ -385,32 +384,26 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                 {
                     rank: 2,
                     min: 0,
-                    max: NO_SELF_CONSUMPTION_FR,
-                    label: "0 %",
-                },
-                {
-                    rank: 3,
-                    min: NO_SELF_CONSUMPTION_FR,
                     max: 0.25,
                     label: "0–25 %",
                 },
                 {
-                    rank: 4,
+                    rank: 3,
                     min: 0.25,
                     max: 0.5,
                     label: "25–50 %",
                 },
                 {
-                    rank: 5,
+                    rank: 4,
                     min: 0.5,
                     max: 0.75,
                     label: "50–75 %",
                 },
                 {
-                    rank: 6,
+                    rank: 5,
                     min: 0.75,
                     max: null,
-                    label: "≥ 75 %",
+                    label: "75–100 %",
                 },
             ]
         case "CONGESTION":
@@ -603,10 +596,10 @@ export function gridImpactBucket(current: number | null | undefined, original: n
 
 export const HEAT_STRATEGIES = [
     "GAS_GRID",
-    "ALL_ELECTRIC_2040",
-    "ALL_ELECTRIC_2050",
     "DH_SHORT_TERM",
     "DH_LONG_TERM",
+    "ALL_ELECTRIC_2040",
+    "ALL_ELECTRIC_2050",
     "SAVINGS",
     "NEW_CONSTRUCTION",
     "BUSINESS_PARK",
@@ -617,10 +610,10 @@ export type HeatStrategyClass = (typeof HEAT_STRATEGIES)[number]
 
 const HEAT_STRATEGY_LABEL_KEYS: Readonly<Record<HeatStrategyClass, LabelKey>> = {
     GAS_GRID: "map.overlay.bucket.heatStrategy.gasGrid",
-    ALL_ELECTRIC_2040: "map.overlay.bucket.heatStrategy.allElectric2040",
-    ALL_ELECTRIC_2050: "map.overlay.bucket.heatStrategy.allElectric2050",
     DH_SHORT_TERM: "map.overlay.bucket.heatStrategy.dhShortTerm",
     DH_LONG_TERM: "map.overlay.bucket.heatStrategy.dhLongTerm",
+    ALL_ELECTRIC_2040: "map.overlay.bucket.heatStrategy.allElectric2040",
+    ALL_ELECTRIC_2050: "map.overlay.bucket.heatStrategy.allElectric2050",
     SAVINGS: "map.overlay.bucket.heatStrategy.savings",
     NEW_CONSTRUCTION: "map.overlay.bucket.heatStrategy.newConstruction",
     BUSINESS_PARK: "map.overlay.bucket.heatStrategy.businessPark",
@@ -635,9 +628,9 @@ export const HEATING_TYPES = [
     "DISTRICTHEAT",
     "LT_DISTRICTHEAT",
     "HYDROGENBURNER",
+    "MIXED",
     "CUSTOM",
     "NONE",
-    "MIXED",
 ] as const
 
 export type HeatingTypeClass = (typeof HEATING_TYPES)[number]
@@ -650,9 +643,9 @@ const HEATING_TYPE_LABEL_KEYS: Readonly<Record<HeatingTypeClass, LabelKey>> = {
     DISTRICTHEAT: "map.overlay.bucket.heating.districtHeat",
     LT_DISTRICTHEAT: "map.overlay.bucket.heating.ltDistrictHeat",
     HYDROGENBURNER: "map.overlay.bucket.heating.hydrogenBurner",
+    MIXED: "map.overlay.bucket.heating.mixed",
     CUSTOM: "map.overlay.bucket.heating.custom",
     NONE: "map.overlay.bucket.heating.none",
-    MIXED: "map.overlay.bucket.heating.mixed",
 }
 
 /** Which construction era a building year falls in - the CUSTOM example fill's five classes. */
@@ -682,7 +675,7 @@ export function ordinalOf(overlay: MapOverlay, value: unknown): number | null {
             const index = HEAT_STRATEGIES.indexOf(
                 String(value ?? "") as HeatStrategyClass,
             )
-            return index < 0 ? null : index
+            return index < 0 ? HEAT_STRATEGIES.indexOf("UNKNOWN") : index
         }
         case "HEATING_TYPE": {
             const index = HEATING_TYPES.indexOf(
