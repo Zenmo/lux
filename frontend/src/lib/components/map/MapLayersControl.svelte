@@ -19,14 +19,12 @@
     // Colour is never the only carrier: a picture that is on has a ring AND a check mark AND a bold name; a
     // colouring that cannot be chosen is dashed and faded, with the reason in its tooltip.
     import { slide } from "svelte/transition"
-    import { t } from "../../i18n/labels"
+    import { labelText, t } from "../../i18n/labels"
     import {
-        loadedOverlays,
         SUPPLY_AREA_LEVELS,
         GRID_IMPACT_DIRECTIONS,
         type GridImpactDirection,
         type HeatGridLevel,
-        type MapOverlay,
         type OverlaySlot,
         type SupplyAreaLevel,
     } from "../../overlays"
@@ -36,15 +34,19 @@
         type CapacitySource,
         type MapLayerId,
     } from "../../mapLayers"
-    import { overlayVar, overlayClassCount } from "../../map/overlayPalette"
+    import {
+        OVERLAY_UNKNOWN_TOKEN,
+        overlayVar,
+        overlayClassCount,
+    } from "../../map/overlayPalette"
     import { BUILDING_TYPE_TOKENS } from "../../map/buildingTypes"
 
     type CongestionDirection = "afname" | "teruglevering" | "beide"
 
     let {
-        overlay = "DEFAULT" as MapOverlay,
+        overlay = "DEFAULT",
         resultsReady = false,
-        activeOverlayTypes = null,
+        overlaySlots,
         congestionDirection = "afname" as CongestionDirection,
         supplyAreaLevel = "MVLV" as SupplyAreaLevel,
         supplyAreaLevels = SUPPLY_AREA_LEVELS,
@@ -62,11 +64,12 @@
         ongridimpactdirection,
         onheatgridlevel,
     }: {
-        overlay?: MapOverlay
+        /** The id of the chosen colouring. */
+        overlay?: string
         /** does the engine payload carry per-connection results? gates the colourings that need a year run */
         resultsReady?: boolean
-        /** the project's building colourings, parsed; null = no project list */
-        activeOverlayTypes?: readonly MapOverlay[] | null
+        /** The building colourings this project offers, in order. */
+        overlaySlots: readonly OverlaySlot[]
         congestionDirection?: CongestionDirection
         supplyAreaLevel?: SupplyAreaLevel
         supplyAreaLevels?: readonly SupplyAreaLevel[]
@@ -80,7 +83,7 @@
         ontoggle: (id: MapLayerId) => void
         congMode?: CapacityDirection
         congSource?: CapacitySource
-        onselect?: (id: MapOverlay) => void
+        onselect?: (id: string) => void
         ondirection?: (d: CongestionDirection) => void
         onsupplylevel?: (level: SupplyAreaLevel) => void
         ongridimpactdirection?: (direction: GridImpactDirection) => void
@@ -97,16 +100,18 @@
             ? 0
             : 320
 
-    const slots = $derived<readonly OverlaySlot[]>(
-        loadedOverlays(activeOverlayTypes),
-    )
-
     /** Served by the API AND, where the colouring needs one, a completed year run. */
     function enabledOf(s: OverlaySlot): boolean {
-        return s.enabled && (!s.def.requiresResults || resultsReady)
+        return s.enabled && (!s.requiresResults || resultsReady)
+    }
+    function nameOf(s: OverlaySlot): string {
+        return "custom" in s ? labelText(s.custom.label) : t(s.def.labelKey)
     }
     /** A tile's tooltip: where the colouring's numbers come from. DEFAULT has no such note. */
     function noteOf(s: OverlaySlot): string {
+        if ("custom" in s) {
+            return s.custom.note ? labelText(s.custom.note) : ""
+        }
         return s.def.sourceNoteKey ? t(s.def.sourceNoteKey) : ""
     }
     /** Why a colouring is off — the year-run sentence wins over the "not served" note. */
@@ -118,7 +123,7 @@
     }
     function pick(s: OverlaySlot): void {
         if (enabledOf(s)) {
-            onselect?.(s.def.id)
+            onselect?.(s.id)
         }
     }
 
@@ -140,7 +145,28 @@
         [44, 45, 8, 7],
     ]
     const MIX = [0, 2, 1, 4, 3, 0, 1, 3, 2, 4, 1, 0]
-    function blockColors(id: MapOverlay): string[] {
+    function blockColors(slot: OverlaySlot): string[] {
+        // A project colouring's picture uses its own class colours.
+        if ("custom" in slot) {
+            let classColors: string[] = []
+            try {
+                classColors = slot.custom
+                    .legendItems([])
+                    .map((item) => item.color)
+            } catch (error) {
+                console.error(
+                    `buildingOverlays: "${slot.custom.id}" failed`,
+                    error,
+                )
+            }
+            if (!classColors.length) {
+                return BLOCKS.map(() => `var(${OVERLAY_UNKNOWN_TOKEN})`)
+            }
+            return BLOCKS.map(
+                (_block, i) => classColors[MIX[i] % classColors.length],
+            )
+        }
+        const id = slot.def.id
         // The default view has no classes: its picture is one blue, the middle shade of the buildings.
         if (id === "DEFAULT") {
             return BLOCKS.map(
@@ -329,32 +355,32 @@
         aria-label={t("map.layers.buildings")}
         data-testid="map-layers-colouring"
     >
-        {#each slots as s (s.def.id)}
+        {#each overlaySlots as s (s.id)}
             {@const enabled = enabledOf(s)}
             <div
                 class="lyr__item"
-                data-key="overlay:{s.def.id}"
-                data-lowered={lowered[`overlay:${s.def.id}`] ?? false}
+                data-key="overlay:{s.id}"
+                data-lowered={lowered[`overlay:${s.id}`] ?? false}
             >
                 <button
                     type="button"
                     class="lyr__tile"
                     role="radio"
-                    aria-checked={overlay === s.def.id}
+                    aria-checked={overlay === s.id}
                     aria-disabled={!enabled}
-                    data-overlay-id={s.def.id}
+                    data-overlay-id={s.id}
                     data-enabled={enabled}
                     title={enabled ? noteOf(s) : reasonOf(s)}
                     onclick={() => pick(s)}
                 >
                     <span class="lyr__pic">
                         {@render buildings(
-                            blockColors(s.def.id),
-                        )}{#if overlay === s.def.id}{@render check()}{/if}
+                            blockColors(s),
+                        )}{#if overlay === s.id}{@render check()}{/if}
                     </span>
-                    <span class="lyr__name">{t(s.def.labelKey)}</span>
+                    <span class="lyr__name">{nameOf(s)}</span>
                 </button>
-                {#if s.def.id === "CONGESTION" && overlay === "CONGESTION"}
+                {#if s.id === "CONGESTION" && overlay === "CONGESTION"}
                     <!-- The congestion colouring reads one direction of the load at a time. -->
                     <div
                         class="lyr__opts"
@@ -376,7 +402,7 @@
                         {/each}
                     </div>
                 {/if}
-                {#if s.def.id === "HEAT_GRID" && overlay === "HEAT_GRID" && heatGridLevels.length > 1}
+                {#if s.id === "HEAT_GRID" && overlay === "HEAT_GRID" && heatGridLevels.length > 1}
                     <div
                         class="lyr__opts"
                         role="radiogroup"
@@ -397,7 +423,7 @@
                         {/each}
                     </div>
                 {/if}
-                {#if s.def.id === "GRID_IMPACT" && overlay === "GRID_IMPACT"}
+                {#if s.id === "GRID_IMPACT" && overlay === "GRID_IMPACT"}
                     <div
                         class="lyr__opts"
                         role="radiogroup"
@@ -418,7 +444,7 @@
                         {/each}
                     </div>
                 {/if}
-                {#if s.def.id === "SUPPLY_AREAS" && overlay === "SUPPLY_AREAS"}
+                {#if s.id === "SUPPLY_AREAS" && overlay === "SUPPLY_AREAS"}
                     <div
                         class="lyr__opts"
                         role="radiogroup"
