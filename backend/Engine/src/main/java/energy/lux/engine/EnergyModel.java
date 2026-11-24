@@ -1632,6 +1632,8 @@ public class EnergyModel extends Agent implements I_EnergyData {
         allGridConnections.addAll(c_pausedGridConnections);
 
         allGridConnections.forEach(gc -> gc.f_startAfterDeserialisation(p_timeParameters, p_timeVariables));
+        // The line above also added the asset flows of the paused connections, keep only those of the active ones
+        f_updateActiveAssetsMetaData();
         for (GridNode GN : c_gridNodeExecutionList) {
             GN.f_initializeGridnode();
         }
