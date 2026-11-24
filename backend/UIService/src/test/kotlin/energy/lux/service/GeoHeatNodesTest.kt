@@ -532,7 +532,35 @@ class GeoHeatNodesTest {
 
     @Test
     fun householdDistrictHeatingSlidersRunCleanlyAndDisconnectWhenReset() {
+        val economicAvgc = energy.lux.engine.dataclasses.J_AVGC_Economic_data().apply {
+            setVAT_energy_fr(0.21)
+            setMap_avgCostOfEnergyCarrier_eurpkWh(
+                mapOf(
+                    OL_EnergyCarriers.ELECTRICITY to 0.12,
+                    OL_EnergyCarriers.METHANE to 0.08,
+                    OL_EnergyCarriers.HEAT to 0.10,
+                ),
+            )
+            setMap_energyTaxesECImport_eurpkWh(
+                mapOf(
+                    OL_EnergyCarriers.ELECTRICITY to 0.05,
+                    OL_EnergyCarriers.METHANE to 0.04,
+                    OL_EnergyCarriers.HEAT to 0.06,
+                ),
+            )
+            setMap_bracketDependentEnergyTaxesECImport_eurpkWh(emptyMap())
+        }
         val em = newHeatModel().apply {
+            avgc_data = avgc_data.toBuilder()
+                .map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh(
+                    mapOf(
+                        OL_EnergyCarriers.ELECTRICITY to 0.30,
+                        OL_EnergyCarriers.METHANE to 0.20,
+                        OL_EnergyCarriers.HEAT to 0.10,
+                    ),
+                )
+                .economicAVGC(economicAvgc)
+                .build()
             pp_ambientTemperature_degC = flatProfile(this, "ambient", OL_ProfileUnits.TEMPERATURE_DEGC, 10.0)
             pp_PVProduction35DegSouth_fr = flatProfile(this, "solar south", OL_ProfileUnits.NORMALIZEDPOWER, 0.0)
             pp_PVProduction15DegEastWest_fr = flatProfile(this, "solar east west", OL_ProfileUnits.NORMALIZEDPOWER, 0.0)
@@ -619,8 +647,59 @@ class GeoHeatNodesTest {
         assertTrue(sliderHeatGrid.acc_annualHeatBalance_kW.getIntegralPos_kWh() > 0.0)
         assertTrue(em.v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).getIntegralPos_kWh() > 0.0)
 
-        // Setting both district-heating sliders back to 0% restores gas burners and disconnects the runtime heat grid.
+        // With both HT and LT DH active, CO2, energy costs, and profiles all include external heat without double counting.
+        assertTrue(
+            energy.lux.uiservices.charts.Co2Chart.of(em, em.v_rapidRunData).carriers
+                .single { it.carrier == "HEAT" }.total_kg!! > 0.0,
+        )
+        assertTrue(
+            energy.lux.uiservices.charts.EnergyCostsChart.of(em, em.v_rapidRunData, null).carriers
+                .single { it.carrier == "HEAT" }.amounts.importCosts.scenario_eur!! > 0.0,
+        )
+        val mixedProfiles = energy.lux.uiservices.charts.ProfilesChart.of(em.v_rapidRunData, em.p_timeParameters, emptyList())
+        assertTrue(mixedProfiles.carrierBalances.any { it.carrier == energy.lux.dto.EnergyCarrier.HEAT })
+        val mixedAllYear = mixedProfiles.windows.first().stacks.single { it.carrier == energy.lux.dto.CarrierSelection.ALL }
+        val htSeriesMWh = mixedAllYear.consumption.series.single { it.key == "districtHeatDelivery_kW" }.kW.sum() * 24.0 / 1000.0
+        val ltHeatSeriesMWh = mixedAllYear.consumption.series.filterIsInstance<energy.lux.dto.ProfilesSeries.Carrier>()
+            .single { it.carrier == energy.lux.dto.EnergyCarrier.HEAT }.kW.sum() * 24.0 / 1000.0
+        assertTrue(htSeriesMWh > 0.0 && ltHeatSeriesMWh > 0.0)
+        assertEquals(
+            em.v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).getIntegralPos_MWh(),
+            htSeriesMWh + ltHeatSeriesMWh,
+            1e-3,
+        )
+
+        // Setting HT DH back to 0% leaves only LT DH active, which still appears across all charts.
         catalog.applyValue(em, HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING, 0.0, null)
+        em.f_runRapidSimulation()
+        val imbalanceWithLtOnly = kotlin.math.abs(
+            em.v_totalEnergyImport_MWh + em.v_totalEnergyProduced_MWh -
+                (em.v_totalEnergyExport_MWh + em.v_totalEnergyConsumed_MWh + em.v_totalDeltaStoredEnergy_MWh),
+        )
+        assertTrue(imbalanceWithLtOnly < 1e-9, "Energy balance imbalance with LT DH only was $imbalanceWithLtOnly")
+        assertTrue(
+            energy.lux.uiservices.charts.Co2Chart.of(em, em.v_rapidRunData).carriers
+                .single { it.carrier == "HEAT" }.total_kg!! > 0.0,
+        )
+        assertTrue(
+            energy.lux.uiservices.charts.EnergyCostsChart.of(em, em.v_rapidRunData, null).carriers
+                .single { it.carrier == "HEAT" }.amounts.importCosts.scenario_eur!! > 0.0,
+        )
+        val ltProfiles = energy.lux.uiservices.charts.ProfilesChart.of(em.v_rapidRunData, em.p_timeParameters, emptyList())
+        assertTrue(ltProfiles.carrierBalances.any { it.carrier == energy.lux.dto.EnergyCarrier.HEAT })
+        val ltAllYear = ltProfiles.windows.first().stacks.single { it.carrier == energy.lux.dto.CarrierSelection.ALL }
+        val ltOnlyHtSeriesMWh = (ltAllYear.consumption.series.firstOrNull { it.key == "districtHeatDelivery_kW" }?.kW?.sum() ?: 0.0) * 24.0 / 1000.0
+        val ltOnlyHeatSeriesMWh = ltAllYear.consumption.series.filterIsInstance<energy.lux.dto.ProfilesSeries.Carrier>()
+            .single { it.carrier == energy.lux.dto.EnergyCarrier.HEAT }.kW.sum() * 24.0 / 1000.0
+        assertEquals(0.0, ltOnlyHtSeriesMWh, 1e-9)
+        assertTrue(ltOnlyHeatSeriesMWh > 0.0)
+        assertEquals(
+            em.v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).getIntegralPos_MWh(),
+            ltOnlyHeatSeriesMWh,
+            1e-3,
+        )
+
+        // Setting LT DH back to 0% as well restores gas burners, disconnects the runtime heat grid, and drops HEAT from charts.
         catalog.applyValue(em, HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING, 0.0, null)
 
         assertTrue(houses.all { it.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.GAS_BURNER })
@@ -643,6 +722,12 @@ class GeoHeatNodesTest {
             0.0,
             em.v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).getIntegralPos_kWh(),
             1e-9,
+        )
+        assertTrue(energy.lux.uiservices.charts.Co2Chart.of(em, em.v_rapidRunData).carriers.none { it.carrier == "HEAT" })
+        assertTrue(energy.lux.uiservices.charts.EnergyCostsChart.of(em, em.v_rapidRunData, null).carriers.none { it.carrier == "HEAT" })
+        assertTrue(
+            energy.lux.uiservices.charts.ProfilesChart.of(em.v_rapidRunData, em.p_timeParameters, emptyList())
+                .carrierBalances.none { it.carrier == energy.lux.dto.EnergyCarrier.HEAT },
         )
     }
 
