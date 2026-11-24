@@ -136,7 +136,9 @@ open class SimulationSession(
                 val value = request.values[d.id()] ?: continue
                 catalog.applyValue(em, d.id(), value, coopId)
             }
-            markCustom()
+            if (catalog.valuesLeaveScenario()) {
+                markCustom()
+            }
         }
         if (!recompute) {
             ValuesResult.Applied(

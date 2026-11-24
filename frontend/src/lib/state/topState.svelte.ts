@@ -27,6 +27,11 @@ export interface TopStateCallbacks {
     getChartSelection: () => ResolvedChartSelection
     onGeoUpdated: (geo: GeoResponse) => void
     onRereadCustomGcSettings: () => void
+    /**
+     * Whether edits that were not calculated yet go along when a scenario is picked. Left out, they are
+     * dropped, because a scenario brings its own values. See `customScenario` in render-options.ts.
+     */
+    scenarioKeepsValues?: () => boolean
 }
 
 function formatError(error: unknown): string {
@@ -341,6 +346,9 @@ export class TopState {
         }
         this.#commitSequence++
         const datasetId = this.#callbacks.getDataset()
+        const keptValues = this.#callbacks.scenarioKeepsValues?.()
+            ? { ...this.#inputTabs.stagedValues }
+            : {}
         this.#inputTabs.clearStagedValues()
         this.#scenario.setStagedScenario(scenarioUUID)
         this.markUnrun(SCENARIO_EDIT)
@@ -351,7 +359,7 @@ export class TopState {
                 datasetId,
                 createValuesRequest({
                     scenarioUUID: scenarioUUID as string,
-                    values: {},
+                    values: keptValues,
                     coopId: null,
                 }),
             )

@@ -77,6 +77,17 @@ export interface LuxRenderOptions {
      *     { "rc.calc.run": { nl: "Dag simuleren", en: "Calculate day" } }
      */
     labels?: Partial<Record<LabelKey, ProjectLabel>>
+    /**
+     * Whether the scenario list ends with Custom, the row that is chosen once a value is changed by hand.
+     * Left out, it does. A project whose scenarios stay chosen when values change (see
+     * `InputCatalog.valuesLeaveScenario` in the backend) sets it to false, because the row would never be on.
+     * Picking a scenario then also keeps the edits that were not calculated yet, where it otherwise drops them.
+     */
+    customScenario?: boolean
+    /**
+     * Whether the map has its drawer at the bottom, with the map layers and the legend. Left out, it does.
+     */
+    mapDrawer?: boolean
 }
 
 /**

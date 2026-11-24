@@ -133,6 +133,8 @@
         energyHub = true,
         language = undefined,
         labels = undefined,
+        customScenario = true,
+        mapDrawer = true,
         datasetIcons = {},
         onEndSession = undefined,
     }: LuxRenderOptions & {
@@ -278,6 +280,7 @@
         onRereadCustomGcSettings: () => {
             rereadCustomGcSettings()
         },
+        scenarioKeepsValues: () => !customScenario,
     })
 
     // What the app is showing, see lib/luxContext.ts. A function, so a reader sees the state of the moment
@@ -2677,26 +2680,28 @@
      drawer with the layers and the legend at the bottom centre. None has anything to act on without a map,
      or under the portal. -->
 {#if geo && !topState.scope.portalOpen}
-    <MapDrawer bind:open={mapDrawerOpen}>
-        {#snippet layers()}
-            <MapLayersControl
-                overlay={mapOverlay as MapOverlay}
-                resultsReady={topState.results.resultsReady}
-                {activeOverlayTypes}
-                mapLayers={activeMapLayers}
-                {layerOn}
-                ontoggle={(id: MapLayerId) => (layerOn[id] = !layerOn[id])}
-                bind:congMode
-                bind:congSource
-                {congestionDirection}
-                {supplyAreaLevel}
-                {supplyAreaLevels}
-                onselect={selectOverlay}
-                ondirection={(d) => (congestionDirection = d)}
-                onsupplylevel={(level) => (supplyAreaLevel = level)}
-            />
-        {/snippet}
-    </MapDrawer>
+    {#if mapDrawer}
+        <MapDrawer bind:open={mapDrawerOpen}>
+            {#snippet layers()}
+                <MapLayersControl
+                    overlay={mapOverlay as MapOverlay}
+                    resultsReady={topState.results.resultsReady}
+                    {activeOverlayTypes}
+                    mapLayers={activeMapLayers}
+                    {layerOn}
+                    ontoggle={(id: MapLayerId) => (layerOn[id] = !layerOn[id])}
+                    bind:congMode
+                    bind:congSource
+                    {congestionDirection}
+                    {supplyAreaLevel}
+                    {supplyAreaLevels}
+                    onselect={selectOverlay}
+                    ondirection={(d) => (congestionDirection = d)}
+                    onsupplylevel={(level) => (supplyAreaLevel = level)}
+                />
+            {/snippet}
+        </MapDrawer>
+    {/if}
     <!-- Only shown when there is no energy hub. While a hub is being put together, the filter panel is the
        member picker, and this button must not close it. Once the hub stands, the map belongs to the hub.
        The button comes back when the hub is closed. -->
@@ -3089,6 +3094,7 @@
                         stagedScenario={topState.scenario.stagedScenario}
                         onehub={setEHubOpen}
                         ehubOffered={energyHub}
+                        customOffered={customScenario}
                         ehubOpen={ehubState.open}
                         ehubConfigured={ehubState.phase !== "IDLE"}
                         ehubActive={ehubState.phase === "ACTIVE"}

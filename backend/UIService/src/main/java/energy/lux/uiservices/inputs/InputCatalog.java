@@ -50,6 +50,17 @@ public class InputCatalog {
         return this.mainInterface.getInputObjects();
     }
 
+    /**
+     * Whether a value set by hand leaves the chosen scenario, so that the session shows Custom from then on.
+     *
+     * <p>It does where a scenario is a set of values: once one of them is changed, what is on screen is no
+     * longer that scenario. A project whose scenarios are something beside the values, a choice that the
+     * values do not undo, answers false and keeps its scenario chosen.
+     */
+    public boolean valuesLeaveScenario() {
+        return true;
+    }
+
     public List<GridConnection> connectionsOf(EnergyModel em, String coopId) {
         if (coopId == null) {
             return em.f_getAllGridConnections();

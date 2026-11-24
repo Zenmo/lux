@@ -80,6 +80,8 @@
         onehub = undefined,
         /** Does the project offer the E-hub at all? See `energyHub` in render-options.ts. */
         ehubOffered = true,
+        /** Does the scenario list end with Custom? See `customScenario` in render-options.ts. */
+        customOffered = true,
         /** Is the E-hub the chosen type right now? App owns this (ehubState.open); no second copy lives here. */
         ehubOpen = false,
         /** Does a hub EXIST right now? Marks the type button, so a configured hub stays findable from the
@@ -125,6 +127,7 @@
         stagedScenario?: string | null
         onehub?: (on: boolean) => void
         ehubOffered?: boolean
+        customOffered?: boolean
         ehubOpen?: boolean
         ehubConfigured?: boolean
         /** The hub is not just configured but ON (App's ehubState.phase === "ACTIVE"). */
@@ -534,7 +537,9 @@
             value: meta.scenarioUUID,
             label: scenarioLabel(meta),
         })),
-        { value: CUSTOM_SCENARIO, label: t("controls.custom") },
+        ...(customOffered
+            ? [{ value: CUSTOM_SCENARIO, label: t("controls.custom") }]
+            : []),
     ])
     // The served scenario travels as its own UUID (App's `scenarioUUID`), which is null once the session is
     // Custom — the state the sentinel stands for, and the one a UUID this list does not carry falls back to.
