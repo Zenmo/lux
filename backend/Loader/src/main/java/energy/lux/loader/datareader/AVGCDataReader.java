@@ -163,11 +163,7 @@ public class AVGCDataReader {
     ////AVGC file reading
 
     protected Map<String, String> readAVGCValues(String fileName) {
-        return readAVGCValues(DataReader.GENERIC_DATA_DIR, fileName);
-    }
-
-    protected Map<String, String> readAVGCValues(Path genericDataDir, String fileName) {
-        Path file = genericDataDir.resolve(fileName + ".xlsx");
+        Path file = DataReader.GENERIC_DATA_DIR.resolve(fileName + ".xlsx");
         Map<String, String> values = new HashMap<>();
         try (RowReader r = RowReader.openIfPresent(file)) {
             while (r.next()) {
