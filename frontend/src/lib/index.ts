@@ -1,5 +1,6 @@
 export { default as App } from "./App.svelte"
 export { setBaseUrl, resolveAssetUrl } from "./client.js"
+export { readProjectData } from "./projectData"
 export { presetTab, control, standardControl } from "./render-options"
 export type {
     LuxRenderOptions,
