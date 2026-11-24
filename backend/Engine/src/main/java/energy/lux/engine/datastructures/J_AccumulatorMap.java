@@ -41,11 +41,12 @@ public class J_AccumulatorMap<E extends Enum<E>> implements Serializable {
             EnumSet<E> selectedFlows,
             boolean hasTimeSeries,
             double signalResolution_h,
-            double duration_h
+            double duration_h,
+            double timeStep_h
     ) {
         this.clear();
         for (E key : selectedFlows) {
-            this.put(key, new ZeroAccumulator(hasTimeSeries, signalResolution_h, duration_h));
+            this.put(key, new ZeroAccumulator(hasTimeSeries, signalResolution_h, duration_h, timeStep_h));
         }
     }
 

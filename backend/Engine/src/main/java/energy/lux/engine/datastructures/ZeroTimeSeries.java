@@ -39,8 +39,12 @@ public class ZeroTimeSeries implements Serializable {
 
     /**
      * Constructor initializing the fields
+     *
+     * @param timeStep_h the step of the model that feeds this series through {@link #addStep}; see
+     *     {@link ZeroAccumulator#ZeroAccumulator(boolean, double, double, double)}.
      */
-    public ZeroTimeSeries(double signalResolution_h, double duration_h) {
+    public ZeroTimeSeries(double signalResolution_h, double duration_h, double timeStep_h) {
+        this.timeStep_h = timeStep_h;
         if (signalResolution_h < this.timeStep_h) {
             throw new RuntimeException(
                     "Impossible to construct a ZeroAccumulator with Signal Resolution: "
@@ -69,8 +73,7 @@ public class ZeroTimeSeries implements Serializable {
     }
 
     public ZeroTimeSeries getClone() {
-        ZeroTimeSeries ts = new ZeroTimeSeries(this.signalResolution_h, this.duration_h);
-        ts.timeStep_h = this.timeStep_h;
+        ZeroTimeSeries ts = new ZeroTimeSeries(this.signalResolution_h, this.duration_h, this.timeStep_h);
         ts.timeSeries = this.timeSeries.clone();
         ts.max = this.max;
         ts.min = this.min;

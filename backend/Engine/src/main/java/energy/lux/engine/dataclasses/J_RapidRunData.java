@@ -171,235 +171,283 @@ public class J_RapidRunData {
         this.activeProductionEnergyCarriers = EnumSet.copyOf(v_activeProductionEnergyCarriers);
         this.assetsMetaData.activeAssetFlows = EnumSet.copyOf(activeAssetFlows);
         // ========== TOTAL ACCUMULATORS ==========//
-        am_totalBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, 24.0, simDuration_h);
+        am_totalBalanceAccumulators_kW.createEmptyAccumulators(
+                this.activeEnergyCarriers,
+                true,
+                24.0,
+                simDuration_h,
+                timeStep_h
+        );
         am_totalBalanceAccumulators_kW.put(
                 OL_EnergyCarriers.ELECTRICITY,
-                new ZeroAccumulator(true, timeStep_h, simDuration_h)
+                new ZeroAccumulator(true, timeStep_h, simDuration_h, timeStep_h)
         );
         am_totalHeatFromEnergyCarrier_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
         am_totalConsumptionForHeating_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
 
         am_dailyAverageConsumptionAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 true,
                 24.0,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
         am_dailyAverageProductionAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 true,
                 24.0,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
 
-        acc_dailyAverageEnergyProduction_kW = new ZeroAccumulator(true, 24.0, simDuration_h);
-        acc_dailyAverageFinalEnergyConsumption_kW = new ZeroAccumulator(true, 24.0, simDuration_h);
+        acc_dailyAverageEnergyProduction_kW = new ZeroAccumulator(true, 24.0, simDuration_h, timeStep_h);
+        acc_dailyAverageFinalEnergyConsumption_kW = new ZeroAccumulator(true, 24.0, simDuration_h, timeStep_h);
 
-        acc_totalEnergyCurtailed_kW = new ZeroAccumulator(true, 24.0, simDuration_h);
-        acc_totalPrimaryEnergyProductionHeatpumps_kW = new ZeroAccumulator(true, 24.0, simDuration_h);
+        acc_totalEnergyCurtailed_kW = new ZeroAccumulator(true, 24.0, simDuration_h, timeStep_h);
+        acc_totalPrimaryEnergyProductionHeatpumps_kW = new ZeroAccumulator(true, 24.0, simDuration_h, timeStep_h);
         // ========== ASSET FLOWS ==========//
         if (storeTotalAssetFlows) {
-            am_assetFlowsAccumulators_kW.createEmptyAccumulators(activeAssetFlows, true, timeStep_h, simDuration_h);
+            am_assetFlowsAccumulators_kW.createEmptyAccumulators(activeAssetFlows, true, timeStep_h, simDuration_h, timeStep_h);
             if (this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-                ts_dailyAverageBatteriesStoredEnergy_MWh = new ZeroTimeSeries(timeStep_h, simDuration_h);
+                ts_dailyAverageBatteriesStoredEnergy_MWh = new ZeroTimeSeries(timeStep_h, simDuration_h, timeStep_h);
             }
             /*else {
-        	ts_dailyAverageBatteriesStoredEnergy_MWh = new ZeroTimeSeries(24, simDuration_h);
+        	ts_dailyAverageBatteriesStoredEnergy_MWh = new ZeroTimeSeries(24, simDuration_h, timeStep_h);
         }*/
         } else {
-            am_assetFlowsAccumulators_kW.createEmptyAccumulators(activeAssetFlows, true, 24.0, simDuration_h);
+            am_assetFlowsAccumulators_kW.createEmptyAccumulators(activeAssetFlows, true, 24.0, simDuration_h, timeStep_h);
             if (this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-                ts_dailyAverageBatteriesStoredEnergy_MWh = new ZeroTimeSeries(24, simDuration_h);
+                ts_dailyAverageBatteriesStoredEnergy_MWh = new ZeroTimeSeries(24, simDuration_h, timeStep_h);
             }
             /*else {
-        	ts_dailyAverageBatteriesStoredEnergy_MWh = new ZeroTimeSeries(24, simDuration_h);
+        	ts_dailyAverageBatteriesStoredEnergy_MWh = new ZeroTimeSeries(24, simDuration_h, timeStep_h);
         }*/
         }
         // ========== SUMMER WEEK ACCUMULATORS ==========//
-        am_summerWeekBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, timeStep_h, 168.0);
+        am_summerWeekBalanceAccumulators_kW.createEmptyAccumulators(
+                this.activeEnergyCarriers,
+                true,
+                timeStep_h,
+                168.0,
+                timeStep_h
+        );
         am_summerWeekConsumptionAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 true,
                 timeStep_h,
-                168.0
+                168.0,
+                timeStep_h
         );
         am_summerWeekProductionAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 true,
                 timeStep_h,
-                168.0
+                168.0,
+                timeStep_h
         );
 
         am_summerWeekHeatFromEnergyCarrier_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
         am_summerWeekConsumptionForHeating_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
 
-        acc_summerWeekEnergyProduction_kW = new ZeroAccumulator(true, timeStep_h, 168.0);
-        acc_summerWeekFinalEnergyConsumption_kW = new ZeroAccumulator(true, timeStep_h, 168.0);
+        acc_summerWeekEnergyProduction_kW = new ZeroAccumulator(true, timeStep_h, 168.0, timeStep_h);
+        acc_summerWeekFinalEnergyConsumption_kW = new ZeroAccumulator(true, timeStep_h, 168.0, timeStep_h);
 
-        acc_summerWeekEnergyCurtailed_kW = new ZeroAccumulator(true, timeStep_h, 168.0);
-        acc_summerWeekPrimaryEnergyProductionHeatpumps_kW = new ZeroAccumulator(true, timeStep_h, 168.0);
+        acc_summerWeekEnergyCurtailed_kW = new ZeroAccumulator(true, timeStep_h, 168.0, timeStep_h);
+        acc_summerWeekPrimaryEnergyProductionHeatpumps_kW = new ZeroAccumulator(true, timeStep_h, 168.0, timeStep_h);
 
-        acc_summerWeekFeedinCapacity_kW = new ZeroAccumulator(true, timeStep_h, 168.0);
-        acc_summerWeekDeliveryCapacity_kW = new ZeroAccumulator(true, timeStep_h, 168.0);
+        acc_summerWeekFeedinCapacity_kW = new ZeroAccumulator(true, timeStep_h, 168.0, timeStep_h);
+        acc_summerWeekDeliveryCapacity_kW = new ZeroAccumulator(true, timeStep_h, 168.0, timeStep_h);
 
         am_assetFlowsSummerWeek_kW.createEmptyAccumulators(
                 this.assetsMetaData.activeAssetFlows,
                 true,
                 timeStep_h,
-                7 * 24
+                7 * 24,
+                timeStep_h
         );
-        ts_summerWeekBatteriesStoredEnergy_MWh = new ZeroTimeSeries(timeStep_h, 168.0);
-        ts_summerWeekBatteriesSOC_fr = new ZeroTimeSeries(timeStep_h, 168.0);
+        ts_summerWeekBatteriesStoredEnergy_MWh = new ZeroTimeSeries(timeStep_h, 168.0, timeStep_h);
+        ts_summerWeekBatteriesSOC_fr = new ZeroTimeSeries(timeStep_h, 168.0, timeStep_h);
         // ========== WINTER WEEK ACCUMULATORS ==========//
-        am_winterWeekBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, timeStep_h, 168.0);
+        am_winterWeekBalanceAccumulators_kW.createEmptyAccumulators(
+                this.activeEnergyCarriers,
+                true,
+                timeStep_h,
+                168.0,
+                timeStep_h
+        );
         am_winterWeekConsumptionAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 true,
                 timeStep_h,
-                168.0
+                168.0,
+                timeStep_h
         );
         am_winterWeekProductionAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 true,
                 timeStep_h,
-                168.0
+                168.0,
+                timeStep_h
         );
 
         am_winterWeekHeatFromEnergyCarrier_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
         am_winterWeekConsumptionForHeating_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
 
-        acc_winterWeekEnergyProduction_kW = new ZeroAccumulator(true, timeStep_h, 168.0);
-        acc_winterWeekFinalEnergyConsumption_kW = new ZeroAccumulator(true, timeStep_h, 168.0);
+        acc_winterWeekEnergyProduction_kW = new ZeroAccumulator(true, timeStep_h, 168.0, timeStep_h);
+        acc_winterWeekFinalEnergyConsumption_kW = new ZeroAccumulator(true, timeStep_h, 168.0, timeStep_h);
 
-        acc_winterWeekEnergyCurtailed_kW = new ZeroAccumulator(true, timeStep_h, 168.0);
-        acc_winterWeekPrimaryEnergyProductionHeatpumps_kW = new ZeroAccumulator(true, timeStep_h, 168.0);
+        acc_winterWeekEnergyCurtailed_kW = new ZeroAccumulator(true, timeStep_h, 168.0, timeStep_h);
+        acc_winterWeekPrimaryEnergyProductionHeatpumps_kW = new ZeroAccumulator(true, timeStep_h, 168.0, timeStep_h);
 
-        acc_winterWeekFeedinCapacity_kW = new ZeroAccumulator(true, timeStep_h, 168.0);
-        acc_winterWeekDeliveryCapacity_kW = new ZeroAccumulator(true, timeStep_h, 168.0);
+        acc_winterWeekFeedinCapacity_kW = new ZeroAccumulator(true, timeStep_h, 168.0, timeStep_h);
+        acc_winterWeekDeliveryCapacity_kW = new ZeroAccumulator(true, timeStep_h, 168.0, timeStep_h);
 
         am_assetFlowsWinterWeek_kW.createEmptyAccumulators(
                 this.assetsMetaData.activeAssetFlows,
                 true,
                 timeStep_h,
-                7 * 24
+                7 * 24,
+                timeStep_h
         );
-        ts_winterWeekBatteriesStoredEnergy_MWh = new ZeroTimeSeries(timeStep_h, 168.0);
-        ts_winterWeekBatteriesSOC_fr = new ZeroTimeSeries(timeStep_h, 168.0);
+        ts_winterWeekBatteriesStoredEnergy_MWh = new ZeroTimeSeries(timeStep_h, 168.0, timeStep_h);
+        ts_winterWeekBatteriesSOC_fr = new ZeroTimeSeries(timeStep_h, 168.0, timeStep_h);
         // ========== DAYTIME ACCUMULATORS ==========//
         am_daytimeImports_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 false,
                 timeStep_h,
-                0.5 * (simDuration_h)
+                0.5 * (simDuration_h),
+                timeStep_h
         );
         am_daytimeExports_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 false,
                 timeStep_h,
-                0.5 * (simDuration_h)
+                0.5 * (simDuration_h),
+                timeStep_h
         );
 
         am_daytimeHeatFromEnergyCarrier_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
         am_daytimeConsumptionForHeating_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
 
-        acc_daytimeEnergyProduction_kW = new ZeroAccumulator(false, timeStep_h, 0.5 * (simDuration_h));
-        acc_daytimeFinalEnergyConsumption_kW = new ZeroAccumulator(false, timeStep_h, 0.5 * (simDuration_h));
-        // acc_daytimeEnergyCurtailed_kW = new ZeroAccumulator(false, timeStep_h, simDuration_h);
-        acc_daytimeElectricityProduction_kW = new ZeroAccumulator(false, timeStep_h, 0.5 * (simDuration_h));
-        acc_daytimeElectricityConsumption_kW = new ZeroAccumulator(false, timeStep_h, 0.5 * (simDuration_h));
+        acc_daytimeEnergyProduction_kW = new ZeroAccumulator(false, timeStep_h, 0.5 * (simDuration_h), timeStep_h);
+        acc_daytimeFinalEnergyConsumption_kW = new ZeroAccumulator(false, timeStep_h, 0.5 * (simDuration_h), timeStep_h);
+        // acc_daytimeEnergyCurtailed_kW = new ZeroAccumulator(false, timeStep_h, simDuration_h, timeStep_h);
+        acc_daytimeElectricityProduction_kW = new ZeroAccumulator(false, timeStep_h, 0.5 * (simDuration_h), timeStep_h);
+        acc_daytimeElectricityConsumption_kW = new ZeroAccumulator(false, timeStep_h, 0.5 * (simDuration_h), timeStep_h);
 
-        acc_daytimePrimaryEnergyProductionHeatpumps_kW = new ZeroAccumulator(false, timeStep_h, 0.5 * (simDuration_h));
+        acc_daytimePrimaryEnergyProductionHeatpumps_kW = new ZeroAccumulator(
+                false,
+                timeStep_h,
+                0.5 * (simDuration_h),
+                timeStep_h
+        );
 
         am_assetFlowsDaytime_kW.createEmptyAccumulators(
                 this.assetsMetaData.activeAssetFlows,
                 false,
                 timeStep_h,
-                0.5 * (simDuration_h)
+                0.5 * (simDuration_h),
+                timeStep_h
         );
         // ========== WEEKEND ACCUMULATORS ==========//
         am_weekendImports_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 false,
                 timeStep_h,
-                2 / 7 * (simDuration_h) + 48
+                2 / 7 * (simDuration_h) + 48,
+                timeStep_h
         );
         am_weekendExports_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 false,
                 timeStep_h,
-                2 / 7 * (simDuration_h) + 48
+                2 / 7 * (simDuration_h) + 48,
+                timeStep_h
         );
 
         am_weekendHeatFromEnergyCarrier_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
         am_weekendConsumptionForHeating_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
 
-        acc_weekendEnergyProduction_kW = new ZeroAccumulator(false, timeStep_h, 2 / 7 * (simDuration_h) + 48);
-        acc_weekendFinalEnergyConsumption_kW = new ZeroAccumulator(false, timeStep_h, 2 / 7 * (simDuration_h) + 48);
-        // acc_weekendEnergyCurtailed_kW = new ZeroAccumulator(false, timeStep_h, simDuration_h);
-        acc_weekendElectricityProduction_kW = new ZeroAccumulator(false, timeStep_h, 2 / 7 * (simDuration_h) + 48);
-        acc_weekendElectricityConsumption_kW = new ZeroAccumulator(false, timeStep_h, 2 / 7 * (simDuration_h) + 48);
+        acc_weekendEnergyProduction_kW = new ZeroAccumulator(false, timeStep_h, 2 / 7 * (simDuration_h) + 48, timeStep_h);
+        acc_weekendFinalEnergyConsumption_kW = new ZeroAccumulator(false, timeStep_h, 2 / 7 * (simDuration_h) + 48, timeStep_h);
+        // acc_weekendEnergyCurtailed_kW = new ZeroAccumulator(false, timeStep_h, simDuration_h, timeStep_h);
+        acc_weekendElectricityProduction_kW = new ZeroAccumulator(false, timeStep_h, 2 / 7 * (simDuration_h) + 48, timeStep_h);
+        acc_weekendElectricityConsumption_kW = new ZeroAccumulator(false, timeStep_h, 2 / 7 * (simDuration_h) + 48, timeStep_h);
 
         acc_weekendPrimaryEnergyProductionHeatpumps_kW = new ZeroAccumulator(
                 false,
                 timeStep_h,
-                2 / 7 * (simDuration_h) + 48
+                2 / 7 * (simDuration_h) + 48,
+                timeStep_h
         );
 
         am_assetFlowsWeekend_kW.createEmptyAccumulators(
                 this.assetsMetaData.activeAssetFlows,
                 false,
                 timeStep_h,
-                2 / 7 * (simDuration_h) + 48
+                2 / 7 * (simDuration_h) + 48,
+                timeStep_h
         );
     }
 
@@ -416,35 +464,45 @@ public class J_RapidRunData {
         this.activeConsumptionEnergyCarriers = EnumSet.copyOf(v_activeConsumptionEnergyCarriers);
         this.activeProductionEnergyCarriers = EnumSet.copyOf(v_activeProductionEnergyCarriers);
         // Total simulation
-        am_totalBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, 24.0, simDuration_h);
+        am_totalBalanceAccumulators_kW.createEmptyAccumulators(
+                this.activeEnergyCarriers,
+                true,
+                24.0,
+                simDuration_h,
+                timeStep_h
+        );
         am_totalBalanceAccumulators_kW.put(
                 OL_EnergyCarriers.ELECTRICITY,
-                new ZeroAccumulator(true, timeStep_h, simDuration_h)
+                new ZeroAccumulator(true, timeStep_h, simDuration_h, timeStep_h)
         );
         am_dailyAverageConsumptionAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 true,
                 24.0,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
         am_dailyAverageProductionAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 true,
                 24.0,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
 
         am_totalHeatFromEnergyCarrier_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
         am_totalConsumptionForHeating_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
 
         acc_dailyAverageEnergyProduction_kW.reset();
@@ -458,49 +516,61 @@ public class J_RapidRunData {
                     this.assetsMetaData.activeAssetFlows,
                     true,
                     timeStep_h,
-                    simDuration_h
+                    simDuration_h,
+                    timeStep_h
             );
             if (this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-                ts_dailyAverageBatteriesStoredEnergy_MWh = new ZeroTimeSeries(timeStep_h, simDuration_h);
+                ts_dailyAverageBatteriesStoredEnergy_MWh = new ZeroTimeSeries(timeStep_h, simDuration_h, timeStep_h);
             }
         } else {
             am_assetFlowsAccumulators_kW.createEmptyAccumulators(
                     this.assetsMetaData.activeAssetFlows,
                     true,
                     24.0,
-                    simDuration_h
+                    simDuration_h,
+                    timeStep_h
             );
             if (this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-                ts_dailyAverageBatteriesStoredEnergy_MWh = new ZeroTimeSeries(24, simDuration_h);
+                ts_dailyAverageBatteriesStoredEnergy_MWh = new ZeroTimeSeries(24, simDuration_h, timeStep_h);
             }
         }
         // ts_dailyAverageBatteriesStoredEnergy_MWh.reset();
         // Summerweek
-        am_summerWeekBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, timeStep_h, 24 * 7);
+        am_summerWeekBalanceAccumulators_kW.createEmptyAccumulators(
+                this.activeEnergyCarriers,
+                true,
+                timeStep_h,
+                24 * 7,
+                timeStep_h
+        );
         am_summerWeekConsumptionAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 true,
                 timeStep_h,
-                24 * 7
+                24 * 7,
+                timeStep_h
         );
         am_summerWeekProductionAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 true,
                 timeStep_h,
-                24 * 7
+                24 * 7,
+                timeStep_h
         );
 
         am_summerWeekHeatFromEnergyCarrier_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
         am_summerWeekConsumptionForHeating_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
 
         acc_summerWeekEnergyProduction_kW.reset();
@@ -516,36 +586,47 @@ public class J_RapidRunData {
                 this.assetsMetaData.activeAssetFlows,
                 true,
                 timeStep_h,
-                24 * 7
+                24 * 7,
+                timeStep_h
         );
         ts_summerWeekBatteriesStoredEnergy_MWh.reset();
         ts_summerWeekBatteriesSOC_fr.reset();
         // Winterweek
-        am_winterWeekBalanceAccumulators_kW.createEmptyAccumulators(v_activeEnergyCarriers, true, timeStep_h, 24 * 7);
+        am_winterWeekBalanceAccumulators_kW.createEmptyAccumulators(
+                v_activeEnergyCarriers,
+                true,
+                timeStep_h,
+                24 * 7,
+                timeStep_h
+        );
         am_winterWeekConsumptionAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 true,
                 timeStep_h,
-                24 * 7
+                24 * 7,
+                timeStep_h
         );
         am_winterWeekProductionAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 true,
                 timeStep_h,
-                24 * 7
+                24 * 7,
+                timeStep_h
         );
 
         am_winterWeekHeatFromEnergyCarrier_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
         am_winterWeekConsumptionForHeating_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
 
         acc_winterWeekEnergyProduction_kW.reset();
@@ -560,7 +641,8 @@ public class J_RapidRunData {
                 this.assetsMetaData.activeAssetFlows,
                 true,
                 timeStep_h,
-                24 * 7
+                24 * 7,
+                timeStep_h
         );
 
         ts_winterWeekBatteriesStoredEnergy_MWh.reset();
@@ -570,26 +652,30 @@ public class J_RapidRunData {
                 this.activeConsumptionEnergyCarriers,
                 false,
                 timeStep_h,
-                0.5 * (simDuration_h)
+                0.5 * (simDuration_h),
+                timeStep_h
         );
         am_daytimeExports_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 false,
                 timeStep_h,
-                0.5 * (simDuration_h)
+                0.5 * (simDuration_h),
+                timeStep_h
         );
 
         am_daytimeHeatFromEnergyCarrier_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
         am_daytimeConsumptionForHeating_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
 
         acc_daytimeElectricityProduction_kW.reset();
@@ -603,33 +689,38 @@ public class J_RapidRunData {
                 this.assetsMetaData.activeAssetFlows,
                 false,
                 timeStep_h,
-                0.5 * (simDuration_h)
+                0.5 * (simDuration_h),
+                timeStep_h
         );
         // Weekend
         am_weekendImports_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 false,
                 timeStep_h,
-                2 / 7 * (simDuration_h) + 48
+                2 / 7 * (simDuration_h) + 48,
+                timeStep_h
         );
         am_weekendExports_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 false,
                 timeStep_h,
-                2 / 7 * (simDuration_h) + 48
+                2 / 7 * (simDuration_h) + 48,
+                timeStep_h
         );
 
         am_weekendHeatFromEnergyCarrier_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
         am_weekendConsumptionForHeating_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
-                simDuration_h
+                simDuration_h,
+                timeStep_h
         );
 
         acc_weekendElectricityProduction_kW.reset();
@@ -643,7 +734,8 @@ public class J_RapidRunData {
                 this.assetsMetaData.activeAssetFlows,
                 false,
                 timeStep_h,
-                2 / 7 * (simDuration_h) + 48
+                2 / 7 * (simDuration_h) + 48,
+                timeStep_h
         );
     }
 
@@ -994,7 +1086,8 @@ public class J_RapidRunData {
         // ts_dailyAverageBatteriesStoredEnergy_MWh.getSignalResolution_h());
         ZeroTimeSeries ts = new ZeroTimeSeries(
                 ts_dailyAverageBatteriesStoredEnergy_MWh.getSignalResolution_h(),
-                ts_dailyAverageBatteriesStoredEnergy_MWh.getDuration()
+                ts_dailyAverageBatteriesStoredEnergy_MWh.getDuration(),
+                this.timeParameters.getTimeStep_h()
         );
         for (int i = 0; i < array.length; i++) {
             ts.addStep(array[i] * factor_fr);

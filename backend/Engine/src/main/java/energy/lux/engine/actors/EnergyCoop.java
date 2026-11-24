@@ -324,9 +324,12 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     }
 
     public void f_startAfterDeserialisation(J_TimeParameters timeParameters) {
-        acc_totalOwnElectricityProduction_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
-        acc_totalCustomerDelivery_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
-        acc_totalCustomerFeedIn_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
+        acc_totalOwnElectricityProduction_kW =
+                new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760, timeParameters.getTimeStep_h());
+        acc_totalCustomerDelivery_kW =
+                new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760, timeParameters.getTimeStep_h());
+        acc_totalCustomerFeedIn_kW =
+                new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760, timeParameters.getTimeStep_h());
 
         fm_currentProductionFlows_kW = new J_FlowsMap();
         fm_currentConsumptionFlows_kW = new J_FlowsMap();
@@ -992,9 +995,12 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         // Installed PV, wind and battery totals of the active members, like the capacities above
         f_getTotalInstalledCapacityOfAssets_live();
 
-        acc_totalOwnElectricityProduction_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
-        acc_totalCustomerDelivery_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
-        acc_totalCustomerFeedIn_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
+        acc_totalOwnElectricityProduction_kW =
+                new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760, timeParameters.getTimeStep_h());
+        acc_totalCustomerDelivery_kW =
+                new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760, timeParameters.getTimeStep_h());
+        acc_totalCustomerFeedIn_kW =
+                new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760, timeParameters.getTimeStep_h());
         // ========== LIVE WEEK DATASETS ==========//
         v_liveData.dsm_liveDemand_kW.createEmptyDataSets(
                 v_liveData.activeConsumptionEnergyCarriers,

@@ -4,6 +4,18 @@ package energy.lux.engine.utils;
  * LUXMath
  */
 public class LUXMath {
+    /**
+     * Whether {@code value} is a whole number of {@code unit}s, such as a day counted in time steps.
+     *
+     * <p>{@code value % unit == 0} answers this only while both are exact in binary, as 24 h and 0.25 h are. A
+     * step of one minute is 1/60 h, which no double holds exactly, so the remainder comes out as almost one
+     * whole unit and never as zero. Comparing the ratio with its nearest whole number works for both.
+     */
+    public static boolean isWholeMultiple(double value, double unit) {
+        double ratio = value / unit;
+        return Math.abs(ratio - Math.rint(ratio)) < 1e-9;
+    }
+
     public static double[] addArrays(double[] array1, double[] array2) {
         double[] result = new double[array1.length];
         for (int i = 0; i < array1.length; i++) {

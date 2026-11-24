@@ -327,7 +327,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
     public double v_currentDLRfactor_fr = 1.0;
     public double v_minDLRfactor_fr = 2;
     public double v_maxDLRfactor_fr = 1;
-    public ZeroAccumulator acc_totalDLRfactor_f = new ZeroAccumulator(true, 0.25, 8760);
+    public ZeroAccumulator acc_totalDLRfactor_f = new ZeroAccumulator(true, 0.25, 8760, 0.25);
     // Fraction of yearly demand in MWh per hour, multiplied by demand in MWh per year = MW for that
     // hour
     public J_ProfilePointer pp_PVProduction35DegSouth_fr;

@@ -44,8 +44,13 @@ public class ZeroAccumulator {
 
     /**
      * Constructor initializing the fields
+     *
+     * @param timeStep_h the step of the model that feeds this accumulator through {@link #addStep}. This class used
+     *     to assume 0.25 h whatever the model's step was, so it has to be given: a model that steps at anything
+     *     else would otherwise record wrong energy totals without any error.
      */
-    public ZeroAccumulator(boolean hasTimeSeries, double signalResolution_h, double duration_h) {
+    public ZeroAccumulator(boolean hasTimeSeries, double signalResolution_h, double duration_h, double timeStep_h) {
+        this.timeStep_h = timeStep_h;
         if (signalResolution_h < this.timeStep_h) {
             throw new RuntimeException(
                     "Impossible to construct a ZeroAccumulator with Signal Resolution: "
@@ -66,7 +71,7 @@ public class ZeroAccumulator {
 
     public ZeroAccumulator getClone() {
         ZeroAccumulator zeroAccumulator =
-                new ZeroAccumulator(this.hasTimeSeries, this.signalResolution_h, this.duration_h);
+                new ZeroAccumulator(this.hasTimeSeries, this.signalResolution_h, this.duration_h, this.timeStep_h);
         zeroAccumulator.sampleWeight_fr = this.sampleWeight_fr;
         if (hasTimeSeries) {
             zeroAccumulator.timeSeries = this.timeSeries.clone();
@@ -280,11 +285,11 @@ public class ZeroAccumulator {
                 this.maxPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
                 this.minPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
             } else if (this.signalResolution_h > acc.signalResolution_h
-                    && this.signalResolution_h % acc.signalResolution_h == 0) {
+                    && LUXMath.isWholeMultiple(this.signalResolution_h, acc.signalResolution_h)) {
                 // Average the smaller time step acc into the bigger one
                 for (int i = 0; i < timeSeries.length; i++) {
                     double averageAddedValue_kW = 0;
-                    int resolutionRatio = (int) (this.signalResolution_h / acc.signalResolution_h);
+                    int resolutionRatio = roundToInt(this.signalResolution_h / acc.signalResolution_h);
                     for (int j = 0; j < resolutionRatio; j++) {
                         int accIndex = i * resolutionRatio + j;
                         averageAddedValue_kW += acc.timeSeries[accIndex] / resolutionRatio;
@@ -324,10 +329,10 @@ public class ZeroAccumulator {
                 this.maxPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
                 this.minPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
             } else if (this.signalResolution_h > acc.signalResolution_h
-                    && this.signalResolution_h % acc.signalResolution_h == 0) {
+                    && LUXMath.isWholeMultiple(this.signalResolution_h, acc.signalResolution_h)) {
                 for (int i = 0; i < timeSeries.length; i++) {
                     double averageSubtractedValue_kW = 0;
-                    int resolutionRatio = (int) (this.signalResolution_h / acc.signalResolution_h);
+                    int resolutionRatio = roundToInt(this.signalResolution_h / acc.signalResolution_h);
                     for (int j = 0; j < resolutionRatio; j++) {
                         int accIndex = i * resolutionRatio + j;
                         averageSubtractedValue_kW += acc.timeSeries[accIndex] / resolutionRatio;
@@ -373,11 +378,11 @@ public class ZeroAccumulator {
 
     public DataSet getDataSet(double startTime_h, double dataSetSignalResolution_h) {
         if (this.hasTimeSeries) {
-            if (dataSetSignalResolution_h % this.signalResolution_h == 0) {
+            if (LUXMath.isWholeMultiple(dataSetSignalResolution_h, this.signalResolution_h)) {
                 int accumulatorEntries = roundToInt(
                         // number of entries in accumulator per dataset entry
                 dataSetSignalResolution_h / this.signalResolution_h);
-                if (duration_h % dataSetSignalResolution_h == 0) {
+                if (LUXMath.isWholeMultiple(duration_h, dataSetSignalResolution_h)) {
                     int dataSetSize = roundToInt(duration_h / dataSetSignalResolution_h);
                     DataSet ds = new DataSet(dataSetSize);
                     for (int i = 0; i < dataSetSize; i++) {
