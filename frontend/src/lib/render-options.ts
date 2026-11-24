@@ -47,6 +47,17 @@ export interface LuxRenderOptions {
      * Hiding `electricity` also hides the buttons to add a solar park, wind farm or battery.
      */
     inputTabs?: Provider<readonly InputTab[]>
+    /**
+     * A results column of the project's own: the tabs to show in place of the usual results menu and its
+     * charts. Left out or empty, the app shows its usual results.
+     *
+     * The usual charts are a fixed set, made for a model of a year of quarter-hours. A project whose model
+     * shows something else, a single day at one minute for example, lists its own tabs here. Each tab is a
+     * component of the project's own, which reads what it draws from the app's context
+     * (`getLuxContextReader`) and can be built from the parts the library's own charts are made of, such as
+     * `ChartPanel` and `LiveStream`.
+     */
+    resultTabs?: Provider<readonly ResultTab[]>
 }
 
 /**
@@ -115,6 +126,20 @@ export interface InputTab {
     readonly accentColor?: ThemedColor
     /** The pages the pager steps through, in order. Left out, a preset tab keeps its normal pages. */
     readonly pages?: readonly InputPage[]
+}
+
+/** One tab of a project's own results column: a button in the tab row and the card it opens. */
+export interface ResultTab {
+    readonly id: string
+    /** The name on the tab's button, and the title of the card. */
+    readonly label: ProjectLabel
+    /** One line under the title that says what the card shows. */
+    readonly note?: ProjectLabel
+    /** Glyph on the tab's button and the card: the name of one of the library's result icons. */
+    readonly icon?: string
+    /** What the card holds. */
+    readonly component: Component<any>
+    readonly props?: Record<string, unknown>
 }
 
 /** Keep a preset tab with its own pages, name and look. A preset tab missing from `inputTabs` is hidden. */

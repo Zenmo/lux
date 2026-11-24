@@ -4,6 +4,7 @@
     import { initTheme } from "./theme.svelte.js"
     import { initLang } from "./i18n/lang.svelte"
     import ControlPanel from "./components/input/ControlPanel.svelte"
+    import ProjectResultsPanel from "./components/output/ProjectResultsPanel.svelte"
     import ResultsPanel from "./components/output/ResultsPanel.svelte"
     import CalculateBar from "./components/calcbar/CalculateBar.svelte"
     import CompanyPanel from "./components/output/CompanyPanel.svelte"
@@ -128,6 +129,7 @@
         buildingOverlays = undefined,
         mapLayers = undefined,
         inputTabs = undefined,
+        resultTabs = undefined,
         datasetIcons = {},
         onEndSession = undefined,
     }: LuxRenderOptions & {
@@ -301,6 +303,10 @@
     const activeMapLayers = $derived(resolveOption(mapLayers, optionContext))
     /** The control tabs the project offers, for the dataset and selection on screen. */
     const activeInputTabs = $derived(resolveOption(inputTabs, optionContext))
+    /** The project's own results tabs. Empty when it has none: the usual results column shows then. */
+    const activeResultTabs = $derived(
+        resolveOption(resultTabs, optionContext) ?? [],
+    )
 
     // Splash screen: shown on every start.
     let showIntro = $state(true)
@@ -3129,6 +3135,8 @@
                             })}
                         </p>
                     </section>
+                {:else if topState.results.scopedResults && activeResultTabs.length > 0}
+                    <ProjectResultsPanel tabs={activeResultTabs} />
                 {:else if topState.results.scopedResults}
                     <ResultsPanel
                         results={topState.results}

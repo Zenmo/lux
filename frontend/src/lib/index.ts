@@ -12,6 +12,7 @@ export type {
     DatasetIcon,
     Provider,
     OptionContext,
+    ResultTab,
 } from "./render-options"
 export type { ChartSelection } from "./results"
 export type { TypeIconId } from "./components/common/TypeIcon.svelte"
@@ -29,9 +30,30 @@ export { getControlContext } from "./controlContext"
 export type { ControlContext, LocalizedControl } from "./controlContext"
 
 // What is on screen, for a project's own chart or control to read.
-export { getLuxContext, selectCoop } from "./luxContext"
+export { getLuxContext, getLuxContextReader, selectCoop } from "./luxContext"
 export type { LuxContext, LuxScope } from "./luxContext"
 export type { ResultsView, ScopeView } from "./resultsUi"
+
+// The parts the library's own charts are made of, for the charts of a project's own results column
+// (`resultTabs`): the chart and its legend, the live stream, and the builders of the pictures they draw.
+export { default as ChartPanel } from "./components/output/ChartPanel.svelte"
+export { default as ChartLegend } from "./components/output/ChartLegend.svelte"
+export { LiveStream } from "./liveStream.svelte"
+export {
+    extentIn,
+    liveLegendRows,
+    liveRequestOf,
+    liveScopeOf,
+    liveStackOption,
+    steadyRange,
+} from "./liveProfiles"
+export type { LiveBand, LiveFrame, LivePoints } from "./liveProfiles"
+export {
+    netLoadOption,
+    profileSeriesColorVar,
+    profileSeriesLabel,
+} from "./charts"
+export type { YRange } from "./charts"
 
 // Kotlin/JS exports the `object` as a singleton behind `getInstance()` — flattened here.
 import {
