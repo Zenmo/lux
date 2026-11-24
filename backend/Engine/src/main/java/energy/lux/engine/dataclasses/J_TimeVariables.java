@@ -44,18 +44,30 @@ public final class J_TimeVariables {
 
     public void updateTimeVariables(int v_timeStepsElapsed, J_TimeParameters timeParameters) {
         timeStepsElapsed = v_timeStepsElapsed;
-        anyLogicTime_h = timeStepsElapsed * timeParameters.getTimeStep_h();
-        t_h = anyLogicTime_h + timeParameters.getRunStartTime_h();
+        int stepsPerDay = timeParameters.getStepsPerDay();
+        if (stepsPerDay > 0) {
+            // Counted in whole steps, so that every hour and every midnight is hit exactly whatever the step is.
+            // For a step of 0.25 h this gives the same values, bit for bit, as adding up hours does below.
+            long stepOfYear = timeParameters.getRunStartStep() + timeStepsElapsed;
+            int stepOfDay = (int) (stepOfYear % stepsPerDay);
+            anyLogicTime_h = timeStepsElapsed * 24.0 / stepsPerDay;
+            t_h = stepOfYear * 24.0 / stepsPerDay;
+            timeOfDay_h = stepOfDay * 24.0 / stepsPerDay;
+            isLastTimeStepOfDay = stepOfDay == stepsPerDay - 1;
+        } else {
+            anyLogicTime_h = timeStepsElapsed * timeParameters.getTimeStep_h();
+            t_h = anyLogicTime_h + timeParameters.getRunStartTime_h();
+            timeOfDay_h = t_h % 24;
+            isLastTimeStepOfDay = t_h % 24 == (24 - timeParameters.getTimeStep_h());
+        }
         int dayIndex = (int) ((t_h / 24 + timeParameters.getDayOfWeek1jan()) % 7);
         dayOfWeek = OL_Days.values()[dayIndex];
-        isDaytime = t_h % 24 > 6 && t_h % 24 < 18;
+        isDaytime = timeOfDay_h > 6 && timeOfDay_h < 18;
         isWeekday = (t_h + timeParameters.getHoursSinceMondayAt1jan_h()) % (24 * 7) < (24 * 5);
         isSummerWeek = (t_h % 8760) >= timeParameters.getStartOfSummerWeek_h()
                 && (t_h % 8760) < timeParameters.getStartOfSummerWeek_h() + 24 * 7;
         isWinterWeek = (t_h % 8760) >= timeParameters.getStartOfWinterWeek_h()
                 && (t_h % 8760) < timeParameters.getStartOfWinterWeek_h() + 24 * 7;
-        isLastTimeStepOfDay = t_h % 24 == (24 - timeParameters.getTimeStep_h());
-        timeOfDay_h = t_h % 24;
     }
 
     public double getT_h() {

@@ -4,6 +4,7 @@ import static com.anylogic.engine.Utilities.*;
 
 import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.optionlists.OL_Days;
+import energy.lux.engine.utils.LUXMath;
 import java.time.*;
 import java.util.*;
 
@@ -26,6 +27,8 @@ public final class J_TimeParameters {
     private final int winterWeekNumber;
     private final double startOfSummerWeek_h;
     private final double startOfWinterWeek_h;
+    private final int stepsPerDay;
+    private final long runStartStep;
 
     public J_TimeParameters(
             double timeStep_h,
@@ -45,6 +48,10 @@ public final class J_TimeParameters {
         this.dayOfWeek1jan = DayOfWeek.from(LocalDate.of(startYear, 1, 1)).getValue();
         this.startOfSummerWeek_h = roundToInt(24 * (summerWeekNumber * 7 + (8 - dayOfWeek1jan) % 7));
         this.startOfWinterWeek_h = roundToInt(24 * (winterWeekNumber * 7 + (8 - dayOfWeek1jan) % 7));
+        boolean runsOnWholeSteps = LUXMath.isWholeMultiple(24.0, timeStep_h)
+                && LUXMath.isWholeMultiple(runStartTime_h, timeStep_h);
+        this.stepsPerDay = runsOnWholeSteps ? (int) Math.round(24.0 / timeStep_h) : 0;
+        this.runStartStep = runsOnWholeSteps ? Math.round(runStartTime_h / timeStep_h) : 0;
     }
 
     // Creator for deserialisation. (needed because of final fields!)
@@ -96,6 +103,29 @@ public final class J_TimeParameters {
 
     public double getRunEndTime_h() {
         return runEndTime_h;
+    }
+
+    /**
+     * How many steps make a day, or 0 when the step does not divide a day evenly or the run does not start on a
+     * step.
+     *
+     * <p>{@link J_TimeVariables} counts in these whole steps instead of adding up hours. A step of 0.25 h is exact
+     * in binary, so adding it up lands exactly on every hour and on midnight. A step of one minute is 1/60 h,
+     * which no double holds exactly, and then "is this the last step of the day" stops being true on the step
+     * where it should be.
+     */
+    @JsonIgnore
+    public int getStepsPerDay() {
+        return stepsPerDay;
+    }
+
+    /**
+     * The step the run starts on, counted from jan 1st 00:00. Only meaningful when {@link #getStepsPerDay()} is
+     * not 0.
+     */
+    @JsonIgnore
+    public long getRunStartStep() {
+        return runStartStep;
     }
 
     public int getNumberOfTimeSteps() {
