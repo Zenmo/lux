@@ -1403,7 +1403,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                                 false
                         );
                     }
-                    c_parentCoops.forEach(coop -> coop.v_liveAssetsMetaData.totalInstalledPVPower_kW -= capacity_kW);
+                    c_parentCoops.forEach(coop -> coop.v_liveAssetsMetaData.totalInstalledWindPower_kW -= capacity_kW);
                     energyModel.v_liveAssetsMetaData.totalInstalledWindPower_kW -= capacity_kW;
                 }
             }
