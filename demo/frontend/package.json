@@ -4,6 +4,7 @@
     "version": "0.0.0",
     "type": "module",
     "dependencies": {
+        "@zenmo/orchestrator-entrypoint": "^0.2.0",
         "lux-frontend": "file:../../frontend"
     },
     "scripts": {
@@ -13,14 +14,14 @@
         "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json"
     },
     "devDependencies": {
-        "@tailwindcss/vite": "^4.3.2",
         "@sveltejs/vite-plugin-svelte": "^7.2.0",
+        "@tailwindcss/vite": "^4.3.2",
         "@tsconfig/svelte": "^5.0.8",
         "@types/node": "^24.13.3",
-        "svelte": "^5.56.8",
-        "svelte-check": "^4.7.3",
         "prettier": "^3.9.6",
         "prettier-plugin-svelte": "^4.1.1",
+        "svelte": "^5.56.8",
+        "svelte-check": "^4.7.3",
         "typescript": "~6.0.2",
         "vite": "^8.2.0"
     }
