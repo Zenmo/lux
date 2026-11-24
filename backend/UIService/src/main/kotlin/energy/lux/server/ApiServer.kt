@@ -21,6 +21,8 @@ import energy.lux.endpoints.live.LivePauseEndpoint
 import energy.lux.endpoints.live.LiveSpeedEndpoint
 import energy.lux.endpoints.live.LiveStartEndpoint
 import energy.lux.endpoints.live.LiveStateEndpoint
+import energy.lux.endpoints.ProjectDataEndpoint
+import energy.lux.endpoints.ProjectDocument
 import energy.lux.endpoints.ResultsDataEndpoint
 import energy.lux.endpoints.ScenarioExportClearPostEndpoint
 import energy.lux.endpoints.ScenarioExportPostEndpoint
@@ -80,28 +82,40 @@ fun startServer(
     sessions: SessionRegistry,
     port: Int = 8080,
     fallback: HttpHandler = defaultFallback,
+    projectDocuments: Map<String, ProjectDocument> = emptyMap(),
 ) {
-    createServer(sessions, port, fallback).start().block()
+    createServer(sessions, port, fallback, projectDocuments).start().block()
 }
 
 /**
  * Start the API server, optionally serving a built frontend from [staticResourceRoot] on the classpath.
  * A convenience for callers (notably Java ones) that should not need to see [HttpHandler].
+ *
+ * [projectDocuments] are the documents of the project's own, by the name `GET /project-data/{name}` serves
+ * them under: see [ProjectDataEndpoint]. Left out, the server has none.
  */
+@JvmOverloads
 fun startApiServer(
     sessions: SessionRegistry,
     port: Int = 8080,
     staticResourceRoot: String? = null,
+    projectDocuments: Map<String, ProjectDocument> = emptyMap(),
 ) {
-    startServer(sessions, port, staticResourceRoot?.let(::staticFileFallback) ?: defaultFallback)
+    startServer(
+        sessions,
+        port,
+        staticResourceRoot?.let(::staticFileFallback) ?: defaultFallback,
+        projectDocuments,
+    )
 }
 
 fun createServer(
     sessions: SessionRegistry,
     port: Int,
     fallback: HttpHandler = defaultFallback,
+    projectDocuments: Map<String, ProjectDocument> = emptyMap(),
 ): Http4kServer {
-    return createPolyHandler(sessions, fallback).asServer(Jetty(port))
+    return createPolyHandler(sessions, fallback, projectDocuments).asServer(Jetty(port))
 }
 
 /**
@@ -111,10 +125,11 @@ fun createServer(
 fun createPolyHandler(
     sessions: SessionRegistry,
     fallback: HttpHandler = defaultFallback,
+    projectDocuments: Map<String, ProjectDocument> = emptyMap(),
 ): PolyHandler =
     accessLogFilter
         .then(corsFilter)
-        .then(poly(httpRoutes(sessions, fallback), sseRoutes(sessions)))
+        .then(poly(httpRoutes(sessions, fallback, projectDocuments), sseRoutes(sessions)))
 
 fun createHandler(
     sessions: SessionRegistry,
@@ -128,6 +143,7 @@ fun createHandler(
 private fun httpRoutes(
     sessions: SessionRegistry,
     fallback: HttpHandler,
+    projectDocuments: Map<String, ProjectDocument> = emptyMap(),
 ): RoutingHttpHandler {
     return routes(
         createSessionSpecificRouteHandler(sessions, ResultsDataEndpoint()),
@@ -156,6 +172,7 @@ private fun httpRoutes(
         createSessionSpecificRouteHandler(sessions, LivePauseEndpoint()),
         createSessionSpecificRouteHandler(sessions, LiveSpeedEndpoint()),
         createSessionSpecificRouteHandler(sessions, LiveStateEndpoint()),
+        createSessionSpecificRouteHandler(sessions, ProjectDataEndpoint(projectDocuments)),
         orElse bind fallback,
     )
 }

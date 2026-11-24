@@ -96,6 +96,13 @@ open class SimulationSession(
     }
 
     /**
+     * Read the model for a caller outside this class, such as a route of a project's own (see
+     * [energy.lux.endpoints.ProjectDataEndpoint]). [read] runs under the lock that every change of the model
+     * and every tick of [liveSimulation] takes, so it sees the model at rest.
+     */
+    fun <T> readModel(read: (EnergyModel) -> T): T = lock.withLock { read(em) }
+
+    /**
      * Apply a [ValuesRequest] to this session and answer with the recomputed results, or — with
      * [recompute] false — the engine's own slider standings without running the year.
      *
