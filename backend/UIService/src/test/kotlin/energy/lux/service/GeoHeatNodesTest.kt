@@ -530,6 +530,125 @@ class GeoHeatNodesTest {
         assertEquals(25.0, htDef.reader().read(em, gcs), 1e-6)
     }
 
+    @Test
+    fun householdDistrictHeatingSlidersRunCleanlyAndDisconnectWhenReset() {
+        val em = newHeatModel().apply {
+            pp_ambientTemperature_degC = flatProfile(this, "ambient", OL_ProfileUnits.TEMPERATURE_DEGC, 10.0)
+            pp_PVProduction35DegSouth_fr = flatProfile(this, "solar south", OL_ProfileUnits.NORMALIZEDPOWER, 0.0)
+            pp_PVProduction15DegEastWest_fr = flatProfile(this, "solar east west", OL_ProfileUnits.NORMALIZEDPOWER, 0.0)
+            pp_windProduction_fr = flatProfile(this, "wind", OL_ProfileUnits.NORMALIZEDPOWER, 0.0)
+            pp_dayAheadElectricityPricing_eurpMWh = flatProfile(this, "price", OL_ProfileUnits.PRICE_EURPMWH, 100.0)
+            pp_CO2EmissionFactorElectricityImport_kgpkWh = flatProfile(this, "co2", OL_ProfileUnits.CO2EMISSION_KGPKWH, 0.3)
+        }
+        val heatDemandProfile = flatProfile(em, "heat_demand", OL_ProfileUnits.YEARLYTOTALFRACTION, 1.0 / 8760.0)
+
+        // Pre-existing Excel heat network that household sliders must not join.
+        val existingExcelHeat = heatNode(em, "H_EXCEL", OL_HeatNodeType.DISTRIBUTION, 52.26, 6.13)
+
+        val houses = (1..4).map { idx ->
+            em.add_Houses().apply {
+                energyModel = em
+                onCreate()
+                p_gridConnectionID = "HOUSE_$idx"
+                p_parentNodeElectricID = "E1"
+                v_scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.GAS_BURNER
+                v_scenarioMetaData.heatNodeID = existingExcelHeat.p_gridNodeID
+                v_isActive = true
+                energy.lux.engine.energyassets.J_EAConsumption(
+                    this,
+                    energy.lux.engine.optionlists.OL_EnergyAssetType.HEAT_DEMAND,
+                    "Space Heating",
+                    10_000.0,
+                    OL_EnergyCarriers.HEAT,
+                    em.p_timeParameters,
+                    heatDemandProfile,
+                )
+                energy.lux.engine.energyassets.J_EAConversionGasBurner(
+                    this,
+                    30.0,
+                    0.9,
+                    em.p_timeParameters,
+                    70.0,
+                )
+                f_setHeatingManagement(
+                    energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementSimple(
+                        this,
+                        em.p_timeParameters,
+                        OL_GridConnectionHeatingType.GAS_BURNER,
+                    ),
+                )
+            }
+        }
+        em.f_initializeEngine()
+        em.orderedCollections.orderedHeatingHouses = ArrayList(houses)
+
+        val catalog = energy.lux.uiservices.inputs.InputCatalogFactory.builder()
+            .project(energy.lux.uiservices.ProjectSettings.builder().build())
+            .build()
+            .createInputCatalog(em)
+
+        catalog.applyValue(em, HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING, 25.0, null)
+        catalog.applyValue(em, HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING, 25.0, null)
+
+        val sliderHeatGrid = em.pop_gridNodes.single { it.v_isSliderHeatGrid }
+        assertEquals(OL_HeatNodeType.ROOT, sliderHeatGrid.p_heatNodeType)
+        assertTrue(em.c_gridNodeExecutionList.contains(sliderHeatGrid))
+        assertNull(sliderHeatGrid.acc_annualHeatBalance_kW, "Runtime node accumulator starts null before rapid run")
+        assertEquals(1, houses.count { it.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.DISTRICTHEAT })
+        assertEquals(1, houses.count { it.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.LT_DISTRICTHEAT })
+        assertTrue(existingExcelHeat.c_connectedGridConnections.isEmpty())
+        assertEquals(
+            setOf("DISTRICTHEAT", "LT_DISTRICTHEAT"),
+            sliderHeatGrid.c_connectedGridConnections.map { it.f_getCurrentHeatingType().name }.toSet(),
+        )
+
+        val heatDefs = catalog.inputObjects.associateBy { it.id() }
+        val allGcs = em.f_getAllGridConnections()
+        assertEquals(25.0, heatDefs[HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING]!!.reader()!!.read(em, allGcs))
+        assertEquals(25.0, heatDefs[HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING]!!.reader()!!.read(em, allGcs))
+        assertEquals(50.0, heatDefs[HeatSliderIds.HOUSEHOLD_GAS_BURNER_PCT]!!.reader()!!.read(em, allGcs))
+
+        em.f_runRapidSimulation()
+
+        val imbalanceWithDh = kotlin.math.abs(
+            em.v_totalEnergyImport_MWh + em.v_totalEnergyProduced_MWh -
+                (em.v_totalEnergyExport_MWh + em.v_totalEnergyConsumed_MWh + em.v_totalDeltaStoredEnergy_MWh),
+        )
+        assertTrue(imbalanceWithDh < 1e-9, "Energy balance imbalance with HT/LT DH was $imbalanceWithDh")
+        assertNotNull(sliderHeatGrid.acc_annualHeatBalance_kW)
+        assertTrue(sliderHeatGrid.acc_annualHeatBalance_kW.getIntegralPos_kWh() > 0.0)
+        assertTrue(em.v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).getIntegralPos_kWh() > 0.0)
+
+        // Setting both district-heating sliders back to 0% restores gas burners and disconnects the runtime heat grid.
+        catalog.applyValue(em, HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING, 0.0, null)
+        catalog.applyValue(em, HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING, 0.0, null)
+
+        assertTrue(houses.all { it.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.GAS_BURNER })
+        assertTrue(sliderHeatGrid.c_connectedGridConnections.isEmpty())
+        assertTrue(existingExcelHeat.c_connectedGridConnections.isEmpty())
+
+        assertEquals(0.0, heatDefs[HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING]!!.reader()!!.read(em, allGcs))
+        assertEquals(0.0, heatDefs[HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING]!!.reader()!!.read(em, allGcs))
+        assertEquals(100.0, heatDefs[HeatSliderIds.HOUSEHOLD_GAS_BURNER_PCT]!!.reader()!!.read(em, allGcs))
+
+        em.f_runRapidSimulation()
+
+        val imbalanceAfterReset = kotlin.math.abs(
+            em.v_totalEnergyImport_MWh + em.v_totalEnergyProduced_MWh -
+                (em.v_totalEnergyExport_MWh + em.v_totalEnergyConsumed_MWh + em.v_totalDeltaStoredEnergy_MWh),
+        )
+        assertTrue(imbalanceAfterReset < 1e-9, "Energy balance imbalance after reset was $imbalanceAfterReset")
+        assertEquals(0.0, sliderHeatGrid.acc_annualHeatBalance_kW.getIntegralPos_kWh(), 1e-9)
+        assertEquals(
+            0.0,
+            em.v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).getIntegralPos_kWh(),
+            1e-9,
+        )
+    }
+
+    private fun flatProfile(em: EnergyModel, name: String, unit: OL_ProfileUnits, value: Double) =
+        J_ProfilePointer(name, DoubleArray(8760) { value }, 1.0, 0.0, unit).also { em.c_profiles.add(it) }
+
     private fun newHeatModel(): EnergyModel {
         val em = EnergyModel()
         em.p_timeParameters = J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
