@@ -21,6 +21,8 @@ public class J_ProfilePointer {
     // relative to 00:00h on jan 1st of simulation year
     private double dataStartTime_h;
     private boolean enableProfileLooping = true;
+    /** Fraction of a data step by which a time may fall short of a step boundary and still count as on it. */
+    private static final double INDEX_MARGIN_FR = 1e-6;
 
     /**
      * Default constructor
@@ -54,7 +56,7 @@ public class J_ProfilePointer {
     }
 
     public double getValue(double time_h) {
-        int index_n = (int) ((time_h - dataStartTime_h) / dataTimeStep_h);
+        int index_n = indexAt(time_h);
         if (enableProfileLooping && index_n >= a_profile.length) {
             index_n = index_n % a_profile.length;
         } else if (index_n >= a_profile.length) {
@@ -75,6 +77,18 @@ public class J_ProfilePointer {
         return currentValue_kW;
     }
 
+    /**
+     * Which entry of the profile holds {@code time_h}.
+     *
+     * <p>The small margin is for data steps that no double holds exactly, such as one minute (1/60 h). Dividing
+     * a time by such a step can land a hair below the whole number it stands for, and cutting off the decimals
+     * then picks the entry before the right one. For steps that are exact in binary, like 0.25 h and 1 h, the
+     * division is exact and the margin changes nothing.
+     */
+    private int indexAt(double time_h) {
+        return (int) ((time_h - dataStartTime_h) / dataTimeStep_h + INDEX_MARGIN_FR);
+    }
+
     public double[] getAllValues() {
         return this.a_profile.clone();
     }
@@ -90,7 +104,7 @@ public class J_ProfilePointer {
     public double[] getAllShiftedValues() {
         double[] shiftedValues = new double[a_profile.length];
         for (int i = 0; i < a_profile.length; i++) {
-            int index_n = (int) ((i * dataTimeStep_h - dataStartTime_h) / dataTimeStep_h);
+            int index_n = indexAt(i * dataTimeStep_h);
             index_n = index_n % a_profile.length;
             if (index_n < 0) {
                 index_n += a_profile.length;

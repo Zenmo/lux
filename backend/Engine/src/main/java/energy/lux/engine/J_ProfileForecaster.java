@@ -40,7 +40,11 @@ public class J_ProfileForecaster {
 
     public void initializeForecast(double currentTime_h) {
         this.currentForecast = 0;
-        for (double t_h = currentTime_h; t_h < currentTime_h + this.forecastTime_h; t_h += this.timeStep_h) {
+        // Counted in whole steps rather than by adding the step up: for a step no double holds exactly, such as
+        // one minute, adding it up drifts and can run one step too many. For 0.25 h both give the same times.
+        long numberOfSteps = (long) Math.ceil(this.forecastTime_h / this.timeStep_h - 1e-9);
+        for (long step = 0; step < numberOfSteps; step++) {
+            double t_h = currentTime_h + step * this.timeStep_h;
             this.currentForecast += this.profilePointer.getValue(t_h) / (this.forecastTime_h / this.timeStep_h);
         }
     }

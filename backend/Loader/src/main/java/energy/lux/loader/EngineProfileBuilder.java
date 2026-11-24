@@ -6,6 +6,7 @@ import energy.lux.loader.utils.ConversionUtil;
 import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
+import energy.lux.engine.utils.LUXMath;
 import energy.lux.loader.datarecords.CustomProfileData;
 import energy.lux.loader.datarecords.DefaultProfilesData;
 
@@ -71,10 +72,10 @@ public class EngineProfileBuilder {
         double dataStartTime_h = (offset_h != null) ? arguments[0] - offset_h : arguments[0]; // :5255
         double[] a_profile;
         if (simTimeStep_h < dataTimeStep_h) {                                     // :5257 upsample
-            if ((dataTimeStep_h / simTimeStep_h) % 1.0 != 0.0) {                  // :5259 must be integer multiple
+            if (!LUXMath.isWholeMultiple(dataTimeStep_h, simTimeStep_h)) {        // :5259 must be integer multiple
                 throw new RuntimeException("dataTimeStep_h is not an integer multiple of the model timestep");
             }
-            int factor = (int) (dataTimeStep_h / simTimeStep_h);                  // 1.0/0.25 = 4
+            int factor = (int) Math.round(dataTimeStep_h / simTimeStep_h);        // 1.0/0.25 = 4
             a_profile = new double[values.length * factor];                       // 8760*4 = 35040  (:5263)
             for (int i = 0; i < a_profile.length; i++) {                          // :5264-5266
                 a_profile[i] = tfGetLinearRepeat(arguments, values, arguments[0] + i * simTimeStep_h);
