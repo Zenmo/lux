@@ -21,7 +21,8 @@ import org.junit.jupiter.api.Test;
  * <p>Regression anchors (2026-08-19, re-pinned when the default profiles went from hourly to
  * quarter-hourly; consumed re-pinned 2026-10-09 when trips moved onto the run's timeline and a trip arriving
  * Sunday 23:46 stopped keeping its vehicle away for good; consumed re-pinned again 2026-11-20 when a year
- * started to count 8760/168 ≈ 52.14 weeks of trips instead of 52): consumed 47721.59064547274 / produced
+ * started to count 8760/168 ≈ 52.14 weeks of trips instead of 52; consumed re-pinned 2026-11-24 when survey companies
+ * with PV and only delivery data got their own use of solar power counted again): consumed 47946.131126725115 / produced
  * 37702.50027810964 MWh — against the in-repo demo db. These are the same
  * anchors {@code energy.lux.parity.AnchorTest} pins on the parity path; this test pins them on the RAW
  * loader path (no scenario apply), so the two together prove the BUSINESSPARK "Huidige situatie" scenario
@@ -39,7 +40,7 @@ import org.junit.jupiter.api.Test;
  */
 public class RunTest {
     /** Regression anchors, bit-exact (Double.doubleToLongBits comparison — JUnit's no-delta assertEquals). */
-    static final double EXPECT_CONSUMED_MWh = 47721.59064547274;
+    static final double EXPECT_CONSUMED_MWh = 47946.131126725115;
     static final double EXPECT_PRODUCED_MWh = 37702.50027810964;
     /** Plan 0.2 sentinel: 1e-9 MWh, against a measured worst case of -7.28e-11 MWh. */
     static final double BALANCE_TOLERANCE_MWh = 1e-9;
