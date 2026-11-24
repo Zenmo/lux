@@ -1265,9 +1265,10 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 }
             } else if (profileAsset instanceof J_EAPetroleumFuelTractor tractor) {
             }
-        } else {
-            throw new RuntimeException("Trying to connect GC with unrecognized J_EAFixed asset!");
         }
+        // Any other fixed asset is one the engine keeps no list of its own for, such as an asset a project
+        // brings. It is in c_fixedAssets, so it is operated with the rest, and that is all it needs. This used
+        // to be refused, which left a project no way to add an asset of its own kind.
     }
 
     public void f_checkConfiguration() {
