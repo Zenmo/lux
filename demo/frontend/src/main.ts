@@ -1,31 +1,12 @@
 import { mount as svelteMount, unmount as svelteUnmount } from "svelte"
+import type { MountParameters, EntrypointModule } from "@zenmo/orchestrator-entrypoint"
 import { setBaseUrl } from "lux-frontend"
 import DemoProject from "./DemoProject.svelte"
 import "./app.css"
 
-/**
- * Parameters passed by the Orchestrator browser library when mounting the simulation model frontend
- * into a host page.
- *
- * TODO: publish this as an npm package.
- */
-export interface MountParameters {
-    /**
-     * Base URL of the running model session (for example,
-     * `https://orchestrator.lux.energy/session/<sessionId>/proxy`).
-     * All engine API requests and static asset fetches should be done relative to this URL.
-     */
-    baseUrl: string
-    /**
-     * Target DOM element in the host page where the simulation user interface is put.
-     */
-    element: HTMLElement
-    /**
-     * Callback to terminate the running session in the Orchestrator and clean up the container.
-     * Can be called when the user exits the model.
-     */
-    endSession?: () => void | Promise<void>
-}
+// Check that this module can be used from the LUX Orchestrator
+import * as entrypoint from "./main";
+entrypoint satisfies EntrypointModule;
 
 /**
  * Inject the model's compiled stylesheet into `document.head` when dynamically imported.
@@ -76,8 +57,6 @@ export function mount(parameters: MountParameters) {
         },
     }
 }
-
-export default mount
 
 const standaloneTarget =
     typeof document !== "undefined"
