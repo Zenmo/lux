@@ -476,13 +476,6 @@ public class GridNode extends Agent {
         }
     }
 
-    void f_propagateNodalPricing() {
-        v_currentTotalNodalPrice_eurpkWh = v_currentParentNodalPrice_eurpkWh + v_currentLocalNodalPrice_eurpkWh;
-        for (GridNode GN : c_connectedGridNodes) {
-            GN.v_currentParentNodalPrice_eurpkWh = v_currentTotalNodalPrice_eurpkWh;
-        }
-    }
-
     void f_initializeGridnode() {
         // PHASE2 port-gap fix: the six live-mode chart DataSets (data_liveLoad_kW/…/data_totalLoad_kW/
         // data_summerWeekLoad_kW/data_winterWeekLoad_kW, declared at fields 60-65) are chart datasets
