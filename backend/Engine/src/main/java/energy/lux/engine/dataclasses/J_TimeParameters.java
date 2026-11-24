@@ -52,6 +52,14 @@ public final class J_TimeParameters {
                 && LUXMath.isWholeMultiple(runStartTime_h, timeStep_h);
         this.stepsPerDay = runsOnWholeSteps ? (int) Math.round(24.0 / timeStep_h) : 0;
         this.runStartStep = runsOnWholeSteps ? Math.round(runStartTime_h / timeStep_h) : 0;
+        if (!runsOnWholeSteps) {
+            traceln(
+                    "WARNING: a time step of %s h starting at hour %s does not divide a day into whole steps. "
+                    + "Time of day is then added up in hours, which is only exact for steps like 0.25 h.",
+                    timeStep_h,
+                    runStartTime_h
+            );
+        }
     }
 
     // Creator for deserialisation. (needed because of final fields!)
@@ -217,10 +225,14 @@ public final class J_TimeParameters {
     }
 
     /**
-     * Hours as a duration.
+     * Hours as a duration, to the microsecond.
+     *
+     * <p>Not to the nanosecond: halfway the year an hour count in nanoseconds is past what a double holds
+     * exactly, and the result then lands 2 ns beside a whole minute as often as on it. A time stamp of
+     * 10:04:59.999999998 is read as 10:04 by anything that cuts it off to the minute.
      */
     public static Duration durationOfHours(double hours) {
-        return Duration.ofNanos(Math.round(hours * 3_600_000_000_000L));
+        return Duration.ofNanos(Math.round(hours * 3_600_000_000L) * 1_000L);
     }
 
     /**

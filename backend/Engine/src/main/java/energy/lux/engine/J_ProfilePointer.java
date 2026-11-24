@@ -21,7 +21,7 @@ public class J_ProfilePointer {
     // relative to 00:00h on jan 1st of simulation year
     private double dataStartTime_h;
     private boolean enableProfileLooping = true;
-    /** Fraction of a data step by which a time may fall short of a step boundary and still count as on it. */
+    /** Fraction of a data step by which a time may miss a step boundary and still count as on it. */
     private static final double INDEX_MARGIN_FR = 1e-6;
 
     /**
@@ -80,13 +80,19 @@ public class J_ProfilePointer {
     /**
      * Which entry of the profile holds {@code time_h}.
      *
-     * <p>The small margin is for data steps that no double holds exactly, such as one minute (1/60 h). Dividing
-     * a time by such a step can land a hair below the whole number it stands for, and cutting off the decimals
-     * then picks the entry before the right one. For steps that are exact in binary, like 0.25 h and 1 h, the
-     * division is exact and the margin changes nothing.
+     * <p>The margin is for data steps that no double holds exactly, such as one minute (1/60 h). Dividing a time
+     * by such a step can land a hair beside the whole number it stands for, and cutting off the decimals then
+     * picks the entry before the right one. A position within the margin of a whole number counts as that
+     * number. Every other position is cut off as it always was, so for steps that are exact in binary, like
+     * 0.25 h and 1 h, nothing changes.
      */
     private int indexAt(double time_h) {
-        return (int) ((time_h - dataStartTime_h) / dataTimeStep_h + INDEX_MARGIN_FR);
+        double position = (time_h - dataStartTime_h) / dataTimeStep_h;
+        double nearestWhole = Math.rint(position);
+        if (Math.abs(position - nearestWhole) < INDEX_MARGIN_FR) {
+            return (int) nearestWhole;
+        }
+        return (int) position;
     }
 
     public double[] getAllValues() {

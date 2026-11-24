@@ -1087,7 +1087,8 @@ public class J_RapidRunData {
         ZeroTimeSeries ts = new ZeroTimeSeries(
                 ts_dailyAverageBatteriesStoredEnergy_MWh.getSignalResolution_h(),
                 ts_dailyAverageBatteriesStoredEnergy_MWh.getDuration(),
-                this.timeParameters.getTimeStep_h()
+                // One value is added per stored entry below, so this series steps at the source's resolution.
+                ts_dailyAverageBatteriesStoredEnergy_MWh.getSignalResolution_h()
         );
         for (int i = 0; i < array.length; i++) {
             ts.addStep(array[i] * factor_fr);

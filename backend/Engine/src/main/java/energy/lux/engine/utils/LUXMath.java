@@ -8,8 +8,8 @@ public class LUXMath {
      * Whether {@code value} is a whole number of {@code unit}s, such as a day counted in time steps.
      *
      * <p>{@code value % unit == 0} answers this only while both are exact in binary, as 24 h and 0.25 h are. A
-     * step of one minute is 1/60 h, which no double holds exactly, so the remainder comes out as almost one
-     * whole unit and never as zero. Comparing the ratio with its nearest whole number works for both.
+     * step of one minute is 1/60 h, which no double holds exactly, so the remainder comes out as a rounding
+     * leftover and not as zero. Comparing the ratio with its nearest whole number works for both.
      */
     public static boolean isWholeMultiple(double value, double unit) {
         double ratio = value / unit;

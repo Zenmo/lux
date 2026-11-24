@@ -71,6 +71,11 @@ public class EngineProfileBuilder {
         double dataTimeStep_h = (arguments[arguments.length - 1] - arguments[0]) / (arguments.length - 1);
         double dataStartTime_h = (offset_h != null) ? arguments[0] - offset_h : arguments[0]; // :5255
         double[] a_profile;
+        // The data step is derived from the arguments, so for a step no double holds exactly, such as one minute,
+        // it can differ from the model step in its last digit. That is the same step, not a finer or coarser one.
+        if (Math.abs(dataTimeStep_h / simTimeStep_h - 1.0) < 1e-9) {
+            dataTimeStep_h = simTimeStep_h;
+        }
         if (simTimeStep_h < dataTimeStep_h) {                                     // :5257 upsample
             if (!LUXMath.isWholeMultiple(dataTimeStep_h, simTimeStep_h)) {        // :5259 must be integer multiple
                 throw new RuntimeException("dataTimeStep_h is not an integer multiple of the model timestep");
