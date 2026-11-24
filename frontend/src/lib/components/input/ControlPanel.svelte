@@ -78,6 +78,8 @@
         // this component never touches e-hub state directly. Optional: without the prop the button still
         // renders, just disabled.
         onehub = undefined,
+        /** Does the project offer the E-hub at all? See `energyHub` in render-options.ts. */
+        ehubOffered = true,
         /** Is the E-hub the chosen type right now? App owns this (ehubState.open); no second copy lives here. */
         ehubOpen = false,
         /** Does a hub EXIST right now? Marks the type button, so a configured hub stays findable from the
@@ -122,6 +124,7 @@
         busy?: boolean
         stagedScenario?: string | null
         onehub?: (on: boolean) => void
+        ehubOffered?: boolean
         ehubOpen?: boolean
         ehubConfigured?: boolean
         /** The hub is not just configured but ON (App's ehubState.phase === "ACTIVE"). */
@@ -228,14 +231,7 @@
         }
         return presetTab ? typeLabel(presetTab) : id
     }
-    // What TypeTabs draws: the visible tabs, then the E-hub, whose id is not a preset tab at all.
-    const typeTabs = $derived([
-        ...visibleTabs.map((tab) => ({
-            id: tab.id,
-            label: buttonLabel(tab),
-            ...tabLook(tab),
-        })),
-        {
+    const ehubTab = $derived({
             id: "ehub",
             type: "ehub",
             label: "E-hub",
@@ -258,7 +254,16 @@
                       ? "controls.ehub.show"
                       : "controls.ehub.notWired",
             ),
-        },
+    })
+    // What TypeTabs draws: the visible tabs, then the E-hub, whose id is not a preset tab at all. A project
+    // that does not offer the E-hub gets the visible tabs alone.
+    const typeTabs = $derived([
+        ...visibleTabs.map((tab) => ({
+            id: tab.id,
+            label: buttonLabel(tab),
+            ...tabLook(tab),
+        })),
+        ...(ehubOffered ? [ehubTab] : []),
     ])
     const activeType = $derived(ehubSelected ? "ehub" : activeTab)
     /** One click router for the row: the E-hub is App's to open, the other three are a page change here. */
@@ -736,7 +741,7 @@
        hairline rule) — the app's own card-stack look, one block per concern. -->
     <section class="lux-panel z1-scenario" data-testid="z1-scenario">
         <div class="z1-scenario-head">
-            <h2 class="z1-heading">Scenario</h2>
+            <h2 class="z1-heading">{t("controls.scenario")}</h2>
         </div>
         {#if saveScenarioError}
             <div class="z1-popup-scrim" role="presentation" use:portal>

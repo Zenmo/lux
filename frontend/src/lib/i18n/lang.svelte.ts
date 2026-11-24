@@ -22,8 +22,23 @@ const KEY = "lux-lang"
 /** `nl` ships as the default — this is a Dutch grid/energy-transition tool; English is the second reading. */
 export const langState = $state<{ current: Lang }>({ current: "nl" })
 
-/** Called once at start-up (main.js), next to initTheme(): restore the saved choice, else stay Dutch. */
-export function initLang(): void {
+/**
+ * The project's own words for texts of the library, by the key of the text. A plain `$state` object like the
+ * language itself, so that `t()` in labels.ts is still reactive when it reads it.
+ */
+export const labelOverrides = $state<{ current: Record<string, unknown> }>({
+    current: {},
+})
+
+/**
+ * Called once at start-up (main.js), next to initTheme(): restore the saved choice, else stay Dutch. A
+ * project that is in one language gives it as [fixed]: the app starts in it whatever was saved.
+ */
+export function initLang(fixed?: Lang): void {
+    if (fixed) {
+        apply(fixed)
+        return
+    }
     let initial: Lang = "nl"
     try {
         const saved = localStorage.getItem(KEY)

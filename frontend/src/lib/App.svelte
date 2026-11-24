@@ -2,7 +2,7 @@
     import { tick, untrack } from "svelte"
     import "./app.css"
     import { initTheme } from "./theme.svelte.js"
-    import { initLang } from "./i18n/lang.svelte"
+    import { initLang, labelOverrides } from "./i18n/lang.svelte"
     import ControlPanel from "./components/input/ControlPanel.svelte"
     import ProjectResultsPanel from "./components/output/ProjectResultsPanel.svelte"
     import ResultsPanel from "./components/output/ResultsPanel.svelte"
@@ -130,6 +130,9 @@
         mapLayers = undefined,
         inputTabs = undefined,
         resultTabs = undefined,
+        energyHub = true,
+        language = undefined,
+        labels = undefined,
         datasetIcons = {},
         onEndSession = undefined,
     }: LuxRenderOptions & {
@@ -137,7 +140,10 @@
     } = $props()
 
     initTheme()
-    initLang()
+    // The project's language and words are set before anything is drawn. Neither follows a later change of
+    // the option: a project gives them once, when it mounts the app.
+    initLang(untrack(() => language))
+    labelOverrides.current = untrack(() => labels) ?? {}
     setFavicon()
 
     // Dataset picker: a dataset the project gave a glyph is icon-only, with no visible label and no
@@ -2663,6 +2669,7 @@
     bind:viewDim
     bind:basemap
     blocked={customGcModeActive}
+    languageFixed={language !== undefined}
     onendsession={onEndSession}
 />
 
@@ -3081,6 +3088,7 @@
                         busy={topState.busy}
                         stagedScenario={topState.scenario.stagedScenario}
                         onehub={setEHubOpen}
+                        ehubOffered={energyHub}
                         ehubOpen={ehubState.open}
                         ehubConfigured={ehubState.phase !== "IDLE"}
                         ehubActive={ehubState.phase === "ACTIVE"}

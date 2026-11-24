@@ -9,7 +9,7 @@
 // THE DUTCH COLUMN IS FROZEN for every row marked "remake": it is verbatim source text, and changing
 // it would silently break the parity claim. Translations go in the `en` column only.
 
-import { langState, setLanguage } from "./lang.svelte"
+import { labelOverrides, langState, setLanguage } from "./lang.svelte"
 import type { Lang } from "./lang.svelte"
 import { LABELS } from "./labels-data.mjs"
 
@@ -75,6 +75,11 @@ export function getLang(): Lang {
  * a `t()` call re-renders itself when the header switch flips — no page reload, no per-component wiring.
  */
 export function t(key: LabelKey, lang: Lang = langState.current): string {
+    // A project's own words for this text come first, see `labels` in render-options.ts.
+    const own = labelOverrides.current[key] as ProjectLabel | undefined
+    if (own !== undefined) {
+        return labelText(own, lang)
+    }
     const row = LABELS[key]
     return (lang === "en" && row.en) || row.nl
 }

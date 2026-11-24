@@ -1,7 +1,7 @@
 import type { Component, ComponentProps } from "svelte"
 import StandardControl from "./components/input/StandardControl.svelte"
 import type { TypeIconId } from "./components/common/TypeIcon.svelte"
-import type { ProjectLabel } from "./i18n/labels"
+import type { LabelKey, Lang, ProjectLabel } from "./i18n/labels"
 import type { LuxScope } from "./luxContext"
 import type { MapLayerId } from "./mapLayers"
 import type { MapOverlay } from "./overlays"
@@ -58,6 +58,25 @@ export interface LuxRenderOptions {
      * `ChartPanel` and `LiveStream`.
      */
     resultTabs?: Provider<readonly ResultTab[]>
+    /**
+     * Whether the E-hub is offered among the types on the left. Left out, it is. A project whose model has
+     * no group of companies to share a connection, a single station for example, sets it to false.
+     */
+    energyHub?: boolean
+    /**
+     * The one language the app is in. Given, the app starts in it and the header has no language switch.
+     * Left out, the reader chooses, and the app starts in Dutch.
+     */
+    language?: Lang
+    /**
+     * The project's own words for texts of the library, by the key of the text in i18n/labels-data.mjs.
+     *
+     * For a text that does not fit what the project models: the button that calculates "the year" in a
+     * model of one day, or a list of "scenarios" that holds something else. For example:
+     *
+     *     { "rc.calc.run": { nl: "Dag simuleren", en: "Calculate day" } }
+     */
+    labels?: Partial<Record<LabelKey, ProjectLabel>>
 }
 
 /**

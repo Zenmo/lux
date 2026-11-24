@@ -4513,6 +4513,10 @@ export const LABELS = {
         nl: 'Nog niet gebouwd — hier komt de uitleg bij "{name}".',
         en: 'Not built yet — the explanation for "{name}" goes here.',
     },
+    "controls.scenario": {
+        nl: "Scenario",
+        en: "Scenario",
+    },
     "controls.scenarioGroup": {
         nl: "Kies scenario",
         en: "Choose scenario",

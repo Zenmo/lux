@@ -23,6 +23,7 @@
         viewDim = $bindable(),
         basemap = $bindable(),
         blocked = false,
+        languageFixed = false,
         onendsession = undefined,
     }: {
         logoHeight: number
@@ -38,6 +39,8 @@
         viewDim?: string
         basemap?: string
         blocked?: boolean
+        /** The project is in one language, so there is nothing to switch to. */
+        languageFixed?: boolean
         onendsession?: () => void | Promise<void>
     } = $props()
 </script>
@@ -91,7 +94,9 @@
     <!-- Language and sun/moon are the same size box, so the gap between them matches
          LanguageSwitch's own internal spacing. -->
     <div class="flex items-center gap-2">
-        <LanguageSwitch />
+        {#if !languageFixed}
+            <LanguageSwitch />
+        {/if}
         <ThemeToggle />
         {#if onendsession}
             <button
