@@ -93,7 +93,8 @@ public class RemainingTotalsManager {
     	for(String defaultModelTotalInstance : defaultRemainingModelTotalNames) {
         	remainingTotalsMap.put(defaultModelTotalInstance, new RemainingTotals(
 	    	NeighbourhoodData.builder()
-	    		// neighbourhoodcode, districtcode, neighbourhoodtype and polygon stay null
+	    		// districtcode, neighbourhoodtype and polygon stay null
+	    		.neighbourhoodcode(defaultModelTotalInstance)
 	    		.neighbourhoodname(defaultModelTotalInstance)
 	    		.latitude(0.0)
 	    		.longitude(0.0)
@@ -117,15 +118,15 @@ public class RemainingTotalsManager {
     	if(!isInitialized) {
     		throw new RuntimeException("Adding NBH to RemainingTotalsManager, while the class has not been initialized, this will cause energy total mismatches and therefor is not allowed!");
     	}
-    	if(remainingTotalsMap.containsKey(dataNBH.neighbourhoodname())) {
+    	if(remainingTotalsMap.containsKey(dataNBH.neighbourhoodcode())) {
     		throw new RuntimeException("Adding NBH: " + dataNBH.neighbourhoodname() + " to RemainingTotalsManager for the second time, This will cause energy total mismatches and therefor is not allowed!");
     	}
     	if(isFinalized) {
     		throw new RuntimeException("Adding NBH: " + dataNBH.neighbourhoodname() + " to RemainingTotalsManager after the RemainingTotals has been finalized, This will cause energy total mismatches and therefor is not allowed!");
     	}
 
-    	//Create remaining totals instance for the NBH and add to Map
-    	remainingTotalsMap.put(dataNBH.neighbourhoodname(), new RemainingTotals(dataNBH, this.avgc_data));
+    	//Create remaining totals instance for the NBH and add to Map. Keyed by code: the p_id of its GIS region, see getNBHIdOfGC.
+    	remainingTotalsMap.put(dataNBH.neighbourhoodcode(), new RemainingTotals(dataNBH, this.avgc_data));
 
     	//Manage model totals and backup
     	if(dataNBH.total_comp_elec_delivery_kwh_p_yr() != null && dataNBH.total_comp_elec_delivery_kwh_p_yr() >= 0){
