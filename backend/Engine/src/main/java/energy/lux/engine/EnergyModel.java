@@ -43,12 +43,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
         if (!c_gridNodeExecutionList.contains(node)) {
             c_gridNodeExecutionList.add(node);
         }
-        // f_buildGridNodeTree() aliases c_gridNodeExecutionListReverse to c_gridNodeExecutionList; only update
-        // separately (in reverse position) when an unbuilt model keeps them as distinct lists.
-        if (c_gridNodeExecutionListReverse != c_gridNodeExecutionList
-                && !c_gridNodeExecutionListReverse.contains(node)) {
-            c_gridNodeExecutionListReverse.add(0, node);
-        }
         if (p_timeParameters != null) {
             node.f_initializeGridnode();
         }
@@ -452,7 +446,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
     // and thus are not counted towards the totals.
     public ArrayList<GridConnection> c_subGridConnections = new ArrayList<>();
     public ArrayList<GridNode> c_gridNodeExecutionList = new ArrayList<>();
-    public ArrayList<GridNode> c_gridNodeExecutionListReverse = new ArrayList<>();
     // A paused GridConnection is removed from the collection c_gridConnections and stored in here.
     // Paused
     // GridConnections are not operated or counted towards totals.
@@ -539,10 +532,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
             // e.f_updateOtherIncentives();
             // e.f_setPriceBandsExperiment();
             e.f_updateIncentives();
-        }
-
-        for (GridNode GN : c_gridNodeExecutionListReverse) {
-            GN.f_propagateNodalPricing();
         }
         /*if (p_parallelize) {
     	c_connectionOwners.parallelStream().forEach(co -> co.f_updateIncentives());
@@ -1031,9 +1020,8 @@ public class EnergyModel extends Agent implements I_EnergyData {
         for (GridNode GN : pop_gridNodes) {
             GN.f_connectToParentNode();
         }
-        // First clear lists (needed after deserialisation)
+        // First clear list (needed after deserialisation)
         c_gridNodeExecutionList.clear();
-        c_gridNodeExecutionListReverse.clear();
         // Then build execution order list
         for (GridNode GN : pop_gridNodes) {
             GridNode parentNode = findFirst(
@@ -1064,7 +1052,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
                 }
             }
         }
-        c_gridNodeExecutionListReverse = c_gridNodeExecutionList;
         Collections.reverse(c_gridNodeExecutionList);
         // Set cumulative toplevel grid values as energyModel values
         v_liveConnectionMetaData.setCapacities_kW(

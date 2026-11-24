@@ -70,7 +70,6 @@ public class DistrictHeatingSlidersTest {
         assertSame(OL_HeatNodeType.ROOT, heatGrid.p_heatNodeType);
         assertTrue(heatGrid.v_isSliderHeatGrid);
         assertTrue(em.c_gridNodeExecutionList.contains(heatGrid));
-        assertTrue(em.c_gridNodeExecutionListReverse.contains(heatGrid));
         assertNull(heatGrid.acc_annualHeatBalance_kW);
 
         List<GCHouse> htHouses = housesWithType(em, OL_GridConnectionHeatingType.DISTRICTHEAT);

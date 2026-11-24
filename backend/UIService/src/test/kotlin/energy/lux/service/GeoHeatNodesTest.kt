@@ -434,7 +434,6 @@ class GeoHeatNodesTest {
         assertSame(OL_HeatNodeType.ROOT, heatGrid.p_heatNodeType)
         assertTrue(heatGrid.v_isSliderHeatGrid)
         assertTrue(emFallback.c_gridNodeExecutionList.contains(heatGrid))
-        assertTrue(emFallback.c_gridNodeExecutionListReverse.contains(heatGrid))
         assertNotNull(heatGrid.data_liveLoad_kW)
         assertNull(heatGrid.acc_annualHeatBalance_kW)
         assertEquals(setOf(houseHt, houseLt), heatGrid.c_connectedGridConnections.toSet())

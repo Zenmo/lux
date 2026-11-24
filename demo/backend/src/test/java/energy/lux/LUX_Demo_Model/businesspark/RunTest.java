@@ -6,7 +6,6 @@ import energy.lux.parity.ParityHarness;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
@@ -56,8 +55,7 @@ public class RunTest {
                 + " connectionOwners=" + em.pop_connectionOwners.size()
                 + " gridOperators=" + em.pop_gridOperators.size()
                 + " energyAssets=" + em.c_energyAssets.size());
-        System.out.println("execList=" + em.c_gridNodeExecutionList.size()
-                + " (reverse aliases same=" + (em.c_gridNodeExecutionList == em.c_gridNodeExecutionListReverse) + ")");
+        System.out.println("execList=" + em.c_gridNodeExecutionList.size());
 
         long t0 = System.currentTimeMillis();
         em.f_runRapidSimulation();
@@ -82,7 +80,6 @@ public class RunTest {
         assertEquals(1, em.pop_gridOperators.size(), "gridOperators");
         assertEquals(1491, em.c_energyAssets.size(), "energyAssets");
         assertEquals(38, em.c_gridNodeExecutionList.size(), "execList");
-        assertSame(em.c_gridNodeExecutionListReverse, em.c_gridNodeExecutionList, "execList reverse must alias the same list");
         // Every row of the cable file is in the model, also the cables that are stored in several pieces.
         long cables = em.pop_GIS_Objects.stream()
                 .filter(o -> o.p_GISObjectType == OL_GISObjectType.LV_CABLE || o.p_GISObjectType == OL_GISObjectType.MV_CABLE)
