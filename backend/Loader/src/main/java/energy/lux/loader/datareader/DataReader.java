@@ -682,6 +682,16 @@ public class DataReader implements AutoCloseable {
                         .latitude(r.getDouble("latitude"))
                         .longitude(r.getDouble("longitude"))
                         .polygon(r.getString("polygon"))
+
+                        //Energy totals
+                        .avg_house_elec_delivery_kwh_p_yr(r.getDoubleN("avg_house_elec_delivery_kwh_p_yr"))
+                        .avg_house_gas_delivery_m3_p_yr(r.getDoubleN("avg_house_gas_delivery_m3_p_yr"))
+                        .avg_number_of_cars_per_house(r.getDoubleN("avg_number_of_cars_per_house"))
+                        .total_comp_elec_delivery_kwh_p_yr(r.getDoubleN("total_comp_elec_delivery_kwh_p_yr"))
+                        .total_comp_gas_delivery_m3_p_yr(r.getDoubleN("total_comp_gas_delivery_m3_p_yr"))
+                        .total_nr_comp_cars(r.getIntN("total_nr_comp_cars"))
+                        .total_nr_comp_vans(r.getIntN("total_nr_comp_vans"))
+                        .total_nr_comp_trucks(r.getIntN("total_nr_comp_trucks"))
                         .build());
             }
         }
