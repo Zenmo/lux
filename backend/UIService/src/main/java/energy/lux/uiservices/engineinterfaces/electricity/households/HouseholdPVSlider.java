@@ -124,7 +124,7 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
                 break;
             } else {
                 String assetName = "Rooftop PV";
-                double installedPVCapacity_kW = house.v_liveAssetsMetaData.PVPotential_kW;
+                double installedPVCapacity_kW = house.v_scenarioMetaData.PVPotential_kW;
                 // Compensate for pt if it is present
                 if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW)) {
                     // For now just 1 panel
@@ -134,7 +134,7 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
                     );
                 }
                 J_ProfilePointer profilePointer =
-                        getPVTProfilePointer(em, house.v_liveAssetsMetaData.PVOrientation, house.p_gridConnectionID);
+                        getPVTProfilePointer(em, house.v_scenarioMetaData.PVOrientation, house.p_gridConnectionID);
                 new J_EAProduction(
                         house,
                         OL_EnergyAssetType.PHOTOVOLTAIC,

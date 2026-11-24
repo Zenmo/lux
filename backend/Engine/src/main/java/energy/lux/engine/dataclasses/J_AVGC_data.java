@@ -61,6 +61,8 @@ public class J_AVGC_data {
     double avgEfficiencyDistrictHeatingDeliverySet_fr;
     double avgOutputTemperatureDistrictHeatingDeliverySet_degC;
     double minDistrictHeatingDeliverySetOutputCapacity_kW;
+    double heatLossFactorDistribution_kW;
+    double heatLossFactorTransport_kWpm;
 
     //Electricity assets
     double avgPVPower_kWpm2;

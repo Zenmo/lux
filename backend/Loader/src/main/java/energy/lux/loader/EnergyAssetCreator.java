@@ -486,11 +486,15 @@ public class EnergyAssetCreator {
 
                 //Add GC to heat grid
                 if (parentGC.p_parentNodeHeatID == null) {
-                    GridNode heatgrid = findFirst(energyModel.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
-                    if(heatgrid == null){
-                        heatgrid = f_createDefaultHeatGridNode(energyModel);
+                    if (parentGC.v_scenarioMetaData.heatNodeID != null) {
+                        parentGC.p_parentNodeHeatID = parentGC.v_scenarioMetaData.heatNodeID;
+                    } else {
+                        GridNode heatgrid = findFirst(energyModel.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
+                        if (heatgrid == null) {
+                            heatgrid = f_createDefaultHeatGridNode(energyModel);
+                        }
+                        parentGC.p_parentNodeHeatID = heatgrid.p_gridNodeID;
                     }
-                    parentGC.p_parentNodeHeatID = heatgrid.p_gridNodeID;
                 }
                 break;
 		

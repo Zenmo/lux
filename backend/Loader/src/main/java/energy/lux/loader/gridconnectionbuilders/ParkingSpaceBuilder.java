@@ -73,7 +73,7 @@ public class ParkingSpaceBuilder {
                 carportGCList.add(carportGC);
                 
                 //Initialize pv potential
-                carportGC.v_liveAssetsMetaData.PVPotential_kW = 0.0;
+                carportGC.v_scenarioMetaData.PVPotential_kW = 0.0;
             }
             else{
                 double physicalCapacity_kW = carportGC.v_liveConnectionMetaData.getPhysicalCapacity_kW() + dataParkingSpace.pv_potential_kwp();
@@ -87,7 +87,7 @@ public class ParkingSpaceBuilder {
             }
             
             //Update pv potential of carport energy production site
-            carportGC.v_liveAssetsMetaData.PVPotential_kW += dataParkingSpace.pv_potential_kwp() != null ? dataParkingSpace.pv_potential_kwp() : 0;
+            carportGC.v_scenarioMetaData.PVPotential_kW += dataParkingSpace.pv_potential_kwp() != null ? dataParkingSpace.pv_potential_kwp() : 0;
         }
     }
 }

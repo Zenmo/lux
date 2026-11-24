@@ -57,7 +57,7 @@ public class CompanyPVUtil {
     }
 
     public static double pvAtStartup_kWp(GridConnection gc) {
-        return gc.v_liveAssetsMetaData.initialPV_kW;
+        return gc.v_scenarioMetaData.initialPV_kW;
     }
 
     private static void updateOrdering(EnergyModel em, GridConnection gc) {
@@ -71,7 +71,7 @@ public class CompanyPVUtil {
     }
 
     private static J_ProfilePointer profilePointerFor(EnergyModel em, GridConnection gc) {
-        return getPVProfilePointer(em, gc.v_liveAssetsMetaData.PVOrientation, gc.p_gridConnectionID);
+        return getPVProfilePointer(em, gc.v_scenarioMetaData.PVOrientation, gc.p_gridConnectionID);
     }
 
     static J_ProfilePointer getPVProfilePointer(

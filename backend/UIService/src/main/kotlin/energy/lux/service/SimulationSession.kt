@@ -12,6 +12,7 @@ import energy.lux.engine.optionlists.OL_ConnectionSizeType
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.optionlists.OL_GridNodeType
+import energy.lux.engine.optionlists.OL_HeatNodeType
 import energy.lux.engine.utils.GISUtil
 import energy.lux.loader.GISBuilder
 import energy.lux.mapper.CapacitySharingMapper
@@ -1080,6 +1081,11 @@ open class SimulationSession(
             if (obj.p_latitude == 0.0 && obj.p_longitude == 0.0) continue
             val ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType)
             for (n: GridNode in obj.containedGridNodes) {
+                if ((n.p_heatNodeType == OL_HeatNodeType.DISTRIBUTION || n.p_heatNodeType == OL_HeatNodeType.TRANSPORT)
+                    && !hasConnectedGridConnections(n)
+                ) {
+                    continue
+                }
                 nodes.add(
                     GeoGridNode(
                         id = n.p_gridNodeID,
@@ -1121,6 +1127,10 @@ open class SimulationSession(
             gisObjects = gisObjects(),
         )
     }
+
+    private fun hasConnectedGridConnections(node: GridNode): Boolean =
+        node.c_connectedGridConnections.isNotEmpty()
+            || node.c_connectedGridNodes.any { hasConnectedGridConnections(it) }
 
     /**
      * The `OL_GISObjectType.PARKING` GIS objects, with the type the loader read from the project's

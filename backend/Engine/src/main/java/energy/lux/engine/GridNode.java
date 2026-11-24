@@ -717,7 +717,9 @@ public class GridNode extends Agent {
         // determine the net energy flows from all subconnections by nodetype
         for (GridNode connectedGN : c_connectedGridNodes) {
             v_currentLoad_kW += connectedGN.v_currentLoad_kW;
-            if (p_energyCarrier == OL_EnergyCarriers.HEAT && p_parentNodeID != null) {
+            if (p_energyCarrier == OL_EnergyCarriers.HEAT
+                    && p_parentNodeID != null
+                    && (!connectedGN.c_connectedGridConnections.isEmpty() || connectedGN.v_currentLoad_kW != 0)) {
                 double heatLoss_kW = 0;
                 heatLoss_kW = f_calculateHeatNodeTransportLoss_kW(connectedGN.p_latitude, connectedGN.p_longitude);
                 v_currentLoad_kW += heatLoss_kW;

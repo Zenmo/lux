@@ -27,7 +27,7 @@ public class GIS_ObjectTest {
             OL_GridNodeProfileLoaderType profileOfItsGridNode
     ) {
         GridConnection gridConnection = connectionWithPV(energyModel, 0.0);
-        gridConnection.v_liveAssetsMetaData.initialPV_kW = initialPV_kW;
+        gridConnection.v_scenarioMetaData.initialPV_kW = initialPV_kW;
         GridNode gridNode = energyModel.add_pop_gridNodes();
         gridNode.p_profileType = profileOfItsGridNode;
         gridConnection.p_parentNodeElectric = gridNode;
@@ -93,7 +93,7 @@ public class GIS_ObjectTest {
                 connectionWithPVInTheData(energyModel, 4.0, OL_GridNodeProfileLoaderType.EXCLUDE_PV)
         );
         GridConnection withoutGridNode = connectionWithPV(energyModel, 0.0);
-        withoutGridNode.v_liveAssetsMetaData.initialPV_kW = 4.0;
+        withoutGridNode.v_scenarioMetaData.initialPV_kW = 4.0;
         building.c_containedGridConnections.add(withoutGridNode);
 
         assertEquals(0.0, building.f_getInstalledPVPower_kW(), 1e-9);

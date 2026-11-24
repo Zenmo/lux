@@ -15,6 +15,7 @@ import energy.lux.engine.energyassets.J_EAStorageHeat;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeating;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeatingHybridHeatPump;
 import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -59,6 +60,7 @@ public class DistrictHeatingStationBuilder {
 
                 districtHeatingGC.p_ownerID = dataStation.owner_id();
                 districtHeatingGC.p_parentNodeElectricID = dataStation.gridnode_id();
+                districtHeatingGC.v_scenarioMetaData.heatNodeID = dataStation.heatnode_id();
                 districtHeatingGC.p_parentNodeHeatID = dataStation.heatnode_id();
 
                 districtHeatingGC.p_latitude = dataStation.latitude();
@@ -105,6 +107,7 @@ public class DistrictHeatingStationBuilder {
         if (heatingType == null) {
             throw new RuntimeException("District heating station " + dataStation.gc_id() + " has no heating_type.");
         }
+        districtHeatingGC.v_scenarioMetaData.initialHeatingType = heatingType;
         f_validateDistrictHeatingStorageConfig(dataStation);
         switch (heatingType) {
             case GAS_BURNER:
@@ -122,6 +125,15 @@ public class DistrictHeatingStationBuilder {
                 new J_EAConversionHeatPump(districtHeatingGC, heatPumpElectricCapacity_kW, avgcData.avgEfficiencyHeatpump_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureElectricHeatpump_degC(), baseTemperature_degC, 0, 1, OL_AmbientTempType.AMBIENT_AIR);
                 districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
                 break;
+            case HYBRID_HEATPUMP:
+                f_rejectUnsupportedHeatStorage(dataStation, heatingType);
+                double hybridHeatPumpElectricCapacity_kW = dataStation.capacity_electricity_kw() != null ? dataStation.capacity_electricity_kw() : 0;
+                double gasBurnerOutputCapacity_kW = dataStation.capacity_heat_kw() != null ? dataStation.capacity_heat_kw() : 0;
+                double hybridBaseTemperature_degC = energyModel.pp_ambientTemperature_degC.getCurrentValue();
+                new J_EAConversionHeatPump(districtHeatingGC, hybridHeatPumpElectricCapacity_kW, avgcData.avgEfficiencyHeatpump_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureHybridHeatpump_degC(), hybridBaseTemperature_degC, 0, 1, OL_AmbientTempType.AMBIENT_AIR);
+                new J_EAConversionGasBurner(districtHeatingGC, gasBurnerOutputCapacity_kW, avgcData.avgEfficiencyGasBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureGasBurner_degC());
+                districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeatingHybridHeatPump(districtHeatingGC, energyModel.p_timeParameters, heatingType));
+                break;
             case HYDROGENBURNER:
                 f_rejectUnsupportedHeatStorage(dataStation, heatingType);
                 double hydrogenBurnerCapacity_kW = dataStation.capacity_heat_kw() != null ? dataStation.capacity_heat_kw() : 0;
@@ -129,10 +141,21 @@ public class DistrictHeatingStationBuilder {
                 districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
                 break;
             case CUSTOM:
+                f_addCustomHeatingAssetsAndManagement(districtHeatingGC, dataStation, avgcData, energyModel);
                 break;
             default:
                 throw new RuntimeException("District heating station " + dataStation.gc_id() + " has unsupported heating_type " + heatingType + ".");
         }
+    }
+
+    /**
+     * Override in project subclasses to configure assets and heating management for CUSTOM district heating stations.
+     */
+    protected void f_addCustomHeatingAssetsAndManagement(GCDistrictHeating districtHeatingGC, DistrictHeatingStationData dataStation, J_AVGC_data avgcData, EnergyModel energyModel) {
+        throw new RuntimeException(
+                "District heating station " + dataStation.gc_id()
+                        + " has heating_type CUSTOM, which requires overriding f_addCustomHeatingAssetsAndManagement."
+        );
     }
 
     protected void f_validateDistrictHeatingStorageConfig(DistrictHeatingStationData dataStation) {

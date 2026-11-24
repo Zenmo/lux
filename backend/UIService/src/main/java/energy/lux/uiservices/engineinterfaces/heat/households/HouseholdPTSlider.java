@@ -109,7 +109,7 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
                             findFirst(house.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
                     if (pvAsset != null) {
                         double newInstalledPVCapacity = min(
-                                house.v_liveAssetsMetaData.PVPotential_kW,
+                                house.v_scenarioMetaData.PVPotential_kW,
                                 pvAsset.getCapacityElectric_kW() + em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()
                         );
                         pvAsset.setCapacityElectric_kW(newInstalledPVCapacity, house);

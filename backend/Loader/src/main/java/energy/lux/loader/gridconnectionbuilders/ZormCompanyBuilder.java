@@ -156,7 +156,7 @@ public class ZormCompanyBuilder {
 
                         //Set trafo ID
                         companyGC.p_parentNodeElectricID = buildingData.gridnode_id();
-                        companyGC.p_parentNodeHeatID = buildingData.heatnode_id();
+                        companyGC.v_scenarioMetaData.heatNodeID = buildingData.heatnode_id();
 
                         //Energylabel and InsulationLabel
                         companyGC.p_energyLabel = PBLUtil.getWorstEnergyLabel(companyGC.p_energyLabel, buildingData.energy_label());
@@ -193,7 +193,7 @@ public class ZormCompanyBuilder {
                                 BuildingData surveyBuildingData = findFirst(db.c_surveyCompanyBuilding_data, b -> b.building_id().equals(PID.getValue()));
                                 if (surveyBuildingData != null) {
                                     companyGC.p_parentNodeElectricID = surveyBuildingData.gridnode_id();
-                                    companyGC.p_parentNodeHeatID = surveyBuildingData.heatnode_id();
+                                    companyGC.v_scenarioMetaData.heatNodeID = surveyBuildingData.heatnode_id();
                                     break;
                                 }
                             }
@@ -288,7 +288,7 @@ public class ZormCompanyBuilder {
                     db.c_surveyCompanyBuilding_data.add(connectedBuildingData);
                     // Set trafo ID
                     companyGC.p_parentNodeElectricID = connectedBuildingData.gridnode_id();
-                    companyGC.p_parentNodeHeatID = connectedBuildingData.heatnode_id();
+                    companyGC.v_scenarioMetaData.heatNodeID = connectedBuildingData.heatnode_id();
                 } else if (db.map_buildingData_Vallum != null && !db.map_buildingData_Vallum.isEmpty()) {
                     // Create new building package
                     connectedBuildingData = f_createBuildingData_Vallum(companyGC, PID.getValue(), db);
@@ -483,20 +483,20 @@ public class ZormCompanyBuilder {
                     && gridConnection.getSupply().getPvInstalledKwp() != null && gridConnection.getSupply().getPvInstalledKwp() > 0
                     && !gridConnection.getHeat().getHeatingTypes().contains(com.zenmo.zummon.companysurvey.HeatingType.COMBINED_HEAT_AND_POWER)) {
                 energyAssetCreator.f_createCustomPVAsset(companyGC, yearlyElectricityProduction_kWh_array, (double) gridConnection.getSupply().getPvInstalledKwp(), energyModel);
-                companyGC.v_liveAssetsMetaData.PVOrientation = OL_PVOrientation.CUSTOM;
-                companyGC.v_liveAssetsMetaData.initialPV_kW = (double) gridConnection.getSupply().getPvInstalledKwp();
+                companyGC.v_scenarioMetaData.PVOrientation = OL_PVOrientation.CUSTOM;
+                companyGC.v_scenarioMetaData.initialPV_kW = (double) gridConnection.getSupply().getPvInstalledKwp();
                 current_scenario_list.setCurrentPV_kW(gridConnection.getSupply().getPvInstalledKwp()); // Functions.java:2295
                 current_scenario_list.setCurrentPV_orientation(OL_PVOrientation.CUSTOM);
             } else if (gridConnection.getSupply().getPvInstalledKwp() != null && gridConnection.getSupply().getPvInstalledKwp() > 0) {
                 OL_PVOrientation installedPVOrientation = f_getPVOrientationFromZorm(gridConnection.getSupply().getPvOrientation(), avgc_data);
                 energyAssetCreator.f_addPVProductionAsset(companyGC, "Rooftop Solar", (double) gridConnection.getSupply().getPvInstalledKwp(), installedPVOrientation, energyModel);
-                companyGC.v_liveAssetsMetaData.initialPV_kW = (double) gridConnection.getSupply().getPvInstalledKwp();
-                companyGC.v_liveAssetsMetaData.PVOrientation = installedPVOrientation;
+                companyGC.v_scenarioMetaData.initialPV_kW = (double) gridConnection.getSupply().getPvInstalledKwp();
+                companyGC.v_scenarioMetaData.PVOrientation = installedPVOrientation;
                 current_scenario_list.setCurrentPV_kW(gridConnection.getSupply().getPvInstalledKwp()); // Functions.java:2305
                 current_scenario_list.setCurrentPV_orientation(installedPVOrientation);
             } else {
-                companyGC.v_liveAssetsMetaData.initialPV_kW = 0.0;
-                companyGC.v_liveAssetsMetaData.PVOrientation = avgc_data.defaultPVOrientation();
+                companyGC.v_scenarioMetaData.initialPV_kW = 0.0;
+                companyGC.v_scenarioMetaData.PVOrientation = avgc_data.defaultPVOrientation();
                 current_scenario_list.setCurrentPV_kW(0); // Functions.java:2311
                 current_scenario_list.setCurrentPV_orientation(avgc_data.defaultPVOrientation());
             }
@@ -506,8 +506,8 @@ public class ZormCompanyBuilder {
                 current_scenario_list.setCurrentWind_kW(gridConnection.getSupply().getWindInstalledKw()); // Functions.java:2319
             }
         } else {
-            companyGC.v_liveAssetsMetaData.initialPV_kW = 0.0;
-            companyGC.v_liveAssetsMetaData.PVOrientation = avgc_data.defaultPVOrientation();
+            companyGC.v_scenarioMetaData.initialPV_kW = 0.0;
+            companyGC.v_scenarioMetaData.PVOrientation = avgc_data.defaultPVOrientation();
             current_scenario_list.setCurrentPV_kW(0); // Functions.java:2325
             current_scenario_list.setCurrentPV_orientation(avgc_data.defaultPVOrientation());
         }
@@ -824,6 +824,11 @@ public class ZormCompanyBuilder {
      */
     protected OL_GridConnectionHeatingType f_heatingSurveyCompany(GridConnection engineGC, com.zenmo.zummon.companysurvey.GridConnection surveyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, LoaderProjectSettings project, RemainingTotalsManager p_remainingTotals) {
         OL_GridConnectionHeatingType heatingType = f_getHeatingTypeSurvey(engineGC, surveyGC);
+        engineGC.v_scenarioMetaData.initialHeatingType = heatingType;
+        if (heatingType == OL_GridConnectionHeatingType.DISTRICTHEAT
+                || heatingType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
+            engineGC.p_parentNodeHeatID = engineGC.v_scenarioMetaData.heatNodeID;
+        }
         if (heatingType == OL_GridConnectionHeatingType.CUSTOM) {
             f_addCustomHeatingSetup(engineGC, surveyGC, energyModel, energyAssetCreator, avgc_data, project, p_remainingTotals);
         } else {

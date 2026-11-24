@@ -108,6 +108,8 @@ public class AVGCDataReader {
         avgcData.minDistrictHeatingDeliverySetOutputCapacity_kW(getDouble(avgc, "minDistrictHeatingDeliverySetOutputCapacity_kW"));
         avgcData.avgOutputTemperatureDistrictHeatingDeliverySet_degC(getDouble(avgc, "avgOutputTemperatureDistrictHeatingDeliverySet_degC"));
         avgcData.avgEfficiencyDistrictHeatingDeliverySet_fr(getDouble(avgc, "avgEfficiencyDistrictHeatingDeliverySet_fr"));
+        avgcData.heatLossFactorDistribution_kW(getDouble(avgc, "heatLossFactorDistribution_kW"));
+        avgcData.heatLossFactorTransport_kWpm(getDouble(avgc, "heatLossFactorTransport_kWpm"));
         avgcData.avgMinHeatBufferTemperature_degC(getDouble(avgc, "avgMinHeatBufferTemperature_degC"));
         avgcData.avgMaxHeatBufferTemperature_degC(getDouble(avgc, "avgMaxHeatBufferTemperature_degC"));
         avgcData.avgHeatBufferWaterVolumePerPTSurface_m3pm2(getDouble(avgc, "avgHeatBufferWaterVolumePerPTSurface_m3pm2"));

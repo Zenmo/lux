@@ -2,13 +2,13 @@ package energy.lux.uiservices.engineinterfaces.heat.companyDashboard;
 
 import com.anylogic.engine.Utilities;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.GridNode;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.heat.HeatReductionIncreaseUtil;
+import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
 
@@ -111,9 +111,8 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
             return;
         }
 
-        // Remove from heat grid if it was connected to one.
-        gc.p_parentNodeHeat = null;
-        gc.p_parentNodeHeatID = null;
+        // Disconnect from heat grid if connected; v_scenarioMetaData.heatNodeID remains preserved.
+        gc.f_disconnectFromHeatGridNode();
 
         // Remove existing heating asset(s)
         gc.f_removeAllHeatingAssets();
@@ -198,36 +197,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                 efficiency = em.avgc_data.avgEfficiencyDistrictHeatingDeliverySet_fr();
                 outputTemperature_degC = em.avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
                 new J_EAConversionHeatDeliverySet(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
-
-                // Add gc to heat grid if it exists, else create new one
-                gc.p_parentNodeHeat = findFirst(em.f_getRootGridNodes(), node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
-                if (gc.p_parentNodeHeat == null) {
-                    GridNode GN_heat = em.add_pop_gridNodes();
-                    GN_heat.p_gridNodeID = "Heatgrid";
-
-                    // Check wether transformer capacity is known or estimated
-                    GN_heat.p_capacity_kW = 1000000;
-                    GN_heat.p_realCapacityAvailable = false;
-
-                    // Basic GN information
-                    GN_heat.p_description = "Warmtenet";
-
-                    // Define node type
-                    GN_heat.p_heatNodeType = OL_HeatNodeType.ROOT;
-                    GN_heat.p_energyCarrier = OL_EnergyCarriers.HEAT;
-
-                    // Define GN location
-                    GN_heat.p_latitude = 0;
-                    GN_heat.p_longitude = 0;
-                    GN_heat.setLatLon(GN_heat.p_latitude, GN_heat.p_longitude);
-
-                    // Connect
-                    gc.p_parentNodeHeat = GN_heat;
-
-                    // Show warning that heat grid is not a simple solution TODO: show this message to the user
-                    Utilities.traceln("LET OP: Er is nu een 'warmtenet' gecreeerd. Maar er is geen warmtebron aanwezig in het model. Daarom zal de benodigde warmte voor het warmtenet in de resultaten te zien zijn als warmte import.");
-                }
-                gc.p_parentNodeHeatID = gc.p_parentNodeHeat.p_gridNodeID;
+                HeatingSystemsUtil.connectToDesignatedOrDefaultHeatGrid(em, gc);
                 break;
 
             case GAS_CHP:
