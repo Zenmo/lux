@@ -34,8 +34,8 @@
     //      its Auto's / Busjes / Trucks blocks — instead of by the server's group order. The server's groups
     //      are still the source of every control; only the reading order is the original's (see STACKS).
     //   4. the results got the original's Energie / Financieel / Duurzaamheid tab set with its sub-pills.
-    // Anything the server serves that this order does not name still renders, under "Overige bedieningen" —
-    // an unnamed control must never silently disappear.
+    // A control this order does not name, for example one a project adds, renders below the named ones of its
+    // server group — an unnamed control must never silently disappear.
     //
     // THE CLOCK of the original's header is deliberately NOT rebuilt here: this app computes a whole year in
     // one go, so there is no simulation clock to show. (The top strip that used to carry the run period was
@@ -155,7 +155,7 @@
     // then Auto's / Busjes / Trucks, each with Elektrisch / Waterstof / Fossiele brandstof and its own
     // "Configureer rijtijden" button). Note what this fixes: the original's ELEKTRICITEIT stack mixes two SERVER
     // groups (`electricity` and `grid`), which is exactly why the order has to be written out by control id
-    // rather than taken from the groups. Ids that are not in this table still render (see restControls).
+    // rather than taken from the groups. Ids that are not in this table still render (see rowsOf).
     interface VehicleBlock {
         readonly labelKey: LabelKey
         readonly type: string
@@ -166,6 +166,8 @@
         readonly labelKey: LabelKey
         /** A `TypeIcon` id. Warmte, Elektriciteit and Transport use the main screen's own glyphs. */
         readonly icon: "warmte" | "electricity" | "mobility" | "connection"
+        /** The server group (CompanyMapper) whose controls outside this table are drawn here too. */
+        readonly group: "electricity" | "heat" | "mobility" | "grid"
         readonly ids: readonly string[]
         readonly vehicles?: readonly VehicleBlock[]
     }
@@ -174,6 +176,7 @@
             id: "elektriciteit",
             labelKey: "company.stack.electricity",
             icon: "electricity",
+            group: "electricity",
             ids: [
                 "sl_electricityDemandCompanyReduction",
                 "sl_batteryCompany",
@@ -184,12 +187,14 @@
             id: "warmte",
             labelKey: "company.stack.heat",
             icon: "warmte",
+            group: "heat",
             ids: ["sl_heatDemandCompanyReduction", "rb_heatingTypePrivateUI"],
         },
         {
             id: "transport",
             labelKey: "company.stack.transport",
             icon: "mobility",
+            group: "mobility",
             ids: [
                 "sl_mobilityDemandCompanyReduction",
                 "cb_smartChargingCompany",
@@ -231,6 +236,7 @@
             id: "aansluiting",
             labelKey: "company.stack.connection",
             icon: "connection",
+            group: "grid",
             ids: [
                 "sl_GCCapacityCompany",
                 "sl_GCCapacityCompany_Feedin",
@@ -279,6 +285,15 @@
         }
         return out
     }
+
+    /** The rows of one stack: the ones it names, then the other inputs of its server group. */
+    function rowsOf(stack: RailStack): CompanyControl[] {
+        const group = doc?.groupsArray.find((g) => g.id === stack.group)
+        const others = (group?.controlsArray ?? []).filter(
+            (c) => byId.has(c.id) && !RAIL_IDS.has(c.id),
+        )
+        return [...pick(stack.ids), ...others]
+    }
     const scenarioCtl = $derived(byId.get(SCENARIO_ID))
 
     /** The served ⓘ text of one scenario option, in the language on screen. */
@@ -308,7 +323,7 @@
     const shownStacks = $derived(
         STACKS.filter(
             (st) =>
-                pick(st.ids).length
+                rowsOf(st).length
                 || (st.vehicles ?? []).some((v) => pick(v.ids).length),
         ),
     )
@@ -330,8 +345,6 @@
     const activeStackDef = $derived(
         shownStacks.find((st) => st.id === activeStack) ?? null,
     )
-    /** Everything the order above does not name — rendered at the bottom so nothing can silently vanish. */
-    const restControls = $derived(liveInputs.filter((c) => !RAIL_IDS.has(c.id)))
     /** "Auto's — Elektrisch" inside a block already titled "Auto's" reads as just "Elektrisch". */
     function shortLabel(label: string): string {
         const i = label.indexOf("\u2014")
@@ -888,7 +901,7 @@
              elke pagina is onveranderd — alleen de manier waarop je hem opent. -->
                 {#if activeStackDef}
                     {@const st = activeStackDef}
-                    {@const rows = pick(st.ids)}
+                    {@const rows = rowsOf(st)}
                     <div class="types">
                         <TypeTabs
                             tabs={stackTabs}
