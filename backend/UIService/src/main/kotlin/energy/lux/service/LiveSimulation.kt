@@ -55,11 +55,20 @@ class LiveSimulation(
     val tickSubscriptions: StateFlow<Int>
         get() = tickCounter.subscriptionCount
 
-    /**
-     * How fast the simulation runs; see [LiveSimulationSpeed].
-     */
+    /** The speed that was set, or null while the simulation still runs at the default of its model. */
     @Volatile
-    var speed: LiveSimulationSpeed = LiveSimulationSpeed()
+    private var chosenSpeed: LiveSimulationSpeed? = null
+
+    /**
+     * How fast the simulation runs; see [LiveSimulationSpeed]. Until it is set, that is the default for the
+     * model's time step. It is read from the model on demand and not when this is made, because the model need
+     * not be loaded yet then.
+     */
+    var speed: LiveSimulationSpeed
+        get() = chosenSpeed ?: LiveSimulationSpeed.defaultFor(model.timeStep)
+        set(value) {
+            chosenSpeed = value
+        }
 
     fun start(): Unit = lock.withLock {
         // After close the scope is cancelled, and a closed simulation stays paused.

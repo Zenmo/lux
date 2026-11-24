@@ -1,8 +1,9 @@
 // liveClock.svelte.ts — Shared state for the simulation clock and playback controls.
 // Driven by the backend's live simulation (`/live/*` and the SSE stream), read by the map and the header.
 //
-// Speed is counted in simulated minutes per real second, from 15 (one time step) up to a day per second; 360
-// (six simulated hours per second, the backend's default) is where it opens.
+// Speed is counted in simulated minutes per real second. The speeds on offer follow the model's time step, from
+// one step up to 96 steps per second; 24 steps per second, the backend's default, is where it opens. For the
+// usual step of a quarter of an hour that is 15 minutes up to a day per second, opening on six hours.
 //
 // Hiding the browser tab pauses the live simulation so a background tab does not keep the engine ticking
 // for an animation nobody is looking at. It does not auto-resume.
@@ -29,10 +30,22 @@ import { tf } from "../i18n/labels"
 
 export const SIM_TIMEZONE = "Europe/Amsterdam"
 
-/** Playback speeds in simulated minutes per real second, slowest first: one time step a second at the least. */
-export const SPEEDS = [15, 30, 60, 180, 240, 360, 1440]
-/** Where the clock opens: 6 simulated hours per real second (matches backend default). */
-export const DEFAULT_SPEED = 360
+/** Playback speeds in time steps per real second, slowest first: one time step a second at the least. */
+const SPEEDS_IN_STEPS = [1, 2, 4, 12, 16, 24, 96]
+/** Where the clock opens, in time steps per real second (matches backend default). */
+const DEFAULT_SPEED_IN_STEPS = 24
+
+/**
+ * The playback speeds of a model that steps at [stepH], in simulated minutes per real second.
+ *
+ * They are counted in steps because a speed only makes sense next to the step: six hours per second is a calm
+ * pace for a year of quarter-hours and far too fast for a day of minutes, which would be over in four seconds.
+ */
+function speedsOf(stepH: number): number[] {
+    // To the millionth of a minute: a step of 1/60 h times 60 is not exactly 1.
+    const stepMinutes = Math.round(stepH * 60 * 1e6) / 1e6
+    return SPEEDS_IN_STEPS.map((steps) => steps * stepMinutes)
+}
 
 export const liveClock = $state({
     /** 0…8760, always a whole number of `stepH`, in the engine's own hour base. */
@@ -42,8 +55,8 @@ export const liveClock = $state({
     /** Simulation start year, read from the backend's timestamp. */
     year: SIM_YEAR,
     playing: false,
-    /** Simulated minutes per real second — one of SPEEDS. */
-    speed: DEFAULT_SPEED,
+    /** Simulated minutes per real second: one of the speeds of the model's time step, see speedsOf. */
+    speed: DEFAULT_SPEED_IN_STEPS * HOUR_STEP * 60,
     /** The engine's time step in hours (`timeParameters.timeStep_h`); the clock only stands on it. */
     stepH: HOUR_STEP,
     liveView: false,
@@ -58,9 +71,10 @@ const wrap = (hour: number) =>
     ((hour % HOURS_IN_YEAR) + HOURS_IN_YEAR) % HOURS_IN_YEAR
 
 function closestSpeed(minutesPerSecond: number): number {
-    let best = SPEEDS[0]
+    const speeds = speedsOf(liveClock.stepH)
+    let best = speeds[0]
     let bestDifference = Math.abs(minutesPerSecond - best)
-    for (const candidate of SPEEDS) {
+    for (const candidate of speeds) {
         const difference = Math.abs(minutesPerSecond - candidate)
         if (difference < bestDifference) {
             best = candidate
@@ -134,9 +148,7 @@ function nextTickInstantOfEvent(event: LiveDataEvent): Temporal.Instant {
     }
     const stepNanoseconds = step.total({ unit: "nanoseconds" })
     const offsetNanoseconds = Math.round(count * stepNanoseconds)
-    return start.add(
-        Temporal.Duration.from({ nanoseconds: offsetNanoseconds }),
-    )
+    return start.add(Temporal.Duration.from({ nanoseconds: offsetNanoseconds }))
 }
 
 async function runClockStream(dataset: string, token: number) {
@@ -303,9 +315,12 @@ export function togglePlay() {
     }
 }
 
-/** Set the speed to one of SPEEDS; a running clock carries on at the new pace straight away. */
+/** Set the speed to one of the model's speeds; a running clock carries on at the new pace straight away. */
 export function setSpeed(speed: number) {
-    if (!SPEEDS.includes(speed) || speed === liveClock.speed) {
+    if (
+        !speedsOf(liveClock.stepH).includes(speed)
+        || speed === liveClock.speed
+    ) {
         return
     }
     liveClock.speed = speed
@@ -331,17 +346,18 @@ export function setSpeed(speed: number) {
         })
 }
 
-export const canSlower = () => SPEEDS.indexOf(liveClock.speed) > 0
-export const canFaster = () =>
-    SPEEDS.indexOf(liveClock.speed) < SPEEDS.length - 1
+/** Where the current speed stands among the model's speeds. */
+const speedIndex = () => speedsOf(liveClock.stepH).indexOf(liveClock.speed)
+export const canSlower = () => speedIndex() > 0
+export const canFaster = () => speedIndex() < SPEEDS_IN_STEPS.length - 1
 export function slower() {
     if (canSlower()) {
-        setSpeed(SPEEDS[SPEEDS.indexOf(liveClock.speed) - 1])
+        setSpeed(speedsOf(liveClock.stepH)[speedIndex() - 1])
     }
 }
 export function faster() {
     if (canFaster()) {
-        setSpeed(SPEEDS[SPEEDS.indexOf(liveClock.speed) + 1])
+        setSpeed(speedsOf(liveClock.stepH)[speedIndex() + 1])
     }
 }
 

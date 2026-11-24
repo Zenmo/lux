@@ -3,6 +3,7 @@ package energy.lux.server
 import energy.lux.dto.LiveState
 import energy.lux.dto.dtoJson
 import energy.lux.service.FakeLiveSession
+import energy.lux.service.LiveSimulationSpeed
 import energy.lux.service.testSessionService
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.Test
 class LiveEndpointsTest {
     private val session = FakeLiveSession()
     private val handler = createHandler(testSessionService(session.em, session = session))
+    private val defaultSpeed = LiveSimulationSpeed.defaultFor(session.liveModel.timeStep).simulationTimePerSecond
 
     @AfterEach
     fun pause() {
@@ -34,7 +36,8 @@ class LiveEndpointsTest {
         assertFalse(state.running)
         assertEquals(session.liveModel.currentTime, state.timeStamp)
         assertEquals(session.liveModel.timeStep, state.timeStep)
-        assertEquals(6.hours, state.simulationTimePerSecond)
+        // Nobody set a speed yet, so it is the default for the model's time step.
+        assertEquals(defaultSpeed, state.simulationTimePerSecond)
     }
 
     @Test
@@ -64,7 +67,7 @@ class LiveEndpointsTest {
 
         assertEquals(BAD_REQUEST, response.status)
         assertTrue(response.bodyString().contains("must not be negative"), response.bodyString())
-        assertEquals(6.hours, session.liveSimulation.speed.simulationTimePerSecond)
+        assertEquals(defaultSpeed, session.liveSimulation.speed.simulationTimePerSecond)
     }
 
     @Test

@@ -3,6 +3,7 @@ package energy.lux.service
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -13,6 +14,14 @@ class LiveSimulationSpeedTest {
     @Test
     fun defaultIsSixSimulatedHoursPerSecond() {
         assertEquals(6.hours, LiveSimulationSpeed().simulationTimePerSecond)
+    }
+
+    @Test
+    fun theDefaultFollowsTheTimeStepOfTheModel() {
+        // The usual quarter-hour step keeps the six hours per second it always had.
+        assertEquals(6.hours, LiveSimulationSpeed.defaultFor(15.minutes).simulationTimePerSecond)
+        // A model that steps at one minute plays a day in a minute, not in four seconds.
+        assertEquals(24.minutes, LiveSimulationSpeed.defaultFor(1.minutes).simulationTimePerSecond)
     }
 
     @Test

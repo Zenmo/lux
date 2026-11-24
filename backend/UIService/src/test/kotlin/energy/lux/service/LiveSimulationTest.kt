@@ -141,7 +141,9 @@ class LiveSimulationTest {
         assertFalse(state.running)
         assertEquals(model.currentTime, state.timeStamp)
         assertEquals(model.timeStep, state.timeStep)
-        assertEquals(6.hours, state.simulationTimePerSecond)
+        // Nobody set a speed yet, so it is the default for the model's time step.
+        val defaultSpeed = LiveSimulationSpeed.defaultFor(model.timeStep)
+        assertEquals(defaultSpeed.simulationTimePerSecond, state.simulationTimePerSecond)
     }
 
     private fun awaitUntil(condition: () -> Boolean) {
