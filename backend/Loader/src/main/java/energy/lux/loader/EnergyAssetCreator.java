@@ -474,7 +474,11 @@ public class EnergyAssetCreator {
                     if (parentGC.v_scenarioMetaData.heatNodeID != null) {
                         parentGC.p_parentNodeHeatID = parentGC.v_scenarioMetaData.heatNodeID;
                     } else {
-                        GridNode heatgrid = findFirst(energyModel.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
+                        GridNode heatgrid = findFirst(
+                                energyModel.pop_gridNodes,
+                                node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT
+                                        && !SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(node.p_gridNodeID)
+                        );
                         if (heatgrid == null) {
                             heatgrid = f_createDefaultHeatGridNode(energyModel);
                         }

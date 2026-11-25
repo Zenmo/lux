@@ -17,6 +17,7 @@ import energy.lux.engine.utils.DoubleCompare;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
+import energy.lux.loader.SliderGCBuilder;
 import energy.lux.loader.datarecords.GCNeighbourhoodData;
 import energy.lux.loader.datarecords.SolarfarmData;
 import energy.lux.loader.datarecords.WindfarmData;
@@ -86,7 +87,11 @@ public class GCNeighbourhoodBuilder {
 
 
 	protected String getDefaultHeatGridNodeID(EnergyAssetCreator energyAssetCreator, EnergyModel energyModel) {
-		GridNode heatGridNode = findFirst(energyModel.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
+		GridNode heatGridNode = findFirst(
+				energyModel.pop_gridNodes,
+				node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT
+						&& !SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(node.p_gridNodeID)
+		);
 		if (heatGridNode == null) {
 			heatGridNode = energyAssetCreator.f_createDefaultHeatGridNode(energyModel);
 		}

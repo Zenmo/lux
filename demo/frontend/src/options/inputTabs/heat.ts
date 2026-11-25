@@ -10,6 +10,8 @@ export const demoHeatTab: InputTab = {
                 standardControl(HeatSliderIds.HOUSEHOLD_GAS_BURNER_PCT),
                 standardControl(HeatSliderIds.HOUSEHOLD_HEAT_PUMP_PCT),
                 standardControl(HeatSliderIds.HOUSEHOLD_HYBRID_HEATPUMP_PCT),
+                standardControl(HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING),
+                standardControl(HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING),
                 standardControl(HeatSliderIds.HOUSEHOLD_AIRCO_PCT),
                 standardControl(HeatSliderIds.HOUSEHOLD_INSULATION_PCT),
             ],

@@ -11,6 +11,7 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_HeatNodeType;
 import energy.lux.engine.optionlists.OL_Sectors;
+import energy.lux.loader.SliderGCBuilder;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -25,6 +26,10 @@ public final class HeatGridLayer {
 
     public static HeatGridIds idsOf(EnergyModel energyModel, GridNode gridNode) {
         if (gridNode.p_energyCarrier != OL_EnergyCarriers.HEAT) {
+            return null;
+        }
+        if (SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(gridNode.p_gridNodeID)
+                && gridNode.c_connectedGridConnections.stream().noneMatch(gc -> gc.v_isActive)) {
             return null;
         }
         return idsFrom(energyModel, gridNode);
