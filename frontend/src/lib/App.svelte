@@ -54,7 +54,7 @@
     import { TopState } from "./state/topState.svelte.js"
     import { themeState } from "./theme.svelte.js"
     import { setFavicon } from "./favicon.js"
-    import { t, tf, type LabelKey } from "./i18n/labels"
+    import { labelText, t, tf, type LabelKey } from "./i18n/labels"
     import { langState } from "./i18n/lang.svelte"
     import {
         type MapOverlay,
@@ -135,6 +135,7 @@
         labels = undefined,
         customScenario = true,
         mapDrawer = true,
+        centerView = undefined,
         datasetIcons = {},
         onEndSession = undefined,
     }: LuxRenderOptions & {
@@ -244,6 +245,25 @@
                 : "dark"
             : basemap,
     )
+    // A project's own view for the middle of the screen (`centerView`) is one more choice beside the map and
+    // the aerial photo, and the one the app starts with. While it is shown it covers the map, which stays
+    // as it was underneath: the basemap that was chosen is kept for when the map comes back.
+    const CENTER_VIEW = "center-view"
+    let centerViewShown = $state(untrack(() => centerView !== undefined))
+    const middleViews = $derived(
+        centerView
+            ? [
+                  { value: CENTER_VIEW, label: labelText(centerView.label) },
+                  ...basemaps,
+              ]
+            : basemaps,
+    )
+    function chooseMiddleView(choice: string): void {
+        centerViewShown = choice === CENTER_VIEW
+        if (!centerViewShown) {
+            basemap = choice as BasemapChoice
+        }
+    }
     // The shared scenario from the URL, applied once after the first load.
     let pendingHashApply = hash0.scenario ? { scenario: hash0.scenario } : null
     let geo = $state<GeoResponse | null>(null) // grid topology for the map
@@ -2658,6 +2678,15 @@
         />
     </div>
 {/if}
+{#if centerView && centerViewShown}
+    <!-- The project's own view, over the map and under the rails. Its content keeps clear of the header and
+         of both rails, so the project's component has the free middle of the screen to itself. -->
+    <div class="center-view" data-testid="center-view">
+        <div class="center-view__content">
+            <centerView.component {...centerView.props} />
+        </div>
+    </div>
+{/if}
 
 <AppHeader
     logoHeight={LOGO_H}
@@ -2666,11 +2695,13 @@
     {showZenmo}
     {headerWrap}
     {datasets}
-    {dims}
-    {basemaps}
+    dims={centerViewShown ? [] : dims}
+    basemaps={middleViews}
     bind:dataset
     bind:viewDim
-    bind:basemap
+    bind:basemap={
+        () => (centerViewShown ? CENTER_VIEW : basemap), chooseMiddleView
+    }
     blocked={customGcModeActive}
     languageFixed={language !== undefined}
     onendsession={onEndSession}
@@ -2679,7 +2710,7 @@
 <!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, and the
      drawer with the layers and the legend at the bottom centre. None has anything to act on without a map,
      or under the portal. -->
-{#if geo && !topState.scope.portalOpen}
+{#if geo && !topState.scope.portalOpen && !centerViewShown}
     {#if mapDrawer}
         <MapDrawer bind:open={mapDrawerOpen}>
             {#snippet layers()}
@@ -3210,6 +3241,24 @@
      floating over it — the grid only decides the rails' width via the --lux-rail-* tokens, which
      components that need to clear a rail read as --lux-dock-left-clear / --lux-dock-right-clear. Below
      `lg` everything stacks in document order instead. */
+    /* A project's own view in place of the map: it fills the window behind the rails as the map does, and
+     its content stands in what the header and the rails leave free. */
+    .center-view {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        background: var(--lux-bg);
+    }
+    .center-view__content {
+        position: absolute;
+        top: var(--lux-header-offset);
+        /* The edge of the visible map follows the results rail, which is wider on a wide window. */
+        right: var(--lux-map-edge-right, var(--lux-dock-right-clear));
+        bottom: var(--lux-zone-gap);
+        left: var(--lux-dock-left-clear);
+        overflow: auto;
+    }
+
     /* Above the header, but only while the portal is up — see the note on <main>. */
     .zone-grid--over {
         z-index: var(--lux-z-drawer);

@@ -14,6 +14,7 @@ export type {
     Provider,
     OptionContext,
     ResultTab,
+    CenterView,
 } from "./render-options"
 export type { ChartSelection } from "./results"
 export type { TypeIconId } from "./components/common/TypeIcon.svelte"

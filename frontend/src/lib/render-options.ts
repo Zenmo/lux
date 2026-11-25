@@ -88,6 +88,23 @@ export interface LuxRenderOptions {
      * Whether the map has its drawer at the bottom, with the map layers and the legend. Left out, it does.
      */
     mapDrawer?: boolean
+    /**
+     * A view of the project's own for the middle of the screen, where the map is: a schematic of what the
+     * model holds, for example. Given, the header's choice between the map and the aerial photo offers it
+     * first, and the app starts with it. The map stays one click away.
+     *
+     * The component is drawn in the space between the two rails, under the header. It reads what it shows
+     * from the app's context (`getLuxContextReader`).
+     */
+    centerView?: CenterView
+}
+
+/** A view of the project's own in the middle of the screen, in place of the map. */
+export interface CenterView {
+    /** The name on its button in the header, beside those of the map and the aerial photo. */
+    readonly label: ProjectLabel
+    readonly component: Component<any>
+    readonly props?: Record<string, unknown>
 }
 
 /**

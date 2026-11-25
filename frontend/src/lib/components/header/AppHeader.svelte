@@ -73,12 +73,15 @@
         <span class="h-5 w-px shrink-0 bg-border" aria-hidden="true"></span>
     {/if}
 
-    <SegmentedControl
-        options={dims}
-        bind:value={viewDim}
-        ariaLabel={t("app.aria.view")}
-        variant="light"
-    />
+    <!-- Without a map on screen there is nothing to show flat or in 3D: the caller then gives no choices. -->
+    {#if dims.length > 0}
+        <SegmentedControl
+            options={dims}
+            bind:value={viewDim}
+            ariaLabel={t("app.aria.view")}
+            variant="light"
+        />
+    {/if}
     <SegmentedControl
         options={basemaps}
         bind:value={basemap}
