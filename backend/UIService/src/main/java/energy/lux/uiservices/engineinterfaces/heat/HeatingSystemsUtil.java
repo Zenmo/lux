@@ -417,50 +417,6 @@ public class HeatingSystemsUtil {
         gc.f_connectToHeatGridNode(sliderHeatGrid);
     }
 
-    /**
-     * Connects {@code gc} to its designated {@code v_scenarioMetaData.heatNodeID}, or falls back to
-     * an existing non-slider ROOT HEAT {@link GridNode} (creating {@code "Heatgrid"} if none exists).
-     */
-    public static void connectToDesignatedOrDefaultHeatGrid(EnergyModel em, GridConnection gc) {
-        String heatNodeId = gc.v_scenarioMetaData != null ? gc.v_scenarioMetaData.heatNodeID : null;
-        if (heatNodeId == null) {
-            GridNode heatgrid = findFirst(
-                    em.pop_gridNodes,
-                    node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT
-                            && node.p_heatNodeType == OL_HeatNodeType.ROOT
-                            && !SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(node.p_gridNodeID)
-            );
-            if (heatgrid == null) {
-                heatgrid = createNewHeatGrid(em);
-            }
-            heatNodeId = heatgrid.p_gridNodeID;
-        }
-        gc.f_connectToHeatGridNode(heatNodeId);
-    }
-
-    /**
-     * Adds and initializes a fallback high-capacity root heat node when a project has no preconfigured heat grid.
-     */
-    private static GridNode createNewHeatGrid(EnergyModel em) {
-        GridNode GN_heat = em.add_pop_gridNodes();
-        GN_heat.p_gridNodeID = "Heatgrid";
-        GN_heat.p_capacity_kW = 1000000;
-        GN_heat.p_realCapacityAvailable = false;
-        GN_heat.p_description = "Custom toegevoegde Warmtenet";
-        GN_heat.p_heatNodeType = OL_HeatNodeType.ROOT;
-        GN_heat.p_energyCarrier = OL_EnergyCarriers.HEAT;
-        GN_heat.p_latitude = 0;
-        GN_heat.p_longitude = 0;
-        GN_heat.setLatLon(GN_heat.p_latitude, GN_heat.p_longitude);
-        em.f_registerRuntimeGridNode(GN_heat);
-        com.anylogic.engine.Utilities.traceln(
-                "LET OP: Er is nu een 'warmtenet' gecreeerd. Maar er is geen warmtebron aanwezig in het "
-                + "model. Daarom zal de benodigde warmte voor het warmtenet in de resultaten te zien zijn "
-                + "als warmte import."
-        );
-        return GN_heat;
-    }
-
     private static double calculatePeakHeatDemand_kW(GridConnection gc) {
         double peakHeatDemand_kW = 0.0;
         for (I_ProfileAsset j_ea : gc.getAllProfileAssets()) {

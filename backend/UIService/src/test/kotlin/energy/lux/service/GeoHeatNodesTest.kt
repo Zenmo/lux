@@ -236,6 +236,7 @@ class GeoHeatNodesTest {
             p_energyCarrier = OL_EnergyCarriers.ELECTRICITY
         }
         val h2 = heatNode(em, "H2", OL_HeatNodeType.DISTRIBUTION, 52.265, 6.134)
+        val precreatedSliderHeat = sliderHeatGrid(em)
         val company = em.add_UtilityConnections().apply {
             energyModel = em
             onCreate()
@@ -271,15 +272,16 @@ class GeoHeatNodesTest {
 
         CompanyHeatingSystemsRadioButton.setCompanyHeatingType(em, company, OL_GridConnectionHeatingType.DISTRICTHEAT)
         assertEquals(OL_GridConnectionHeatingType.DISTRICTHEAT, company.f_getCurrentHeatingType())
-        assertSame(h2, company.p_parentNodeHeat)
-        assertEquals("H2", company.p_parentNodeHeatID)
-        assertTrue(h2.c_connectedGridConnections.contains(company))
+        assertSame(precreatedSliderHeat, company.p_parentNodeHeat)
+        assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, company.p_parentNodeHeatID)
+        assertFalse(h2.c_connectedGridConnections.contains(company))
+        assertTrue(precreatedSliderHeat.c_connectedGridConnections.contains(company))
 
         CompanyHeatingSystemsRadioButton.setCompanyHeatingType(em, company, OL_GridConnectionHeatingType.GAS_BURNER)
         assertEquals(OL_GridConnectionHeatingType.GAS_BURNER, company.f_getCurrentHeatingType())
         assertNull(company.p_parentNodeHeat)
         assertNull(company.p_parentNodeHeatID)
-        assertFalse(h2.c_connectedGridConnections.contains(company))
+        assertFalse(precreatedSliderHeat.c_connectedGridConnections.contains(company))
         assertEquals("H2", company.v_scenarioMetaData.heatNodeID)
     }
 
@@ -779,7 +781,7 @@ class GeoHeatNodesTest {
             }
             OL_GridConnectionHeatingType.DISTRICTHEAT -> {
                 J_EAConversionHeatDeliverySet(house, 10.0, 0.95, em.p_timeParameters, 70.0)
-                HeatingSystemsUtil.connectToDesignatedOrDefaultHeatGrid(em, house)
+                HeatingSystemsUtil.connectToSliderHeatGrid(em, house)
             }
             else -> {}
         }
