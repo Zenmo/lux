@@ -553,6 +553,31 @@
             .filter((node) => node.type === MV_RING_TYPE)
             .map((node) => String(node.id)),
     )
+    const nodePickerEntries = $derived.by(() => {
+        const stationId = topState.scope.selectedStationId
+        if (!stationId || uiModeState.current !== "DEFAULT") {
+            return []
+        }
+        return (topState.results.areaData?.gridNodes ?? [])
+            .filter(
+                (node) =>
+                    node.type === MV_RING_TYPE && node.parentId === stationId,
+            )
+            .map((node) => node.id)
+            .sort((idA, idB) =>
+                idA.localeCompare(idB, "nl", { numeric: true }),
+            )
+            .map((id, position) => ({ id, name: id, index: position + 1 }))
+    })
+    const nodePickerIndex = $derived(
+        nodePickerEntries.find(
+            (entry) => entry.id === topState.scope.selectedNodeId,
+        )?.index ?? 0,
+    )
+    function pickNodeOfStation(index: number) {
+        const picked = nodePickerEntries.find((entry) => entry.index === index)
+        topState.scope.showNodeOfStation(picked?.id ?? null)
+    }
     /** The ring each connection and grid node hangs under, as the server works it out. */
     const gridLoops = $derived.by(() => {
         const ofConnection = new Map<string, string>()
@@ -2249,7 +2274,7 @@
     // layers (rings, building fill) keep their own source and only the asset dots read it.
     const mapSelection = $derived({
         ...mapSelectionScope,
-        nodeId: topState.scope.selectedNodeId,
+        nodeId: topState.scope.selectedStationId,
         gcId: topState.scope.selectedGcId,
         downstream: mapDownstream,
     })
@@ -2944,6 +2969,24 @@
             index={topState.scope.buildingSelection.index}
             heading={t("map.building.heading")}
             onpick={topState.scope.applyBuildingIndex}
+            onclose={clearMapSelection}
+        />
+    </div>
+{/if}
+
+{#if topState.scope.selectedStationId && nodePickerEntries.length}
+    <div
+        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
+    >
+        <GcPicker
+            entries={nodePickerEntries}
+            index={nodePickerIndex}
+            heading={tf("map.station.heading", {
+                id: topState.scope.selectedStationId,
+            })}
+            hint={t("map.station.pickerHint")}
+            totalName={t("map.station.whole")}
+            onpick={pickNodeOfStation}
             onclose={clearMapSelection}
         />
     </div>

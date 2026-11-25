@@ -20,6 +20,8 @@
         index = 0,
         picked = undefined as readonly string[] | undefined,
         heading = undefined as string | undefined,
+        hint = undefined as string | undefined,
+        totalName = undefined as string | undefined,
         onpick,
         onclose,
         onconfirm,
@@ -31,6 +33,8 @@
         picked?: readonly string[]
         /** A line of text above the buttons. */
         heading?: string
+        hint?: string
+        totalName?: string
         onpick?: (index: number) => void
         onclose?: () => void
         /** Picking only: "Bevestig" was clicked. */
@@ -43,7 +47,8 @@
     /** The button for the whole building is on when it is the one shown, or when every connection is picked. */
     const allOn = $derived(picked ? entries.every(isOn) : index === 0)
     const label = $derived(
-        t(picking ? "filter.button.manual" : "map.building.pickerHint"),
+        hint
+            ?? t(picking ? "filter.button.manual" : "map.building.pickerHint"),
     )
 </script>
 
@@ -123,7 +128,9 @@
             onclick={() => onpick?.(0)}
         >
             <span class="gc-opt__rank" aria-hidden="true">Σ</span>
-            <span class="gc-opt__name">{t("map.building.accumulated")}</span>
+            <span class="gc-opt__name">
+                {totalName ?? t("map.building.accumulated")}
+            </span>
             {@render tick(allOn)}
         </button>
 

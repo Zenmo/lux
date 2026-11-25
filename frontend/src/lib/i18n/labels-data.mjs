@@ -404,10 +404,6 @@ export const LABELS = {
         nl: "onbekend",
         en: "unknown",
     },
-    "map.overlay.loopPrefix": {
-        nl: "Lus ",
-        en: "Loop ",
-    },
     /** remake — rb_mapOverlayLegend_congestion header + its three options, verbatim */
     "map.overlay.congestion.direction": {
         nl: "Type belasting:",
@@ -455,6 +451,18 @@ export const LABELS = {
     "map.building.close": {
         nl: "Sluiten",
         en: "Close",
+    },
+    "map.station.heading": {
+        nl: "MS-ringen onder station {id}",
+        en: "MV rings under station {id}",
+    },
+    "map.station.whole": {
+        nl: "Hele station",
+        en: "Whole station",
+    },
+    "map.station.pickerHint": {
+        nl: "Kies een MS-ring, of bekijk het hele station.",
+        en: "Pick an MV ring, or view the whole station.",
     },
     "map.selection.clear": {
         nl: "Selectie wissen",
@@ -3485,6 +3493,10 @@ export const LABELS = {
     "scope.nodeType.MVLV": {
         nl: "MS/LS-transformator",
         en: "MV/LV transformer",
+    },
+    "scope.nodeType.SUBMV": {
+        nl: "MS-ring",
+        en: "MV ring",
     },
     "scope.nodeType.MVMV": {
         nl: "MS-verdeelstation",
