@@ -3,14 +3,18 @@ package energy.lux.loader;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 import energy.lux.engine.optionlists.OL_BatteryOperationMode;
+import energy.lux.engine.optionlists.OL_HeatNodeType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.loader.datarecords.BatteryData;
+import energy.lux.loader.datarecords.DistrictHeatingNodeData;
 import energy.lux.loader.datarecords.GridNodeData;
 import energy.lux.loader.datarecords.SolarfarmData;
 import energy.lux.loader.datarecords.WindfarmData;
 import energy.lux.loader.datareader.DataReader;
 
 public class SliderGCBuilder {
+    public static final String SLIDER_HEAT_GRID_ID = "Slider Heatgrid";
+
     private static final String SLIDER_MAIN_SOLAR = "Main solarfarm slider";
     private static final String SLIDER_MAIN_WIND = "Main windfarm slider";
     private static final String SLIDER_MAIN_BATTERY = "Main battery slider";
@@ -25,6 +29,8 @@ public class SliderGCBuilder {
         SolarfarmData sliderSolarfarm_data = findFirst(db.c_solarfarm_data, sf -> sf.isSliderGC());
         WindfarmData sliderWindfarm_data = findFirst(db.c_windfarm_data, wf -> wf.isSliderGC());
         BatteryData sliderBattery_data = findFirst(db.c_battery_data, bat -> bat.isSliderGC());
+        DistrictHeatingNodeData sliderHeatGrid_data =
+                findFirst(db.c_districtHeatingNode_data, node -> SLIDER_HEAT_GRID_ID.equals(node.gridnode_id()));
 
         GridNodeData topGridNode = findFirst(db.c_gridNode_data, node -> node.parent_node_id() == null || node.parent_node_id().isEmpty());
         if (topGridNode == null) {
@@ -42,6 +48,7 @@ public class SliderGCBuilder {
         if (sliderSolarfarm_data == null) addSliderSolarfarm(SLIDER_MAIN_SOLAR, topGridNodeID, db);
         if (sliderWindfarm_data == null) addSliderWindfarm(SLIDER_MAIN_WIND, topGridNodeID, db);
         if (sliderBattery_data == null) addSliderBattery(SLIDER_MAIN_BATTERY, topGridNodeID, db);
+        if (sliderHeatGrid_data == null) addSliderHeatGrid(db);
     }
 
     protected void addSliderSolarfarm(String sliderGCID, String gridNodeID, DataReader db) {
@@ -98,6 +105,20 @@ public class SliderGCBuilder {
                 .operation_mode(OL_BatteryOperationMode.PEAK_SHAVING_PARENT_NODE)
                 .latitude(0)
                 .longitude(0)
+                .build());
+    }
+
+    protected void addSliderHeatGrid(DataReader db) {
+        db.c_districtHeatingNode_data.add(DistrictHeatingNodeData.builder()
+                .gridnode_id(SLIDER_HEAT_GRID_ID)
+                .status(true)
+                .type(OL_HeatNodeType.ROOT)
+                .description("Custom toegevoegde Warmtenet")
+                .latitude(0.0)
+                .longitude(0.0)
+                .parent_node_id(null)
+                .capacity_kw(1_000_000.0)
+                .show_on_map(false)
                 .build());
     }
 }
