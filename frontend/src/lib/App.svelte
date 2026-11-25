@@ -2322,7 +2322,7 @@
         storingen = null
         feeders = null
         // Public EV chargers (Open Charge Map): static layer.
-        fetch(resolveAssetUrl(`data/${datasetId}.chargers.geojson`), { cache: "no-store" })
+        fetch(resolveAssetUrl(`data/${datasetId}.chargers.geojson`), { cache: "no-store", credentials: "include" })
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (!cancelled() && json) {
@@ -2331,7 +2331,7 @@
             })
             .catch(() => {})
         // Grid congestion (national capacity map): feeder-area choropleth, static layer.
-        fetch(resolveAssetUrl(`data/${datasetId}.congestie.geojson`), { cache: "no-store" })
+        fetch(resolveAssetUrl(`data/${datasetId}.congestie.geojson`), { cache: "no-store", credentials: "include" })
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (!cancelled() && json) {
@@ -2340,7 +2340,7 @@
             })
             .catch(() => {})
         // Grid outages (Liander iStoringen, PC4, rolling 12mo): static layer.
-        fetch(resolveAssetUrl(`data/${datasetId}.storingen.geojson`), { cache: "no-store" })
+        fetch(resolveAssetUrl(`data/${datasetId}.storingen.geojson`), { cache: "no-store", credentials: "include" })
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (!cancelled() && json) {
@@ -2349,7 +2349,7 @@
             })
             .catch(() => {})
         // Feeder areas (bottom-up from the building→transformer linkage): static layer, refreshable.
-        fetch(resolveAssetUrl(`data/${datasetId}.feeders.geojson`), { cache: "no-store" })
+        fetch(resolveAssetUrl(`data/${datasetId}.feeders.geojson`), { cache: "no-store", credentials: "include" })
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (!cancelled() && json) {
