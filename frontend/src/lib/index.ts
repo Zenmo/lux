@@ -40,6 +40,10 @@ export type { ResultsView, ScopeView } from "./resultsUi"
 // (`resultTabs`): the chart and its legend, the live stream, and the builders of the pictures they draw.
 export { default as ChartPanel } from "./components/output/ChartPanel.svelte"
 export { default as ChartLegend } from "./components/output/ChartLegend.svelte"
+// The info button with its popover, for a figure or a chart of a project's own that needs a word of
+// explanation: the same button the library puts beside its controls and its charts.
+export { default as InfoPopover } from "./components/common/InfoPopover.svelte"
+export type { InfoText } from "./chartInfo"
 export { LiveStream } from "./liveStream.svelte"
 export {
     extentIn,
