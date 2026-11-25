@@ -85,6 +85,20 @@ export interface LuxRenderOptions {
      */
     customScenario?: boolean
     /**
+     * Scenarios the list shows but does not let the reader choose, by their name in either language. The row
+     * is drawn with a lock and keeps its info button. For a scenario a project announces before it offers
+     * it: one that is planned for a later phase, for example. A link that carries such a scenario is opened
+     * on the scenario the model starts with.
+     */
+    lockedScenarios?: readonly string[]
+    /**
+     * Whether the model is played live: the clock in the header with its play button and speeds, and the
+     * simulation that starts playing when the app opens. Left out, it is. A project that only shows runs
+     * that are calculated as a whole, a single day for example, sets it to false: the header then has no
+     * clock, and the simulation is never started.
+     */
+    liveSimulation?: boolean
+    /**
      * Whether the map has its drawer at the bottom, with the map layers and the legend. Left out, it does.
      */
     mapDrawer?: boolean

@@ -134,6 +134,8 @@
         language = undefined,
         labels = undefined,
         customScenario = true,
+        lockedScenarios = [],
+        liveSimulation = true,
         mapDrawer = true,
         centerView = undefined,
         datasetIcons = {},
@@ -2367,11 +2369,18 @@
                         scenario.scenarioNameDutch === hashState.scenario
                         || scenario.scenarioNameEnglish === hashState.scenario,
                 )
-                if (picked) {
+                // A locked scenario cannot be chosen in the list, so a link does not open it either.
+                const locked =
+                    picked
+                    && (lockedScenarios.includes(picked.scenarioNameDutch)
+                        || lockedScenarios.includes(picked.scenarioNameEnglish))
+                if (picked && !locked) {
                     topState.pickScenario(picked.scenarioUUID)
                 }
             }
-            play()
+            if (liveSimulation) {
+                play()
+            }
         } catch (err) {
             if (!cancelled()) {
                 topState.setError(errText(err))
@@ -2404,7 +2413,10 @@
         }
         openedDataset = datasetId
         let cancelled = false
-        setLiveDataset(datasetId)
+        // Without a live simulation there is no clock to follow, so its stream is never opened.
+        if (liveSimulation) {
+            setLiveDataset(datasetId)
+        }
         loadDataset(datasetId, () => cancelled)
         return () => {
             cancelled = true
@@ -2704,6 +2716,7 @@
     }
     blocked={customGcModeActive}
     languageFixed={language !== undefined}
+    clock={liveSimulation}
     onendsession={onEndSession}
 />
 
@@ -3126,6 +3139,7 @@
                         onehub={setEHubOpen}
                         ehubOffered={energyHub}
                         customOffered={customScenario}
+                        {lockedScenarios}
                         ehubOpen={ehubState.open}
                         ehubConfigured={ehubState.phase !== "IDLE"}
                         ehubActive={ehubState.phase === "ACTIVE"}

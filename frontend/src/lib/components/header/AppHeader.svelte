@@ -24,6 +24,7 @@
         basemap = $bindable(),
         blocked = false,
         languageFixed = false,
+        clock = true,
         onendsession = undefined,
     }: {
         logoHeight: number
@@ -41,6 +42,8 @@
         blocked?: boolean
         /** The project is in one language, so there is nothing to switch to. */
         languageFixed?: boolean
+        /** Does the bar carry the clock of the live simulation? See `liveSimulation` in render-options.ts. */
+        clock?: boolean
         onendsession?: () => void | Promise<void>
     } = $props()
 </script>
@@ -90,10 +93,13 @@
     />
 
     <span class="h-5 w-px shrink-0 bg-border" aria-hidden="true"></span>
-    <!-- "Speel het jaar": play/pause, the simulated time and date, and the playback speed. Always on the
-         bar — it is the year's clock, not a map setting; the shadows on the map are switched separately. -->
-    <LiveClock />
-    <span class="h-5 w-px shrink-0 bg-border" aria-hidden="true"></span>
+    <!-- "Speel het jaar": play/pause, the simulated time and date, and the playback speed. On the bar
+         whenever the model is played live — it is the year's clock, not a map setting; the shadows on the
+         map are switched separately. -->
+    {#if clock}
+        <LiveClock />
+        <span class="h-5 w-px shrink-0 bg-border" aria-hidden="true"></span>
+    {/if}
     <!-- Language and sun/moon are the same size box, so the gap between them matches
          LanguageSwitch's own internal spacing. -->
     <div class="flex items-center gap-2">
