@@ -31,23 +31,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return __e;
     }
 
-    /**
-     * Links and initializes a standalone grid node created after startup so it participates in simulation steps.
-     */
-    public void f_registerRuntimeGridNode(GridNode node) {
-        if (node == null) {
-            return;
-        }
-        node.energyModel = this;
-        node.onCreate();
-        if (!c_gridNodeExecutionList.contains(node)) {
-            c_gridNodeExecutionList.add(node);
-        }
-        if (p_timeParameters != null) {
-            node.f_initializeGridnode();
-        }
-    }
-
     public void remove_pop_gridNodes(GridNode __e) {
         pop_gridNodes.remove(__e);
     }
