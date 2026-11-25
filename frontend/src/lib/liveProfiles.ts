@@ -254,7 +254,8 @@ function bandOf(
 
 /**
  * Adds an event's points to the ones kept and drops the oldest beyond a week and a day. An event that starts at
- * or before the last point kept starts over: the model was replaced, or began its year again.
+ * or before the last point kept starts over: the model was replaced, or began its year again. A device that the
+ * stream no longer sends goes once all its points kept are zero.
  */
 export function addLiveEvent(points: LivePoints, event: LiveDataEvent): void {
     const series = event.timeSeriesArray
@@ -312,6 +313,14 @@ export function addLiveEvent(points: LivePoints, event: LiveDataEvent): void {
         points.start = instantAt(points, drop)
         points.length = kept
     }
+
+    // A device that is gone from the model and has nothing left in the points kept
+    points.bands = points.bands.filter(
+        (band) =>
+            !band.key.startsWith("device:")
+            || filled.has(band.key)
+            || band.values_kW.some((value_kW) => value_kW !== 0),
+    )
 }
 
 // ---- what is on screen --------------------------------------------------------------------------------------

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import energy.lux.LUX_Demo_Model.AnchorCheck;
 import energy.lux.engine.EnergyModel;
+import energy.lux.engine.dataclasses.J_AssetsMetaData;
 import energy.lux.parity.ParityHarness;
 import energy.lux.uiservices.scenarios.SerializedScenario;
 import energy.lux.uiservices.serialization.SerializerUtil;
@@ -43,6 +44,10 @@ public class RoundTripSerializationResultsTest {
         assertEquals(imported, restored.v_totalEnergyImport_MWh, "import_MWh after round trip (bit-exact)");
         assertEquals(exported, restored.v_totalEnergyExport_MWh, "export_MWh after round trip (bit-exact)");
         assertEquals(deltaStored, restored.v_totalDeltaStoredEnergy_MWh, "deltaStored_MWh after round trip (bit-exact)");
+
+        J_AssetsMetaData ofActiveConnections = new J_AssetsMetaData(restored);
+        ofActiveConnections.updateActiveAssetData(restored.c_gridConnections);
+        assertEquals(ofActiveConnections.activeAssetFlows, restored.v_rapidRunData.assetsMetaData.activeAssetFlows, "only asset flows of active connections after round trip");
 
         AnchorCheck.assertBalanceCloses("BUSINESSPARK restored", restored);
     }
