@@ -7,7 +7,9 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import energy.lux.engine.optionlists.*;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 
 /**
@@ -21,15 +23,14 @@ public class J_PBLParameters {
     private final double localFactor;
     private final double regionalClimateCorrectionFactor;
 
-    /**
-     * Default constructor
-     */
+    // Used both when loading houses and when reading back a saved scenario.
+    @JsonCreator
     public J_PBLParameters(
-            OL_PBL_DwellingType dwellingType,
-            OL_PBL_OwnershipType ownershipType,
-            OL_GridConnectionInsulationLabel defaultInsulationLabel,
-            Double localFactor,
-            Double regionalClimateCorrectionFactor
+            @JsonProperty("dwellingType") OL_PBL_DwellingType dwellingType,
+            @JsonProperty("ownershipType") OL_PBL_OwnershipType ownershipType,
+            @JsonProperty("defaultInsulationLabel") OL_GridConnectionInsulationLabel defaultInsulationLabel,
+            @JsonProperty("localFactor") Double localFactor,
+            @JsonProperty("regionalClimateCorrectionFactor") Double regionalClimateCorrectionFactor
     ) {
         this.dwellingType = dwellingType;
         this.ownershipType = ownershipType;
