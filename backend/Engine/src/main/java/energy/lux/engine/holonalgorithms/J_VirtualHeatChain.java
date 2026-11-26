@@ -28,6 +28,9 @@ public class J_VirtualHeatChain {
     public boolean backupCoversShortfall = false;
     public double[] backupHeat_kW;
     public double unmetHeat_kWh = 0;
+    // Null when the heat pump heats this chain at its own COP. The hot water chain has a COP of its own, as hot water
+    // is heated to a higher temperature than the space heating.
+    public double[] COP_r = null;
 
     public J_VirtualHeatChain(
             double storageCapacity_kWh,
@@ -67,6 +70,17 @@ public class J_VirtualHeatChain {
             ));
         }
         this.endOfDayFloor_kWh = endOfDayFloor_kWh;
+    }
+
+    public void setCOP_r(double[] COP_r) {
+        if (COP_r.length != this.length) {
+            throw new IllegalArgumentException(String.format(
+                    "The COP of a heat chain has %d timesteps, the chain %d",
+                    COP_r.length,
+                    this.length
+            ));
+        }
+        this.COP_r = COP_r;
     }
 
     public void setMaxNetCharge_kW(double maxNetCharge_kW) {

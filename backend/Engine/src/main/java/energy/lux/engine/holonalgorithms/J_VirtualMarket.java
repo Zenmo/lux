@@ -4,8 +4,8 @@ import lombok.Getter;
 
 /**
  * The prices one flex asset is scheduled against: the day-ahead price with the feedback of the asset on the
- * national market, a congestion term on the load of the whole coop, and optionally the taxes its grid connection
- * pays on what it takes from the grid.
+ * national market, a congestion term on the load of the whole coop, and optionally the taxes and the time of use
+ * tariff its grid connection pays on what it takes from the grid.
  */
 public class J_VirtualMarket {
     @Getter
@@ -17,6 +17,8 @@ public class J_VirtualMarket {
     private double[] gridConnectionLoad_kW;
     private double VAT_fr;
     private double energyTax_eurpMWh;
+    // Null when no time of use tariff applies.
+    private double[] timeOfUseTariff_eurpMWh;
 
     public J_VirtualMarket(
             double[] dailyPriceCurve_eurpMWh,
@@ -48,6 +50,25 @@ public class J_VirtualMarket {
         this.gridConnectionLoad_kW = gridConnectionLoad_kW.clone();
         this.VAT_fr = VAT_fr;
         this.energyTax_eurpMWh = energyTax_eurpMWh;
+    }
+
+    /**
+     * A grid operator tariff that varies over the day. Like the energy tax it is charged, with VAT, only on what the
+     * grid connection takes from the grid; feeding in earns nothing of it. Needs the grid connection load of
+     * {@link #setImportTaxes} to know when the grid connection imports.
+     */
+    public void setTimeOfUseTariff(double[] timeOfUseTariff_eurpMWh) {
+        if (this.gridConnectionLoad_kW == null) {
+            throw new IllegalStateException("Set the import taxes first: the tariff needs the grid connection load");
+        }
+        if (timeOfUseTariff_eurpMWh.length != this.dailyPriceCurve_eurpMWh.length) {
+            throw new IllegalArgumentException(String.format(
+                    "The time of use tariff has %d timesteps, the price curve %d",
+                    timeOfUseTariff_eurpMWh.length,
+                    this.dailyPriceCurve_eurpMWh.length
+            ));
+        }
+        this.timeOfUseTariff_eurpMWh = timeOfUseTariff_eurpMWh.clone();
     }
 
     /**
@@ -147,7 +168,7 @@ public class J_VirtualMarket {
     /**
      * What importing costs on top of the price:
      *  1. VAT on the original price and the asset's marginal market feedback
-     *  2. The energy tax with its VAT.
+     *  2. The energy tax and the time of use tariff, with their VAT.
      *  Exporting adds nothing.
      */
     private double[] getImportTaxTerm(boolean[] importing, double[] marketFeedbackTerm_eurpMWh) {
@@ -155,10 +176,14 @@ public class J_VirtualMarket {
         for (int i = 0; i < importing.length; i++) {
             if (importing[i]) {
                 importTaxTerm_eurpMWh[i] = VAT_fr * (dailyPriceCurve_eurpMWh[i] + marketFeedbackTerm_eurpMWh[i])
-                        + (1 + VAT_fr) * energyTax_eurpMWh;
+                        + (1 + VAT_fr) * (energyTax_eurpMWh + this.getTimeOfUseTariff_eurpMWh(i));
             }
         }
         return importTaxTerm_eurpMWh;
+    }
+
+    private double getTimeOfUseTariff_eurpMWh(int timeStep) {
+        return this.timeOfUseTariff_eurpMWh == null ? 0.0 : this.timeOfUseTariff_eurpMWh[timeStep];
     }
 
     // The marginal market feedback carries a factor 2 from the derivative.

@@ -177,6 +177,10 @@ public class J_EAConversionHeatPump extends J_EAConversion implements I_HeatingA
         return this.outputTemperature_degC;
     }
 
+    public double getBaseTemperature_degC() {
+        return this.baseTemperature_degC;
+    }
+
     @Override
     public String toString() {
         return "J_EAConversionHeatPump: "

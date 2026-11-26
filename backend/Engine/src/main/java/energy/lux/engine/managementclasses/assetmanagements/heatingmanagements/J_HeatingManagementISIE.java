@@ -227,6 +227,18 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
     }
 
     /**
+     * The heat pump heats the hot water buffer up to its maximum temperature, which is hotter than it heats the space
+     * heating, so hot water has a COP of its own. Space heating takes the output temperature of the heat pump itself.
+     */
+    public double getHotWaterOutputTemperature_degC() {
+        return this.hotWaterBuffer.getMaxTemperature_degC();
+    }
+
+    private double getHotWaterCOP_r() {
+        return this.heatPump.calculateCOP(this.getHotWaterOutputTemperature_degC(), this.heatPump.getBaseTemperature_degC());
+    }
+
+    /**
      * Below the COP switch the heat pump of a hybrid does not run; a full heat pump always may.
      */
     public boolean heatPumpMayRun(double COP_r) {
@@ -333,7 +345,7 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
 
     /**
      * When the heat pump cannot make both, hot water goes first: the hot water buffer cannot run below empty, while the
-     * house can cool below its setpoint.
+     * house can cool below its setpoint. Both share the electricity the compressor can take, each at its own COP.
      *
      * @return the heat that is left for the space heating chain
      */
@@ -344,15 +356,17 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
             J_TimeVariables timeVariables
     ) {
         double timeStep_h = this.timeParameters.getTimeStep_h();
-        double maxHeat_kW = this.heatPump.getOutputCapacity_kW();
-        hotWaterHeat_kW = Math.min(hotWaterHeat_kW, maxHeat_kW);
-        spaceHeatingHeat_kW = Math.min(spaceHeatingHeat_kW, maxHeat_kW - hotWaterHeat_kW);
+        double hotWaterCOP_r = this.getHotWaterCOP_r();
+        double maxElectricity_kW = this.heatPump.getInputCapacity_kW();
+        hotWaterHeat_kW = Math.min(hotWaterHeat_kW, maxElectricity_kW * hotWaterCOP_r);
+        double spaceHeatingRoom_kW = (maxElectricity_kW - hotWaterHeat_kW / hotWaterCOP_r) * this.heatPump.getCOP();
+        spaceHeatingHeat_kW = Math.max(0, Math.min(spaceHeatingHeat_kW, spaceHeatingRoom_kW));
         if (heatConverterMakes_kW(this.heatPump, hotWaterHeat_kW + spaceHeatingHeat_kW) == 0) {
             hotWaterHeat_kW = 0;
             spaceHeatingHeat_kW = 0;
         }
         hotWaterDraw_kW -= this.deferHotWater_kW(this.getHotWaterTheBufferCannotGive_kW(hotWaterHeat_kW, hotWaterDraw_kW, timeStep_h));
-        this.operateHeatPump(hotWaterHeat_kW + spaceHeatingHeat_kW, timeVariables);
+        this.operateHeatPump(hotWaterHeat_kW, hotWaterCOP_r, spaceHeatingHeat_kW, timeVariables);
         this.gridConnection.f_updateFlexAssetFlows(
                 this.hotWaterBuffer,
                 (hotWaterHeat_kW - hotWaterDraw_kW) / this.hotWaterBuffer.getCapacityHeat_kW(),
@@ -411,6 +425,28 @@ public class J_HeatingManagementISIE implements I_HeatingManagement {
      */
     private static double heatConverterMakes_kW(J_EAConversion converter, double heat_kW) {
         return DoubleCompare.equalsZero(heat_kW / converter.getOutputCapacity_kW()) ? 0 : heat_kW;
+    }
+
+    /**
+     * J_EAConversionHeatPump makes all its heat at one COP. So for this timestep it gets the COP at which the heat of
+     * both chains takes the electricity they need together, and its own COP back once it has run.
+     */
+    private void operateHeatPump(
+            double hotWaterHeat_kW,
+            double hotWaterCOP_r,
+            double spaceHeatingHeat_kW,
+            J_TimeVariables timeVariables
+    ) {
+        double heat_kW = hotWaterHeat_kW + spaceHeatingHeat_kW;
+        if (hotWaterHeat_kW <= 0) {
+            this.operateHeatPump(heat_kW, timeVariables);
+            return;
+        }
+        double spaceHeatingCOP_r = this.heatPump.getCOP();
+        double electricity_kW = hotWaterHeat_kW / hotWaterCOP_r + spaceHeatingHeat_kW / spaceHeatingCOP_r;
+        this.heatPump.setCOP(heat_kW / electricity_kW);
+        this.operateHeatPump(heat_kW, timeVariables);
+        this.heatPump.setCOP(spaceHeatingCOP_r);
     }
 
     private void operateHeatPump(double heat_kW, J_TimeVariables timeVariables) {

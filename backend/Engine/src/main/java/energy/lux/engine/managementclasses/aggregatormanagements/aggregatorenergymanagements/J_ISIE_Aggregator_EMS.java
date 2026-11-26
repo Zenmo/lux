@@ -13,6 +13,7 @@ import energy.lux.engine.actors.EnergyCoop;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import energy.lux.engine.dataclasses.J_HeatingPreferences;
 import energy.lux.engine.dataclasses.J_MarketFeedbackWeights;
+import energy.lux.engine.dataclasses.J_NationalFlexPowers;
 import energy.lux.engine.dataclasses.J_PriceCurves;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
@@ -60,12 +61,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private final double FORECAST_TIME_H = 24.0;
     private final int TIMESTEPS_IN_FORECAST = 96;
 
-    // The (for now hardcoded) values of the national energy system. The market feedback parameters are based on these.
+    // How much the national price rises per GW of extra demand. The market feedback parameters are based on it.
     private final double NATIONAL_PRICE_ELASTICITY_EURPMWHPGW = 5.0;
-    private final double NATIONAL_COMMUTER_EV_POWER_GW = 33.0;
-    private final double NATIONAL_NON_COMMUTER_EV_POWER_GW = 22.0;
-    private final double NATIONAL_HEATPUMP_POWER_GW = 8.0;
-    private final double NATIONAL_BATTERY_POWER_GW = 20.0;
 
     private final int POWERSTEPS_NR = 20;
 
@@ -73,6 +70,10 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     // feeds in. Zero by default, which schedules as before these existed.
     private double VAT_FR = 0.0;
     private double ENERGY_TAX_EURPMWH = 0.0;
+    // The grid operator's time of use tariff, charged on top of the price only on what a house takes from the grid.
+    // Null: no tariff. dailyTimeOfUseTariff_eurpMWh is its forecast for the day being planned.
+    private J_ProfilePointer timeOfUseTariffProfile = null;
+    private double[] dailyTimeOfUseTariff_eurpMWh;
     private double CONGESTIONFACTOR_EURPMWHPKW = 1000.0;
     private double CONGESTIONDEADZONE_FR = 0.9;
     private double congestionDeadzone_kW;
@@ -94,7 +95,6 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     // V2G, for the EVs whose charging management has it active. Placeholders until the project settles them.
     // The floor is a setting, one value for every EV, see setV2GMinimumStateOfCharge_fr.
     private double V2G_MINIMUM_SOC_FR = 0.2;
-    private final double NATIONAL_V2G_POWER_GW = 10.0;
     // Wear of the EV battery: a spread below this is not worth a cycle.
     private final double V2G_PRICE_SPREAD_THRESHOLD_EURPMWH = 50.0;
     // A departure counts as below its target, and an EV as below its floor, when it misses it by more than this.
@@ -236,8 +236,11 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private FleetPowers fleetPowers;
 
     // How many assets in the country one planned asset stands for. Null: the coop's fleet stands for the national
-    // fleet of the constants above, see FleetPowers.
+    // fleet of nationalFlexPowers, see FleetPowers.
     private J_MarketFeedbackWeights marketFeedbackWeights;
+
+    private J_NationalFlexPowers nationalFlexPowers = J_NationalFlexPowers.KOERSVASTE_MIDDENWEG_2050;
+    private boolean fleetMarketFeedbackLogged = false;
 
     private static final double KILOWATTS_PER_GIGAWATT = 1_000_000.0;
 
@@ -254,6 +257,21 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         return this.marketFeedbackWeights;
     }
 
+    /**
+     * The national fleet the coop's fleet stands for while there are no market feedback weights. Koersvaste
+     * Middenweg 2050 unless set; J_NationalFlexPowers has the other ISIE scenarios.
+     */
+    public void setNationalFlexPowers(J_NationalFlexPowers nationalFlexPowers) {
+        if (nationalFlexPowers == null) {
+            throw new IllegalArgumentException("The national flex powers cannot be null");
+        }
+        this.nationalFlexPowers = nationalFlexPowers;
+    }
+
+    public J_NationalFlexPowers getNationalFlexPowers() {
+        return this.nationalFlexPowers;
+    }
+
     public void setCongestionFactor(double CongestionFactor_eurpMWhpkW) {
         this.CONGESTIONFACTOR_EURPMWHPKW = CongestionFactor_eurpMWhpkW;
     }
@@ -261,6 +279,17 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     public void setImportTaxes(double VAT_fr, double energyTax_eurpMWh) {
         this.VAT_FR = VAT_fr;
         this.ENERGY_TAX_EURPMWH = energyTax_eurpMWh;
+    }
+
+    /**
+     * The tariff is not part of the day-ahead price profile: a house pays it on what it takes from the grid and earns
+     * nothing of it on what it feeds in, so V2G and batteries cannot trade on it.
+     */
+    public void setTimeOfUseTariff(J_ProfilePointer timeOfUseTariffProfile) {
+        if (timeOfUseTariffProfile == null) {
+            throw new IllegalArgumentException("The time of use tariff profile cannot be null");
+        }
+        this.timeOfUseTariffProfile = timeOfUseTariffProfile;
     }
 
     /**
@@ -469,6 +498,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     private void createFlexAssetSchedules(double timeAtStartForecast_h) {
         double[] dailyPriceCurve_eurpMWh = this.getDailyPriceCurve(timeAtStartForecast_h);
         this.fleetPowers = this.measureFleetPowers();
+        this.logFleetMarketFeedbackOnce();
+        this.dailyTimeOfUseTariff_eurpMWh = this.getDailyTimeOfUseTariff(timeAtStartForecast_h);
 
         // Start with the load of the fixed assets and of the gridconnections the aggregator does not manage
         Map<String, double[]> gridConnectionLoads_kW = new HashMap<>();
@@ -560,7 +591,8 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     /**
      * The heat pump of a house with its chains: the hot water chain first, when the house has a hot water buffer,
      * then the space heating chain. The hot water of a hybrid never enters the plan: its gas burner heats it in the
-     * timestep it is drawn.
+     * timestep it is drawn. The hot water chain is heated at the COP of the hot water output temperature, the space
+     * heating chain at the COP of the heat pump itself.
      */
     private J_VirtualHeatPump createVirtualHeatPump(
             double timeAtStartForecast_h,
@@ -569,31 +601,67 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         heatingManagement.setHybridCOPSwitch_r(this.HYBRID_HEATPUMP_COP_SWITCH_R);
         J_EAConversionHeatPump heatPump = heatingManagement.getHeatPump();
         // Today and the next day, for the end of day floor.
-        double[] COP_r = this.forecastCOP_r(timeAtStartForecast_h, heatPump, 2 * this.TIMESTEPS_IN_FORECAST);
-        double[] maxHeat_kW = new double[COP_r.length];
-        for (int i = 0; i < COP_r.length; i++) {
-            maxHeat_kW[i] = heatingManagement.heatPumpMayRun(COP_r[i]) ? heatPump.getInputCapacity_kW() * COP_r[i] : 0;
-        }
-        double[] nextDayMaxHeat_kW = Arrays.copyOfRange(maxHeat_kW, this.TIMESTEPS_IN_FORECAST, maxHeat_kW.length);
+        double[] COP_r = this.forecastCOP_r(
+                timeAtStartForecast_h,
+                heatPump,
+                heatPump.getOutputTemperature_degC(),
+                2 * this.TIMESTEPS_IN_FORECAST
+        );
+        double[] maxElectricity_kW = this.forecastMaxElectricity_kW(heatingManagement, COP_r);
+        double[] maxHeat_kW = multiplyArrays(maxElectricity_kW, COP_r);
 
         List<J_VirtualHeatChain> chains = new ArrayList<>();
         if (heatingManagement.getHotWaterBuffer() != null) {
-            chains.add(this.createHotWaterChain(timeAtStartForecast_h, heatingManagement, nextDayMaxHeat_kW));
+            chains.add(this.createHotWaterChain(timeAtStartForecast_h, heatingManagement, maxElectricity_kW));
         }
-        chains.add(this.createSpaceHeatingChain(timeAtStartForecast_h, heatingManagement, nextDayMaxHeat_kW));
+        chains.add(this.createSpaceHeatingChain(timeAtStartForecast_h, heatingManagement, this.nextDayOf(maxHeat_kW)));
         return new J_VirtualHeatPump(
-                Arrays.copyOf(maxHeat_kW, this.TIMESTEPS_IN_FORECAST),
-                Arrays.copyOf(COP_r, this.TIMESTEPS_IN_FORECAST),
+                this.todayOf(maxHeat_kW),
+                this.todayOf(COP_r),
                 heatPump.getInputCapacity_kW() / this.POWERSTEPS_NR,
                 chains
         );
     }
 
     /**
-     * The COP J_EAConversionHeatPump will have, from the forecast ambient temperature. A heat pump on another source
-     * keeps the COP it has now.
+     * The electricity the compressor can take, or 0 where the heat pump of a hybrid may not run.
      */
-    private double[] forecastCOP_r(double timeAtStartForecast_h, J_EAConversionHeatPump heatPump, int timeSteps) {
+    private double[] forecastMaxElectricity_kW(J_HeatingManagementISIE heatingManagement, double[] COP_r) {
+        double[] maxElectricity_kW = new double[COP_r.length];
+        for (int i = 0; i < COP_r.length; i++) {
+            maxElectricity_kW[i] = heatingManagement.heatPumpMayRun(COP_r[i])
+                    ? heatingManagement.getHeatPump().getInputCapacity_kW()
+                    : 0;
+        }
+        return maxElectricity_kW;
+    }
+
+    private double[] nextDayOf(double[] twoDays) {
+        return Arrays.copyOfRange(twoDays, this.TIMESTEPS_IN_FORECAST, twoDays.length);
+    }
+
+    private double[] todayOf(double[] twoDays) {
+        return Arrays.copyOf(twoDays, this.TIMESTEPS_IN_FORECAST);
+    }
+
+    private static double[] multiplyArrays(double[] a, double[] b) {
+        double[] product = new double[a.length];
+        for (int i = 0; i < a.length; i++) {
+            product[i] = a[i] * b[i];
+        }
+        return product;
+    }
+
+    /**
+     * The COP J_EAConversionHeatPump will have at this output temperature, from the forecast ambient temperature. A
+     * heat pump on another source keeps the COP it has now, for its hot water too.
+     */
+    private double[] forecastCOP_r(
+            double timeAtStartForecast_h,
+            J_EAConversionHeatPump heatPump,
+            double outputTemperature_degC,
+            int timeSteps
+    ) {
         double[] COP_r = new double[timeSteps];
         J_ProfilePointer ambientTemperatures = this.energyCoop.energyModel.pp_ambientTemperature_degC;
         if (heatPump.getAmbientTempType() != OL_AmbientTempType.AMBIENT_AIR
@@ -607,17 +675,27 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         for (int i = 0; i < timeSteps; i++) {
             double time_h = timeAtStartForecast_h + i * this.timeParameters.getTimeStep_h();
             COP_r[i] = heatPump.getAmbientTempType() == OL_AmbientTempType.AMBIENT_AIR
-                    ? heatPump.calculateCOP(heatPump.getOutputTemperature_degC(), ambientTemperatures.getValue(time_h))
+                    ? heatPump.calculateCOP(outputTemperature_degC, ambientTemperatures.getValue(time_h))
                     : heatPump.getCOP();
         }
         return COP_r;
     }
 
+    /**
+     * @param maxElectricity_kW today and the next day
+     */
     private J_VirtualHeatChain createHotWaterChain(
             double timeAtStartForecast_h,
             J_HeatingManagementISIE heatingManagement,
-            double[] nextDayMaxHeat_kW
+            double[] maxElectricity_kW
     ) {
+        double[] hotWaterCOP_r = this.forecastCOP_r(
+                timeAtStartForecast_h,
+                heatingManagement.getHeatPump(),
+                heatingManagement.getHotWaterOutputTemperature_degC(),
+                maxElectricity_kW.length
+        );
+        double[] nextDayMaxHeat_kW = this.nextDayOf(multiplyArrays(maxElectricity_kW, hotWaterCOP_r));
         J_EAStorageHeat buffer = heatingManagement.getHotWaterBuffer();
         double storageCapacity_kWh = buffer.getStorageCapacity_kWh();
         J_VirtualHeatChain chain = new J_VirtualHeatChain(
@@ -628,6 +706,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 this.forecastDraw_kW(heatingManagement.getHotWaterDemand(), timeAtStartForecast_h)
         );
         chain.setMaxNetCharge_kW(buffer.getCapacityHeat_kW());
+        chain.setCOP_r(this.todayOf(hotWaterCOP_r));
         chain.setEndOfDayFloor_kWh(this.getEndOfDayFloor_kWh(
                 heatingManagement.getHotWaterDemand(),
                 timeAtStartForecast_h,
@@ -859,7 +938,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
 
     private double heatPumpMarketFeedback_eurpMWhpkW(J_HeatingManagementISIE heatingManagement) {
         if (this.marketFeedbackWeights == null) {
-            return this.fleetMarketFeedback_eurpMWhpkW(this.NATIONAL_HEATPUMP_POWER_GW, this.fleetPowers.heatPumps_kW());
+            return this.fleetMarketFeedback_eurpMWhpkW(this.nationalFlexPowers.heatPumps_GW(), this.fleetPowers.heatPumps_kW());
         }
         double weight = heatingManagement.isHybrid()
                 ? this.marketFeedbackWeights.hybridHeatPump()
@@ -869,26 +948,44 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
 
     private double evMarketFeedback_eurpMWhpkW() {
         if (this.marketFeedbackWeights == null) {
-            return this.fleetMarketFeedback_eurpMWhpkW(
-                    this.NATIONAL_COMMUTER_EV_POWER_GW + this.NATIONAL_NON_COMMUTER_EV_POWER_GW,
-                    this.fleetPowers.evs_kW()
-            );
+            return this.fleetMarketFeedback_eurpMWhpkW(this.nationalFlexPowers.evs_GW(), this.fleetPowers.evs_kW());
         }
         return weightedMarketFeedback_eurpMWhpkW(this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW, this.marketFeedbackWeights.ev());
     }
 
     private double v2gMarketFeedback_eurpMWhpkW() {
         if (this.marketFeedbackWeights == null) {
-            return this.fleetMarketFeedback_eurpMWhpkW(this.NATIONAL_V2G_POWER_GW, this.fleetPowers.v2gEVs_kW());
+            return this.fleetMarketFeedback_eurpMWhpkW(this.nationalFlexPowers.v2gEVs_GW(), this.fleetPowers.v2gEVs_kW());
         }
         return weightedMarketFeedback_eurpMWhpkW(this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW, this.marketFeedbackWeights.v2gEV());
     }
 
     private double batteryMarketFeedback_eurpMWhpkW() {
         if (this.marketFeedbackWeights == null) {
-            return this.fleetMarketFeedback_eurpMWhpkW(this.NATIONAL_BATTERY_POWER_GW, this.fleetPowers.batteries_kW());
+            return this.fleetMarketFeedback_eurpMWhpkW(this.nationalFlexPowers.batteries_GW(), this.fleetPowers.batteries_kW());
         }
         return weightedMarketFeedback_eurpMWhpkW(this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW, this.marketFeedbackWeights.battery());
+    }
+
+    // The fleet's market feedback follows from the fleet the coop has, so it is only known once the run has started.
+    private void logFleetMarketFeedbackOnce() {
+        if (this.marketFeedbackWeights != null || this.fleetMarketFeedbackLogged) {
+            return;
+        }
+        this.fleetMarketFeedbackLogged = true;
+        traceln(
+                "Market feedback of the fleet, for %s: heat pumps %s kW, %s EUR/MWh per kW; EVs %s kW, %s EUR/MWh per kW; "
+                        + "V2G EVs %s kW, %s EUR/MWh per kW; batteries %s kW, %s EUR/MWh per kW",
+                this.nationalFlexPowers,
+                roundToDecimal(this.fleetPowers.heatPumps_kW(), 1),
+                this.fleetMarketFeedback_eurpMWhpkW(this.nationalFlexPowers.heatPumps_GW(), this.fleetPowers.heatPumps_kW()),
+                roundToDecimal(this.fleetPowers.evs_kW(), 1),
+                this.fleetMarketFeedback_eurpMWhpkW(this.nationalFlexPowers.evs_GW(), this.fleetPowers.evs_kW()),
+                roundToDecimal(this.fleetPowers.v2gEVs_kW(), 1),
+                this.fleetMarketFeedback_eurpMWhpkW(this.nationalFlexPowers.v2gEVs_GW(), this.fleetPowers.v2gEVs_kW()),
+                roundToDecimal(this.fleetPowers.batteries_kW(), 1),
+                this.fleetMarketFeedback_eurpMWhpkW(this.nationalFlexPowers.batteries_GW(), this.fleetPowers.batteries_kW())
+        );
     }
 
     // The coop's fleet stands for the whole national fleet, see FleetPowers.
@@ -1369,7 +1466,18 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 this.CONGESTIONFACTOR_EURPMWHPKW
         );
         market.setImportTaxes(gridConnectionLoad_kW, this.VAT_FR, this.ENERGY_TAX_EURPMWH);
+        if (this.dailyTimeOfUseTariff_eurpMWh != null) {
+            market.setTimeOfUseTariff(this.dailyTimeOfUseTariff_eurpMWh);
+        }
         return market;
+    }
+
+    // Null when no tariff is set.
+    private double[] getDailyTimeOfUseTariff(double timeAtStartForecast_h) {
+        if (this.timeOfUseTariffProfile == null) {
+            return null;
+        }
+        return this.getDailyCurve(this.timeOfUseTariffProfile, timeAtStartForecast_h);
     }
 
     /**
@@ -1390,25 +1498,27 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
     }
 
     private double[] getDailyPriceCurve(double timeAtStartForecast_h) {
-        J_ProfilePointer pp_dayAheadElectricityPricing_eurpMWh =
-                this.energyCoop.energyModel.pp_dayAheadElectricityPricing_eurpMWh;
+        return this.getDailyCurve(this.energyCoop.energyModel.pp_dayAheadElectricityPricing_eurpMWh, timeAtStartForecast_h);
+    }
 
-        double priceProfileTimeStep_h = pp_dayAheadElectricityPricing_eurpMWh.getDataTimeStep_h();
-        int priceProfileTimeStepsInForecast = roundToInt(this.FORECAST_TIME_H / priceProfileTimeStep_h);
+    // The values of a price profile over the forecast, at the model timestep.
+    private double[] getDailyCurve(J_ProfilePointer profile, double timeAtStartForecast_h) {
+        double profileTimeStep_h = profile.getDataTimeStep_h();
+        int profileTimeStepsInForecast = roundToInt(this.FORECAST_TIME_H / profileTimeStep_h);
 
         // The price the assets are billed for, so the planner sees the same moment, see J_ProfilePointer.getValues.
-        double[] dailyPriceCurve_eurpMWh = pp_dayAheadElectricityPricing_eurpMWh.getValues(
+        double[] dailyCurve = profile.getValues(
                 timeAtStartForecast_h,
-                priceProfileTimeStep_h,
-                priceProfileTimeStepsInForecast
+                profileTimeStep_h,
+                profileTimeStepsInForecast
         );
-        if (priceProfileTimeStepsInForecast != this.TIMESTEPS_IN_FORECAST) {
-            int profileTimeStep_min = roundToInt(pp_dayAheadElectricityPricing_eurpMWh.getDataTimeStep_h() * 60);
+        if (profileTimeStepsInForecast != this.TIMESTEPS_IN_FORECAST) {
+            int profileTimeStep_min = roundToInt(profileTimeStep_h * 60);
             int modelTimeStep_min = roundToInt(this.timeParameters.getTimeStep_h() * 60);
-            dailyPriceCurve_eurpMWh = this.resample(dailyPriceCurve_eurpMWh, profileTimeStep_min, modelTimeStep_min);
+            dailyCurve = this.resample(dailyCurve, profileTimeStep_min, modelTimeStep_min);
         }
 
-        return dailyPriceCurve_eurpMWh;
+        return dailyCurve;
     }
 
     /**

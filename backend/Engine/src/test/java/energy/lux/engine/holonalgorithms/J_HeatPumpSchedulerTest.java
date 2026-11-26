@@ -91,6 +91,29 @@ public class J_HeatPumpSchedulerTest {
         assertArrayEquals(new double[] {4, 4}, electricProfile_kW, tolerance);
     }
 
+    /**
+     * The compressor takes 2 kW. Hot water at a COP of 2 needs all of it for its 4 kWh in the cheap hour 0, so space
+     * heating, at the COP of 4 of the heat pump, waits for hour 1. At a single COP of 4 both would fit in hour 0.
+     */
+    @Test
+    void theHotWaterChainTakesTheCompressorAtItsOwnCOP() {
+        J_VirtualHeatChain hotWater = createLosslessChain(10, 0, new double[] {0, 4});
+        hotWater.setCOP_r(new double[] {2, 2});
+        J_VirtualHeatChain spaceHeating = createLosslessChain(10, 0, new double[] {0, 4});
+        J_VirtualHeatPump heatPump = new J_VirtualHeatPump(
+                new double[] {8, 8},
+                new double[] {4, 4},
+                largePowerStep_kW,
+                List.of(hotWater, spaceHeating)
+        );
+
+        double[] electricProfile_kW = schedule(heatPump, new double[] {10, 50});
+
+        assertArrayEquals(new double[] {4, 0}, heatPump.getPlannedHeat_kW(hotWater), tolerance);
+        assertArrayEquals(new double[] {0, 4}, heatPump.getPlannedHeat_kW(spaceHeating), tolerance);
+        assertArrayEquals(new double[] {2, 1}, electricProfile_kW, tolerance);
+    }
+
     @Test
     void aShortfallThatCannotBePlacedIsUnmet() {
         J_VirtualHeatChain chain = createLosslessChain(10, 0, new double[] {0, 4, 1});
@@ -218,7 +241,7 @@ public class J_HeatPumpSchedulerTest {
         for (int i = 0; i < content_kWh.length; i++) {
             assertTrue(content_kWh[i] > -tolerance, "below empty in timestep " + i);
             assertTrue(content_kWh[i] < 12 + tolerance, "overflows in timestep " + i);
-            assertTrue(heatPump.getRoom_kW(i) > -tolerance, "heat pump above its maximum in timestep " + i);
+            assertTrue(heatPump.getRoom_kW(0, i) > -tolerance, "heat pump above its maximum in timestep " + i);
         }
         assertEquals(0, chain.unmetHeat_kWh, tolerance);
     }

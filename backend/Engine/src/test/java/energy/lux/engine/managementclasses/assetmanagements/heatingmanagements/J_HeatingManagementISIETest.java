@@ -23,8 +23,9 @@ import org.junit.jupiter.api.Test;
  * A house stepped through quarter hours as GridConnection does it: the draws first, then the heating management. The
  * assets belong to a bare owner, so only the flows reach the grid connection, whose heat must balance every timestep.
  * <p>
- * The heat pump makes 9 kW at a COP of 3. The hot water buffer holds 9 kWh, the space heating buffer 4 kWh, and the
- * RC heat battery 10 kWh per kelvin, 40 kWh up to the top of its 19 to 23 °C band, leaking with τ = 20 h.
+ * The heat pump takes 3 kW and makes space heating at a COP of 3, hot water at the lower COP of the 65 °C top of the
+ * hot water buffer. The hot water buffer holds 9 kWh, the space heating buffer 4 kWh, and the RC heat battery 10 kWh
+ * per kelvin, 40 kWh up to the top of its 19 to 23 °C band, leaking with τ = 20 h.
  */
 public class J_HeatingManagementISIETest {
     private static final double timeStep_h = 0.25;
@@ -66,12 +67,43 @@ public class J_HeatingManagementISIETest {
         J_HeatingManagementISIE management = this.createHeatPumpHouse(2, 4);
         management.getHotWaterBuffer().f_updateAllFlows(-1, this.timeVariables);
 
-        management.setHeatSetpoints_kW(3, 4);
+        management.setHeatSetpoints_kW(2, 4);
         this.runTimeStep(management, 0);
 
-        assertEquals(7, -management.getHeatPump().getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
+        assertEquals(6, -management.getHeatPump().getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
         assertEquals(0, management.getSetpointsChangedInLastTimeStep());
         assertTrue(management.isLastTimeStepPlanned());
+    }
+
+    @Test
+    void hotWaterAndSpaceHeatingTakeElectricityAtTheirOwnCOP() {
+        J_HeatingManagementISIE management = this.createHeatPumpHouse(2, 4);
+        management.getHotWaterBuffer().f_updateAllFlows(-1, this.timeVariables);
+
+        management.setHeatSetpoints_kW(2, 4);
+        this.runTimeStep(management, 0);
+
+        J_EAConversionHeatPump heatPump = management.getHeatPump();
+        assertEquals(6, -heatPump.getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
+        assertEquals(2 / hotWaterCOP_r(management) + 4.0 / 3, heatPump.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY), 1e-6);
+        assertEquals(3.0, heatPump.getCOP(), tolerance, "the heat pump has its own COP back");
+    }
+
+    /**
+     * Hot water goes first and leaves the space heating what is left of the 3 kW the compressor takes.
+     */
+    @Test
+    void hotWaterAndSpaceHeatingShareTheCompressor() {
+        J_HeatingManagementISIE management = this.createHeatPumpHouse(0, 20);
+        management.getHotWaterBuffer().f_updateAllFlows(-1, this.timeVariables);
+
+        management.setHeatSetpoints_kW(4, 20);
+        this.runTimeStep(management, 0);
+
+        J_EAConversionHeatPump heatPump = management.getHeatPump();
+        double spaceHeatingHeat_kW = (3 - 4 / hotWaterCOP_r(management)) * 3;
+        assertEquals(3, heatPump.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY), 1e-6);
+        assertEquals(4 + spaceHeatingHeat_kW, -heatPump.getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
     }
 
     @Test
@@ -183,23 +215,26 @@ public class J_HeatingManagementISIETest {
     }
 
     /**
-     * 50 kW of hot water in one timestep: the full 9 kWh buffer gives its 30 kW and the heat pump its 9 kW, so 11 kW
-     * waits for the next timestep, where the 1.5 kWh left in the buffer and 5 kW of the heat pump make it.
+     * 45 kW of hot water in one timestep: the full 9 kWh buffer gives its 30 kW and the heat pump what its 3 kW make
+     * at the COP of hot water, so the rest waits for the next timestep, where the 1.5 kWh left in the buffer gives
+     * 6 kW and the heat pump makes the remainder.
      */
     @Test
     void hotWaterTheBufferAndHeatPumpCannotMakeIsDrawnInTheNextTimestep() {
-        J_HeatingManagementISIE management = this.createHeatPumpHouse(drawOnlyInTheFirstTimestep(50), 0);
+        J_HeatingManagementISIE management = this.createHeatPumpHouse(drawOnlyInTheFirstTimestep(45), 0);
         J_EAProfile hotWaterDemand = management.getHotWaterDemand();
+        double heatPumpHotWater_kW = 3 * hotWaterCOP_r(management);
+        double deferred_kW = 45 - 30 - heatPumpHotWater_kW;
 
         this.runTimeStep(management, 0);
-        assertEquals(9, -management.getHeatPump().getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
-        assertEquals(11 * timeStep_h, hotWaterDemand.getDeferredConsumption_kWh(), 1e-9);
+        assertEquals(heatPumpHotWater_kW, -management.getHeatPump().getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
+        assertEquals(deferred_kW * timeStep_h, hotWaterDemand.getDeferredConsumption_kWh(), 1e-9);
 
         this.runTimeStep(management, 1);
-        assertEquals(11, hotWaterDemand.getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-9);
-        assertEquals(5, -management.getHeatPump().getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
+        assertEquals(deferred_kW, hotWaterDemand.getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-9);
+        assertEquals(deferred_kW - 6, -management.getHeatPump().getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
         assertEquals(0, hotWaterDemand.getDeferredConsumption_kWh());
-        assertEquals(50 * timeStep_h, hotWaterDemand.getEnergyUsed_kWh(), 1e-9);
+        assertEquals(45 * timeStep_h, hotWaterDemand.getEnergyUsed_kWh(), 1e-9);
     }
 
     @Test
@@ -219,11 +254,13 @@ public class J_HeatingManagementISIETest {
         J_HeatingManagementISIE management = this.createHeatPumpHouse(drawOnlyInTheFirstTimestep(50), 0);
         J_EAProfile hotWaterDemand = management.getHotWaterDemand();
         this.runTimeStep(management, 0);
+        double deferred_kWh = hotWaterDemand.getDeferredConsumption_kWh();
 
         hotWaterDemand.storeStatesAndReset();
         assertEquals(0, hotWaterDemand.getDeferredConsumption_kWh());
         hotWaterDemand.restoreStates();
-        assertEquals(11 * timeStep_h, hotWaterDemand.getDeferredConsumption_kWh(), 1e-9);
+        assertTrue(deferred_kWh > 0);
+        assertEquals(deferred_kWh, hotWaterDemand.getDeferredConsumption_kWh(), 1e-9);
     }
 
     /**
@@ -235,6 +272,7 @@ public class J_HeatingManagementISIETest {
         J_HeatingManagementISIE management = this.createHeatPumpHouse(2, 6);
         int timeSteps = 8;
         J_VirtualHeatChain hotWater = new J_VirtualHeatChain(9, 9, Double.POSITIVE_INFINITY, 9, filled(timeSteps, 2));
+        hotWater.setCOP_r(filled(timeSteps, hotWaterCOP_r(management)));
         J_VirtualHeatChain spaceHeating = new J_VirtualHeatChain(44, 4, 20, 4, filled(timeSteps, 6));
         J_VirtualHeatPump heatPump = new J_VirtualHeatPump(
                 filled(timeSteps, 9),
@@ -406,6 +444,11 @@ public class J_HeatingManagementISIETest {
         }
         management.manageHeating(this.timeVariables);
         assertEquals(0, this.house.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.HEAT), 1e-6, "heat unbalance");
+    }
+
+    private static double hotWaterCOP_r(J_HeatingManagementISIE management) {
+        J_EAConversionHeatPump heatPump = management.getHeatPump();
+        return heatPump.calculateCOP(management.getHotWaterOutputTemperature_degC(), heatPump.getBaseTemperature_degC());
     }
 
     private static int timeStepsInYear() {

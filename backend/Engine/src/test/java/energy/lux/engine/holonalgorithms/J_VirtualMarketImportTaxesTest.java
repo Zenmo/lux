@@ -2,6 +2,7 @@ package energy.lux.engine.holonalgorithms;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
@@ -11,7 +12,7 @@ import org.junit.jupiter.api.Test;
  * A house pays (price + energy tax) * (1 + VAT) for what it imports and earns the bare price for what it exports.
  * At a flat price of 100 EUR/MWh with 21 % VAT and 100 EUR/MWh energy tax, importing costs 242 and exporting
  * earns 100. The schedulers should then charge from a PV surplus first, and discharge to cover the house, not to
- * export.
+ * export. A time of use tariff is charged the same way as the energy tax.
  */
 public class J_VirtualMarketImportTaxesTest {
     private static final double VAT_fr = 0.21;
@@ -97,6 +98,60 @@ public class J_VirtualMarketImportTaxesTest {
                 assertTrue(houseWithBattery_kW <= powerStep_kW, "charged into import at " + i);
             }
         }
+    }
+
+    @Test
+    void theTimeOfUseTariffIsChargedWithVATOnlyOnImport() {
+        J_VirtualMarket market = createTaxedMarket(new double[] {1.0, -1.0});
+        market.setTimeOfUseTariff(new double[] {300.0, 300.0});
+        double[] noFlex_kW = new double[2];
+
+        assertArrayEquals(
+                new double[] {importPrice_eurpMWh + 300.0 * (1 + VAT_fr), flatPrice_eurpMWh},
+                market.getMarginalPriceCurveUpwards(noFlex_kW, noFlex_kW),
+                tolerance
+        );
+    }
+
+    @Test
+    void aBatteryCoversTheHouseInTheTariffPeakButDoesNotExportIntoIt() {
+        double[] houseLoad_kW = {1, 1, 1, 1, 1, 1, 1, 1};
+        double[] tariff_eurpMWh = {0, 0, 0, 0, 600, 600, 600, 600};
+        double maxPower_kW = 5.0;
+        double powerStep_kW = maxPower_kW / 20;
+        J_VirtualBattery battery = new J_VirtualBattery(
+                maxPower_kW,
+                powerStep_kW,
+                10.0,
+                0.5,
+                1.0,
+                1.0,
+                timeStep_h,
+                houseLoad_kW.length,
+                null
+        );
+        double[] flatPriceCurve_eurpMWh = new double[houseLoad_kW.length];
+        Arrays.fill(flatPriceCurve_eurpMWh, flatPrice_eurpMWh);
+        J_VirtualMarket market = new J_VirtualMarket(flatPriceCurve_eurpMWh, 0.0, Double.MAX_VALUE, 0.0);
+        market.setImportTaxes(houseLoad_kW, 0.0, 0.0);
+        market.setTimeOfUseTariff(tariff_eurpMWh);
+
+        double[] profile_kW =
+                J_BatteryScheduler.scheduleWrapper(new double[houseLoad_kW.length], battery, market, timeStep_h, 10.0);
+
+        for (int i = 4; i < houseLoad_kW.length; i++) {
+            assertEquals(-houseLoad_kW[i], profile_kW[i], powerStep_kW, "should cover the house in the peak at " + i);
+        }
+        for (int i = 0; i < houseLoad_kW.length; i++) {
+            assertTrue(houseLoad_kW[i] + profile_kW[i] >= -powerStep_kW, "discharged into export at " + i);
+        }
+    }
+
+    @Test
+    void theTimeOfUseTariffNeedsTheGridConnectionLoad() {
+        J_VirtualMarket market = new J_VirtualMarket(new double[] {flatPrice_eurpMWh}, 0.0, Double.MAX_VALUE, 0.0);
+
+        assertThrows(IllegalStateException.class, () -> market.setTimeOfUseTariff(new double[] {300.0}));
     }
 
     private static J_VirtualMarket createTaxedMarket(double[] houseLoad_kW) {

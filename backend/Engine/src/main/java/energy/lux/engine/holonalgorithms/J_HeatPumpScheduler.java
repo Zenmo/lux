@@ -118,7 +118,8 @@ public class J_HeatPumpScheduler {
 
     /**
      * The timestep up to the shortfall with the lowest price per kWh of heat: the marginal electricity price divided by
-     * the COP, so warmer hours are cheaper. Of equal prices the latest wins, as its heat leaks for the shortest time.
+     * the COP of the short chain, so warmer hours are cheaper. Of equal prices the latest wins, as its heat leaks for
+     * the shortest time.
      */
     private static int findCheapestSlot(
             J_VirtualHeatPump heatPump,
@@ -135,7 +136,7 @@ public class J_HeatPumpScheduler {
         int cheapestSlot = noTimeStep;
         double cheapestHeatPrice_eurpMWh = Double.POSITIVE_INFINITY;
         for (int s = 0; s <= shortfall.timeStep(); s++) {
-            double heatPrice_eurpMWh = marginalPrice_eurpMWh[s] / heatPump.COP_r[s];
+            double heatPrice_eurpMWh = marginalPrice_eurpMWh[s] / heatPump.getCOP_r(shortfall.chainIndex(), s);
             if (heatPrice_eurpMWh <= cheapestHeatPrice_eurpMWh
                     && getAddableHeat_kW(heatPump, shortfall, s, timeStep_h) * timeStep_h > roomTolerance_kWh) {
                 cheapestSlot = s;
@@ -158,7 +159,7 @@ public class J_HeatPumpScheduler {
         for (int i = slot; i <= shortfall.timeStep(); i++) {
             ceilingRoom_kWh = Math.min(ceilingRoom_kWh, chain.storageCapacity_kWh - shortfall.content_kWh()[i]);
         }
-        return Math.min(Math.min(heatPump.getRoom_kW(slot), chargeRoom_kW), ceilingRoom_kWh / timeStep_h);
+        return Math.min(Math.min(heatPump.getRoom_kW(shortfall.chainIndex(), slot), chargeRoom_kW), ceilingRoom_kWh / timeStep_h);
     }
 
     private static void addHeat(
@@ -169,11 +170,11 @@ public class J_HeatPumpScheduler {
             double timeStep_h
     ) {
         double heat_kW = Math.min(
-                Math.min(heatPump.getHeatStep_kW(slot), shortfall.amount_kWh() / timeStep_h),
+                Math.min(heatPump.getHeatStep_kW(shortfall.chainIndex(), slot), shortfall.amount_kWh() / timeStep_h),
                 getAddableHeat_kW(heatPump, shortfall, slot, timeStep_h)
         );
         heatPump.plannedHeat_kW[shortfall.chainIndex()][slot] += heat_kW;
-        loadWithHeatPump_kW[slot] += heat_kW / heatPump.COP_r[slot];
+        loadWithHeatPump_kW[slot] += heat_kW / heatPump.getCOP_r(shortfall.chainIndex(), slot);
     }
 
     /**
@@ -211,7 +212,7 @@ public class J_HeatPumpScheduler {
                 -chain.getContentAfter_kWh(previousContent_kWh, 0, timeStep, timeStep_h) / timeStep_h
         );
         double chargeRoom_kW = chain.draw_kW[timeStep] + chain.maxNetCharge_kW;
-        double heat_kW = Math.max(0, Math.min(neededHeat_kW, Math.min(heatPump.getRoom_kW(timeStep), chargeRoom_kW)));
+        double heat_kW = Math.max(0, Math.min(neededHeat_kW, Math.min(heatPump.getRoom_kW(chainIndex, timeStep), chargeRoom_kW)));
         heatPump.plannedHeat_kW[chainIndex][timeStep] = heat_kW;
         if (chain.backupCoversShortfall) {
             chain.backupHeat_kW[timeStep] = neededHeat_kW - heat_kW;
