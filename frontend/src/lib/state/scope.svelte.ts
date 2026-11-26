@@ -58,6 +58,8 @@ export type ActiveSelection =
     | {
           readonly kind: "node"
           readonly nodeId: string
+          readonly stationId: string
+          readonly highlighted: boolean
       }
     | {
           readonly kind: "coop"
@@ -109,6 +111,7 @@ export type ScopeView = Readonly<
         | "selectedGcId"
         | "selectedGc"
         | "selectedNodeId"
+        | "selectedStationId"
         | "buildingSelection"
         | "companyAvailable"
         | "portalOpen"
@@ -117,6 +120,7 @@ export type ScopeView = Readonly<
         | "selectMapConnection"
         | "selectKnownConnection"
         | "selectMapNode"
+        | "showNodeOfStation"
         | "applyBuildingIndex"
         | "selectBuilding"
         | "settleBuildingCoop"
@@ -167,7 +171,15 @@ export class ScopeState {
     )
 
     selectedNodeId = $derived<string | null>(
-        this.#selection.kind === "node" ? this.#selection.nodeId : null,
+        this.#selection.kind === "node" && this.#selection.highlighted
+            ? this.#selection.nodeId
+            : null,
+    )
+
+    selectedStationId = $derived<string | null>(
+        this.#selection.kind === "node" && this.#selection.highlighted
+            ? this.#selection.stationId
+            : null,
     )
 
     selectedGc = $derived.by((): GridConnectionSummary | null =>
@@ -318,7 +330,22 @@ export class ScopeState {
     }
 
     selectMapNode = (nodeId: string): void => {
-        this.#selection = { kind: "node", nodeId }
+        this.#selection = {
+            kind: "node",
+            nodeId,
+            stationId: nodeId,
+            highlighted: true,
+        }
+    }
+
+    showNodeOfStation = (nodeId: string | null): void => {
+        const current = this.#selection
+        if (current.kind === "node") {
+            this.#selection = {
+                ...current,
+                nodeId: nodeId ?? current.stationId,
+            }
+        }
     }
 
     /** Switch between the building cooperative total (index 0) and an individual connection within a building. */
@@ -439,7 +466,11 @@ export class ScopeState {
     /** Drop the map highlight, keeping the selection as the result scope. */
     clearSelectedGc = (): void => {
         const current = this.#selection
-        if (current.kind === "gc" || isBuilding(current)) {
+        if (
+            current.kind === "gc"
+            || current.kind === "node"
+            || isBuilding(current)
+        ) {
             this.#selection = { ...current, highlighted: false }
         }
     }

@@ -344,8 +344,8 @@ export const LABELS = {
         en: "Grid neighbours",
     },
     "map.overlay.gridNeighbours.note": {
-        nl: "Eén kleur + één nummer per MS-ring: het pand, zijn trafo en alles wat verder aan die ring hangt krijgen dezelfde kleur. Panden en transformatoren die onder geen enkele ring vallen zijn onbekend.",
-        en: "One colour + one number per MV ring: the building, its transformer and everything else on that ring share one colour. Buildings and transformers that sit under no ring are unknown.",
+        nl: "Eén kleur + één nummer per MS-lus: het pand, zijn trafo en alles wat verder aan die lus hangt krijgen dezelfde kleur. Panden en transformatoren die onder geen enkele lus vallen zijn onbekend.",
+        en: "One colour + one number per MV loop: the building, its transformer and everything else on that loop share one colour. Buildings and transformers that sit under no loop are unknown.",
     },
     "map.overlay.supplyAreas": {
         nl: "Voedingsgebieden",
@@ -404,10 +404,6 @@ export const LABELS = {
         nl: "onbekend",
         en: "unknown",
     },
-    "map.overlay.loopPrefix": {
-        nl: "Lus ",
-        en: "Loop ",
-    },
     /** remake — rb_mapOverlayLegend_congestion header + its three options, verbatim */
     "map.overlay.congestion.direction": {
         nl: "Type belasting:",
@@ -455,6 +451,18 @@ export const LABELS = {
     "map.building.close": {
         nl: "Sluiten",
         en: "Close",
+    },
+    "map.station.heading": {
+        nl: "MS-lussen onder station {id}",
+        en: "MV loops under station {id}",
+    },
+    "map.station.whole": {
+        nl: "Hele station",
+        en: "Whole station",
+    },
+    "map.station.pickerHint": {
+        nl: "Kies een MS-lus, of bekijk het hele station.",
+        en: "Pick an MV loop, or view the whole station.",
     },
     "map.selection.clear": {
         nl: "Selectie wissen",
@@ -3502,6 +3510,10 @@ export const LABELS = {
     "scope.nodeType.MVLV": {
         nl: "MS/LS-transformator",
         en: "MV/LV transformer",
+    },
+    "scope.nodeType.SUBMV": {
+        nl: "MS-lus",
+        en: "MV loop",
     },
     "scope.nodeType.MVMV": {
         nl: "MS-verdeelstation",

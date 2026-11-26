@@ -3804,17 +3804,22 @@
         const rows: MapLegendRow[] = []
         if (overlayId === "GRID_NEIGHBOURS") {
             // Which rings exist comes from App (`ringByRank`), not from `nodeRanks` — that also holds the
-            // ring's transformers. Every ring gets a row, however many there are: the legend scrolls.
-            // A row is named by its number only; the id of the ring is internal to the grid data.
-            const ranks = Object.keys(overlayPaint?.ringByRank ?? {})
+            // ring's transformers.
+            const ringByRank: Record<number, string> =
+                overlayPaint?.ringByRank ?? {}
+            const ranks = Object.keys(ringByRank)
                 .map(Number)
                 .sort((a, b) => a - b)
             for (const rank of ranks) {
+                const count = counts.get(rank) ?? 0
+                if (!count) {
+                    continue
+                }
                 rows.push({
-                    label: `${t("map.overlay.loopPrefix")}${rank}`,
+                    label: ringByRank[rank],
                     shape: "square",
                     color: overlayVar(overlayId, rank),
-                    count: counts.get(rank) ?? 0,
+                    count,
                 })
             }
         } else if (overlayPaint?.areaByRank != null) {
