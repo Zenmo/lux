@@ -1933,6 +1933,23 @@ export const LABELS = {
         en: "OK",
     },
 
+    // --- The pop-up for a warning or an error -------------------------------------------------------------------
+    /** remake — the button that closes the error screen */
+    "message.confirm": {
+        nl: "Bevestig",
+        en: "OK",
+    },
+    /** lux2 — what a screen reader calls the pop-up; it is not shown on screen */
+    "message.label": {
+        nl: "Melding",
+        en: "Message",
+    },
+    /** lux2 — the first time homes are put on a heat network in a model that has no heat source */
+    "heat.network.noHeatSource": {
+        nl: "LET OP: er zijn nu adressen aangesloten op een warmtenet. Maar er is geen warmtebron aanwezig in het model. Daarom zal de benodigde warmte voor het warmtenet in de resultaten te zien zijn als warmte import.",
+        en: "NOTE: addresses are now connected to a heat network. But there is no heat source in the model. Therefore the heat needed for the heat network will show up in the results as heat import.",
+    },
+
     // --- Shared words — months, directions, units used by several screens --------------------
     "common.month.short.1": {
         nl: "Jan",

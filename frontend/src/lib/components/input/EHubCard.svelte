@@ -83,7 +83,7 @@
                     title={t("ehub.error.dismiss")}
                     onclick={() => ondismisserror?.()}
                 >
-                    Bevestig
+                    {t("message.confirm")}
                 </button>
             </div>
         </div>
