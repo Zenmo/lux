@@ -45,7 +45,6 @@
 
     let {
         overlay = "DEFAULT",
-        resultsReady = false,
         overlaySlots,
         congestionDirection = "afname" as CongestionDirection,
         supplyAreaLevel = "MVLV" as SupplyAreaLevel,
@@ -66,8 +65,6 @@
     }: {
         /** The id of the chosen colouring. */
         overlay?: string
-        /** does the engine payload carry per-connection results? gates the colourings that need a year run */
-        resultsReady?: boolean
         /** The building colourings this project offers, in order. */
         overlaySlots: readonly OverlaySlot[]
         congestionDirection?: CongestionDirection
@@ -100,9 +97,12 @@
             ? 0
             : 320
 
-    /** Served by the API AND, where the colouring needs one, a completed year run. */
+    /**
+     * Served by the API. A colouring that needs a simulated year can be picked without one too: the app then
+     * explains in a pop-up why it shows the standard map instead.
+     */
     function enabledOf(s: OverlaySlot): boolean {
-        return s.enabled && (!s.requiresResults || resultsReady)
+        return s.enabled
     }
     function nameOf(s: OverlaySlot): string {
         return "custom" in s ? labelText(s.custom.label) : t(s.def.labelKey)
@@ -113,13 +113,6 @@
             return s.custom.note ? labelText(s.custom.note) : ""
         }
         return s.def.sourceNoteKey ? t(s.def.sourceNoteKey) : ""
-    }
-    /** Why a colouring is off — the year-run sentence wins over the "not served" note. */
-    function reasonOf(s: OverlaySlot): string {
-        if (!s.enabled) {
-            return noteOf(s)
-        }
-        return t("map.overlay.needsYearRun")
     }
     function pick(s: OverlaySlot): void {
         if (enabledOf(s)) {
@@ -370,7 +363,7 @@
                     aria-disabled={!enabled}
                     data-overlay-id={s.id}
                     data-enabled={enabled}
-                    title={enabled ? noteOf(s) : reasonOf(s)}
+                    title={noteOf(s)}
                     onclick={() => pick(s)}
                 >
                     <span class="lyr__pic">

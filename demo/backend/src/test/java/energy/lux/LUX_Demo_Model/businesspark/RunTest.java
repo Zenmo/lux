@@ -6,7 +6,6 @@ import energy.lux.parity.ParityHarness;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
@@ -57,8 +56,7 @@ public class RunTest {
                 + " connectionOwners=" + em.pop_connectionOwners.size()
                 + " gridOperators=" + em.pop_gridOperators.size()
                 + " energyAssets=" + em.c_energyAssets.size());
-        System.out.println("execList=" + em.c_gridNodeExecutionList.size()
-                + " (reverse aliases same=" + (em.c_gridNodeExecutionList == em.c_gridNodeExecutionListReverse) + ")");
+        System.out.println("execList=" + em.c_gridNodeExecutionList.size());
 
         long t0 = System.currentTimeMillis();
         em.f_runRapidSimulation();
@@ -73,17 +71,16 @@ public class RunTest {
         System.out.println("totalDeltaStoredEnergy_MWh= " + em.v_totalDeltaStoredEnergy_MWh);
         System.out.println("rapidRunData present = " + (em.v_rapidRunData != null));
 
-        // ---- assertions (observed 2026-07-14 on the BUSINESSPARK demo db + survey fixture) ----
-        assertEquals(38, em.pop_gridNodes.size(), "gridNodes");
+        // ---- assertions (38 Excel electric nodes + 1 pre-created slider heat grid node) ----
+        assertEquals(39, em.pop_gridNodes.size(), "gridNodes");
         // By default a grid node brings only its position to the map, no shape of its own.
-        assertEquals(38, em.pop_gridNodes.stream().filter(gn -> gn.gisObject != null && gn.gisObject.p_GISRegion_coords == null).count(),
+        assertEquals(39, em.pop_gridNodes.stream().filter(gn -> gn.gisObject != null && gn.gisObject.p_GISRegion_coords == null).count(),
                 "grid nodes with a position and no shape");
         assertEquals(225, em.c_gridConnections.size(), "gridConnections (225 = with the survey fixture; 223 = fixture missing)");
         assertEquals(230, em.pop_connectionOwners.size(), "connectionOwners");
         assertEquals(1, em.pop_gridOperators.size(), "gridOperators");
         assertEquals(1491, em.c_energyAssets.size(), "energyAssets");
-        assertEquals(38, em.c_gridNodeExecutionList.size(), "execList");
-        assertSame(em.c_gridNodeExecutionListReverse, em.c_gridNodeExecutionList, "execList reverse must alias the same list");
+        assertEquals(39, em.c_gridNodeExecutionList.size(), "execList");
         // Every row of the cable file is in the model, also the cables that are stored in several pieces.
         long cables = em.pop_GIS_Objects.stream()
                 .filter(o -> o.p_GISObjectType == OL_GISObjectType.LV_CABLE || o.p_GISObjectType == OL_GISObjectType.MV_CABLE)

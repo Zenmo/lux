@@ -61,9 +61,8 @@ public class HeatInputsFactory {
         sliders.add(new HouseholdGasBurnerSlider().getInputDefWithDescriptions());
         sliders.add(new HouseholdHeatPumpSlider().getInputDefWithDescriptions());
         sliders.add(new HouseholdHybridHeatPumpSlider().getInputDefWithDescriptions());
-        // TODO: Check if these sliders work? Wasn't this a button before in AnyLogic?
-        //        sliders.add(new HouseholdLTDistrictHeatingSlider().getInputDefWithDescriptions());
-        //        sliders.add(new HouseholdHTDistrictHeatingSlider().getInputDefWithDescriptions());
+        sliders.add(new HouseholdHTDistrictHeatingSlider().getInputDefWithDescriptions());
+        sliders.add(new HouseholdLTDistrictHeatingSlider().getInputDefWithDescriptions());
         return sliders;
     }
 

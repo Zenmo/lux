@@ -38,7 +38,7 @@
             dataset: readContext().dataset,
             ...params,
         })
-        return fetch(`${API_BASE}${path}?${query}`, { method: "POST" })
+        return fetch(`${API_BASE}${path}?${query}`, { method: "POST", credentials: "include" })
     }
 
     async function run(

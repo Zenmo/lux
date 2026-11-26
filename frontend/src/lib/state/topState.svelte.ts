@@ -27,6 +27,8 @@ export interface TopStateCallbacks {
     getChartSelection: () => ResolvedChartSelection
     onGeoUpdated: (geo: GeoResponse) => void
     onRereadCustomGcSettings: () => void
+    /** Control values the engine has just taken over, by control id. */
+    onValuesApplied: (values: Readonly<Record<string, number>>) => void
 }
 
 function formatError(error: unknown): string {
@@ -303,6 +305,7 @@ export class TopState {
             }
             this.#inputTabs.unstageSliderValues(valuesToCommit)
             this.applyStandings(response)
+            this.#callbacks.onValuesApplied(valuesToCommit)
             client
                 .fetchGeo(datasetId)
                 .then((geoData) => {

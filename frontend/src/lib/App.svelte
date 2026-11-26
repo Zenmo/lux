@@ -21,6 +21,7 @@
     import FloatingStack from "./components/common/FloatingStack.svelte"
     import Skeleton from "./components/common/Skeleton.svelte"
     import Onboarding from "./components/common/Onboarding.svelte"
+    import MessagePopup from "./components/common/MessagePopup.svelte"
     import AppHeader from "./components/header/AppHeader.svelte"
     import { resolveChartSelection, withEnergyHubCharts } from "./results"
     import {
@@ -46,8 +47,10 @@
         type GridNodeSummary,
         type HeatGridIds,
         type SupplyAreaIds,
+        HeatSliderIds as _HeatSliderIds,
     } from "lux-shared"
     import { client, resolveAssetUrl } from "./client.js"
+    import { messagePopup } from "./messagePopup.svelte"
     import { CustomCoop } from "./customCoop.js"
     import { hasNoYearNumbers } from "./state/results.svelte.js"
     import { TopState } from "./state/topState.svelte.js"
@@ -267,6 +270,25 @@
     let feederLevel = $state<"LV" | "MS" | "HV">("LV") // which level to show
     let loading = $state(true)
 
+    // The first time homes are put on a heat network with one of the two heat-network sliders for homes, a
+    // pop-up warns that the model has no heat source for it, so its heat shows up as import. It shows once per
+    // opened model; opening another model shows it again.
+    const HeatSliderIds = _HeatSliderIds.getInstance()
+    const HEAT_NETWORK_SLIDERS = [
+        HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING,
+        HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING,
+    ]
+    let heatNetworkNoticeShown = false
+    function noticeHeatNetwork(values: Readonly<Record<string, number>>) {
+        if (heatNetworkNoticeShown) {
+            return
+        }
+        if (HEAT_NETWORK_SLIDERS.some((id) => (values[id] ?? 0) > 0)) {
+            heatNetworkNoticeShown = true
+            messagePopup.show({ key: "heat.network.noHeatSource" })
+        }
+    }
+
     const topState: TopState = new TopState({
         getDataset: () => dataset,
         getChartSelection: () => resultsChartSelection,
@@ -276,6 +298,7 @@
         onRereadCustomGcSettings: () => {
             rereadCustomGcSettings()
         },
+        onValuesApplied: noticeHeatNetwork,
     })
 
     // What the app is showing, see lib/luxContext.ts. A function, so a reader sees the state of the moment
@@ -464,8 +487,6 @@
                 : supplyAreaLevels[0]
         }
     })
-    let overlayBlocked = $state<string | null>(null) // the exact refusal message, after a blocked overlay pick
-
     // The buttons the picker shows, in project order — one source for both the strip and the guard below.
     const overlaySlots = $derived(loadedOverlays(activeOverlayTypes))
     // Radio semantics (no deselect on re-click); refuses anything the project doesn't serve.
@@ -479,12 +500,13 @@
         if (!slot || !slot.enabled) {
             return
         }
+        // A colouring that needs a simulated year cannot be shown without one: a pop-up says so, and the
+        // standard map is chosen instead.
         if (slot.requiresResults && !topState.results.resultsReady) {
-            overlayBlocked = t("map.overlay.needsYearRun")
+            messagePopup.show({ key: "map.overlay.needsYearRun" })
             mapOverlay = "DEFAULT"
             return
         }
-        overlayBlocked = null
         mapOverlay = id
     }
     // A dataset switch — or a catalog that arrives after the first paint with a different overlay list —
@@ -1140,9 +1162,10 @@
     )
 
     /**
-     * A filter that isn't allowed to return zero and does is NOT applied — the user gets the exact error
-     * instead of an empty screen. `allowZero` is the one exception: while dragging a threshold, every
-     * keystroke would otherwise revert, so the zero stands and only the message shows.
+     * A filter that isn't allowed to return zero and does is NOT applied — a pop-up tells the user that it
+     * finds nothing and was switched off again. `allowZero` is the one exception: while dragging a threshold,
+     * every keystroke would otherwise revert, so the zero stands and the same sentence shows as a small line
+     * in the filter panel instead.
      */
     function commitFilters(next: any[], allowZero = false) {
         const res = applyFilters(gcFacts, next, {
@@ -1152,7 +1175,7 @@
             regions: filterRegions,
         })
         if (res.revertedKey && !allowZero) {
-            filterError = t("filter.error.noResults")
+            messagePopup.show({ key: "filter.error.noResults" })
             return false
         }
         filterError =
@@ -2311,6 +2334,7 @@
     async function loadDataset(datasetId: string, cancelled: () => boolean) {
         loading = true
         topState.setError(null)
+        heatNetworkNoticeShown = false
         buildingAsk = null
         contractAsk = null
         topState.scope.resetForDataset()
@@ -2347,7 +2371,7 @@
         storingen = null
         feeders = null
         // Public EV chargers (Open Charge Map): static layer.
-        fetch(resolveAssetUrl(`data/${datasetId}.chargers.geojson`), { cache: "no-store" })
+        fetch(resolveAssetUrl(`data/${datasetId}.chargers.geojson`), { cache: "no-store", credentials: "include" })
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (!cancelled() && json) {
@@ -2356,7 +2380,7 @@
             })
             .catch(() => {})
         // Grid congestion (national capacity map): feeder-area choropleth, static layer.
-        fetch(resolveAssetUrl(`data/${datasetId}.congestie.geojson`), { cache: "no-store" })
+        fetch(resolveAssetUrl(`data/${datasetId}.congestie.geojson`), { cache: "no-store", credentials: "include" })
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (!cancelled() && json) {
@@ -2365,7 +2389,7 @@
             })
             .catch(() => {})
         // Grid outages (Liander iStoringen, PC4, rolling 12mo): static layer.
-        fetch(resolveAssetUrl(`data/${datasetId}.storingen.geojson`), { cache: "no-store" })
+        fetch(resolveAssetUrl(`data/${datasetId}.storingen.geojson`), { cache: "no-store", credentials: "include" })
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (!cancelled() && json) {
@@ -2374,7 +2398,7 @@
             })
             .catch(() => {})
         // Feeder areas (bottom-up from the building→transformer linkage): static layer, refreshable.
-        fetch(resolveAssetUrl(`data/${datasetId}.feeders.geojson`), { cache: "no-store" })
+        fetch(resolveAssetUrl(`data/${datasetId}.feeders.geojson`), { cache: "no-store", credentials: "include" })
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (!cancelled() && json) {
@@ -2784,7 +2808,6 @@
         {#snippet layers()}
             <MapLayersControl
                 overlay={mapOverlay}
-                resultsReady={topState.results.resultsReady}
                 {overlaySlots}
                 mapLayers={activeMapLayers}
                 {layerOn}
@@ -2837,26 +2860,8 @@
 
 <Onboarding open={showIntro} onclose={closeIntro} />
 
-<!-- Exact refusal message from the engine; the map falls back to Default. -->
-{#if overlayBlocked}
-    <div
-        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-40 w-[min(460px,92vw)] -translate-x-1/2 lux-panel p-3 text-xs"
-        role="alert"
-        data-testid="overlay-blocked"
-    >
-        <div class="flex items-start justify-between gap-2">
-            <span class="text-text">{overlayBlocked}</span>
-            <button
-                type="button"
-                onclick={() => (overlayBlocked = null)}
-                aria-label={t("map.building.close")}
-                class="-mr-1 -mt-1 grid h-5 w-5 shrink-0 place-items-center rounded text-faint hover:text-text"
-            >
-                ✕
-            </button>
-        </div>
-    </div>
-{/if}
+<!-- The pop-up for a warning or an error: one at a time, closed only with its button. -->
+<MessagePopup />
 
 <!-- No FILTERMODUS banner over the map: the panel's own header already says what mode this is, and the
      banner sat in the middle of the map, over the buildings the mode asks you to click. -->

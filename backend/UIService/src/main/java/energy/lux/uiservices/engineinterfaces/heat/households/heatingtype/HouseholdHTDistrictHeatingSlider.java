@@ -11,14 +11,16 @@ import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveHouses
 public class HouseholdHTDistrictHeatingSlider implements I_InputDefImplementation {
     @Override
     public String getDutchDescription() {
-        return "Met deze knop kun je alle huizen aansluiten op een hoog-temperatuur warmtenet. "
-                + "Als er geen warmtebron ingesteld is voor het warmtenet dan wordt de warmte als import gerekend.";
+        return "Met deze schuif kun je instellen welk aandeel van de huizen verwarmen via een hoog-temperatuur warmtenet. "
+                + "Als er geen warmtebron ingesteld is voor het warmtenet dan wordt de warmte als import gerekend. "
+                + "De minimumwaarde van de schuif is gezet op de hoeveelheid die al in het huidige scenario aanwezig is.";
     }
 
     @Override
     public String getEnglishDescription() {
-        return "With this button you can connect all homes to a high-temperature heat network. "
-                + "If no heat source is set for the heat network, the heat is counted as import.";
+        return "With this slider you can set what share of the homes heats via a high-temperature heat network. "
+                + "If no heat source is set for the heat network, the heat is counted as import. "
+                + "The minimum value of the slider is set to the amount already present in the current scenario.";
     }
 
     @Override

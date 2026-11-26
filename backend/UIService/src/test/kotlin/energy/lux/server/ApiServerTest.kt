@@ -217,8 +217,12 @@ class ApiServerTest {
         val handler = createHandler(sessionsWith(FixtureSession(ResultsData())))
 
         for (path in listOf("/results-data", "/datasets")) {
-            val response = handler(Request(GET, "$path?dataset=businesspark"))
-            assertEquals("*", response.header("access-control-allow-origin"), "no CORS header on $path")
+            val response = handler(Request(GET, "$path?dataset=businesspark").header("Origin", "http://localhost:5173"))
+            assertEquals(
+                "http://localhost:5173",
+                response.header("access-control-allow-origin"),
+                "no CORS header on $path"
+            )
         }
     }
 
@@ -229,7 +233,7 @@ class ApiServerTest {
         val response = handler(Request(OPTIONS, "/results-data").header("Origin", "http://localhost:5173"))
 
         assertEquals(OK, response.status)
-        assertEquals("*", response.header("access-control-allow-origin"))
+        assertEquals("http://localhost:5173", response.header("access-control-allow-origin"))
         val allowedHeaders = response.header("access-control-allow-headers").orEmpty().lowercase()
         assertTrue(allowedHeaders.contains("content-type"), allowedHeaders)
         assertTrue(allowedHeaders.contains("cache-control"), allowedHeaders)
