@@ -11,6 +11,8 @@ public class J_VirtualMarket {
     // A net load this close to zero counts as zero. A step that was shortened to end on zero lands there up to
     // rounding, and the next step from it should be priced on the other side, not cut to a sliver.
     private static final double zeroNetLoadMargin_kW = 1e-9;
+    // A move this small is priced at the load it starts from; averaging over it would only divide rounding by it.
+    private static final double negligibleMove_kW = 1e-9;
 
     @Getter
     private double[] dailyPriceCurve_eurpMWh;
@@ -77,22 +79,26 @@ public class J_VirtualMarket {
 
     /**
      * The price curve with all marginal terms, which the schedulers of consumption assets and batteries steer on.
-     * A move up is priced on the side of zero net load it starts on.
+     * A move up is priced at the loads it starts from.
      */
     public double[] getMarginalPriceCurveUpwards(double[] flexProfile_kW, double[] loadProfile_kW) {
         return this.getMarginalPriceCurveUpwards(flexProfile_kW, loadProfile_kW, new double[flexProfile_kW.length]);
     }
 
     /**
-     * As getMarginalPriceCurveUpwards, for moves of a known size. A move that carries the grid connection over zero
-     * net load is priced by the share of it on each side: the part below zero earns back the export price, the part
-     * above it costs the import price. This is for moves that cannot stop on zero, such as an EV that jumps to its
-     * minimum power.
+     * As getMarginalPriceCurveUpwards, for moves of a known size, which are priced along their whole path:
+     * <ul>
+     *   <li>A move that carries the grid connection over zero net load is priced by the share of it on each side: the
+     *   part below zero earns back the export price, the part above it costs the import price. This is for moves that
+     *   cannot stop on zero, such as an EV that jumps to its minimum power.</li>
+     *   <li>The congestion term is averaged over the move of the coop load, so a move that crosses the deadzone pays
+     *   for its part beyond it.</li>
+     * </ul>
      *
-     * @param step_kW the size of the next move in each timestep; 0 prices it on the side it starts on.
+     * @param step_kW the size of the next move in each timestep; 0 prices it at the loads it starts from.
      */
     public double[] getMarginalPriceCurveUpwards(double[] flexProfile_kW, double[] loadProfile_kW, double[] step_kW) {
-        double[] congestionTerm_eurpMWh = this.getCongestionTerm(loadProfile_kW);
+        double[] congestionTerm_eurpMWh = this.getCongestionTermUpwards(loadProfile_kW, step_kW);
         double[] marketFeedbackTerm_eurpMWh = this.getMarginalMarketFeedbackTerm(flexProfile_kW);
         double[] importShare_fr = this.getImportSharesUpwards(flexProfile_kW, step_kW);
         double[] importTaxTerm_eurpMWh = this.getImportTaxTerm(importShare_fr, marketFeedbackTerm_eurpMWh);
@@ -109,7 +115,7 @@ public class J_VirtualMarket {
 
     /**
      * The price curve with all marginal terms, which the schedulers of production assets and batteries steer on.
-     * A move down is priced on the side of zero net load it starts on.
+     * A move down is priced at the loads it starts from.
      */
     public double[] getMarginalPriceCurveDownwards(double[] flexProfile_kW, double[] loadProfile_kW) {
         return this.getMarginalPriceCurveDownwards(flexProfile_kW, loadProfile_kW, new double[flexProfile_kW.length]);
@@ -118,11 +124,11 @@ public class J_VirtualMarket {
     /**
      * The mirror image of getMarginalPriceCurveUpwards for moves of a known size.
      *
-     * @param step_kW the size of the next move down in each timestep, as a positive number; 0 prices it on the side
-     *                it starts on.
+     * @param step_kW the size of the next move down in each timestep, as a positive number; 0 prices it at the loads
+     *                it starts from.
      */
     public double[] getMarginalPriceCurveDownwards(double[] flexProfile_kW, double[] loadProfile_kW, double[] step_kW) {
-        double[] congestionTerm_eurpMWh = this.getCongestionTerm(loadProfile_kW);
+        double[] congestionTerm_eurpMWh = this.getCongestionTermDownwards(loadProfile_kW, step_kW);
         double[] marketFeedbackTerm_eurpMWh = this.getMarginalMarketFeedbackTerm(flexProfile_kW);
         double[] importShare_fr = this.getImportSharesDownwards(flexProfile_kW, step_kW);
         double[] importTaxTerm_eurpMWh = this.getImportTaxTerm(importShare_fr, marketFeedbackTerm_eurpMWh);
@@ -151,24 +157,52 @@ public class J_VirtualMarket {
         return priceCurve_eurpMWh;
     }
 
-    private double[] getCongestionSign(double[] loadProfile_kW) {
-        double[] congestionSign = new double[loadProfile_kW.length];
-        for (int i = 0; i < loadProfile_kW.length; i++) {
-            congestionSign[i] = (loadProfile_kW[i] > congestionDeadzone_kW ? 1 : 0)
-                    - ((-loadProfile_kW[i]) > congestionDeadzone_kW ? 1 : 0);
-        }
-        return congestionSign;
-    }
-
-    private double[] getCongestionTerm(double[] loadProfile_kW) {
-        double[] congestionSign = this.getCongestionSign(loadProfile_kW);
+    // A move up from each load, priced by the congestion term along its whole path.
+    private double[] getCongestionTermUpwards(double[] loadProfile_kW, double[] step_kW) {
         double[] congestionTerm_eurpMWh = new double[loadProfile_kW.length];
         for (int i = 0; i < loadProfile_kW.length; i++) {
-            congestionTerm_eurpMWh[i] = congestionSign[i]
-                    * (Math.abs(loadProfile_kW[i]) - congestionDeadzone_kW)
-                    * congestionFactor_eurpMWhpkW;
+            congestionTerm_eurpMWh[i] =
+                    this.getAverageCongestionTerm_eurpMWh(loadProfile_kW[i], loadProfile_kW[i] + step_kW[i]);
         }
         return congestionTerm_eurpMWh;
+    }
+
+    private double[] getCongestionTermDownwards(double[] loadProfile_kW, double[] step_kW) {
+        double[] congestionTerm_eurpMWh = new double[loadProfile_kW.length];
+        for (int i = 0; i < loadProfile_kW.length; i++) {
+            congestionTerm_eurpMWh[i] =
+                    this.getAverageCongestionTerm_eurpMWh(loadProfile_kW[i], loadProfile_kW[i] - step_kW[i]);
+        }
+        return congestionTerm_eurpMWh;
+    }
+
+    /**
+     * The congestion term averaged over a move from one load to another. The term rises by the congestion factor for
+     * every kW beyond the deadzone, so a move of a few tenths of a kW changes it by hundreds of EUR/MWh. Priced only
+     * at the load it starts from, a move that crosses the deadzone would look free of congestion, and the next
+     * scheduler would see the overshoot it leaves as a gain to undo.
+     */
+    private double getAverageCongestionTerm_eurpMWh(double startLoad_kW, double endLoad_kW) {
+        double move_kW = endLoad_kW - startLoad_kW;
+        if (Math.abs(move_kW) < negligibleMove_kW) {
+            return this.getCongestionTerm_eurpMWh(startLoad_kW);
+        }
+        return (this.getIntegratedCongestionTerm(endLoad_kW) - this.getIntegratedCongestionTerm(startLoad_kW)) / move_kW;
+    }
+
+    // The term at one load: what the next kW beyond the deadzone costs, or earns back below minus the deadzone.
+    private double getCongestionTerm_eurpMWh(double load_kW) {
+        double aboveDeadzone_kW = Math.max(0, load_kW - this.congestionDeadzone_kW);
+        double belowMinusDeadzone_kW = Math.max(0, -load_kW - this.congestionDeadzone_kW);
+        return (aboveDeadzone_kW - belowMinusDeadzone_kW) * this.congestionFactor_eurpMWhpkW;
+    }
+
+    // The integral of getCongestionTerm_eurpMWh from 0 to this load, in EUR/MWh times kW.
+    private double getIntegratedCongestionTerm(double load_kW) {
+        double aboveDeadzone_kW = Math.max(0, load_kW - this.congestionDeadzone_kW);
+        double belowMinusDeadzone_kW = Math.max(0, -load_kW - this.congestionDeadzone_kW);
+        return 0.5 * (aboveDeadzone_kW * aboveDeadzone_kW + belowMinusDeadzone_kW * belowMinusDeadzone_kW)
+                * this.congestionFactor_eurpMWhpkW;
     }
 
     // Without a grid connection load nothing counts as imported.
