@@ -96,6 +96,12 @@ export interface LuxRenderOptions {
      */
     mapDrawer?: boolean
     /**
+     * Whether the header offers the map in 3D beside the flat one. Left out, it does. A project whose map
+     * gains nothing from buildings that stand up, a single station for example, sets it to false: the map is
+     * then always flat and the header has no 2D and 3D to choose from.
+     */
+    map3D?: boolean
+    /**
      * A view of the project's own for the middle of the screen, where the map is: a schematic of what the
      * model holds, for example. Given, the header's choice between the map and the aerial photo offers it
      * first, and the app starts with it. The map stays one click away.

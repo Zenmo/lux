@@ -136,6 +136,7 @@
         customScenario = true,
         liveSimulation = true,
         mapDrawer = true,
+        map3D = true,
         centerView = undefined,
         datasetIcons = {},
         onEndSession = undefined,
@@ -2701,7 +2702,7 @@
     {showZenmo}
     {headerWrap}
     {datasets}
-    dims={centerViewShown ? [] : dims}
+    dims={centerViewShown || !map3D ? [] : dims}
     basemaps={middleViews}
     bind:dataset
     bind:viewDim
