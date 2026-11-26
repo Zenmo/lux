@@ -276,6 +276,15 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
         this.CONGESTIONFACTOR_EURPMWHPKW = CongestionFactor_eurpMWhpkW;
     }
 
+    public double getCongestionFactor_eurpMWhpkW() {
+        return this.CONGESTIONFACTOR_EURPMWHPKW;
+    }
+
+    // The load of the coop above which every kW is charged the congestion factor, a share of the capacity of its grid node.
+    public double getCongestionDeadzone_kW() {
+        return this.congestionDeadzone_kW;
+    }
+
     public void setImportTaxes(double VAT_fr, double energyTax_eurpMWh) {
         this.VAT_FR = VAT_fr;
         this.ENERGY_TAX_EURPMWH = energyTax_eurpMWh;
@@ -290,6 +299,11 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
             throw new IllegalArgumentException("The time of use tariff profile cannot be null");
         }
         this.timeOfUseTariffProfile = timeOfUseTariffProfile;
+    }
+
+    // Null when no tariff is set.
+    public J_ProfilePointer getTimeOfUseTariffProfile() {
+        return this.timeOfUseTariffProfile;
     }
 
     /**

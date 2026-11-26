@@ -32,17 +32,27 @@ public class J_HeatPumpScheduler {
             double timeStep_h
     ) {
         double[] loadWithHeatPump_kW = previousLoadProfile_kW.clone();
+        // The load before the heat pump is its start profile, so what the plan adds is the load on top of it.
+        J_ZeroNetLoad zeroNetLoad = new J_ZeroNetLoad(market, previousLoadProfile_kW.clone());
         // Per chain, the first timestep that can still be helped; a timestep the plan gave up on is not looked at again.
         int[] searchFrom = new int[heatPump.chains.size()];
         int iterations = 0;
         Shortfall shortfall = findEarliestShortfall(heatPump, searchFrom, timeStep_h);
         while (shortfall != null) {
             assertConverges(++iterations);
-            int slot = findCheapestSlot(heatPump, shortfall, loadWithHeatPump_kW, previousLoadProfile_kW, market, timeStep_h);
+            int slot = findCheapestSlot(
+                    heatPump,
+                    shortfall,
+                    loadWithHeatPump_kW,
+                    previousLoadProfile_kW,
+                    market,
+                    timeStep_h,
+                    zeroNetLoad
+            );
             if (slot == noTimeStep) {
                 leaveShortfall(heatPump, shortfall, searchFrom, timeStep_h);
             } else {
-                addHeat(heatPump, shortfall, slot, loadWithHeatPump_kW, timeStep_h);
+                addHeat(heatPump, shortfall, slot, loadWithHeatPump_kW, timeStep_h, zeroNetLoad);
             }
             shortfall = findEarliestShortfall(heatPump, searchFrom, timeStep_h);
         }
@@ -127,11 +137,13 @@ public class J_HeatPumpScheduler {
             double[] loadWithHeatPump_kW,
             double[] previousLoadProfile_kW,
             J_VirtualMarket market,
-            double timeStep_h
+            double timeStep_h,
+            J_ZeroNetLoad zeroNetLoad
     ) {
         double[] marginalPrice_eurpMWh = market.getMarginalPriceCurveUpwards(
                 subtractArrays(loadWithHeatPump_kW, previousLoadProfile_kW),
-                loadWithHeatPump_kW
+                loadWithHeatPump_kW,
+                nextElectricSteps_kW(heatPump, shortfall, loadWithHeatPump_kW, timeStep_h, zeroNetLoad)
         );
         int cheapestSlot = noTimeStep;
         double cheapestHeatPrice_eurpMWh = Double.POSITIVE_INFINITY;
@@ -167,14 +179,63 @@ public class J_HeatPumpScheduler {
             Shortfall shortfall,
             int slot,
             double[] loadWithHeatPump_kW,
-            double timeStep_h
+            double timeStep_h,
+            J_ZeroNetLoad zeroNetLoad
     ) {
         double heat_kW = Math.min(
                 Math.min(heatPump.getHeatStep_kW(shortfall.chainIndex(), slot), shortfall.amount_kWh() / timeStep_h),
                 getAddableHeat_kW(heatPump, shortfall, slot, timeStep_h)
         );
+        heat_kW = stopHeatAtZeroNetLoad_kW(heatPump, shortfall.chainIndex(), slot, heat_kW, loadWithHeatPump_kW, zeroNetLoad);
         heatPump.plannedHeat_kW[shortfall.chainIndex()][slot] += heat_kW;
         loadWithHeatPump_kW[slot] += heat_kW / heatPump.getCOP_r(shortfall.chainIndex(), slot);
+    }
+
+    /**
+     * See J_ZeroNetLoad. The heat is shortened so that its electricity, heat / COP, ends on zero net load. A heat pump
+     * has no minimum power, so the shortened heat is always allowed.
+     */
+    private static double stopHeatAtZeroNetLoad_kW(
+            J_VirtualHeatPump heatPump,
+            int chainIndex,
+            int slot,
+            double heat_kW,
+            double[] loadWithHeatPump_kW,
+            J_ZeroNetLoad zeroNetLoad
+    ) {
+        double roomUp_kW = zeroNetLoad.roomUp_kW(loadWithHeatPump_kW, slot);
+        // Where the heat pump may not run its COP can be 0, and infinite room times 0 is not a number.
+        if (Double.isInfinite(roomUp_kW)) {
+            return heat_kW;
+        }
+        return Math.min(heat_kW, roomUp_kW * heatPump.getCOP_r(chainIndex, slot));
+    }
+
+    /**
+     * The electricity of the next heat step in each slot up to the shortfall, for the market to price a step that
+     * crosses zero net load by its share on each side. As the steps are stopped on zero, none crosses it now; this
+     * keeps the price right once a heat pump gets a minimum power. The room of the chain is left out: finding it
+     * takes a pass over the stretch up to the shortfall per slot, and it only makes a step smaller.
+     */
+    private static double[] nextElectricSteps_kW(
+            J_VirtualHeatPump heatPump,
+            Shortfall shortfall,
+            double[] loadWithHeatPump_kW,
+            double timeStep_h,
+            J_ZeroNetLoad zeroNetLoad
+    ) {
+        int chainIndex = shortfall.chainIndex();
+        double[] step_kW = new double[loadWithHeatPump_kW.length];
+        for (int s = 0; s <= shortfall.timeStep(); s++) {
+            double heat_kW = Math.min(
+                    Math.min(heatPump.getHeatStep_kW(chainIndex, s), shortfall.amount_kWh() / timeStep_h),
+                    heatPump.getRoom_kW(chainIndex, s)
+            );
+            heat_kW = stopHeatAtZeroNetLoad_kW(heatPump, chainIndex, s, heat_kW, loadWithHeatPump_kW, zeroNetLoad);
+            // No heat also covers a slot where the heat pump may not run, whose COP can be 0.
+            step_kW[s] = heat_kW > 0 ? heat_kW / heatPump.getCOP_r(chainIndex, s) : 0.0;
+        }
+        return step_kW;
     }
 
     /**

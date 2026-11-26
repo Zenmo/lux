@@ -8,6 +8,10 @@ import lombok.Getter;
  * tariff its grid connection pays on what it takes from the grid.
  */
 public class J_VirtualMarket {
+    // A net load this close to zero counts as zero. A step that was shortened to end on zero lands there up to
+    // rounding, and the next step from it should be priced on the other side, not cut to a sliver.
+    private static final double zeroNetLoadMargin_kW = 1e-9;
+
     @Getter
     private double[] dailyPriceCurve_eurpMWh;
     private double marketFeedback_eurpMWhpkW;
@@ -73,12 +77,25 @@ public class J_VirtualMarket {
 
     /**
      * The price curve with all marginal terms, which the schedulers of consumption assets and batteries steer on.
+     * A move up is priced on the side of zero net load it starts on.
      */
     public double[] getMarginalPriceCurveUpwards(double[] flexProfile_kW, double[] loadProfile_kW) {
+        return this.getMarginalPriceCurveUpwards(flexProfile_kW, loadProfile_kW, new double[flexProfile_kW.length]);
+    }
+
+    /**
+     * As getMarginalPriceCurveUpwards, for moves of a known size. A move that carries the grid connection over zero
+     * net load is priced by the share of it on each side: the part below zero earns back the export price, the part
+     * above it costs the import price. This is for moves that cannot stop on zero, such as an EV that jumps to its
+     * minimum power.
+     *
+     * @param step_kW the size of the next move in each timestep; 0 prices it on the side it starts on.
+     */
+    public double[] getMarginalPriceCurveUpwards(double[] flexProfile_kW, double[] loadProfile_kW, double[] step_kW) {
         double[] congestionTerm_eurpMWh = this.getCongestionTerm(loadProfile_kW);
         double[] marketFeedbackTerm_eurpMWh = this.getMarginalMarketFeedbackTerm(flexProfile_kW);
-        boolean[] importing = this.isImportingUpwards(flexProfile_kW);
-        double[] importTaxTerm_eurpMWh = this.getImportTaxTerm(importing, marketFeedbackTerm_eurpMWh);
+        double[] importShare_fr = this.getImportSharesUpwards(flexProfile_kW, step_kW);
+        double[] importTaxTerm_eurpMWh = this.getImportTaxTerm(importShare_fr, marketFeedbackTerm_eurpMWh);
 
         double[] marginalPriceCurveUpwards_eurpMWh = new double[loadProfile_kW.length];
         for (int i = 0; i < loadProfile_kW.length; i++) {
@@ -92,12 +109,23 @@ public class J_VirtualMarket {
 
     /**
      * The price curve with all marginal terms, which the schedulers of production assets and batteries steer on.
+     * A move down is priced on the side of zero net load it starts on.
      */
     public double[] getMarginalPriceCurveDownwards(double[] flexProfile_kW, double[] loadProfile_kW) {
+        return this.getMarginalPriceCurveDownwards(flexProfile_kW, loadProfile_kW, new double[flexProfile_kW.length]);
+    }
+
+    /**
+     * The mirror image of getMarginalPriceCurveUpwards for moves of a known size.
+     *
+     * @param step_kW the size of the next move down in each timestep, as a positive number; 0 prices it on the side
+     *                it starts on.
+     */
+    public double[] getMarginalPriceCurveDownwards(double[] flexProfile_kW, double[] loadProfile_kW, double[] step_kW) {
         double[] congestionTerm_eurpMWh = this.getCongestionTerm(loadProfile_kW);
         double[] marketFeedbackTerm_eurpMWh = this.getMarginalMarketFeedbackTerm(flexProfile_kW);
-        boolean[] importing = this.isImportingDownwards(flexProfile_kW);
-        double[] importTaxTerm_eurpMWh = this.getImportTaxTerm(importing, marketFeedbackTerm_eurpMWh);
+        double[] importShare_fr = this.getImportSharesDownwards(flexProfile_kW, step_kW);
+        double[] importTaxTerm_eurpMWh = this.getImportTaxTerm(importShare_fr, marketFeedbackTerm_eurpMWh);
 
         double[] marginalPriceCurveDownwards_eurpMWh = new double[loadProfile_kW.length];
         for (int i = 0; i < loadProfile_kW.length; i++) {
@@ -143,41 +171,99 @@ public class J_VirtualMarket {
         return congestionTerm_eurpMWh;
     }
 
-    private boolean[] isImportingUpwards(double[] flexProfile_kW) {
-        boolean[] importing = new boolean[flexProfile_kW.length];
+    // Without a grid connection load nothing counts as imported.
+    private double[] getImportSharesUpwards(double[] flexProfile_kW, double[] step_kW) {
+        double[] importShare_fr = new double[flexProfile_kW.length];
         if (this.gridConnectionLoad_kW == null) {
-            return importing;
+            return importShare_fr;
         }
         for (int i = 0; i < flexProfile_kW.length; i++) {
-            importing[i] = this.gridConnectionLoad_kW[i] + flexProfile_kW[i] >= 0;
+            importShare_fr[i] = importShareUpwards(this.gridConnectionLoad_kW[i] + flexProfile_kW[i], step_kW[i]);
         }
-        return importing;
+        return importShare_fr;
     }
 
-    private boolean[] isImportingDownwards(double[] flexProfile_kW) {
-        boolean[] importing = new boolean[flexProfile_kW.length];
+    private double[] getImportSharesDownwards(double[] flexProfile_kW, double[] step_kW) {
+        double[] importShare_fr = new double[flexProfile_kW.length];
         if (this.gridConnectionLoad_kW == null) {
-            return importing;
+            return importShare_fr;
         }
         for (int i = 0; i < flexProfile_kW.length; i++) {
-            importing[i] = this.gridConnectionLoad_kW[i] + flexProfile_kW[i] > 0;
+            importShare_fr[i] = importShareDownwards(this.gridConnectionLoad_kW[i] + flexProfile_kW[i], step_kW[i]);
         }
-        return importing;
+        return importShare_fr;
+    }
+
+    // The share of a move up from this net load that ends up above zero. A move up from exactly zero is imported.
+    private static double importShareUpwards(double netLoad_kW, double step_kW) {
+        if (netLoad_kW >= -zeroNetLoadMargin_kW) {
+            return 1.0;
+        }
+        double importedPart_kW = netLoad_kW + step_kW;
+        if (step_kW <= 0 || importedPart_kW <= zeroNetLoadMargin_kW) {
+            return 0.0;
+        }
+        return importedPart_kW / step_kW;
+    }
+
+    // The share of a move down from this net load that is taken off import. A move down from exactly zero is exported.
+    private static double importShareDownwards(double netLoad_kW, double step_kW) {
+        if (netLoad_kW <= zeroNetLoadMargin_kW) {
+            return 0.0;
+        }
+        if (step_kW <= netLoad_kW) {
+            return 1.0;
+        }
+        return netLoad_kW / step_kW;
+    }
+
+    /**
+     * How far the flex asset may move up in this timestep before its grid connection, which feeds in, starts to take
+     * from the grid. The marginal price curves price a whole step on the side of zero it starts on, so a step that
+     * crossed zero would be priced wrongly for its part on the other side.
+     *
+     * @param flexPower_kW what the asset being scheduled adds in this timestep, as in the flex profile
+     * @return infinite when the grid connection takes from the grid already, or when no grid connection load is set
+     */
+    public double getRoomUpToZeroNetLoad_kW(int timeStep, double flexPower_kW) {
+        if (this.gridConnectionLoad_kW == null) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double netLoad_kW = this.gridConnectionLoad_kW[timeStep] + flexPower_kW;
+        if (netLoad_kW >= -zeroNetLoadMargin_kW) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return -netLoad_kW;
+    }
+
+    /**
+     * The mirror image of getRoomUpToZeroNetLoad_kW: how far the flex asset may move down before its grid connection,
+     * which takes from the grid, starts to feed in.
+     */
+    public double getRoomDownToZeroNetLoad_kW(int timeStep, double flexPower_kW) {
+        if (this.gridConnectionLoad_kW == null) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double netLoad_kW = this.gridConnectionLoad_kW[timeStep] + flexPower_kW;
+        if (netLoad_kW <= zeroNetLoadMargin_kW) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return netLoad_kW;
     }
 
     /**
      * What importing costs on top of the price:
      *  1. VAT on the original price and the asset's marginal market feedback
      *  2. The energy tax and the time of use tariff, with their VAT.
-     *  Exporting adds nothing.
+     *  Exporting adds nothing, so a move that is partly exported pays it only on its imported share.
      */
-    private double[] getImportTaxTerm(boolean[] importing, double[] marketFeedbackTerm_eurpMWh) {
-        double[] importTaxTerm_eurpMWh = new double[importing.length];
-        for (int i = 0; i < importing.length; i++) {
-            if (importing[i]) {
-                importTaxTerm_eurpMWh[i] = VAT_fr * (dailyPriceCurve_eurpMWh[i] + marketFeedbackTerm_eurpMWh[i])
-                        + (1 + VAT_fr) * (energyTax_eurpMWh + this.getTimeOfUseTariff_eurpMWh(i));
-            }
+    private double[] getImportTaxTerm(double[] importShare_fr, double[] marketFeedbackTerm_eurpMWh) {
+        double[] importTaxTerm_eurpMWh = new double[importShare_fr.length];
+        for (int i = 0; i < importShare_fr.length; i++) {
+            importTaxTerm_eurpMWh[i] = importShare_fr[i] * (
+                    VAT_fr * (dailyPriceCurve_eurpMWh[i] + marketFeedbackTerm_eurpMWh[i])
+                    + (1 + VAT_fr) * (energyTax_eurpMWh + this.getTimeOfUseTariff_eurpMWh(i))
+            );
         }
         return importTaxTerm_eurpMWh;
     }

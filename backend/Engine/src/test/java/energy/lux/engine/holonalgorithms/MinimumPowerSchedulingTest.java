@@ -213,7 +213,8 @@ public class MinimumPowerSchedulingTest {
                 available,
                 available.clone(),
                 true,
-                v2gPriceSpreadThreshold_eurpMWh
+                v2gPriceSpreadThreshold_eurpMWh,
+                J_ZeroNetLoad.none()
         );
     }
 

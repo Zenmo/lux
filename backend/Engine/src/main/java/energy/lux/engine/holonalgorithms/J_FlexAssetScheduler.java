@@ -32,11 +32,13 @@ public class J_FlexAssetScheduler {
         }
 
         double workRemaining_kWh = work_kWh;
+        J_ZeroNetLoad zeroNetLoad = new J_ZeroNetLoad(market, asset.profile_kW.clone());
 
         while (DoubleCompare.greaterThanZero(workRemaining_kWh)) {
             double[] localMarginalPriceCurve_eurpMWh = market.getMarginalPriceCurveUpwards(
                     subtractArrays(newLoadProfile_kW, previousLoadProfile_kW),
-                    newLoadProfile_kW
+                    newLoadProfile_kW,
+                    nextSteps_kW(asset, zeroNetLoad)
             );
 
             workRemaining_kWh = scheduleIteration(
@@ -45,7 +47,8 @@ public class J_FlexAssetScheduler {
                     workRemaining_kWh,
                     market,
                     timeStep_h,
-                    localMarginalPriceCurve_eurpMWh
+                    localMarginalPriceCurve_eurpMWh,
+                    zeroNetLoad
             );
         }
 
@@ -59,13 +62,20 @@ public class J_FlexAssetScheduler {
             double workRemaining_kWh,
             J_VirtualMarket market,
             double timeStep_h,
-            double[] localMarginalPriceCurve_eurpMWh
+            double[] localMarginalPriceCurve_eurpMWh,
+            J_ZeroNetLoad zeroNetLoad
     ) {
         int[] cheapestTimeIdxsSorted = argsort(localMarginalPriceCurve_eurpMWh);
-        int timeStep = findCheapestTimeStepForWork(asset, cheapestTimeIdxsSorted, workRemaining_kWh, timeStep_h);
+        int timeStep = findCheapestTimeStepForWork(
+                asset,
+                cheapestTimeIdxsSorted,
+                workRemaining_kWh,
+                timeStep_h,
+                zeroNetLoad
+        );
         double addedPower_kW;
         if (timeStep != noTimeStep) {
-            addedPower_kW = calculateAddedPower_kW(asset, timeStep, workRemaining_kWh, timeStep_h);
+            addedPower_kW = calculateAddedPower_kW(asset, timeStep, workRemaining_kWh, timeStep_h, zeroNetLoad);
         } else {
             // Leaving a rounding remainder is normal, because of the margin by which a slot already
             // counts as full.
@@ -98,10 +108,12 @@ public class J_FlexAssetScheduler {
             J_VirtualFlexAsset asset,
             int[] cheapestTimeIdxsSorted,
             double workRemaining_kWh,
-            double timeStep_h
+            double timeStep_h,
+            J_ZeroNetLoad zeroNetLoad
     ) {
         for (int timeStep : cheapestTimeIdxsSorted) {
-            if (isUsable(asset, timeStep) && landsOnAllowedPower(asset, timeStep, workRemaining_kWh, timeStep_h)) {
+            if (isUsable(asset, timeStep)
+                    && landsOnAllowedPower(asset, timeStep, workRemaining_kWh, timeStep_h, zeroNetLoad)) {
                 return timeStep;
             }
         }
@@ -117,9 +129,10 @@ public class J_FlexAssetScheduler {
             J_VirtualFlexAsset asset,
             int timeStep,
             double workRemaining_kWh,
-            double timeStep_h
+            double timeStep_h,
+            J_ZeroNetLoad zeroNetLoad
     ) {
-        double addedPower_kW = calculateAddedPower_kW(asset, timeStep, workRemaining_kWh, timeStep_h);
+        double addedPower_kW = calculateAddedPower_kW(asset, timeStep, workRemaining_kWh, timeStep_h, zeroNetLoad);
         return asset.powerRange.allows(asset.profile_kW[timeStep] + addedPower_kW);
     }
 
@@ -127,9 +140,28 @@ public class J_FlexAssetScheduler {
             J_VirtualFlexAsset asset,
             int timeStep,
             double workRemaining_kWh,
-            double timeStep_h
+            double timeStep_h,
+            J_ZeroNetLoad zeroNetLoad
     ) {
-        return Math.min(limitToMaximumPower_kW(asset, timeStep), workRemaining_kWh / timeStep_h);
+        double addedPower_kW = Math.min(limitToMaximumPower_kW(asset, timeStep), workRemaining_kWh / timeStep_h);
+        return stopAtZeroNetLoad_kW(asset, timeStep, addedPower_kW, zeroNetLoad);
+    }
+
+    /**
+     * See J_ZeroNetLoad. An EV that charges at its minimum power cannot stop on zero when the house feeds in less than
+     * that minimum; its move is then left whole, and the market prices it by its share on each side.
+     */
+    private static double stopAtZeroNetLoad_kW(
+            J_VirtualFlexAsset asset,
+            int timeStep,
+            double addedPower_kW,
+            J_ZeroNetLoad zeroNetLoad
+    ) {
+        double shortenedPower_kW = Math.min(addedPower_kW, zeroNetLoad.roomUp_kW(asset.profile_kW, timeStep));
+        if (!asset.powerRange.allows(asset.profile_kW[timeStep] + shortenedPower_kW)) {
+            return addedPower_kW;
+        }
+        return shortenedPower_kW;
     }
 
     /**
@@ -141,6 +173,19 @@ public class J_FlexAssetScheduler {
         double move_kW = asset.powerRange.moveUp_kW(asset.profile_kW[timeStep]);
         double roomUnderMaximum_kW = asset.maxPower_kW - asset.profile_kW[timeStep];
         return roomUnderMaximum_kW < move_kW - slotConsideredFullMargin_kW ? roomUnderMaximum_kW : move_kW;
+    }
+
+    /**
+     * The size of the next move in each timestep, for the market to price a move that crosses zero net load by its
+     * share on each side. It is the move after stopping on zero, so only a move that cannot stop there crosses it. The
+     * remaining work is left out: it only makes the last move smaller.
+     */
+    private static double[] nextSteps_kW(J_VirtualFlexAsset asset, J_ZeroNetLoad zeroNetLoad) {
+        double[] step_kW = new double[asset.profile_kW.length];
+        for (int i = 0; i < step_kW.length; i++) {
+            step_kW[i] = Math.max(0.0, stopAtZeroNetLoad_kW(asset, i, limitToMaximumPower_kW(asset, i), zeroNetLoad));
+        }
+        return step_kW;
     }
 
     /**

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -66,6 +67,58 @@ public class J_VirtualMarketImportTaxesTest {
         assertEquals(6.0, Arrays.stream(electricVehicle.profile_kW).sum() * timeStep_h, tolerance);
     }
 
+    /**
+     * An EV that charges at 1.4 kW or not at all, next to a surplus of only 0.2 kW, imports most of its jump to the
+     * minimum: (0.2 * 100 + 1.2 * 242) / 1.4 = 222 EUR/MWh. An hour later the house imports, but at half the price:
+     * (50 + 100) * 1.21 = 182 EUR/MWh. Priced only on the side it starts on, the surplus would look cheaper.
+     */
+    @Test
+    void anElectricVehicleChargesWhereItsWholeJumpIsCheapest() {
+        double[] houseLoad_kW = {-0.2, 1.0};
+        J_VirtualFlexAsset electricVehicle = new J_VirtualFlexAsset(11.0, 20, timeStep_h, houseLoad_kW.length, null);
+        electricVehicle.setMinimumPower(1.4);
+        J_VirtualMarket market = new J_VirtualMarket(new double[] {flatPrice_eurpMWh, 50.0}, 0.0, Double.MAX_VALUE, 0.0);
+        market.setImportTaxes(houseLoad_kW, VAT_fr, energyTax_eurpMWh);
+
+        J_FlexAssetScheduler.scheduleWrapper(new double[houseLoad_kW.length], electricVehicle, 1.4, market, timeStep_h);
+
+        assertArrayEquals(new double[] {0.0, 1.4}, electricVehicle.profile_kW, tolerance);
+    }
+
+    /**
+     * The steps of 0.55 kW are no multiple of the surplus of 0.3 kW. A whole step would carry the house into import
+     * at the export price, so the EV should stop on zero and take the rest from the other surplus.
+     */
+    @Test
+    void aFlexAssetStopsOnZeroNetLoad() {
+        double[] houseLoad_kW = {-0.3, -0.3, 1.0, 1.0};
+        J_VirtualFlexAsset electricVehicle = new J_VirtualFlexAsset(11.0, 20, timeStep_h, houseLoad_kW.length, null);
+        J_VirtualMarket market = createTaxedMarket(houseLoad_kW);
+
+        J_FlexAssetScheduler.scheduleWrapper(new double[houseLoad_kW.length], electricVehicle, 0.6, market, timeStep_h);
+
+        assertArrayEquals(new double[] {0.3, 0.3, 0.0, 0.0}, electricVehicle.profile_kW, tolerance);
+    }
+
+    /**
+     * The heat pump places heat in steps of 0.25 kW of electricity, at a COP of 2. The draw of 1.2 kWh of heat takes
+     * 0.6 kWh of electricity, just the surplus of the first two hours, so the heat pump should stop on zero there.
+     */
+    @Test
+    void aHeatPumpStopsOnZeroNetLoad() {
+        double[] houseLoad_kW = {-0.3, -0.3, 1.0, 1.0};
+        J_VirtualHeatChain chain =
+                new J_VirtualHeatChain(10.0, 10.0, Double.POSITIVE_INFINITY, 0.0, new double[] {0, 0, 0, 1.2});
+        J_VirtualHeatPump heatPump =
+                new J_VirtualHeatPump(new double[] {4, 4, 4, 4}, new double[] {2, 2, 2, 2}, 0.25, List.of(chain));
+        J_VirtualMarket market = createTaxedMarket(houseLoad_kW);
+
+        double[] electricProfile_kW =
+                J_HeatPumpScheduler.scheduleWrapper(new double[houseLoad_kW.length], heatPump, market, timeStep_h);
+
+        assertArrayEquals(new double[] {0.3, 0.3, 0.0, 0.0}, electricProfile_kW, tolerance);
+    }
+
     @Test
     void aBatteryDischargesToCoverTheHouseNotToExport() {
         double[] houseLoad_kW = {-3, -3, 2, 2, 2, 2, 2, 2};
@@ -91,13 +144,76 @@ public class J_VirtualMarketImportTaxesTest {
         for (int i = 0; i < houseLoad_kW.length; i++) {
             double houseWithBattery_kW = houseLoad_kW[i] + profile_kW[i];
             if (profile_kW[i] < 0) {
-                assertTrue(houseWithBattery_kW >= -powerStep_kW, "discharged into export at " + i);
+                assertTrue(houseWithBattery_kW >= -tolerance, "discharged into export at " + i);
             }
             if (profile_kW[i] > 0) {
                 assertTrue(houseLoad_kW[i] < 0, "charged while the house imports, at " + i);
-                assertTrue(houseWithBattery_kW <= powerStep_kW, "charged into import at " + i);
+                assertTrue(houseWithBattery_kW <= tolerance, "charged into import at " + i);
             }
         }
+    }
+
+    /**
+     * The house loads are no multiple of the power step of 0.25 kW. A whole step would carry the house over zero, into
+     * import while charging and into export while discharging, so the battery should stop on zero instead. The import
+     * equals the surplus, so moving the surplus brings the house to zero everywhere.
+     */
+    @Test
+    void aStepThatWouldCrossZeroNetLoadStopsOnIt() {
+        double[] houseLoad_kW = {-0.3, -0.3, 0.3, 0.3};
+        J_VirtualBattery battery = createBattery(houseLoad_kW.length);
+        J_VirtualMarket market = createTaxedMarket(houseLoad_kW);
+
+        double[] profile_kW =
+                J_BatteryScheduler.scheduleWrapper(new double[houseLoad_kW.length], battery, market, timeStep_h, 10.0);
+
+        for (int i = 0; i < houseLoad_kW.length; i++) {
+            assertEquals(0.0, houseLoad_kW[i] + profile_kW[i], tolerance, "the house should end on zero at " + i);
+        }
+    }
+
+    @Test
+    void aStepThatCrossesZeroIsPricedByItsShareOnEachSide() {
+        // Importing 0.5 kW and exporting 0.5 kW.
+        J_VirtualMarket market = createTaxedMarket(new double[] {0.5, -0.5});
+        double[] noFlex_kW = new double[2];
+        double[] step_kW = {2.0, 2.0};
+
+        // Up from -0.5 by 2: a quarter exported, three quarters imported.
+        assertEquals(
+                0.75 * importPrice_eurpMWh + 0.25 * flatPrice_eurpMWh,
+                market.getMarginalPriceCurveUpwards(noFlex_kW, noFlex_kW, step_kW)[1],
+                tolerance
+        );
+        // Down from 0.5 by 2: a quarter imported, three quarters exported.
+        assertEquals(
+                0.25 * importPrice_eurpMWh + 0.75 * flatPrice_eurpMWh,
+                market.getMarginalPriceCurveDownwards(noFlex_kW, noFlex_kW, step_kW)[0],
+                tolerance
+        );
+    }
+
+    /**
+     * An EV discharges at 4.1 kW or not at all, so it cannot stop on zero next to a house that takes 0.5 kW. Most of
+     * the jump to the minimum is exported, so it is worth little more than the bare price: (0.5 * 242 + 3.6 * 100) /
+     * 4.1 = 117 EUR/MWh, a spread of 17 over charging from the surplus, below the threshold of 30.
+     */
+    @Test
+    void anElectricVehicleDoesNotJumpToItsMinimumIntoExport() {
+        double[] houseLoad_kW = {-5.0, 0.5};
+        J_VirtualBattery electricVehicle = createBattery(houseLoad_kW.length);
+        electricVehicle.setMinimumPowers(0.0, 4.1);
+        J_VirtualMarket market = createTaxedMarket(houseLoad_kW);
+
+        double[] profile_kW = J_BatteryScheduler.scheduleWrapper(
+                new double[houseLoad_kW.length],
+                electricVehicle,
+                market,
+                timeStep_h,
+                30.0
+        );
+
+        assertEquals(0.0, profile_kW[1], tolerance, "discharged into export");
     }
 
     @Test
@@ -143,7 +259,7 @@ public class J_VirtualMarketImportTaxesTest {
             assertEquals(-houseLoad_kW[i], profile_kW[i], powerStep_kW, "should cover the house in the peak at " + i);
         }
         for (int i = 0; i < houseLoad_kW.length; i++) {
-            assertTrue(houseLoad_kW[i] + profile_kW[i] >= -powerStep_kW, "discharged into export at " + i);
+            assertTrue(houseLoad_kW[i] + profile_kW[i] >= -tolerance, "discharged into export at " + i);
         }
     }
 
@@ -152,6 +268,12 @@ public class J_VirtualMarketImportTaxesTest {
         J_VirtualMarket market = new J_VirtualMarket(new double[] {flatPrice_eurpMWh}, 0.0, Double.MAX_VALUE, 0.0);
 
         assertThrows(IllegalStateException.class, () -> market.setTimeOfUseTariff(new double[] {300.0}));
+    }
+
+    // 5 kW in steps of 0.25 kW, 10 kWh half full, without losses.
+    private static J_VirtualBattery createBattery(int timeSteps) {
+        double maxPower_kW = 5.0;
+        return new J_VirtualBattery(maxPower_kW, maxPower_kW / 20, 10.0, 0.5, 1.0, 1.0, timeStep_h, timeSteps, null);
     }
 
     private static J_VirtualMarket createTaxedMarket(double[] houseLoad_kW) {
