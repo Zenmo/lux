@@ -6,7 +6,7 @@ kotlin-wrappers = "2026.7.2"
 kotlinx-serialization = "1.11.0"
 kotlinx-coroutines = "1.11.0"
 ktor = "3.5.2"
-http4k = "6.57.2.0"
+http4k = "6.61.0.0"
 jackson-databind = "3.2.2"
 jackson-annotations = "2.22"
 

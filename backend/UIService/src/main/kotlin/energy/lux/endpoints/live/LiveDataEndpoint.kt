@@ -3,7 +3,6 @@ package energy.lux.endpoints.live
 import energy.lux.dto.LiveDataRequest
 import energy.lux.dto.dtoJson
 import energy.lux.endpoints.SessionSpecificSseEndpoint
-import energy.lux.endpoints.sseCorsHeaders
 import energy.lux.endpoints.sseError
 import energy.lux.service.LiveScopeNotFoundException
 import energy.lux.service.SimulationSession
@@ -51,7 +50,7 @@ class LiveDataEndpoint : SessionSpecificSseEndpoint {
             System.err.println("[LiveDataEndpoint] bad live-data request: ${e.message}")
             return sseError(BAD_REQUEST)
         }
-        return SseResponse(headers = sseCorsHeaders) { sse ->
+        return SseResponse { sse ->
             val collecting = scope.launch {
                 try {
                     flow.collect { event -> sse.send(SseMessage.Event("live-data", event.toJsonString())) }
