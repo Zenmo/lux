@@ -44,6 +44,10 @@ export { default as ChartLegend } from "./components/output/ChartLegend.svelte"
 // explanation: the same button the library puts beside its controls and its charts.
 export { default as InfoPopover } from "./components/common/InfoPopover.svelte"
 export type { InfoText } from "./chartInfo"
+// The choice list, for a control of a project's own that offers a few fixed choices: the same box of segments
+// the library uses for its scenarios and in its header.
+export { default as SegmentedControl } from "./components/common/SegmentedControl.svelte"
+export type { SegOption } from "./components/common/SegmentedControl.svelte"
 export { LiveStream } from "./liveStream.svelte"
 export {
     extentIn,
