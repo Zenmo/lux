@@ -82,8 +82,6 @@
         ehubOffered = true,
         /** Does the scenario list end with Custom? See `customScenario` in render-options.ts. */
         customOffered = true,
-        /** Scenarios the list shows but does not offer. See `lockedScenarios` in render-options.ts. */
-        lockedScenarios = [],
         /** Is the E-hub the chosen type right now? App owns this (ehubState.open); no second copy lives here. */
         ehubOpen = false,
         /** Does a hub EXIST right now? Marks the type button, so a configured hub stays findable from the
@@ -130,7 +128,6 @@
         onehub?: (on: boolean) => void
         ehubOffered?: boolean
         customOffered?: boolean
-        lockedScenarios?: readonly string[]
         ehubOpen?: boolean
         ehubConfigured?: boolean
         /** The hub is not just configured but ON (App's ehubState.phase === "ACTIVE"). */
@@ -539,10 +536,6 @@
         ...scenarioMetas.map((meta) => ({
             value: meta.scenarioUUID,
             label: scenarioLabel(meta),
-            // Locked by either name, so the lock does not come off when the language is switched.
-            disabled:
-                lockedScenarios.includes(meta.scenarioNameEnglish)
-                || lockedScenarios.includes(meta.scenarioNameDutch),
         })),
         ...(customOffered
             ? [{ value: CUSTOM_SCENARIO, label: t("controls.custom") }]

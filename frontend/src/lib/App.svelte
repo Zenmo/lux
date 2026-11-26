@@ -134,7 +134,6 @@
         language = undefined,
         labels = undefined,
         customScenario = true,
-        lockedScenarios = [],
         liveSimulation = true,
         mapDrawer = true,
         centerView = undefined,
@@ -2369,12 +2368,7 @@
                         scenario.scenarioNameDutch === hashState.scenario
                         || scenario.scenarioNameEnglish === hashState.scenario,
                 )
-                // A locked scenario cannot be chosen in the list, so a link does not open it either.
-                const locked =
-                    picked
-                    && (lockedScenarios.includes(picked.scenarioNameDutch)
-                        || lockedScenarios.includes(picked.scenarioNameEnglish))
-                if (picked && !locked) {
+                if (picked) {
                     topState.pickScenario(picked.scenarioUUID)
                 }
             }
@@ -3139,7 +3133,6 @@
                         onehub={setEHubOpen}
                         ehubOffered={energyHub}
                         customOffered={customScenario}
-                        {lockedScenarios}
                         ehubOpen={ehubState.open}
                         ehubConfigured={ehubState.phase !== "IDLE"}
                         ehubActive={ehubState.phase === "ACTIVE"}
