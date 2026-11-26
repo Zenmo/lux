@@ -1170,6 +1170,28 @@ export const LABELS = {
         nl: "De engine gaf een fout terug.",
         en: "The engine returned an error.",
     },
+    // A refusal of the engine that the screen writes in the chosen language. The English is the engine's own
+    // sentence; the Dutch is its translation. {sender} is the owner of the connection that would give capacity.
+    /** lux2 — only delivery is shared and the sender has too little of it */
+    "ehub.refusal.capacitySharingDelivery": {
+        nl: "Ongeldige instellingen voor capaciteitsdeling: {sender} heeft geen afnamecapaciteit van {kW} kW beschikbaar.",
+        en: "Invalid Capacity Sharing settings, {sender} does not have a delivery capacity of {kW} kW available",
+    },
+    /** lux2 — delivery and feed-in are shared and the sender has too little delivery capacity */
+    "ehub.refusal.nonFirmAtoDelivery": {
+        nl: "Ongeldige instellingen voor non-firm ATO: {sender} heeft geen afnamecapaciteit van {kW} kW beschikbaar.",
+        en: "Invalid Non-Firm ATO Settings, {sender} does not have a delivery capacity of {kW} kW available",
+    },
+    /** lux2 — the sender has too little feed-in capacity */
+    "ehub.refusal.nonFirmAtoFeedin": {
+        nl: "Ongeldige instellingen voor non-firm ATO: {sender} heeft geen terugleveringscapaciteit van {kW} kW beschikbaar.",
+        en: "Invalid Non-Firm ATO Settings, {sender} does not have a feed in capacity of {kW} kW available",
+    },
+    /** lux2 — no two different connections were picked */
+    "ehub.refusal.pickTwo": {
+        nl: "Ongeldige instellingen voor capaciteitsdeling: kies twee verschillende aansluitingen.",
+        en: "Invalid Capacity sharing contract settings, Please select two (different) gridconnections.",
+    },
 
     // Coverage strip: what does and doesn't work, shown on the screen itself
     "ehub.coverage": {
@@ -1943,6 +1965,11 @@ export const LABELS = {
     "message.label": {
         nl: "Melding",
         en: "Message",
+    },
+    /** remake — the model loaded without the buildings the building service (BAG) would have given */
+    "load.warning.bagOffline": {
+        nl: "BAG API is offline, het is mogelijk dat bepaalde panden niet zijn ingeladen!",
+        en: "BAG API is offline, some buildings may not have been loaded!",
     },
     /** lux2 — the first time homes are put on a heat network in a model that has no heat source */
     "heat.network.noHeatSource": {

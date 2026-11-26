@@ -58,12 +58,16 @@ public class ZormCompanyBuilder {
 
     private int v_numberOfSurveyCompanyGC;
 
+    // Whether the building service (BAG) could not be reached the last time the survey companies were made.
+    private boolean v_bagApiOffline;
+
     public ZormCompanyBuilder() {
     }
 
     public RemainingTotalsManager f_createSurveyCompanies_Zorm(EnergyModel energyModel, DataReader db, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, User user, LoaderProjectSettings project, RemainingTotalsManager p_remainingTotals, Set<String> c_gridNodeIDsInScope, LoaderRandom random) {
         //Start survey company GC counter
         v_numberOfSurveyCompanyGC = 0;
+        v_bagApiOffline = false;
 
         //Get the survey data
         List<com.zenmo.zummon.companysurvey.Survey> surveys = getSurveys(project, user);
@@ -71,11 +75,11 @@ public class ZormCompanyBuilder {
 
         //Get the building data
         try{
-            db.map_buildingData_Vallum = com.zenmo.bag.ClientKt.byPandIds(com.zenmo.vallum.PandKt.allPandIdsOfSurveys(surveys));
+            f_loadBagBuildings(db, surveys);
         }
-        catch (Exception e){ //if api of bag is down, leave bag buildings empty and display error message
-            throw new RuntimeException("BAG API is offline, het is mogelijk dat bepaalde panden niet zijn ingeladen!");
-            //zero_Interface.f_setErrorScreen("BAG API is offline, het is mogelijk dat bepaalde panden niet zijn ingeladen!", 0, 0);
+        catch (Exception e){ //if the building service is down, go on without its buildings and remember it, so the screen can warn
+            v_bagApiOffline = true;
+            Utilities.traceln("BAG API is offline, het is mogelijk dat bepaalde panden niet zijn ingeladen!");
         }
 
 
@@ -228,6 +232,16 @@ public class ZormCompanyBuilder {
 
         //Return modified remaining totals
         return p_remainingTotals;
+    }
+
+    /** Fetches the buildings of the surveyed addresses from the building service (BAG). Throws when it cannot be reached. */
+    protected void f_loadBagBuildings(DataReader db, List<com.zenmo.zummon.companysurvey.Survey> surveys) {
+        db.map_buildingData_Vallum = com.zenmo.bag.ClientKt.byPandIds(com.zenmo.vallum.PandKt.allPandIdsOfSurveys(surveys));
+    }
+
+    /** Whether the building service (BAG) could not be reached, so some buildings may be missing from the model. */
+    public boolean isBagApiOffline() {
+        return v_bagApiOffline;
     }
 
     protected List<com.zenmo.zummon.companysurvey.Survey> getSurveys(LoaderProjectSettings project, User user){

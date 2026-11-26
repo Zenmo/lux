@@ -1,9 +1,12 @@
 package energy.lux.endpoints
 
+import energy.lux.dto.CapacitySharingRefusal
+import energy.lux.dto.CapacitySharingRefusalReason
 import energy.lux.dto.CapacitySharingRequest
 import energy.lux.dto.dtoJson
 import energy.lux.service.CapacityCheckFailedException
 import energy.lux.service.SimulationSession
+import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
 import kotlinx.serialization.json.Json
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
@@ -22,7 +25,9 @@ import org.http4k.routing.bind
  *
  * When the engine rejects a request it keeps the source's own idiom and sentences, so the frontend can
  * show them as-is. A missing connection or one picked twice answers 400 with `kind:"guard"`. A failed
- * capacity check answers 422 with `kind:"capacity"`. Bad input answers 400 with no kind.
+ * capacity check answers 422 with `kind:"capacity"`. Bad input answers 400 with no kind. A refusal the
+ * screen knows also says which one it is (`reason`) and the values its sentence names, so the screen can
+ * write that sentence in the chosen language.
  */
 class CapacitySharingPostEndpoint : SessionSpecificEndpoint {
     override val route = "/capacity-sharing" bind POST
@@ -46,7 +51,21 @@ class CapacitySharingPostEndpoint : SessionSpecificEndpoint {
             Response(OK).body(mutation.toJsonString())
         } catch (e: CapacityCheckFailedException) {
             Response(UNPROCESSABLE_ENTITY).body(
-                """{"kind":"capacity","error":${Json.encodeToString(e.message)}}"""
+                CapacitySharingRefusal(
+                    kind = "capacity",
+                    error = e.message,
+                    reason = e.reason,
+                    sender = e.sender,
+                    requested_kW = e.requested_kW,
+                ).toJsonString()
+            )
+        } catch (e: CapacitySharingEffects.PickTwoException) {
+            Response(BAD_REQUEST).body(
+                CapacitySharingRefusal(
+                    kind = "guard",
+                    error = e.message,
+                    reason = CapacitySharingRefusalReason.PICK_TWO,
+                ).toJsonString()
             )
         } catch (e: IllegalStateException) {
             Response(BAD_REQUEST).body(
