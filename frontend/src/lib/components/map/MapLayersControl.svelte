@@ -35,6 +35,7 @@
         type MapLayerId,
     } from "../../mapLayers"
     import {
+        CATEGORICAL_COLOUR_COUNT,
         OVERLAY_UNKNOWN_TOKEN,
         overlayVar,
         overlayClassCount,
@@ -166,7 +167,7 @@
                 () => `var(${BUILDING_TYPE_TOKENS.GENERIC_COMPANY})`,
             )
         }
-        const classes = overlayClassCount(id) || 8
+        const classes = overlayClassCount(id) || CATEGORICAL_COLOUR_COUNT
         return BLOCKS.map((_block, i) => overlayVar(id, (MIX[i] % classes) + 1))
     }
 

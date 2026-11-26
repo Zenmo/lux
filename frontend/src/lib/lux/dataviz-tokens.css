@@ -228,6 +228,13 @@
     --dv-qual-6: #d55e00;
     --dv-qual-7: #cc79a7;
     --dv-qual-8: #999999;
+    /* ADDED after the E1 freeze: the 8th colour of the map layers' colour cycle (overlayPalette.ts
+     QUAL_CYCLE), in place of the grey --dv-qual-8 — on a map layer grey means only "unknown". Not
+     black: it vanishes on the dark map (contrast 1.1) and the aerial photo (1.3). Measured as palette 2
+     (OKLab x100, Machado 2009): closest of qual-1..7 at 22.1 normal / 10.8 red-green / 10.0 tritan
+     (their own closest pair: 15.6 / 7.6 / 8.5), 16.6 from --dv-unknown, contrast 4.3 on the dark map,
+     4.0 on the light map, 3.7 on the aerial photo. --dv-qual-8 itself stays for the results charts. */
+    --dv-qual-violet: #c000f8;
 
     /* ---------------------------------------------------------
      7b. PER-CONNECTION SERIES (10) — the stacked profile charts, when the reader asks a multi-GC

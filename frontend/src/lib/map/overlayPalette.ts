@@ -52,7 +52,7 @@ const AMOUNT_RAMP: readonly DvToken[] = [
  *    (AMOUNT_RAMP): the colours of the AnyLogic PV legend, white for the lowest class, then yellow to red.
  *  • GRID_NEIGHBOURS — CATEGORICAL, and the only layer whose class count is data-driven (one class per
  *    netlus), so it cycles QUAL_CYCLE instead of listing ranks. Okabe-Ito, the set dataviz-tokens.css
- *    palette 7 names for exactly this overlay.
+ *    palette 7 names for exactly this overlay, with violet for its grey: grey is for "unknown" only.
  *  • CONGESTION — SEVERITY. The app's one load ramp (palette 4), shared with the transportschaarste
  *    layer and the read-out dots. This is the layer whose four values change.
  *  • ENERGY_LABEL — sequential viridis over A..G, best = light.
@@ -142,7 +142,14 @@ const OVERLAY_TOKENS: Readonly<
     ],
 }
 
-/** Okabe-Ito, fixed order, do not skip (dataviz-tokens.css palette 7). Cycled for GRID_NEIGHBOURS. */
+/**
+ * Okabe-Ito, fixed order (dataviz-tokens.css palette 7), with violet in place of its grey --dv-qual-8
+ * (dataviz-tokens.css says why violet and not black). Cycled for every
+ * layer whose classes are data-driven: GRID_NEIGHBOURS (one class per MS-lus), SUPPLY_AREAS, HEAT_GRID and
+ * custom building layers. A colour handed out by this cycle is never grey, not even every 8th one: on a map
+ * layer grey there means only "unknown" (OVERLAY_UNKNOWN_TOKEN). Colours picked for a named class in
+ * OVERLAY_TOKENS above (such as HEATING_TYPE's gas burner) are a deliberate choice and may be grey.
+ */
 const QUAL_CYCLE: readonly DvToken[] = [
     "--dv-qual-1",
     "--dv-qual-2",
@@ -151,8 +158,11 @@ const QUAL_CYCLE: readonly DvToken[] = [
     "--dv-qual-5",
     "--dv-qual-6",
     "--dv-qual-7",
-    "--dv-qual-8",
+    "--dv-qual-violet",
 ]
+
+/** How many colours the data-driven layers cycle through before a colour repeats. */
+export const CATEGORICAL_COLOUR_COUNT = QUAL_CYCLE.length
 
 /** "no value for this object" — its own legend row in every layer, never a class (palette 8). */
 export const OVERLAY_UNKNOWN_TOKEN: DvToken = "--dv-unknown"
