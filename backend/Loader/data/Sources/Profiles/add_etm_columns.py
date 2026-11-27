@@ -10,7 +10,9 @@ house_e_demand_cooling
     (air conditioning and heat pumps; all have the same shape). Fixed ETM curve,
     so it follows ETM's weather, not the sheet's own ambientTemperature_degC.
     Normalised to an annual sum of 1.
-day_ahead_price_nbnl_km_<year>_eur_p_mwh  (2030, 2035, 2040, 2050)
+building_e_demand_cooling
+    Services cooling: the sum of the `buildings_cooling_*` electricity curves, as above.
+day_ahead_price_nbnl_km_<year>_eur_p_mwh  (2025, 2030, 2035, 2040, 2050)
     ETM `electricity_price` of the published Netbeheer Nederland "Koersvaste
     Middenweg" scenarios on the pinned 2025-01 engine, exactly as published (with
     their own weather curves; not re-run on another weather year). Absolute EUR/MWh,
@@ -82,7 +84,7 @@ def to_quarter(hourly: np.ndarray) -> np.ndarray:
 PROFILES_SCENARIO = 1451042  # Drechtsteden 2023 present-day (ES18_drechtsteden), as for the industry columns
 PROFILES_URL = "https://engine.energytransitionmodel.com/api/v3/scenarios/{id}/curves/electricity_profiles.csv"
 PRICE_URL = "https://2025-01.engine.energytransitionmodel.com/api/v3/scenarios/{id}/curves/electricity_price.csv"
-KM_SCENARIOS = {2030: 12102, 2035: 501, 2040: 504, 2050: 506}  # NBNL Koersvaste Middenweg, ETM engine 2025-01
+KM_SCENARIOS = {2025: 495, 2030: 12102, 2035: 501, 2040: 504, 2050: 506}  # NBNL Koersvaste Middenweg, ETM engine 2025-01
 ICT_COL = "industry_final_demand_for_other_ict_electricity.input (MW)"
 THIS_FILE = "backend/Loader/data/Sources/Profiles/add_etm_columns.py"
 WORKBOOK = Path(__file__).resolve().parents[2] / "db_profiles.xlsx"
@@ -107,6 +109,8 @@ def fetch() -> list[tuple[str, np.ndarray, str, str, str]]:
         ict[0] = ict[7 * 24]
     cooling_cols = [c for c in df.columns if c.startswith("households_cooling_") and c.endswith(".input (MW)")]
     cooling = df[cooling_cols].sum(axis=1).to_numpy(dtype=float)
+    cooling_b_cols = [c for c in df.columns if c.startswith("buildings_cooling_") and c.endswith(".input (MW)")]
+    cooling_b = df[cooling_b_cols].sum(axis=1).to_numpy(dtype=float)
     out = [
         ("ict_e_demand", ict, "demand",
          "Normalized electricity demand profile for ICT / datacenters.",
@@ -116,6 +120,11 @@ def fetch() -> list[tuple[str, np.ndarray, str, str, str]]:
          "Fixed ETM curve: follows ETM's weather, not ambientTemperature_degC of this sheet.",
          f"ETM scenario {PROFILES_SCENARIO} (electricity_profiles, retrieved {today}): sum of "
          + ", ".join(cooling_cols) + f"; {shift}"),
+        ("building_e_demand_cooling", cooling_b, "demand",
+         "Normalized building (services) electricity demand profile for cooling. "
+         "Fixed ETM curve: follows ETM's weather, not ambientTemperature_degC of this sheet.",
+         f"ETM scenario {PROFILES_SCENARIO} (electricity_profiles, retrieved {today}): sum of "
+         + ", ".join(cooling_b_cols) + f"; {shift}"),
     ]
     for year, sid in KM_SCENARIOS.items():
         price = get_csv(PRICE_URL.format(id=sid))["Price (Euros)"].to_numpy(dtype=float)

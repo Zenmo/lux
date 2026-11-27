@@ -11,14 +11,15 @@ climate year 2012", Pan European Climate Database). The 8760 hours are 1 Jan - 3
 0.997 that way, 0.958 when 29 Feb is dropped instead). 1 Jan 2012 is a Sunday, the same
 weekday calendar the ETM demand curves use.
 
-Sources (ETM engine 2025-01, scenario 12102 = KM 2030; normalised demand shapes are the
-same in KM 2050, correlation 1.0)
+Sources (ETM engine 2025-01, scenario 495 = KM 2025, the base year of the KM scenarios; the
+weather is the same 2012 in every KM year, but KM's wind curves get more full-load hours in
+later years (newer turbines): onshore 2483 h in 2025, 3235 h in 2030, 3304 h in 2050)
 ------------------------------------------------------------------------------------------
 - weather: the scenario's own uploaded curves (custom_curves/weather/*): air temperature,
   wind inland / coastal / offshore, solar PV.
 - electricity demand: curves/merit_order.csv; heat: household_heat, buildings_heat;
   industry heat: network_gas + hydrogen (burner / final-demand nodes per subsector).
-- prices: curves/electricity_price.csv of KM 2030 / 2035 / 2040 / 2050 (12102, 501, 504, 506).
+- prices: curves/electricity_price.csv of KM 2025 / 2030 / 2035 / 2040 / 2050 (495, 12102, 501, 504, 506).
 
 Conventions (as in the other profiles_* sheets): production divided by its maximum, demand
 divided by its annual sum, temperature in degC, prices in EUR/MWh. Quarter-hour sheet:
@@ -52,8 +53,8 @@ import pandas as pd
 import requests
 
 ENGINE = "https://2025-01.engine.energytransitionmodel.com/api/v3/scenarios/{id}"
-KM_PROFILES = 12102
-KM_PRICES = {2030: 12102, 2035: 501, 2040: 504, 2050: 506}
+KM_PROFILES = 495
+KM_PRICES = {2025: 495, 2030: 12102, 2035: 501, 2040: 504, 2050: 506}
 SHEET, SHEET_H, DOC_SHEET = "profiles_2012", "profiles_2012_h", "Documentation_2012"
 THIS_FILE = "backend/Loader/data/Sources/Profiles/build_profiles_2012.py"
 WORKBOOK = Path(__file__).resolve().parents[2] / "db_profiles.xlsx"
@@ -107,7 +108,7 @@ def starts(df: pd.DataFrame, prefix: str) -> list[str]:
 def build() -> tuple[pd.DataFrame, list[tuple[str, str, str, str]]]:
     """Hourly columns (8760 rows) and Documentation rows (column, definition, convention, source)."""
     today = f"{datetime.now(timezone.utc):%Y-%m-%d}"
-    src = f"ETM scenario {KM_PROFILES} (NBNL Koersvaste Middenweg 2030, engine 2025-01, retrieved {today})"
+    src = f"ETM scenario {KM_PROFILES} (NBNL Koersvaste Middenweg 2025, engine 2025-01, retrieved {today})"
     mo = curve_csv(KM_PROFILES, "merit_order")
     hh = curve_csv(KM_PROFILES, "household_heat")
     bh = curve_csv(KM_PROFILES, "buildings_heat")
