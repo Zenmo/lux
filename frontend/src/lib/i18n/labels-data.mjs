@@ -2334,6 +2334,26 @@ export const LABELS = {
         nl: "Elektr. behoefte basis",
         en: "Electr. base demand",
     },
+    "flow.baseloadHouseholds": {
+        nl: "Elektr. behoefte basis huishoudens",
+        en: "Electr. base demand households",
+    },
+    "flow.baseloadIndustry": {
+        nl: "Elektr. behoefte basis industrie",
+        en: "Electr. base demand industry",
+    },
+    "flow.baseloadAgriculture": {
+        nl: "Elektr. behoefte basis landbouw",
+        en: "Electr. base demand agriculture",
+    },
+    "flow.baseloadUtility": {
+        nl: "Elektr. behoefte basis utiliteit",
+        en: "Electr. base demand services",
+    },
+    "flow.baseloadICT": {
+        nl: "Elektr. behoefte basis ICT",
+        en: "Electr. base demand ICT",
+    },
     "flow.batteriesCharging": {
         nl: "Opladen batterijen",
         en: "Battery charging",
