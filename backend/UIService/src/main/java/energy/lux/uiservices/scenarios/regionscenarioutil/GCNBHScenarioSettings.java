@@ -22,6 +22,8 @@ public class GCNBHScenarioSettings {
     double heatSavings_households_fr;
     @lombok.Builder.Default double heatDemandGrowth_households_fr = 1.0;
     double electricitySavings_households_fr;
+    // Cooling electricity in the scenario year relative to now (ETM). NaN: cooling grows like the rest of the sector.
+    @lombok.Builder.Default double electricityCoolingRemaining_households_fr = Double.NaN;
     double mobilitySavings_households_fr;
     double naturalGasBurner_households_fr;
     double electricHeatPump_households_fr;
@@ -55,6 +57,7 @@ public class GCNBHScenarioSettings {
     @lombok.Builder.Default double heatDemandGrowth_services_fr = 1.0;
     double electricitySavings_services_fr;
     double electricitySavings_ict_fr;
+    @lombok.Builder.Default double electricityCoolingRemaining_services_fr = Double.NaN;
     double naturalGasBurner_services_fr;
     double electricHeatPump_services_fr;
     double hybridHeatPump_services_fr;

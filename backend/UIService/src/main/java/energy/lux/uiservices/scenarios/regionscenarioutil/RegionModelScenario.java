@@ -34,6 +34,18 @@ public abstract class RegionModelScenario implements I_Scenario {
             }
             GCNBHScenarioSetter.setGCNBHScenario(nbh, settings, energyModel);
         }
+        String priceProfile = getElectricityPriceProfile();
+        if (priceProfile != null) {
+            energyModel.f_setElectricityPriceProfile(priceProfile);
+        }
         return energyModel;
+    }
+
+    /**
+     * The price column of db_profiles this scenario runs with, e.g. day_ahead_price_nbnl_km_2050_eur_p_mwh for a 2050
+     * scenario. Null (default): the price the model was loaded with.
+     */
+    public String getElectricityPriceProfile() {
+        return null;
     }
 }

@@ -29,15 +29,20 @@ public class EngineProfileBuilder {
         
         //EPEX data
         energyModel.pp_dayAheadElectricityPricing_eurpMWh = f_createEngineProfile(energyModel, "epex_price_eurpMWh", args, ConversionUtil.doubleListToArray(d.epexProfile_eurpMWh()), OL_ProfileUnits.PRICE_EURPMWH);
+        // Every price column of the sheet under its column name, for EnergyModel.f_setElectricityPriceProfile (a price per scenario).
+        d.electricityPriceProfiles_eurpMWh().forEach((column, values) ->
+                f_createEngineProfile(energyModel, column, args, ConversionUtil.doubleListToArray(values), OL_ProfileUnits.PRICE_EURPMWH));
 
         //CO2 emission data
         energyModel.pp_CO2EmissionFactorElectricityImport_kgpkWh = f_createEngineProfile(energyModel, "CO2EmissionFactorElectricityImport_kgpkWh", args, ConversionUtil.doubleListToArray(d.CO2EmissionFactorElectricityImport_kgpkWh()), OL_ProfileUnits.CO2EMISSION_KGPKWH);
         
         //Various demand profile data
         f_createEngineProfile(energyModel, "default_house_electricity_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultHouseElectricityDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
+        f_createEngineProfile(energyModel, "default_house_cooling_electricity_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultHouseCoolingDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
         f_createEngineProfile(energyModel, "default_house_hot_water_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultHouseHotWaterDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
         f_createEngineProfile(energyModel, "default_house_cooking_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultHouseCookingDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
         f_createEngineProfile(energyModel, "default_office_electricity_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultOfficeElectricityDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
+        f_createEngineProfile(energyModel, "default_office_cooling_electricity_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultOfficeCoolingDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
         f_createEngineProfile(energyModel, "default_building_heat_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultBuildingHeatDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
         f_createEngineProfile(energyModel, "default_industry_other_electricity_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultIndustryOtherElectricityDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
         f_createEngineProfile(energyModel, "default_industry_other_heat_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultIndustryOtherHeatDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);

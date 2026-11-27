@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.anylogic.engine.TextFile;
 
@@ -193,19 +195,36 @@ public class DataReader implements AutoCloseable {
         TextFile householdTripsCSV = textFileIfPresent(GENERIC_DATA_DIR.resolve("AlbatrossProcessedVehicleTrips.csv"));
         TextFile cookingPatternCSV = textFileIfPresent(GENERIC_DATA_DIR.resolve("inputECookerPatterns.csv"));
 
-        try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "db_profiles", PROFILES_DATA_SHEET_NAME_PREFIX + project.start_year())) {
+        String sheet = project.profilesSheetName();
+        try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "db_profiles", sheet)) {
+            // Every price column of the sheet, so a scenario can switch the model to another price (EnergyModel.f_setElectricityPriceProfile).
+            Map<String, List<Double>> electricityPrices = new LinkedHashMap<>();
+            for (String column : r.columnNames()) {
+                if (column != null && column.startsWith("day_ahead_price")) {
+                    electricityPrices.put(column, r.readQuarterHourlyYearColumn(column));
+                }
+            }
+            List<Double> electricityPrice = electricityPrices.get(project.electricity_price_profile());
+            if (electricityPrice == null) {
+                throw new IllegalArgumentException("db_profiles sheet " + sheet + " has no price column " + project.electricity_price_profile() + "; it has " + electricityPrices.keySet());
+            }
             defaultProfiles_data = DefaultProfilesData.builder()
                     .arguments_hr(r.readQuarterHourlyYearColumn("t_h"))
                     .ambientTemperatureProfile_degC(r.readQuarterHourlyYearColumn("ambientTemperature_degC"))
-                    .PVProductionProfile35DegSouth_fr(r.readQuarterHourlyYearColumn("solar_e_prod_south35deg_normalized"))
-                    .PVProductionProfile15DegEastWest_fr(r.readQuarterHourlyYearColumn("solar_e_prod_eastwest15deg_normalized"))
+                    .PVProductionProfile35DegSouth_fr(r.readQuarterHourlyYearColumn(firstColumn(r, "solar_e_prod_south35deg_normalized", "solar_e_prod_normalized")))
+                    .PVProductionProfile15DegEastWest_fr(r.readQuarterHourlyYearColumn(firstColumn(r, "solar_e_prod_eastwest15deg_normalized", "solar_e_prod_normalized")))
                     .windProductionProfile_fr(r.readQuarterHourlyYearColumn("wind_e_prod_normalized"))
-                    .epexProfile_eurpMWh(r.readQuarterHourlyYearColumn("day_ahead_price_eur_p_mwh"))
-                    .CO2EmissionFactorElectricityImport_kgpkWh(r.readQuarterHourlyYearColumn("co2_factor_kg_per_kwh"))
+                    .epexProfile_eurpMWh(electricityPrice)
+                    .electricityPriceProfiles_eurpMWh(electricityPrices)
+                    .CO2EmissionFactorElectricityImport_kgpkWh(r.hasColumn("co2_factor_kg_per_kwh")
+                            ? r.readQuarterHourlyYearColumn("co2_factor_kg_per_kwh")
+                            : readStartYearCO2Factor(project))
                     .defaultHouseElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("house_e_demand_other"))
+                    .defaultHouseCoolingDemandProfile_fr(r.readQuarterHourlyYearColumn("house_e_demand_cooling"))
                     .defaultHouseHotWaterDemandProfile_fr(r.readQuarterHourlyYearColumn("house_h_demand_hot_water"))
                     .defaultHouseCookingDemandProfile_fr(r.readQuarterHourlyYearColumn("house_cooking_demand"))
                     .defaultOfficeElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("building_e_demand_other"))
+                    .defaultOfficeCoolingDemandProfile_fr(r.readQuarterHourlyYearColumn("building_e_demand_cooling"))
                     .defaultBuildingHeatDemandProfile_fr(r.readQuarterHourlyYearColumn("building_h_demand"))
                     .defaultIndustryOtherElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("industry_other_e_demand"))
                     .defaultIndustryOtherHeatDemandProfile_fr(r.readQuarterHourlyYearColumn("industry_other_h_demand"))
@@ -214,6 +233,26 @@ public class DataReader implements AutoCloseable {
                     .householdTripsCSV(householdTripsCSV)
                     .cookingPatternCSV(cookingPatternCSV)
                     .build();
+        }
+    }
+
+    /** The first of these columns that the sheet has (a sheet with one solar profile has no orientation split). */
+    private static String firstColumn(ColumnReader r, String... columns) {
+        for (String column : columns) {
+            if (r.hasColumn(column)) {
+                return column;
+            }
+        }
+        throw new IllegalArgumentException("db_profiles sheet has none of the columns " + String.join(", ", columns));
+    }
+
+    /**
+     * The CO2 factor of imported electricity is the historical import mix of the start year, not a weather profile. A
+     * weather-year sheet without it (profiles_2012) takes it from the start year's sheet.
+     */
+    private List<Double> readStartYearCO2Factor(LoaderProjectSettings project) throws IOException {
+        try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "db_profiles", PROFILES_DATA_SHEET_NAME_PREFIX + project.start_year())) {
+            return r.readQuarterHourlyYearColumn("co2_factor_kg_per_kwh");
         }
     }
 

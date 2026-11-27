@@ -28,7 +28,16 @@ import static com.anylogic.engine.UtilitiesCollection.sum;
 
 public class GCNeighbourhoodBuilder {
 
+	// Share of cooling in the base electricity demand per sector (project settings); 0: no cooling demand.
+	private double coolingShareHouseholds_fr = 0.0;
+	private double coolingShareServices_fr = 0.0;
+
 	public GCNeighbourhoodBuilder() {
+	}
+
+	public void setCoolingShares(double households_fr, double services_fr) {
+		this.coolingShareHouseholds_fr = households_fr;
+		this.coolingShareServices_fr = services_fr;
 	}
 
 	public void f_createGCNeighbourhoods(List<GCNeighbourhoodData> gcNeighbourhoodDataList, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, J_AVGC_data avgcData, EnergyModel energyModel) {
@@ -125,16 +134,21 @@ public class GCNeighbourhoodBuilder {
 	}
 
 	// Each sector's base load gets its own asset-flow category (baseloadHouseholds_kW etc.), so the results show
-	// the base load per sector.
+	// the base load per sector. The cooling share of households and services gets its own asset with the cooling
+	// profile, in the same category (AnyLogic Drechtsteden_RES); the sector totals stay the measured totals.
 	protected void createElectricityProfiles(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		//HOUSEHOLDS
 		double yearlyDemandElectricity_houses_kWh = nbhData.avg_house_elec_delivery_kwh_p_yr() * nbhData.nbOfHouseholds(); // ?? Delivery or consumption (was delivery, what is the actual source data ?)
-		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, "default_house_electricity_demand_fr", yearlyDemandElectricity_houses_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile("default_house_electricity_demand_fr"), OL_AssetFlowCategories.baseloadHouseholds_kW);
+		double yearlyDemandCooling_houses_kWh = yearlyDemandElectricity_houses_kWh * coolingShareHouseholds_fr;
+		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, "default_house_electricity_demand_fr", yearlyDemandElectricity_houses_kWh - yearlyDemandCooling_houses_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile("default_house_electricity_demand_fr"), OL_AssetFlowCategories.baseloadHouseholds_kW);
+		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, "default_house_cooling_electricity_demand_fr", yearlyDemandCooling_houses_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile("default_house_cooling_electricity_demand_fr"), OL_AssetFlowCategories.baseloadHouseholds_kW);
 
 		//SERVICES
 		double yearlyDemandElectricity_services_kWh = nbhData.electricityDemandSectorGI_kWh() + nbhData.electricityDemandSectorH_kWh() + nbhData.electricityDemandSectorKL_kWh()
 													 + nbhData.electricityDemandSectorMN_kWh() + nbhData.electricityDemandSectorOQ_kWh() + nbhData.electricityDemandSectorRU_kWh();
-		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, "default_office_electricity_demand_fr", yearlyDemandElectricity_services_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile("default_office_electricity_demand_fr"), OL_AssetFlowCategories.baseloadUtility_kW);
+		double yearlyDemandCooling_services_kWh = yearlyDemandElectricity_services_kWh * coolingShareServices_fr;
+		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, "default_office_electricity_demand_fr", yearlyDemandElectricity_services_kWh - yearlyDemandCooling_services_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile("default_office_electricity_demand_fr"), OL_AssetFlowCategories.baseloadUtility_kW);
+		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, "default_office_cooling_electricity_demand_fr", yearlyDemandCooling_services_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile("default_office_cooling_electricity_demand_fr"), OL_AssetFlowCategories.baseloadUtility_kW);
 
 		//INDUSTRY
 		double yearlyDemandElectricity_industry_kWh = nbhData.electricityDemandSectorBF_kWh();

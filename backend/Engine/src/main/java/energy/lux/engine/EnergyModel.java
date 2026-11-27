@@ -1226,6 +1226,20 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return profilePointer;
     }
 
+    /**
+     * Lets the model use another electricity price: the values of the named price profile (a price column of
+     * db_profiles, e.g. day_ahead_price_nbnl_km_2050_eur_p_mwh) go into the model's price profile. Used per scenario;
+     * the reset to the current scenario brings the original price back.
+     */
+    public void f_setElectricityPriceProfile(String priceProfileName) {
+        J_ProfilePointer source = findFirst(c_profiles, p -> p.getName().equals(priceProfileName));
+        if (source == null || source.getProfileUnits() != OL_ProfileUnits.PRICE_EURPMWH) {
+            throw new IllegalArgumentException("No electricity price profile " + priceProfileName);
+        }
+        pp_dayAheadElectricityPricing_eurpMWh.copyValuesFrom(source);
+        pp_dayAheadElectricityPricing_eurpMWh.updateValue(p_timeVariables.getT_h());
+    }
+
     void f_updateLiveData() {
         // Current timestep
         double currentTime_h = p_timeVariables.getAnyLogicTime_h();
