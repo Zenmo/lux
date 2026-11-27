@@ -170,6 +170,28 @@ public class ProfilesTotalsResultsTest {
     }
 
     @Test
+    void everyCarrierTogetherIsWhatCrossesTheEdgeOfTheSelection() {
+        ResultsData results = area();
+        // Over a week, electricity's import and export are its net line split in two.
+        ProfilesWindow week = window(results, ProfilesPeriod.PEAK_WEEK_DELIVERY);
+        ProfilesStack weekAll = stack(week, CarrierSelection.ALL);
+        Double[] import_kW = seriesOf(weekAll.getConsumption(), "ELECTRICITY");
+        Double[] export_kW = seriesOf(weekAll.getProduction(), "ELECTRICITY");
+        for (int i = 0; i < week.getBalance_kW().length; i++) {
+            double net_kW = week.getBalance_kW()[i];
+            assertEquals(Math.max(0, net_kW), valueAt(import_kW, i), ROUNDING_kW, "import step " + i);
+            assertEquals(Math.max(0, -net_kW), valueAt(export_kW, i), ROUNDING_kW, "export step " + i);
+        }
+        // Over the year, every carrier adds up to what the totals of every carrier import and export.
+        ProfilesStack yearAll = stack(window(results, ProfilesPeriod.YEAR), CarrierSelection.ALL);
+        TotalsPeriodTotal totals = periodTotal(results, TotalsPeriod.YEAR, TotalsSplit.ALL_CARRIERS);
+        assertSameMWh(totals.getSides()[0].getParts(), yearAll.getConsumption(), yearAll.getResolution_h());
+        assertSameMWh(totals.getSides()[1].getParts(), yearAll.getProduction(), yearAll.getResolution_h());
+        assertTrue(Arrays.stream(yearAll.getConsumption().getSeries()).anyMatch(series -> series.getKey().equals("METHANE")),
+                "the gas the park burns comes in as gas");
+    }
+
+    @Test
     void heatUseAndItsSourcesComeFromTheModelsHeatTotals() {
         J_RapidRunData data = energyModel.v_rapidRunData;
         ResultsData results = area();
@@ -214,6 +236,39 @@ public class ProfilesTotalsResultsTest {
             }
             assertEquals(total[i], sum, ROUNDING_kW * Math.max(1, side.getSeries().length));
         }
+    }
+
+    /**
+     * Each carrier of [side] over the year equals its part in the totals. A part under the totals' cut-off, or a
+     * series of which nothing crosses, is left out on its side, which reads as zero here.
+     */
+    private static void assertSameMWh(TotalsPart[] parts, ProfilesSide side, double resolution_h) {
+        java.util.Map<String, Double> expected_MWh = new java.util.HashMap<>();
+        for (TotalsPart part : parts) {
+            expected_MWh.put(part.getKey(), part.getValue_MWh());
+        }
+        java.util.Map<String, Double> drawn_MWh = new java.util.HashMap<>();
+        for (ProfilesSeries series : side.getSeries()) {
+            drawn_MWh.put(series.getKey(), Arrays.stream(series.getKW()).mapToDouble(Double::doubleValue).sum() * resolution_h / 1000);
+        }
+        java.util.Set<String> carriers = new java.util.HashSet<>(expected_MWh.keySet());
+        carriers.addAll(drawn_MWh.keySet());
+        for (String carrier : carriers) {
+            // Rounded to a watt per day: at most half a watt off on each of 365 days.
+            assertEquals(expected_MWh.getOrDefault(carrier, 0.0), drawn_MWh.getOrDefault(carrier, 0.0), 0.01, carrier);
+        }
+    }
+
+    private static Double[] seriesOf(ProfilesSide side, String key) {
+        return Arrays.stream(side.getSeries())
+                .filter(series -> series.getKey().equals(key))
+                .map(ProfilesSeries::getKW)
+                .findFirst()
+                .orElse(new Double[0]);
+    }
+
+    private static double valueAt(Double[] values, int i) {
+        return i < values.length ? values[i] : 0.0;
     }
 
     private static double imported(ResultsData results, TotalsPeriod period) {

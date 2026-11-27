@@ -14,7 +14,6 @@ import energy.lux.dto.ProfilesStack;
 import energy.lux.dto.ProfilesWindow;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.datastructures.J_AccumulatorMap;
 import energy.lux.engine.datastructures.ZeroAccumulator;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
@@ -33,10 +32,11 @@ import java.util.Map;
  * shows the same picture. Without a full year of data per quarter hour the model only keeps its fixed summer
  * and winter week, and those are served instead.
  *
- * For every period there are three stacks: electricity per device, heat use, and every carrier together.
- * Other carriers than electricity are only kept per day, so in that last stack they are daily averages. Each
- * side of a stack comes with its total, and a group of connections also gets each connection's own part of the
- * electricity. Worked out on every request, nothing is kept.
+ * For every period there are three stacks: electricity per device, heat use, and every carrier together. That
+ * last one is not what is used and produced but what is imported and exported, per carrier (see
+ * [importExportStack]). Other carriers than electricity are only kept per day, so in that last stack they are
+ * daily averages. Each side of a stack comes with its total, and a group of connections also gets each
+ * connection's own part of the electricity. Worked out on every request, nothing is kept.
  */
 public final class ProfilesChart {
     private static final double HOURS_PER_DAY = 24.0;
@@ -185,7 +185,6 @@ public final class ProfilesChart {
      * own year balance, so it is not repeated here.
      */
     private static ProfilesWindow yearWindow(J_RapidRunData data) {
-        J_AccumulatorMap<OL_AssetFlowCategories> flows = data.am_assetFlowsAccumulators_kW;
         double duration_h = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration();
         List<ProfilesStack> stacks = new ArrayList<>();
 
@@ -197,56 +196,18 @@ public final class ProfilesChart {
         if (heat != null) {
             stacks.add(heat);
         }
-
-        List<ProfilesSeries> consumption = new ArrayList<>();
-        List<ProfilesSeries> production = new ArrayList<>();
-        boolean otherThanElectricity = false;
-        for (OL_AssetFlowCategories category : data.assetsMetaData.activeAssetFlows) {
-            AssetFlowCategory device = ResultsEnums.deviceOf(category);
-            if (!inAllCarriers(device)) {
-                continue;
+        // Electricity's balance is kept per time step and the other carriers' per day, so each is averaged per
+        // day on its own: the import of a day is the average of what came in, not what is left after netting.
+        ProfilesStack allCarriers = importExportStack(data, HOURS_PER_DAY, carrier -> {
+            ZeroAccumulator balance = data.am_totalBalanceAccumulators_kW.get(carrier);
+            if (balance == null || !balance.hasTimeSeries) {
+                return null;
             }
-            double[] daily_kW = dailyAveragesOf(flows.get(category));
-            if (daily_kW == null) {
-                continue;
-            }
-            otherThanElectricity |= device.getCarrier() != EnergyCarrier.ELECTRICITY;
-            (device.getSide() == AssetFlowSide.CONSUMPTION ? consumption : production)
-                .add(new ProfilesSeries.Device(device, rounded(daily_kW), new Double[0]));
-        }
-        for (EnergyCarrier carrier : EnergyCarrier.values()) {
-            OL_EnergyCarriers engineCarrier = ResultsEnums.engineCarrierOf(carrier);
-            if (carrier == EnergyCarrier.ELECTRICITY || carrier == EnergyCarrier.HEAT) {
-                continue;
-            }
-            if (data.activeConsumptionEnergyCarriers.contains(engineCarrier)) {
-                ZeroAccumulator daily_kW = data.am_dailyAverageConsumptionAccumulators_kW.get(engineCarrier);
-                if (daily_kW != null && daily_kW.hasTimeSeries) {
-                    consumption.add(
-                            new ProfilesSeries.Carrier(carrier, rounded(daily_kW.getTimeSeries_kW()), new Double[0])
-                    );
-                    otherThanElectricity = true;
-                }
-            }
-            if (data.activeProductionEnergyCarriers.contains(engineCarrier)) {
-                ZeroAccumulator daily_kW = data.am_dailyAverageProductionAccumulators_kW.get(engineCarrier);
-                if (daily_kW != null && daily_kW.hasTimeSeries) {
-                    production.add(
-                            new ProfilesSeries.Carrier(carrier, rounded(daily_kW.getTimeSeries_kW()), new Double[0])
-                    );
-                    otherThanElectricity = true;
-                }
-            }
-        }
-        if (otherThanElectricity) {
-            stacks.add(
-                    new ProfilesStack(
-                            CarrierSelection.ALL,
-                            HOURS_PER_DAY,
-                            sideOf(consumption, false),
-                            sideOf(production, false)
-                    )
-            );
+            int stepsPerDay = (int) Math.max(1, Math.round(HOURS_PER_DAY / balance.getSignalResolution_h()));
+            return ImportExport.of(balance.getTimeSeries_kW(), stepsPerDay);
+        });
+        if (allCarriers != null) {
+            stacks.add(allCarriers);
         }
         return new ProfilesWindow(
                 ProfilesPeriod.YEAR,
@@ -343,12 +304,15 @@ public final class ProfilesChart {
             }
 
             @Override
-            public double[] carrier(OL_EnergyCarriers carrier, AssetFlowSide side) {
-                ZeroAccumulator daily_kW = (side == AssetFlowSide.CONSUMPTION
-                        ? data.am_dailyAverageConsumptionAccumulators_kW
-                        : data.am_dailyAverageProductionAccumulators_kW)
-                    .get(carrier);
-                return daily_kW == null || !daily_kW.hasTimeSeries ? null : cut.ofDaily(daily_kW.getTimeSeries_kW());
+            public double[] carrierBalance(OL_EnergyCarriers carrier) {
+                ZeroAccumulator balance = data.am_totalBalanceAccumulators_kW.get(carrier);
+                if (balance == null || !balance.hasTimeSeries) {
+                    return null;
+                }
+                // Electricity is kept per time step, the other carriers per day.
+                return balance.getSignalResolution_h() >= HOURS_PER_DAY
+                        ? cut.ofDaily(balance.getTimeSeries_kW())
+                        : cut.of(balance.getTimeSeries_kW());
             }
 
             @Override
@@ -489,15 +453,12 @@ public final class ProfilesChart {
             }
 
             @Override
-            public double[] carrier(OL_EnergyCarriers carrier, AssetFlowSide side) {
-                J_AccumulatorMap<OL_EnergyCarriers> weekRecords = side == AssetFlowSide.CONSUMPTION
-                        ? (summer
-                        ? data.am_summerWeekConsumptionAccumulators_kW
-                        : data.am_winterWeekConsumptionAccumulators_kW)
-                        : (summer
-                        ? data.am_summerWeekProductionAccumulators_kW
-                        : data.am_winterWeekProductionAccumulators_kW);
-                double[] week_kW = series(weekRecords.get(carrier));
+            public double[] carrierBalance(OL_EnergyCarriers carrier) {
+                double[] week_kW = series((summer
+                        ? data.am_summerWeekBalanceAccumulators_kW
+                        : data.am_winterWeekBalanceAccumulators_kW)
+                    .get(carrier)
+                );
                 return week_kW == null ? null : cut.of(week_kW);
             }
 
@@ -543,8 +504,15 @@ public final class ProfilesChart {
     private interface WindowSource {
         double[] device(OL_AssetFlowCategories category);
 
-        double[] carrier(OL_EnergyCarriers carrier, AssetFlowSide side);
+        /**
+         * A carrier's balance over the window, per time step (+ = imported, − = exported), or null when the model
+         * keeps none.
+         */
+        double[] carrierBalance(OL_EnergyCarriers carrier);
 
+        /**
+         * The electricity balance over the window: the net line.
+         */
         double[] balance();
     }
 
@@ -564,9 +532,6 @@ public final class ProfilesChart {
         List<ProfilesSeries> electricityConsumption = new ArrayList<>();
         List<ProfilesSeries> electricityProduction = new ArrayList<>();
         List<ProfilesSeries> heatUse = new ArrayList<>();
-        List<ProfilesSeries> allConsumption = new ArrayList<>();
-        List<ProfilesSeries> allProduction = new ArrayList<>();
-        boolean otherThanElectricity = false;
         for (OL_AssetFlowCategories category : data.assetsMetaData.activeAssetFlows) {
             AssetFlowCategory device = ResultsEnums.deviceOf(category);
             double[] values_kW = source.device(category);
@@ -574,36 +539,11 @@ public final class ProfilesChart {
                 continue;
             }
             ProfilesSeries series = new ProfilesSeries.Device(device, rounded(values_kW), new Double[0]);
-            boolean consumption = device.getSide() == AssetFlowSide.CONSUMPTION;
             if (device.getCarrier() == EnergyCarrier.ELECTRICITY) {
-                (consumption ? electricityConsumption : electricityProduction).add(series);
+                (device.getSide() == AssetFlowSide.CONSUMPTION ? electricityConsumption : electricityProduction).add(series);
             }
             if (isHeatUse(device)) {
                 heatUse.add(series);
-            }
-            if (inAllCarriers(device)) {
-                (consumption ? allConsumption : allProduction).add(series);
-                otherThanElectricity |= device.getCarrier() != EnergyCarrier.ELECTRICITY;
-            }
-        }
-        for (EnergyCarrier carrier : EnergyCarrier.values()) {
-            if (carrier == EnergyCarrier.ELECTRICITY || carrier == EnergyCarrier.HEAT) {
-                continue;
-            }
-            OL_EnergyCarriers engineCarrier = ResultsEnums.engineCarrierOf(carrier);
-            if (data.activeConsumptionEnergyCarriers.contains(engineCarrier)) {
-                double[] values_kW = source.carrier(engineCarrier, AssetFlowSide.CONSUMPTION);
-                if (values_kW != null) {
-                    allConsumption.add(new ProfilesSeries.Carrier(carrier, rounded(values_kW), new Double[0]));
-                    otherThanElectricity = true;
-                }
-            }
-            if (data.activeProductionEnergyCarriers.contains(engineCarrier)) {
-                double[] values_kW = source.carrier(engineCarrier, AssetFlowSide.PRODUCTION);
-                if (values_kW != null) {
-                    allProduction.add(new ProfilesSeries.Carrier(carrier, rounded(values_kW), new Double[0]));
-                    otherThanElectricity = true;
-                }
             }
         }
         if (!electricityConsumption.isEmpty() || !electricityProduction.isEmpty()) {
@@ -626,15 +566,12 @@ public final class ProfilesChart {
                     )
             );
         }
-        if (otherThanElectricity) {
-            stacks.add(
-                    new ProfilesStack(
-                            CarrierSelection.ALL,
-                            timeStep_h,
-                            sideOf(allConsumption, false),
-                            sideOf(allProduction, false)
-                    )
-            );
+        ProfilesStack allCarriers = importExportStack(data, timeStep_h, carrier -> {
+            double[] balance_kW = source.carrierBalance(carrier);
+            return balance_kW == null ? null : ImportExport.of(balance_kW, 1);
+        });
+        if (allCarriers != null) {
+            stacks.add(allCarriers);
         }
         return new ProfilesWindow(
                 period,
@@ -644,6 +581,92 @@ public final class ProfilesChart {
                 boxed(source.balance()),
                 members.toArray(new ProfilesMember[0])
         );
+    }
+
+    // ---- every carrier together: what is imported and exported ------------------------------------------------
+    /**
+     * One carrier's import and export over a window: the positive and the negative part of its balance.
+     */
+    private record ImportExport(double[] import_kW, double[] export_kW) {
+        /**
+         * Both parts of [balance_kW], each averaged over every [stepsPerPoint] steps. Split before averaging, so a
+         * day with both import and export keeps both.
+         */
+        static ImportExport of(double[] balance_kW, int stepsPerPoint) {
+            int points = (balance_kW.length + stepsPerPoint - 1) / stepsPerPoint;
+            double[] import_kW = new double[points];
+            double[] export_kW = new double[points];
+            for (int point = 0; point < points; point++) {
+                int from = point * stepsPerPoint;
+                int to = Math.min(balance_kW.length, from + stepsPerPoint);
+                for (int i = from; i < to; i++) {
+                    import_kW[point] += Math.max(0.0, balance_kW[i]);
+                    export_kW[point] += Math.max(0.0, -balance_kW[i]);
+                }
+                import_kW[point] /= to - from;
+                export_kW[point] /= to - from;
+            }
+            return new ImportExport(import_kW, export_kW);
+        }
+    }
+
+    /**
+     * The stack of every carrier together: per carrier what crosses the edge of the selection, with the import
+     * as its upper side and the export as its lower side. It comes from each carrier's own balance, so energy
+     * converted inside the selection (gas or electricity into heat, electricity into hydrogen) counts once, as the
+     * carrier it came in as. Adding up what is used and produced would count it twice.
+     *
+     * A carrier stands on a side the way the totals of every carrier count it (TotalsChart): what the selection
+     * consumes can be imported, what it produces can be exported. A side leaves out a carrier of which nothing
+     * crosses. No stack when only electricity crosses: the electricity chart already shows that.
+     */
+    private static ProfilesStack importExportStack(
+            J_RapidRunData data,
+            double resolution_h,
+            java.util.function.Function<OL_EnergyCarriers, ImportExport> importExportOf
+    ) {
+        List<ProfilesSeries> imports = new ArrayList<>();
+        List<ProfilesSeries> exports = new ArrayList<>();
+        boolean otherThanElectricity = false;
+        for (EnergyCarrier carrier : EnergyCarrier.values()) {
+            OL_EnergyCarriers engineCarrier = ResultsEnums.engineCarrierOf(carrier);
+            boolean consumed = data.activeConsumptionEnergyCarriers.contains(engineCarrier);
+            boolean produced = data.activeProductionEnergyCarriers.contains(engineCarrier);
+            if (!consumed && !produced) {
+                continue;
+            }
+            ImportExport flows = importExportOf.apply(engineCarrier);
+            if (flows == null) {
+                continue;
+            }
+            Double[] import_kW = rounded(flows.import_kW());
+            Double[] export_kW = rounded(flows.export_kW());
+            boolean imported = consumed && crosses(import_kW);
+            boolean exported = produced && crosses(export_kW);
+            if (imported) {
+                imports.add(new ProfilesSeries.Carrier(carrier, import_kW, new Double[0]));
+            }
+            if (exported) {
+                exports.add(new ProfilesSeries.Carrier(carrier, export_kW, new Double[0]));
+            }
+            otherThanElectricity |= (imported || exported) && carrier != EnergyCarrier.ELECTRICITY;
+        }
+        if (!otherThanElectricity) {
+            return null;
+        }
+        return new ProfilesStack(CarrierSelection.ALL, resolution_h, sideOf(imports, false), sideOf(exports, false));
+    }
+
+    /**
+     * Whether anything flows: a value of at least the one watt the series are rounded to.
+     */
+    private static boolean crosses(Double[] values_kW) {
+        for (Double value_kW : values_kW) {
+            if (value_kW > 0.0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -760,17 +783,6 @@ public final class ProfilesChart {
      */
     private static boolean isHeatUse(AssetFlowCategory device) {
         return device == AssetFlowCategory.spaceHeating_kW || device == AssetFlowCategory.hotWaterConsumption_kW;
-    }
-
-    /**
-     * The devices that stand in the stack of every carrier together: the electric ones, heat delivered by a
-     * heat network and solar heat. Heat use itself is left out there, because the fuel it is made from already
-     * counts as a carrier.
-     */
-    private static boolean inAllCarriers(AssetFlowCategory device) {
-        return device.getCarrier() == EnergyCarrier.ELECTRICITY
-                || device == AssetFlowCategory.districtHeatDelivery_kW
-                || device == AssetFlowCategory.ptProductionHeat_kW;
     }
 
     private static double[] series(ZeroAccumulator accumulator) {

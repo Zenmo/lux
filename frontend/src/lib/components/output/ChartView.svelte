@@ -255,6 +255,22 @@
      * every branch below asks this one question rather than picking apart a view and a page.
      */
     const profPage = $derived<string | null>(sel.page ?? sel.view)
+    /**
+     * Profielen draws one of two pictures: two stacks above each other, or the net line. Consumptie/Productie is
+     * the two stacks. So is Import/Export of every carrier together: what each carrier brings in on top and what
+     * it sends out below, because one net line over different carriers adds up nothing. Only electricity's
+     * Import/Export is the net line.
+     */
+    const profStacks = $derived(
+        profPage === "consprod" || (profPage === "imexp" && sel.carrier === "ALL"),
+    )
+    const profNet = $derived(profPage === "imexp" && !profStacks)
+    /** What the two stacks are called: what is used and produced, or for every carrier what comes in and goes out. */
+    const stackNames = $derived(
+        sel.carrier === "ALL"
+            ? { dem: t("common.import"), sol: t("common.export") }
+            : { dem: t("common.consumption"), sol: t("common.production") },
+    )
     const pageLabel = (id: string): string => {
         const o = pageOpt(id)
         return o ? optLabel(o) : id
@@ -307,9 +323,7 @@
         live.setWindow(liveWindow)
     })
     /** A transformer has only its load, so it draws the net line on both pages. */
-    const liveNetOnly = $derived(
-        profPage === "imexp" || data.scope?.kind === "node",
-    )
+    const liveNetOnly = $derived(profNet || data.scope?.kind === "node")
     // The stream follows WHAT is selected, not each new results answer: a run hands over a new scope object
     // for the same selection, and that must not start the stream over.
     const liveScopeKey = $derived(
@@ -352,10 +366,10 @@
         }
     })
     /** Do the two panels draw the YEAR profile rather than a week or a day? */
-    const profYearPanels = $derived(profIsYear && profPage === "consprod")
-    /** Consumptie/Productie was asked for and the results hold nothing for this carrier and period. */
+    const profYearPanels = $derived(profIsYear && profStacks)
+    /** The two stacks were asked for and the results hold nothing for this carrier and period. */
     const profStackGap = $derived(
-        profPage === "consprod" && !liveProfile && profStack == null,
+        profStacks && !liveProfile && profStack == null,
     )
     /** Zoom only where the year is served per time step: a year of daily averages has no finer picture. */
     const yearZoomable = $derived((profStack?.resolution_h ?? 24) < 24)
@@ -363,11 +377,11 @@
     const canSwitchYearResolution = $derived(
         sel.chart === "profielen"
             && profIsYear
-            && (profPage === "consprod"
+            && (profStacks
                 ? yearZoomable
                   && ((profStack?.consumption.totalDaily_kW.length ?? 0) > 0
                       || (profStack?.production.totalDaily_kW.length ?? 0) > 0)
-                : profPage === "imexp"
+                : profNet
                   && (data.yearBalanceDaily_kW?.length ?? 0) > 0),
     )
     const yearDaily = $derived(canSwitchYearResolution && !yearQuarterHours)
@@ -537,8 +551,7 @@
     // `storeTotalAssetFlows`: a stack of daily averages has no finer picture to zoom into, so there is no zoom.
     const profZoomable = $derived(
         sel.chart === "profielen"
-            && (profPage === "imexp"
-                || (profPage === "consprod" && !profStackGap))
+            && (profNet || (profStacks && !profStackGap))
             && (!profYearPanels || yearZoomable),
     )
     const yearWindowed = $derived(profZoomable && profIsYear)
@@ -1224,7 +1237,7 @@
         const c = sel.chart
         const g: Record<string, LegRow[]> = {}
         if (c === "profielen") {
-            if (profPage === "consprod" && profStack) {
+            if (profStacks && profStack) {
                 if (splitOn) {
                     // One row per connection, in SELECTION order — the same order the stack and the palette use,
                     // so a row's swatch is the band directly above it. `lap` repeats the chart's dash cue on the
@@ -1255,7 +1268,7 @@
                     }
                 }
             }
-            if (profPage !== "consprod") {
+            if (profNet) {
                 // The row's WORDING and the series' NAME are two different things and stay that way: the reader sees
                 // "Geïmporteerd", the chart calls that series "afname". The row carries both.
                 g.net = [
@@ -1468,7 +1481,7 @@
      * graph on that side, so the pair looks the same for every selection.
      */
     const profPair = $derived.by(() => {
-        if (sel.chart !== "profielen" || profPage !== "consprod") {
+        if (sel.chart !== "profielen" || !profStacks) {
             return null
         }
         return {
@@ -1707,7 +1720,7 @@
             // Both graphs of the pair are always drawn, also when one of them is empty, so both claim height.
             // Live had a third budget of its own, for the three panels it used to stack at once. It has the same
             // two readings as Jaarsimulatie now — the pair, or the net line — so it has the same two budgets.
-            if (profPage === "imexp") {
+            if (profNet) {
                 return evenSpec(["net"], 0.425)
             }
             return evenSpec(["dem", "sol"], 0.525)
@@ -2249,7 +2262,7 @@
                             {:else}
                                 <div class="rc-panelblock">
                                     <p class="rc-panel__h">
-                                        {t("common.consumption")}
+                                        {stackNames.dem}
                                     </p>
                                     <ChartPanel
                                         build={() => {
@@ -2264,7 +2277,7 @@
                                             )
                                         }}
                                         height={chartH("dem")}
-                                        label={`${t("common.consumption")} ${windowWord}`}
+                                        label={`${stackNames.dem} ${windowWord}`}
                                         hidden={hiddenSeries}
                                     />
                                     <ChartLegend
@@ -2275,7 +2288,7 @@
                                 </div>
                                 <div class="rc-panelblock">
                                     <p class="rc-panel__h">
-                                        {t("common.production")}
+                                        {stackNames.sol}
                                     </p>
                                     <ChartPanel
                                         build={() => {
@@ -2290,7 +2303,7 @@
                                             )
                                         }}
                                         height={chartH("sol")}
-                                        label={`${t("common.production")} ${windowWord}`}
+                                        label={`${stackNames.sol} ${windowWord}`}
                                         hidden={hiddenSeries}
                                     />
                                     <ChartLegend
@@ -2311,7 +2324,7 @@
                             </p>
                         </div>
                     {:else}
-                        {#if profPage === "consprod"}
+                        {#if profStacks}
                             <!-- The year-resolution note stood here, between the reading tools and the first picture, and is
                  off the screen on request. What it said is not gone from the app: `yearZoomable` still
                  governs whether zoom is offered at all, so a run the engine kept no
@@ -2320,13 +2333,13 @@
                  legend, or a zoom or pan on either panel. -->
                             <div class="rc-panelblock">
                                 <p class="rc-panel__h">
-                                    {panelHeading(t("common.consumption"))}
+                                    {panelHeading(stackNames.dem)}
                                 </p>
                                 <ChartPanel
                                     build={() => profPair?.dem}
                                     yExtent={pairExtent}
                                     height={chartH("dem")}
-                                    label={`${t("common.consumption")} ${windowWord}`}
+                                    label={`${stackNames.dem} ${windowWord}`}
                                     zoomable={profZoomable}
                                     xWindow={profYearPanels
                                         ? yearRange
@@ -2347,13 +2360,13 @@
                             </div>
                             <div class="rc-panelblock">
                                 <p class="rc-panel__h">
-                                    {panelHeading(t("common.production"))}
+                                    {panelHeading(stackNames.sol)}
                                 </p>
                                 <ChartPanel
                                     build={() => profPair?.sol}
                                     yExtent={pairExtent}
                                     height={chartH("sol")}
-                                    label={`${t("common.production")} ${windowWord}`}
+                                    label={`${stackNames.sol} ${windowWord}`}
                                     zoomable={profZoomable}
                                     xWindow={profYearPanels
                                         ? yearRange
@@ -2374,7 +2387,7 @@
                                 />
                             </div>
                         {/if}
-                        {#if profPage === "imexp"}
+                        {#if profNet}
                             <div class="rc-panelblock">
                                 <p class="rc-panel__h">
                                     {panelHeading(

@@ -324,17 +324,22 @@ export function pagesFor(selection: Sel, context: DimCtx): Opt[] {
     }
     // ONE METERING POINT, ONE READING (issue #149). A transformer measures the net flow through it, and there
     // is no production or consumption behind that to tell apart — so at a node scope Consumptie/Productie is
-    // not offered at all, rather than offered and then drawn empty. The net line is electricity's, so heat and
-    // every carrier together have Consumptie/Productie only.
+    // not offered at all, rather than offered and then drawn empty. The net line is electricity's, so heat has
+    // Consumptie/Productie only.
     if (context.netOnly) {
         return optsFromIds(["imexp"], PAGE_OPTS)
     }
-    return optsFromIds(
-        selection.carrier === "ELECTRICITY" || selection.carrier == null
-            ? ["consprod", "imexp"]
-            : ["consprod"],
-        PAGE_OPTS,
-    )
+    // EVERY CARRIER TOGETHER IS IMPORT/EXPORT ONLY. Adding up what is used and produced over all carriers counts
+    // energy twice where one carrier is turned into another (gas into heat, electricity into hydrogen), so this
+    // carrier draws what each carrier brings in and sends out instead.
+    switch (selection.carrier) {
+        case "HEAT":
+            return optsFromIds(["consprod"], PAGE_OPTS)
+        case "ALL":
+            return optsFromIds(["imexp"], PAGE_OPTS)
+        default:
+            return optsFromIds(["consprod", "imexp"], PAGE_OPTS)
+    }
 }
 
 /** One row of the Weergave list: a view, and the page inside it when that view has pages. */
@@ -620,9 +625,7 @@ export const LIVE_PERIODS: readonly string[] = ["liveWeek", "liveDay"]
 export const isLivePeriod = (period: string | null | undefined): boolean =>
     period != null && LIVE_PERIODS.includes(period)
 const streamsEveryCarrier = (selection: Sel): boolean =>
-    selection.chart === "profielen"
-    && isLivePeriod(selection.period)
-    && selection.page !== "imexp"
+    selection.chart === "profielen" && isLivePeriod(selection.period)
 // A carrier the results have nothing for in this chart — heat in a selection without heat — is drawn, struck
 // through and inert. It keeps its place — a choice that vanishes is one the reader stops looking for — but
 // nothing can land on it: not a click, not a hover preview, and not a fall-back when some other dimension moves.

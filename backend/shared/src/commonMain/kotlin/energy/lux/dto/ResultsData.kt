@@ -222,12 +222,7 @@ enum class EnergyCarrier {
     PETROLEUM_FUEL,
     HEAT,
     HYDROGEN,
-    IRON_POWDER;
-
-    companion object {
-        @JsStatic
-        val OTHER_CARRIERS = arrayOf(METHANE, HYDROGEN, PETROLEUM_FUEL, IRON_POWDER)
-    }
+    IRON_POWDER,
 }
 
 @JsExport
@@ -271,13 +266,6 @@ enum class AssetFlowCategory(val side: AssetFlowSide, val carrier: EnergyCarrier
         /** What heat is used for, and the heat the sun makes. Heat from a heat network delivers the same heat. */
         @JsStatic
         val HEAT_DEVICES = arrayOf(spaceHeating_kW, hotWaterConsumption_kW, ptProductionHeat_kW)
-
-        /**
-         * Heat that comes from outside or from the sun. Heat made inside the selection, by a heat pump or a boiler,
-         * already counts in the carrier it was made from.
-         */
-        @JsStatic
-        val OUTSIDE_HEAT_DEVICES = arrayOf(districtHeatDelivery_kW, ptProductionHeat_kW)
     }
 }
 
@@ -323,6 +311,11 @@ data class ProfilesWindow(
     val members: Array<ProfilesMember> = emptyArray(),
 )
 
+/**
+ * The two stacks of one carrier selection: [consumption] is drawn on top, [production] below. For
+ * [CarrierSelection.ALL] they hold what the selection imports and exports per carrier instead, because adding
+ * up what is used and produced would count energy converted inside the selection twice.
+ */
 @JsExport
 @Serializable
 data class ProfilesStack(

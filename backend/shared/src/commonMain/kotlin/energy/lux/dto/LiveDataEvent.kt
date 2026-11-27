@@ -24,7 +24,8 @@ data class LiveDataEvent(
 
     /**
      * The series of one side added up per point. Asset flows count on the side of their category, carrier and
-     * connection series by their direction, and net series on neither side.
+     * connection series by their direction, and net series on neither side. Import is drawn in the upper stack
+     * as consumption is, and export in the lower one as production is, so they count on those sides.
      */
     fun sideTotal_kW(side: AssetFlowSide): Array<Double> {
         val total_kW = DoubleArray(timeSeries.maxOfOrNull { it.values_kW.size } ?: 0)
@@ -105,7 +106,7 @@ private fun TimeSeriesMeta.side(): AssetFlowSide? =
 
 private fun Direction.side(): AssetFlowSide? =
     when (this) {
-        Direction.CONSUMPTION -> AssetFlowSide.CONSUMPTION
-        Direction.PRODUCTION -> AssetFlowSide.PRODUCTION
+        Direction.CONSUMPTION, Direction.IMPORT -> AssetFlowSide.CONSUMPTION
+        Direction.PRODUCTION, Direction.EXPORT -> AssetFlowSide.PRODUCTION
         Direction.NET_LOAD -> null
     }

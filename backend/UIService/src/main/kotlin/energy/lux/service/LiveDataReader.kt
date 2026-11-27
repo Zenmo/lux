@@ -212,7 +212,8 @@ internal object LiveDataReader {
 
     /**
      * The selected carriers that flow in [direction]. The engine keeps a dataset on both sides for every
-     * carrier, so a carrier that is only used would otherwise also stream a production of zero.
+     * carrier, so a carrier that is only used would otherwise also stream a production of zero. What is used
+     * can be imported and what is produced can be exported, as the year results count them.
      */
     private fun selectActiveCarriers(
         liveData: J_LiveData,
@@ -220,8 +221,8 @@ internal object LiveDataReader {
         selectedCarriers: Set<EnergyCarrier>,
     ): List<Pair<OL_EnergyCarriers, EnergyCarrier>> {
         val activeCarriers = when (direction) {
-            Direction.CONSUMPTION -> liveData.activeConsumptionEnergyCarriers
-            Direction.PRODUCTION -> liveData.activeProductionEnergyCarriers
+            Direction.CONSUMPTION, Direction.IMPORT -> liveData.activeConsumptionEnergyCarriers
+            Direction.PRODUCTION, Direction.EXPORT -> liveData.activeProductionEnergyCarriers
             Direction.NET_LOAD -> liveData.activeEnergyCarriers
         }
         return selectedCarriers.mapNotNull { selectedCarrier ->
@@ -278,18 +279,22 @@ internal object LiveDataReader {
     ): Double {
         val demand_kW = lookupCarrierFlow(liveData.dsm_liveDemand_kW, carrier, runHour, dataSetCache, timeParameters)
         val supply_kW = lookupCarrierFlow(liveData.dsm_liveSupply_kW, carrier, runHour, dataSetCache, timeParameters)
+        // Only electric batteries break the demand − supply identity (their charge and discharge
+        // are neither consumption nor production), and they only affect electricity.
+        val netLoad_kW = {
+            if (carrier == OL_EnergyCarriers.ELECTRICITY) {
+                val valuesByInstant = indexByInstant(dataSetCache, liveData.data_liveElectricityBalance_kW, timeParameters)
+                valuesByInstant[instantOfRunHour(runHour, timeParameters)] ?: 0.0
+            } else {
+                demand_kW - supply_kW
+            }
+        }
         return when (direction) {
             Direction.CONSUMPTION -> demand_kW
             Direction.PRODUCTION -> supply_kW
-            // Only electric batteries break the demand − supply identity (their charge and discharge
-            // are neither consumption nor production), and they only affect electricity.
-            Direction.NET_LOAD ->
-                if (carrier == OL_EnergyCarriers.ELECTRICITY) {
-                    val valuesByInstant = indexByInstant(dataSetCache, liveData.data_liveElectricityBalance_kW, timeParameters)
-                    valuesByInstant[instantOfRunHour(runHour, timeParameters)] ?: 0.0
-                } else {
-                    demand_kW - supply_kW
-                }
+            Direction.NET_LOAD -> netLoad_kW()
+            Direction.IMPORT -> maxOf(0.0, netLoad_kW())
+            Direction.EXPORT -> maxOf(0.0, -netLoad_kW())
         }
     }
 
