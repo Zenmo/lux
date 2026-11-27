@@ -210,20 +210,11 @@ public class GridNodeBuilder {
                 projectSettings.subscopesToSimulate().indexOf(GNdata.subscope()) > -1 ; 
     }
 
-    /**
-     * The shape a project gives a grid node on the map. By default there is none, and the map draws the grid
-     * node itself around its position. A project that wants its own shapes passes its own grid node builder
-     * to the loader and overrides this function, for example by returning f_createGridNodePolygonString(GN).
-     */
-    protected String f_overrideGridNodePolygonString(GridNode GN){
-        return null;
+    private String f_overrideGridNodePolygonString(GridNode GN){
+        return f_overrideGridNodePolygonString(GN, GN.p_latitude, GN.p_longitude);
     }
 
-    /**
-     * The shape of an extra location of a grid node (a later row with the id of a grid node that is already loaded). By default none, and the map draws
-     * the grid node itself around that position. A project with its own shapes can return
-     * f_createGridNodePolygonString(GN, latitude, longitude) here.
-     */
+    /** Map shape of a grid node at this position. Default none; override for custom shapes, e.g. with f_createGridNodePolygonString. */
     protected String f_overrideGridNodePolygonString(GridNode GN, double latitude, double longitude){
         return null;
     }
