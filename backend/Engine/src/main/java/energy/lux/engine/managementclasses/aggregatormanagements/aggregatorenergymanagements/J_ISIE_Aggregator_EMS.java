@@ -82,8 +82,9 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
 
     // Every EV, V1G and V2G. Placeholders until the project settles them.
     // The target an EV leaves with is its trip need, the tracker's 10 kWh buffer included, or this share of its
-    // battery when that is more.
-    private final double EV_MINIMUM_DEPARTURE_SOC_FR = 0.0;
+    // battery when that is more. ISIE assumes every EV leaves at 80%. Its trip then takes the energy of the next
+    // charging session, so the EV comes home at 80% minus what that session charges.
+    private final double EV_MINIMUM_DEPARTURE_SOC_FR = 0.8;
     // How many timesteps before a departure its target must be met already. None needed while J_EVTimeline plans
     // exactly the timesteps the setpoints are carried out in.
     private final int EV_DEPARTURE_MARGIN_TIMESTEPS = 0;
