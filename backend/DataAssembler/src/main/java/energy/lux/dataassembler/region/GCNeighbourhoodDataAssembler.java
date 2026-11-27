@@ -26,7 +26,7 @@ import java.util.Set;
  */
 public class GCNeighbourhoodDataAssembler {
 
-	private static final String[] SECTOR_CODES = {"a", "bf", "gi", "hj", "kl", "mn", "oq", "ru"};
+	private static final String[] SECTOR_CODES = {"a", "bf", "gi", "h", "j", "kl", "mn", "oq", "ru"};
 	private static final String[] FUEL_TYPES = {"nbofelectric", "nbofhydrogen", "nbofgasoline", "nbofdiesel", "nbofhybrid"};
 	private static final String[] FLEETS = {"companycars", "personalcars", "vans", "trucks"};
 	private static final String[] HEATING_SECTORS = {"household", "services", "industry", "agriculture"};
@@ -67,8 +67,6 @@ public class GCNeighbourhoodDataAssembler {
 		c.add("nbofcompanylocationstotal");
 		for (String s : SECTOR_CODES) c.add("nbofcompanylocations" + s);
 		for (String s : SECTOR_CODES) c.add("electricitydemandsector" + s + "_kwh");
-		// ICT / data centres (SBI J) on its own. It is also inside "hj"; the loader takes it out of services.
-		c.add("electricitydemandsectorj_kwh");
 		for (String s : SECTOR_CODES) c.add("gasdemandsector" + s + "_m3");
 		return List.copyOf(c);
 	}
@@ -186,8 +184,6 @@ public class GCNeighbourhoodDataAssembler {
 		row.put("nbofcompanylocationsru", CsvSource.format(r.number("ru_cultuur_recreatie_overige_diensten")));
 
 		for (String s : SECTOR_CODES) row.put("electricitydemandsector" + s + "_kwh", CsvSource.format(r.number("elec_verbruik_" + s + "_kwh")));
-		// Empty when the source has no separate J column: the loader then keeps ICT inside services.
-		row.put("electricitydemandsectorj_kwh", CsvSource.format(r.number("elec_verbruik_j_kwh")));
 		for (String s : SECTOR_CODES) row.put("gasdemandsector" + s + "_m3", CsvSource.format(r.number("gas_verbruik_" + s + "_m3")));
 
 		return row;
