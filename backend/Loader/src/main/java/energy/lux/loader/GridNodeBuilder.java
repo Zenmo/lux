@@ -50,9 +50,9 @@ public class GridNodeBuilder {
             if(f_isGridNodeInSubScope(GN_data, projectSettings)){ 
                 if (GN_data.status()) {
                     // Same id as a grid node already loaded: only an extra location (GIS object) of that grid node
-                    GridNode loadedGN = f_findLoadedGridNode(GN_data.gridnode_id(), energyModel);
+                    GridNode loadedGN = findFirst(energyModel.pop_gridNodes, GN -> GN_data.gridnode_id().equals(GN.p_gridNodeID));
                     if (loadedGN != null) {
-                        f_addGridNodeLocation(loadedGN, GN_data.latitude(), GN_data.longitude(), GN_data.show_on_map(), gisBuilder, energyModel);
+                        f_createGridNodeGISObject(loadedGN, GN_data.latitude(), GN_data.longitude(), f_overrideGridNodePolygonString(loadedGN, GN_data.latitude(), GN_data.longitude()), GN_data.show_on_map(), gisBuilder, energyModel);
                         continue;
                     }
 
@@ -112,9 +112,9 @@ public class GridNodeBuilder {
         for (DistrictHeatingNodeData DHN_data : dataReader.c_districtHeatingNode_data) {
             if (DHN_data.status()) {
                 // Same id as a grid node already loaded: only an extra location (GIS object) of that grid node
-                GridNode loadedGN = f_findLoadedGridNode(DHN_data.gridnode_id(), energyModel);
+                GridNode loadedGN = findFirst(energyModel.pop_gridNodes, GN -> DHN_data.gridnode_id().equals(GN.p_gridNodeID));
                 if (loadedGN != null) {
-                    f_addGridNodeLocation(loadedGN, DHN_data.latitude(), DHN_data.longitude(), DHN_data.show_on_map(), gisBuilder, energyModel);
+                    f_createGridNodeGISObject(loadedGN, DHN_data.latitude(), DHN_data.longitude(), f_overrideGridNodePolygonString(loadedGN, DHN_data.latitude(), DHN_data.longitude()), DHN_data.show_on_map(), gisBuilder, energyModel);
                     continue;
                 }
 
@@ -180,31 +180,6 @@ public class GridNodeBuilder {
         GN.gisObject = f_createGridNodeGISObject(GN, latitude, longitude, f_overrideGridNodePolygonString(GN), showOnMap, gisBuilder, energyModel);
     }
 
-    /** The grid node with this id that is already loaded (electricity or heat), or null. */
-    protected GridNode f_findLoadedGridNode(String gridNodeID, EnergyModel energyModel) {
-        if (gridNodeID == null) {
-            return null;
-        }
-        return findFirst(energyModel.pop_gridNodes, GN -> gridNodeID.equals(GN.p_gridNodeID));
-    }
-
-    /**
-     * A later row with the id of a grid node that is already loaded is another location of that grid node: it only
-     * gets one more GIS object, at the position of that row, under the same grid node. Nothing else of the row is
-     * used (capacity, parent, type, profile, ...): the grid node stays as its first row made it, including the
-     * position the engine calculates with (p_latitude/p_longitude, and gisObject, which keeps the first location).
-     * On the map every location is drawn, and clicking one selects the grid node, which lights up all of them.
-     */
-    protected void f_addGridNodeLocation(
-            GridNode GN,
-            double latitude,
-            double longitude,
-            Boolean showOnMap,
-            GISBuilder gisBuilder,
-            EnergyModel energyModel) {
-        f_createGridNodeGISObject(GN, latitude, longitude, f_overrideGridNodePolygonString(GN, latitude, longitude), showOnMap, gisBuilder, energyModel);
-    }
-
     protected GIS_Object f_createGridNodeGISObject(
             GridNode GN,
             double latitude,
@@ -245,7 +220,7 @@ public class GridNodeBuilder {
     }
 
     /**
-     * The shape of an extra location of a grid node (see f_addGridNodeLocation). By default none, and the map draws
+     * The shape of an extra location of a grid node (a later row with the id of a grid node that is already loaded). By default none, and the map draws
      * the grid node itself around that position. A project with its own shapes can return
      * f_createGridNodePolygonString(GN, latitude, longitude) here.
      */
