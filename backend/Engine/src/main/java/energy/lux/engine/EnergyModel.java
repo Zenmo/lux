@@ -857,6 +857,9 @@ public class EnergyModel extends Agent implements I_EnergyData {
             p_timeVariables.updateTimeVariables(v_timeStepsElapsed, p_timeParameters);
             f_updateTimeseries();
             v_timeSeriesRuntime_ms += (System.currentTimeMillis() - startTime);
+            if (v_timeStepsElapsed == 0) {
+                f_prepareAggregatorsForFirstTimeStep();
+            }
             // Operate assets on each gridConnection
             startTime = System.currentTimeMillis();
             f_calculateGridConnectionFlows();
@@ -981,6 +984,9 @@ public class EnergyModel extends Agent implements I_EnergyData {
         p_timeVariables.updateTimeVariables(v_timeStepsElapsed, p_timeParameters);
         // Update tijdreeksen in leesbare variabelen
         f_updateTimeseries();
+        if (v_timeStepsElapsed == 0) {
+            f_prepareAggregatorsForFirstTimeStep();
+        }
         // Operate assets on each gridConnection
         f_calculateGridConnectionFlows();
         // Calculate grid node flows
@@ -1705,6 +1711,14 @@ public class EnergyModel extends Agent implements I_EnergyData {
         // Run energy coop aggrator
         for (EnergyCoop EC : pop_energyCoops) {
             EC.f_operateAggregatorEnergyManagement(p_timeVariables);
+        }
+    }
+
+    // f_runAggregators runs at the end of every timestep and sets the setpoints of the next one, so the first
+    // timestep of a run needs this call before it.
+    void f_prepareAggregatorsForFirstTimeStep() {
+        for (EnergyCoop EC : pop_energyCoops) {
+            EC.f_prepareAggregatorEnergyManagementForFirstTimeStep(p_timeVariables);
         }
     }
 

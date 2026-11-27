@@ -40,6 +40,15 @@ public interface I_AggregatorEnergyManagement extends I_StoreStatesAndReset {
     public void operateAggregatorEnergyManagement(J_TimeVariables timeVariables);
 
     /**
+     * Called once at the start of a run, before the grid connections carry out the first timestep.
+     * operateAggregatorEnergyManagement runs after the grid connections in every timestep, so the setpoints it sets
+     * hold for the timestep after; this is where an EMS sets the setpoints of the first timestep. Most have none
+     * to set.
+     */
+    default void prepareFirstTimeStep(J_TimeVariables timeVariables) {
+    }
+
+    /**
      * The price curves the last rapid run was planned on, for the results; null for an aggregator that keeps none,
      * or before its first rapid run. Not part of a saved model: it is worked out again by the next rapid run.
      */

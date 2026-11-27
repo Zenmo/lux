@@ -360,24 +360,41 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
      * Before the first schedule the assets have no defined behaviour; the external setpoint asset managements operate
      * them in that first timestep (with powerFraction 0 by default).
      */
+    /**
+     * Plans the first day before its first timestep is carried out. Every later day is planned at the end of the
+     * timestep before it, in operateAggregatorEnergyManagement; the first day has no timestep before it, and planning
+     * it at the end of its own first timestep would plan a timestep that has already happened.
+     */
+    @Override
+    public void prepareFirstTimeStep(J_TimeVariables timeVariables) {
+        double timeAtStartForecast_h = timeVariables.getT_h();
+        this.clearEVSchedules();
+        this.createFlexAssetSchedules(timeAtStartForecast_h);
+        this.setSetpoints(roundToInt(timeVariables.getTimeOfDay_h() / this.timeParameters.getTimeStep_h()));
+    }
+
+    /**
+     * Runs after the grid connections have carried out a timestep, so the setpoints it sets hold for the next one.
+     * At the end of the last timestep of a day it plans the next day.
+     */
     public void operateAggregatorEnergyManagement(J_TimeVariables timeVariables) {
         this.checkDepartures(timeVariables);
         this.checkFloors(timeVariables);
         this.checkHeatingSetpoints();
 
-        double timeAtStartForecast_h;
-        if (timeVariables.getT_h() == 0.0) {
-            timeAtStartForecast_h = 0.0;
-            this.clearEVSchedules();
-            this.createFlexAssetSchedules(timeAtStartForecast_h);
-        } else if (DoubleCompare.equals(timeVariables.getTimeOfDay_h(), 24.0 - this.timeParameters.getTimeStep_h())) {
-            timeAtStartForecast_h = timeVariables.getT_h() + this.timeParameters.getTimeStep_h();
+        if (DoubleCompare.equals(timeVariables.getTimeOfDay_h(), 24.0 - this.timeParameters.getTimeStep_h())) {
+            double timeAtStartForecast_h = timeVariables.getT_h() + this.timeParameters.getTimeStep_h();
             this.clearEVSchedules();
             this.createFlexAssetSchedules(timeAtStartForecast_h);
         }
 
         int timeStepOfToday = (roundToInt(timeVariables.getTimeOfDay_h() / this.timeParameters.getTimeStep_h()) + 1)
                 % this.TIMESTEPS_IN_FORECAST;
+        this.setSetpoints(timeStepOfToday);
+    }
+
+    // Hands every managed asset its setpoint of this timestep of the day's plan.
+    private void setSetpoints(int timeStepOfToday) {
         for (GridConnection gc : this.energyCoop.f_getAllChildMemberGridConnections()) {
             // EVs
             if (gc.c_electricVehicles.size() > 0) {
@@ -386,7 +403,7 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                     // comes home in the next timestep registers at its charge point before its charging is managed,
                     // and an EV that is away then has its setpoint ignored.
                     J_EAEV ev = gc.c_electricVehicles.get(0);
-                    double[] evProfile_kW = evProfilesMap.get(gc.p_gridConnectionID);
+                    double[] evProfile_kW = this.findEVProfile(gc);
                     Map<I_ChargingRequest, Double> chargingSetpoints = new HashMap<I_ChargingRequest, Double>();
                     chargingSetpoints.put(ev, evProfile_kW[timeStepOfToday]);
                     chargingManagement.setChargingSetpoints(chargingSetpoints);
@@ -414,6 +431,18 @@ public class J_ISIE_Aggregator_EMS implements I_AggregatorEnergyManagement {
                 }
             }
         }
+    }
+
+    // Missing when the engine never called prepareFirstTimeStep, so that the first day has no plan.
+    private double[] findEVProfile(GridConnection gc) {
+        double[] evProfile_kW = this.evProfilesMap.get(gc.p_gridConnectionID);
+        if (evProfile_kW == null) {
+            throw new IllegalStateException(
+                    "No charging plan for the EV of grid connection " + gc.p_gridConnectionID
+                    + "; was prepareFirstTimeStep called before the first timestep?"
+            );
+        }
+        return evProfile_kW;
     }
 
     /**

@@ -1450,6 +1450,12 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         }
     }
 
+    public void f_prepareAggregatorEnergyManagementForFirstTimeStep(J_TimeVariables timeVariables) {
+        if (p_aggregatorEnergyManagement != null) {
+            p_aggregatorEnergyManagement.prepareFirstTimeStep(timeVariables);
+        }
+    }
+
     void f_collectGridConnectionOriginalRapidRunData() {
         // Make collective profiles, electricity per timestep, other energy carriers per day!
         for (GridConnection gc : c_memberGridConnections) {
