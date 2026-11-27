@@ -27,6 +27,8 @@ import java.util.Set;
 public class GCNeighbourhoodDataAssembler {
 
 	private static final String[] SECTOR_CODES = {"a", "bf", "gi", "h", "j", "kl", "mn", "oq", "ru"};
+	// CBS counts company locations for H and J together.
+	private static final String[] COMPANY_LOCATION_CODES = {"a", "bf", "gi", "hj", "kl", "mn", "oq", "ru"};
 	private static final String[] FUEL_TYPES = {"nbofelectric", "nbofhydrogen", "nbofgasoline", "nbofdiesel", "nbofhybrid"};
 	private static final String[] FLEETS = {"companycars", "personalcars", "vans", "trucks"};
 	private static final String[] HEATING_SECTORS = {"household", "services", "industry", "agriculture"};
@@ -65,7 +67,7 @@ public class GCNeighbourhoodDataAssembler {
 		for (String fleet : FLEETS) for (String fuel : FUEL_TYPES) c.add(fleet + "_" + fuel);
 		c.add("nbofmotorcycles"); c.add("nbofpublicchargingpoints"); c.add("gridnode_id");
 		c.add("nbofcompanylocationstotal");
-		for (String s : SECTOR_CODES) c.add("nbofcompanylocations" + s);
+		for (String s : COMPANY_LOCATION_CODES) c.add("nbofcompanylocations" + s);
 		for (String s : SECTOR_CODES) c.add("electricitydemandsector" + s + "_kwh");
 		for (String s : SECTOR_CODES) c.add("gasdemandsector" + s + "_m3");
 		return List.copyOf(c);
