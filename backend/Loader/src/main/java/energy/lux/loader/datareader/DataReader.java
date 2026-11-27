@@ -194,8 +194,9 @@ public class DataReader implements AutoCloseable {
         TextFile cookingPatternCSV = textFileIfPresent(GENERIC_DATA_DIR.resolve("inputECookerPatterns.csv"));
 
         try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "db_profiles", PROFILES_DATA_SHEET_NAME_PREFIX + project.start_year())) {
+            List<Double> arguments_hr = r.readQuarterHourlyYearColumn("t_h");
             defaultProfiles_data = DefaultProfilesData.builder()
-                    .arguments_hr(r.readQuarterHourlyYearColumn("t_h"))
+                    .arguments_hr(arguments_hr)
                     .ambientTemperatureProfile_degC(r.readQuarterHourlyYearColumn("ambientTemperature_degC"))
                     .PVProductionProfile35DegSouth_fr(r.readQuarterHourlyYearColumn("solar_e_prod_south35deg_normalized"))
                     .PVProductionProfile15DegEastWest_fr(r.readQuarterHourlyYearColumn("solar_e_prod_eastwest15deg_normalized"))
@@ -209,11 +210,19 @@ public class DataReader implements AutoCloseable {
                     .defaultBuildingHeatDemandProfile_fr(r.readQuarterHourlyYearColumn("building_h_demand"))
                     .defaultIndustryOtherElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("industry_other_e_demand"))
                     .defaultIndustryOtherHeatDemandProfile_fr(r.readQuarterHourlyYearColumn("industry_other_h_demand"))
+                    .defaultIctElectricityDemandProfile_fr(r.columnNames().contains("ict_e_demand")
+                            ? r.readQuarterHourlyYearColumn("ict_e_demand")
+                            : flatYearlyTotalFraction(arguments_hr.size()))
                     .truckTripsCSV(truckTripsCSV)
                     .householdTripsCSV(householdTripsCSV)
                     .cookingPatternCSV(cookingPatternCSV)
                     .build();
         }
+    }
+
+    /** A profile with the same share in every time step that sums to 1 over the year (YEARLYTOTALFRACTION). */
+    private static List<Double> flatYearlyTotalFraction(int timeSteps) {
+        return java.util.Collections.nCopies(timeSteps, 1.0 / timeSteps);
     }
 
     protected void readCustomProfilesData(Path dataDir, LoaderProjectSettings project) throws IOException {

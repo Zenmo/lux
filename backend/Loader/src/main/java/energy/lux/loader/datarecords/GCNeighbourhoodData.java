@@ -98,6 +98,8 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	double electricityDemandSectorMN_kWh;
 	double electricityDemandSectorOQ_kWh;
 	double electricityDemandSectorRU_kWh;
+	/** ICT / data centres (SBI J). Already part of {@link #electricityDemandSectorHJ_kWh}; 0 when the data has no separate J. */
+	double electricityDemandSectorJ_kWh;
 
 	//Sector gas demand
 	double gasDemandSectorA_m3;

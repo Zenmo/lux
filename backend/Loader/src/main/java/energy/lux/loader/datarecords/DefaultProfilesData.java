@@ -35,6 +35,8 @@ public class DefaultProfilesData {
 	List<Double> defaultBuildingHeatDemandProfile_fr;
 	List<Double> defaultIndustryOtherElectricityDemandProfile_fr;
 	List<Double> defaultIndustryOtherHeatDemandProfile_fr;
+	/** ICT / data centres: column ict_e_demand, or flat when db_profiles has no such column. */
+	List<Double> defaultIctElectricityDemandProfile_fr;
 
 	//Default trips data
 	TextFile truckTripsCSV;
