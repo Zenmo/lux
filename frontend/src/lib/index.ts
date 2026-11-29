@@ -1,6 +1,6 @@
 export { default as App } from "./App.svelte"
 export { setBaseUrl, resolveAssetUrl } from "./client.js"
-export { readProjectData } from "./projectData"
+export { readProjectData, runProjectCalculation } from "./projectData"
 export { presetTab, control, standardControl } from "./render-options"
 export type {
     LuxRenderOptions,
@@ -64,6 +64,17 @@ export {
     profileSeriesLabel,
 } from "./charts"
 export type { YRange } from "./charts"
+// The look of the library's charts, for a chart of a project's own that is not one of the library's
+// pictures: the text, the axes, the unit down the side and the tooltip. And the reader of a colour token,
+// which a chart needs because it is drawn on a canvas and cannot follow the stylesheet by itself.
+export {
+    axisBase,
+    chartTextStyle,
+    tooltipBase,
+    withNameRoom,
+    yUnit,
+} from "./charts"
+export { cssVar } from "./format"
 
 // Kotlin/JS exports the `object` as a singleton behind `getInstance()` — flattened here.
 import {

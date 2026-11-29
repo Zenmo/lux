@@ -108,8 +108,10 @@ export interface LuxRenderOptions {
      *
      * The component is drawn in the space between the two rails, under the header. It reads what it shows
      * from the app's context (`getLuxContextReader`).
+     *
+     * A project with more views of its own gives a list. The app starts with the first.
      */
-    centerView?: CenterView
+    centerView?: CenterView | readonly CenterView[]
 }
 
 /** A view of the project's own in the middle of the screen, in place of the map. */
@@ -118,6 +120,12 @@ export interface CenterView {
     readonly label: ProjectLabel
     readonly component: Component<any>
     readonly props?: Record<string, unknown>
+    /**
+     * A view that is a screen of its own: it takes everything under the header, and the two rails are out
+     * of sight while it is shown. Its button stands after those of the map and the aerial photo. Left out,
+     * the view stands between the rails.
+     */
+    readonly wholeScreen?: boolean
 }
 
 /**

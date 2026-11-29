@@ -247,22 +247,44 @@
                 : "dark"
             : basemap,
     )
-    // A project's own view for the middle of the screen (`centerView`) is one more choice beside the map and
-    // the aerial photo, and the one the app starts with. While it is shown it covers the map, which stays
-    // as it was underneath: the basemap that was chosen is kept for when the map comes back.
-    const CENTER_VIEW = "center-view"
-    let centerViewShown = $state(untrack(() => centerView !== undefined))
-    const middleViews = $derived(
-        centerView
-            ? [
-                  { value: CENTER_VIEW, label: labelText(centerView.label) },
-                  ...basemaps,
-              ]
-            : basemaps,
+    // A project's own views for the middle of the screen (`centerView`) are more choices beside the map and
+    // the aerial photo, and the first is the one the app starts with. While one is shown it covers the map,
+    // which stays as it was underneath: the basemap that was chosen is kept for when the map comes back. A
+    // view that is a screen of its own (`wholeScreen`) stands after the map and the photo in the header.
+    const CENTER_VIEW = "center-view-"
+    const centerViews = $derived(
+        centerView === undefined ? [] : [centerView].flat(),
     )
+    /** The place of the project's view that is shown in `centerViews`, or null while the map is. */
+    let centerViewChosen = $state<number | null>(
+        untrack(() => (centerViews.length > 0 ? 0 : null)),
+    )
+    const shownCenterView = $derived(
+        centerViewChosen === null ? undefined : centerViews[centerViewChosen],
+    )
+    const centerViewShown = $derived(shownCenterView !== undefined)
+    const wholeScreenShown = $derived(shownCenterView?.wholeScreen === true)
+    const middleViews = $derived.by(() => {
+        const choices = centerViews.map((view, place) => ({
+            value: `${CENTER_VIEW}${place}`,
+            label: labelText(view.label),
+            wholeScreen: view.wholeScreen === true,
+        }))
+        const choiceOf = ({ value, label }: (typeof choices)[number]) => ({
+            value,
+            label,
+        })
+        return [
+            ...choices.filter((choice) => !choice.wholeScreen).map(choiceOf),
+            ...basemaps,
+            ...choices.filter((choice) => choice.wholeScreen).map(choiceOf),
+        ]
+    })
     function chooseMiddleView(choice: string): void {
-        centerViewShown = choice === CENTER_VIEW
-        if (!centerViewShown) {
+        if (choice.startsWith(CENTER_VIEW)) {
+            centerViewChosen = Number(choice.slice(CENTER_VIEW.length))
+        } else {
+            centerViewChosen = null
             basemap = choice as BasemapChoice
         }
     }
@@ -2685,12 +2707,16 @@
         />
     </div>
 {/if}
-{#if centerView && centerViewShown}
+{#if shownCenterView}
     <!-- The project's own view, over the map and under the rails. Its content keeps clear of the header and
-         of both rails, so the project's component has the free middle of the screen to itself. -->
+         of both rails, so the project's component has the free middle of the screen to itself. A view that is
+         a screen of its own has the rails' room too: they are out of sight while it is shown. -->
     <div class="center-view" data-testid="center-view">
-        <div class="center-view__content">
-            <centerView.component {...centerView.props} />
+        <div
+            class="center-view__content"
+            class:center-view__content--whole={wholeScreenShown}
+        >
+            <shownCenterView.component {...shownCenterView.props} />
         </div>
     </div>
 {/if}
@@ -2707,7 +2733,11 @@
     bind:dataset
     bind:viewDim
     bind:basemap={
-        () => (centerViewShown ? CENTER_VIEW : basemap), chooseMiddleView
+        () =>
+            centerViewChosen === null
+                ? basemap
+                : `${CENTER_VIEW}${centerViewChosen}`,
+        chooseMiddleView
     }
     blocked={customGcModeActive}
     languageFixed={language !== undefined}
@@ -2759,7 +2789,7 @@
      purpose - below lg both are in normal flow, so this lands under the bar without any positioning at
      all, and from lg up (where the header is `fixed` and <main> pads itself clear of it) the module
      fixes itself to the same gap. -->
-{#if showCalcBar}
+{#if showCalcBar && !wholeScreenShown}
     <CalculateBar
         busy={topState.busy}
         busyNote={topState.scenario.loadingScenario
@@ -3030,6 +3060,7 @@
     aria-busy={loading || topState.busy}
     class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0"
     class:zone-grid--over={topState.scope.portalOpen}
+    class:zone-grid--out-of-sight={wholeScreenShown}
 >
     {#if topState.error}
         <div
@@ -3265,6 +3296,15 @@
         bottom: var(--lux-zone-gap);
         left: var(--lux-dock-left-clear);
         overflow: auto;
+    }
+    .center-view__content--whole {
+        right: var(--lux-zone-gap);
+        left: var(--lux-zone-gap);
+    }
+    /* The rails while a project's view has the whole screen: out of sight, and so out of reach, but still
+     laid out, so that a chart in them keeps its size for when they come back. */
+    .zone-grid--out-of-sight {
+        visibility: hidden;
     }
 
     /* Above the header, but only while the portal is up — see the note on <main>. */
