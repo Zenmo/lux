@@ -103,6 +103,14 @@ open class SimulationSession(
     fun <T> readModel(read: (EnergyModel) -> T): T = lock.withLock { read(em) }
 
     /**
+     * Let a caller outside this class calculate on the model, such as a calculation of a project's own (see
+     * [energy.lux.endpoints.ProjectCalculationEndpoint]). Unlike [readModel], [calculate] may change the model
+     * and run it. It runs under the same lock, so nothing else reads or changes the model meanwhile, and it
+     * has to leave the model as it found it: this session goes on with it.
+     */
+    fun <T> calculateOnModel(calculate: (EnergyModel) -> T): T = lock.withLock { calculate(em) }
+
+    /**
      * Apply a [ValuesRequest] to this session and answer with the recomputed results, or — with
      * [recompute] false — the engine's own slider standings without running the year.
      *
