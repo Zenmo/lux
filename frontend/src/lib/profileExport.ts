@@ -39,6 +39,11 @@ const CARRIER_LABEL: Readonly<Record<string, LabelKey>> = {
  */
 const FLOW_ORDER: readonly string[] = [
     "fixedConsumptionElectric_kW",
+    "baseloadHouseholds_kW",
+    "baseloadIndustry_kW",
+    "baseloadAgriculture_kW",
+    "baseloadUtility_kW",
+    "baseloadICT_kW",
     "batteriesChargingPower_kW",
     "batteriesDischargingPower_kW",
     "CHPProductionElectric_kW",

@@ -272,7 +272,12 @@ enum class AssetFlowCategory(val side: AssetFlowSide, val carrier: EnergyCarrier
     methaneGeneratorProductionElectric_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.ELECTRICITY),
     hydrogenFuelCellProductionElectric_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.ELECTRICITY),
     hydrogenForTransport_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.HYDROGEN),
-    petroleumFuelForTransport_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.PETROLEUM_FUEL);
+    petroleumFuelForTransport_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.PETROLEUM_FUEL),
+    baseloadHouseholds_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    baseloadIndustry_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    baseloadAgriculture_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    baseloadUtility_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    baseloadICT_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY);
 
     companion object {
         /** What heat is used for, and the heat the sun makes. Heat from a heat network delivers the same heat. */

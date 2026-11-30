@@ -73,6 +73,42 @@ public class J_EAConsumption extends J_EAProfile {
         registerEnergyAsset(timeParameters);
     }
 
+    /**
+     * Constructor with the asset-flow category given, instead of derived from the carrier and the asset type.
+     * Used for the base load per sector ({@code baseloadHouseholds_kW} etc.), so each sector's demand gets its own
+     * flow in the results (zero_engine ca8b71b).
+     */
+    public J_EAConsumption(
+            I_AssetOwner owner,
+            OL_EnergyAssetType type,
+            String name,
+            double yearlyDemand_kWh,
+            OL_EnergyCarriers energyCarrier,
+            J_TimeParameters timeParameters,
+            J_ProfilePointer profile,
+            OL_AssetFlowCategories assetFlowCategory
+    ) {
+        this.setOwner(owner);
+        this.timeParameters = timeParameters;
+
+        this.energyAssetName = name;
+        this.energyAssetType = type;
+
+        this.yearlyDemand_kWh = yearlyDemand_kWh;
+        if (profile.getProfileUnits() == OL_ProfileUnits.YEARLYTOTALFRACTION) {
+            this.profileUnitScaler_r = yearlyDemand_kWh;
+            this.profilePointer = profile;
+        } else {
+            throw new RuntimeException("Invalid OL_ProfileUnits type for J_EAConsumption!");
+        }
+        this.energyCarrier = energyCarrier;
+
+        this.activeConsumptionEnergyCarriers.add(this.energyCarrier);
+        this.assetFlowCategory = assetFlowCategory;
+
+        registerEnergyAsset(timeParameters);
+    }
+
     public J_ProfilePointer getProfilePointer() {
         return this.profilePointer;
     }
