@@ -1309,12 +1309,24 @@ export const LABELS = {
         en: "The import and export of every energy carrier of the current selection in the chosen period, stacked by energy carrier.",
     },
     "info.profielen.all.purpose": {
-        nl: "Gebruik deze grafiek om te zien wanneer de selectie elektriciteit, gas, diesel, waterstof of warmte van buiten haalt en wanneer ze die teruglevert. Energie die binnen de selectie wordt omgezet, zoals gas of elektriciteit in warmte, telt maar één keer mee: als de energiedrager waarmee ze binnenkomt. Voor wat de assets verbruiken en produceren kies je de energiedrager Elektriciteit of Warmte. Voor de totalen per energiedrager gebruik je Totalen, Alle energiedragers.",
-        en: "Use this chart to see when the selection takes electricity, gas, diesel, hydrogen or heat from outside and when it sends them back. Energy converted inside the selection, such as gas or electricity into heat, counts only once: as the carrier it comes in as. For what the assets consume and produce, choose the energy carrier Electricity or Heat. For the totals per energy carrier, use Totals, All energy carriers.",
+        nl: "Gebruik deze grafiek om te zien wanneer de selectie elektriciteit, gas, diesel, waterstof of warmte van buiten haalt en wanneer ze die teruglevert. Energie die binnen de selectie wordt omgezet, zoals gas of elektriciteit in warmte, telt maar één keer mee: als de energiedrager waarmee ze binnenkomt. Voor hoeveel energie de selectie in totaal gebruikt en zelf opwekt kies je Consumptie/Productie. Voor de totalen per energiedrager gebruik je Totalen, Alle energiedragers.",
+        en: "Use this chart to see when the selection takes electricity, gas, diesel, hydrogen or heat from outside and when it sends them back. Energy converted inside the selection, such as gas or electricity into heat, counts only once: as the carrier it comes in as. For how much energy the selection uses in total and generates itself, choose Consumption/Production. For the totals per energy carrier, use Totals, All energy carriers.",
     },
     "info.profielen.all.read": {
         nl: "Import (boven) en export (onder) staan in aparte stapels, met één kleur per energiedrager. Alleen wat de grens van de selectie passeert staat erin. Over het jaar toont de grafiek daggemiddelden. In een week of op een dag toont hij elektriciteit per kwartier en de andere energiedragers als daggemiddelde. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die band uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
         en: "Import (top) and export (bottom) are shown as separate stacks, with one colour per energy carrier. Only what crosses the boundary of the selection is shown. Over the year the chart shows daily averages. In a week or on a day it shows electricity per 15 minutes and the other energy carriers as daily averages. The y-axis shows average power in kW. Click a legend entry to remove that band from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.all.consprod.what": {
+        nl: "Het finale energieverbruik en de primaire energieproductie van de huidige selectie in de gekozen periode, over alle energiedragers samen.",
+        en: "The final energy consumption and the primary energy production of the current selection in the chosen period, across all energy carriers together.",
+    },
+    "info.profielen.all.consprod.purpose": {
+        nl: "Gebruik deze grafiek om te zien hoeveel energie de selectie in totaal gebruikt en zelf opwekt, en wanneer. Energie die binnen de selectie wordt omgezet telt maar één keer mee: een gasketel telt met het gas dat hij verstookt, een warmtepomp met de warmte die hij levert. Voor wat de selectie per energiedrager van buiten haalt en teruglevert kies je Import/Export. Voor elektriciteit per assetcategorie kies je de energiedrager Elektriciteit.",
+        en: "Use this chart to see how much energy the selection uses in total and generates itself, and when. Energy converted inside the selection counts only once: a gas boiler counts with the gas it burns, a heat pump with the heat it delivers. For what the selection takes from outside and sends back per energy carrier, choose Import/Export. For electricity per asset category, choose the energy carrier Electricity.",
+    },
+    "info.profielen.all.consprod.read": {
+        nl: "Het finale energieverbruik (boven) en de primaire energieproductie (onder) staan elk als één band. Primaire productie is wat de selectie zelf opwekt, zoals zonne- en windstroom en de omgevingswarmte die warmtepompen benutten. Over het jaar en in de piekweken en piekdagen toont de grafiek daggemiddelden. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die band te verbergen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Final energy consumption (top) and primary energy production (bottom) are each shown as one band. Primary production is what the selection generates itself, such as solar and wind power and the ambient heat that heat pumps draw in. Over the year and in the peak weeks and peak days the chart shows daily averages. The y-axis shows average power in kW. Click a legend entry to hide that band. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
     },
     "info.aansluitingen.selfcons.jaar.what": {
         nl: "De totale elektriciteitsconsumptie en -productie van de huidige selectie in de gekozen periode, opgedeeld in wat lokaal blijft en wat met het net wordt uitgewisseld.",
@@ -1479,6 +1491,18 @@ export const LABELS = {
     "info.profielen.consprod.live.heat.read": {
         nl: "Gebruik (boven) en zonnewarmte (onder) staan in aparte stapels, met één kleur per gebruik. Warmte uit een warmtenet staat hier niet apart: die levert dezelfde warmte die verwarming en warm water gebruiken. Je vindt hem bij Alle energiedragers. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die reeks uit de stapel te halen.",
         en: "Use (top) and solar heat (bottom) are shown as separate stacks, with one colour per use. Heat from a heat network is not shown separately here: it delivers the same heat that heating and hot water use. You find it under All energy carriers. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. Click a legend entry to remove that series from the stack.",
+    },
+    "info.profielen.consprod.live.all.what": {
+        nl: "Het finale energieverbruik en de primaire energieproductie van de huidige selectie, over alle energiedragers samen, direct bijgewerkt terwijl je de instellingen aanpast.",
+        en: "The final energy consumption and the primary energy production of the current selection, across all energy carriers together, updating directly as you change the settings.",
+    },
+    "info.profielen.consprod.live.all.purpose": {
+        nl: "Gebruik deze grafiek om direct te zien hoeveel energie de selectie in totaal gebruikt en zelf opwekt, bijvoorbeeld na het vervangen van een gasketel door een warmtepomp: het verbruik daalt met de verliezen van de ketel en de warmtepomp wekt omgevingswarmte op. Voor het effect over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to see right away how much energy the selection uses in total and generates itself, for example after replacing a gas boiler with a heat pump: the consumption drops by the boiler's losses and the heat pump draws in ambient heat. For the effect over the whole year, use the Year view.",
+    },
+    "info.profielen.consprod.live.all.read": {
+        nl: "Het finale energieverbruik (boven) en de primaire energieproductie (onder) staan elk als één band. Energie die binnen de selectie wordt omgezet telt maar één keer mee. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die reeks te verbergen.",
+        en: "Final energy consumption (top) and primary energy production (bottom) are each shown as one band. Energy converted inside the selection counts only once. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. Click a legend entry to hide that series.",
     },
     "info.profielen.imexp.live.all.what": {
         nl: "De import en export van alle energiedragers van de huidige selectie, per energiedrager, direct bijgewerkt terwijl je de instellingen aanpast.",
@@ -2209,6 +2233,16 @@ export const LABELS = {
     "carrier.ironPowder": {
         nl: "IJzerpoeder",
         en: "Iron powder",
+    },
+
+    // --- The energy of every carrier together (EnergyTotal), lux2 ---------------------------------------------------
+    "energy.finalConsumption": {
+        nl: "Finaal energieverbruik",
+        en: "Final energy consumption",
+    },
+    "energy.primaryProduction": {
+        nl: "Primaire energieproductie",
+        en: "Primary energy production",
     },
 
     // --- Asset names — f_getAssetName (UI_Results/Functions.java r.1024-1059), Dutch verbatim ---------------------

@@ -2,8 +2,10 @@ package energy.lux.service
 
 import com.anylogic.engine.analysis.DataSet
 import energy.lux.dto.AssetFlowCategory
+import energy.lux.dto.AssetFlowSide
 import energy.lux.dto.Direction
 import energy.lux.dto.EnergyCarrier
+import energy.lux.dto.EnergyTotal
 import energy.lux.dto.LiveDataEvent
 import energy.lux.dto.LiveDataRequest
 import energy.lux.dto.LiveTimeSeries
@@ -92,7 +94,26 @@ internal object LiveDataReader {
             timeSeries.addAll(buildCarrierSeries(liveData, members, it, runHours, dataSetCache, timeParameters))
         }
         request.assetFlowSeries?.let {
-            timeSeries.addAll(buildAssetFlowSeries(liveData, it, runHours, dataSetCache, timeParameters))
+            timeSeries.addAll(
+                if (it.perGridConnection) {
+                    memberAssetFlowSeries(members, it, runHours, dataSetCache, timeParameters)
+                } else {
+                    buildAssetFlowSeries(liveData, it, runHours, dataSetCache, timeParameters)
+                }
+            )
+        }
+        request.energySeries?.let {
+            timeSeries.addAll(
+                if (it.perGridConnection) {
+                    members.flatMap { member ->
+                        buildEnergySeries(member.liveData, it, runHours, dataSetCache, timeParameters) { energyTotal ->
+                            TimeSeriesMeta.GridConnectionEnergyMeta(member.gridConnectionId, member.name, energyTotal)
+                        }
+                    }
+                } else {
+                    buildEnergySeries(liveData, it, runHours, dataSetCache, timeParameters, TimeSeriesMeta::EnergyMeta)
+                }
+            )
         }
 
         return LiveDataEvent(
@@ -297,6 +318,61 @@ internal object LiveDataReader {
             Direction.EXPORT -> maxOf(0.0, -netLoad_kW())
         }
     }
+
+    /**
+     * The energy of every carrier together, in the order of [EnergyTotal]: the final energy the assets use and the
+     * primary energy produced, as the engine keeps them live.
+     */
+    private fun buildEnergySeries(
+        liveData: J_LiveData,
+        energyRequest: LiveDataRequest.EnergySeries,
+        runHours: List<Double>,
+        dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
+        timeParameters: J_TimeParameters,
+        meta: (EnergyTotal) -> TimeSeriesMeta,
+    ): List<LiveTimeSeries> =
+        energyRequest.energyTotals.sortedBy { it.ordinal }.map { energyTotal ->
+            val dataSet = when (energyTotal) {
+                EnergyTotal.FINAL_ENERGY_CONSUMPTION -> liveData.data_totalDemand_kW
+                EnergyTotal.PRIMARY_ENERGY_PRODUCTION -> liveData.data_totalSupply_kW
+            }
+            val valuesByInstant = indexByInstant(dataSetCache, dataSet, timeParameters)
+            LiveTimeSeries(
+                runHours.map { runHour -> valuesByInstant[instantOfRunHour(runHour, timeParameters)] ?: 0.0 },
+                meta(energyTotal),
+            )
+        }
+
+    /**
+     * Each connection of a group with its own flows of the requested categories summed per side, consumption
+     * first: the group's picture cut up by connection. A side the connection has none of its categories on
+     * sends nothing.
+     */
+    private fun memberAssetFlowSeries(
+        members: List<LiveMember>,
+        assetFlowRequest: LiveDataRequest.AssetFlowSeries,
+        runHours: List<Double>,
+        dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
+        timeParameters: J_TimeParameters,
+    ): List<LiveTimeSeries> =
+        members.flatMap { member ->
+            val active = selectActiveCategories(member.liveData, assetFlowRequest.assetFlowCategories)
+            listOf(AssetFlowSide.CONSUMPTION, AssetFlowSide.PRODUCTION).mapNotNull { side ->
+                val onSide = active.filter { (_, dtoCategory) -> dtoCategory.side == side }
+                if (onSide.isEmpty()) return@mapNotNull null
+                val perCategory = onSide.map { (engineCategory, _) ->
+                    assetFlowValues(member.liveData, engineCategory, runHours, dataSetCache, timeParameters)
+                }
+                LiveTimeSeries(
+                    runHours.indices.map { i -> perCategory.sumOf { values -> values[i] } },
+                    TimeSeriesMeta.GridConnectionAssetFlowMeta(
+                        member.gridConnectionId,
+                        member.name,
+                        onSide.map { (_, dtoCategory) -> dtoCategory },
+                    ),
+                )
+            }
+        }
 
     private fun buildAssetFlowSeries(
         liveData: J_LiveData,

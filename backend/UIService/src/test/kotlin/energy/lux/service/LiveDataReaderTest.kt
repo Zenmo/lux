@@ -2,8 +2,10 @@ package energy.lux.service
 
 import com.anylogic.engine.analysis.DataSet
 import energy.lux.dto.AssetFlowCategory
+import energy.lux.dto.AssetFlowSide
 import energy.lux.dto.Direction
 import energy.lux.dto.EnergyCarrier
+import energy.lux.dto.EnergyTotal
 import energy.lux.dto.LiveDataRequest
 import energy.lux.dto.LiveDataScope
 import energy.lux.dto.SplitOrSum
@@ -54,6 +56,35 @@ class LiveDataReaderTest {
 
         assertEquals(listOf(10.0, 12.0, 8.0, 9.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.CONSUMPTION))
         assertEquals(listOf(4.0, 5.0, 6.0, 2.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.PRODUCTION))
+    }
+
+    @Test
+    fun importAndExportAreTheTwoPartsOfTheNetLoad() {
+        val event = read(
+            carrierSeries = carrierSeries(
+                directions = setOf(Direction.IMPORT, Direction.EXPORT),
+                carriers = setOf(EnergyCarrier.ELECTRICITY, EnergyCarrier.HEAT),
+                splitOrSum = SplitOrSum.SPLIT,
+            )
+        )!!
+
+        assertEquals(listOf(6.0, 8.0, 2.0, 7.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.IMPORT))
+        assertEquals(listOf(0.0, 0.0, 0.0, 0.0), valuesOf(event, EnergyCarrier.ELECTRICITY, Direction.EXPORT))
+        assertEquals(listOf(4.0, 3.0, 2.0, 1.0), valuesOf(event, EnergyCarrier.HEAT, Direction.IMPORT))
+    }
+
+    @Test
+    fun finalConsumptionAndPrimaryProductionOfEveryCarrierTogether() {
+        val event = read(energySeries = LiveDataRequest.EnergySeries())!!
+
+        assertEquals(
+            listOf(EnergyTotal.FINAL_ENERGY_CONSUMPTION, EnergyTotal.PRIMARY_ENERGY_PRODUCTION),
+            event.timeSeries.map { (it.meta as TimeSeriesMeta.EnergyMeta).energyTotal },
+        )
+        assertEquals(listOf(10.0, 12.0, 8.0, 9.0), event.timeSeries[0].values_kW)
+        assertEquals(listOf(4.0, 5.0, 6.0, 2.0), event.timeSeries[1].values_kW)
+        assertEquals(event.timeSeries[0].values_kW, event.sideTotal_kW(AssetFlowSide.CONSUMPTION).toList())
+        assertEquals(event.timeSeries[1].values_kW, event.sideTotal_kW(AssetFlowSide.PRODUCTION).toList())
     }
 
     @Test
@@ -260,6 +291,45 @@ class LiveDataReaderTest {
     }
 
     @Test
+    fun eachConnectionOfAGroupGetsItsOwnHeatUseAndEnergy() {
+        val bakery = filledModel().v_liveData
+        val garage = filledModel().v_liveData
+        // The garage heats 1 kW more at every point.
+        val garageHeating = DataSet(672)
+        listOf(2.0, 2.0, 3.0, 3.0).forEachIndexed { i, v -> garageHeating.add(i * 0.25, v) }
+        garage.dsm_liveAssetFlows_kW.put(OL_AssetFlowCategories.spaceHeating_kW, garageHeating)
+        val members = listOf(LiveMember("A", "Bakkerij", bakery), LiveMember("B", "Garage", garage))
+
+        val event = LiveDataReader.read(
+            filledModel().v_liveData, timeParameters,
+            LiveDataRequest(
+                scope = LiveDataScope.CoopScope("AB"),
+                assetFlowSeries = LiveDataRequest.AssetFlowSeries(
+                    setOf(AssetFlowCategory.spaceHeating_kW, AssetFlowCategory.hotWaterConsumption_kW, AssetFlowCategory.ptProductionHeat_kW),
+                    perGridConnection = true,
+                ),
+                energySeries = LiveDataRequest.EnergySeries(perGridConnection = true),
+            ),
+            after = null, from = everything, members = members,
+        )!!
+
+        // Heat use summed per connection, on the consumption side only: neither has solar heat.
+        val heat = event.timeSeries.filter { it.meta is TimeSeriesMeta.GridConnectionAssetFlowMeta }
+        assertEquals(listOf("A", "B"), heat.map { (it.meta as TimeSeriesMeta.GridConnectionAssetFlowMeta).gridConnectionId })
+        assertEquals(listOf(1.0, 1.0, 2.0, 2.0), heat[0].values_kW)
+        assertEquals(listOf(2.0, 2.0, 3.0, 3.0), heat[1].values_kW)
+        // Final consumption and primary production per connection, in that order.
+        val energy = event.timeSeries.mapNotNull { it.meta as? TimeSeriesMeta.GridConnectionEnergyMeta }
+        assertEquals(listOf("A", "A", "B", "B"), energy.map { it.gridConnectionId })
+        assertEquals(
+            listOf(EnergyTotal.FINAL_ENERGY_CONSUMPTION, EnergyTotal.PRIMARY_ENERGY_PRODUCTION).let { it + it },
+            energy.map { it.energyTotal },
+        )
+        // The consumption side adds up both connections' heat use and final energy.
+        assertEquals(listOf(23.0, 27.0, 21.0, 23.0), event.sideTotal_kW(AssetFlowSide.CONSUMPTION).toList())
+    }
+
+    @Test
     fun aTransformerStreamsItsLoadOnly() {
         val load = DataSet(672)
         listOf(50.0, -20.0, 30.0, 10.0).forEachIndexed { i, v -> load.add(i * 0.25, v) }
@@ -302,6 +372,7 @@ class LiveDataReaderTest {
     private fun read(
         carrierSeries: LiveDataRequest.CarrierSeries? = null,
         assetFlows: LiveDataRequest.AssetFlowSeries? = null,
+        energySeries: LiveDataRequest.EnergySeries? = null,
         after: Instant? = null,
         // Everything retained, unless the test says otherwise.
         from: Instant? = Instant.parse("2020-01-01T00:00:00Z"),
@@ -311,6 +382,7 @@ class LiveDataReaderTest {
             scope = LiveDataScope.Model(),
             carrierSeries = carrierSeries,
             assetFlowSeries = assetFlows,
+            energySeries = energySeries,
         ),
         after,
         from,
@@ -347,6 +419,7 @@ class LiveDataReaderTest {
         val demand = DataSet(672)
         val supply = DataSet(672)
         val total = DataSet(672)
+        val totalSupply = DataSet(672)
         val balance = DataSet(672)
         val heatDemand = DataSet(672)
         val heatSupply = DataSet(672)
@@ -355,6 +428,7 @@ class LiveDataReaderTest {
             demand.add(x, demands[i])
             supply.add(x, supplies[i])
             total.add(x, demands[i])
+            totalSupply.add(x, supplies[i])
             balance.add(x, balances[i])
             heatDemand.add(x, heatDemands[i])
             heatSupply.add(x, heatSupplies[i])
@@ -367,6 +441,7 @@ class LiveDataReaderTest {
         liveData.dsm_liveDemand_kW.put(OL_EnergyCarriers.HEAT, heatDemand)
         liveData.dsm_liveSupply_kW.put(OL_EnergyCarriers.HEAT, heatSupply)
         liveData.data_totalDemand_kW = total
+        liveData.data_totalSupply_kW = totalSupply
         liveData.data_liveElectricityBalance_kW = balance
         liveData.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.pvProductionElectric_kW)
         liveData.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.spaceHeating_kW)

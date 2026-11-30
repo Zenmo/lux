@@ -265,9 +265,13 @@
         profPage === "consprod" || (profPage === "imexp" && sel.carrier === "ALL"),
     )
     const profNet = $derived(profPage === "imexp" && !profStacks)
+    /** Which of a carrier's stacks the page draws. Only every carrier together has an Import/Export stack. */
+    const profReading = $derived(
+        profPage === "imexp" ? "IMPORT_EXPORT" : "CONSUMPTION_PRODUCTION",
+    )
     /** What the two stacks are called: what is used and produced, or for every carrier what comes in and goes out. */
     const stackNames = $derived(
-        sel.carrier === "ALL"
+        profReading === "IMPORT_EXPORT"
             ? { dem: t("common.import"), sol: t("common.export") }
             : { dem: t("common.consumption"), sol: t("common.production") },
     )
@@ -304,7 +308,11 @@
         ),
     )
     const profStack = $derived(
-        profWindow?.stacks.find((stack) => stack.carrier.name === sel.carrier),
+        profWindow?.stacks.find(
+            (stack) =>
+                stack.carrier.name === sel.carrier
+                && stack.reading.name === profReading,
+        ),
     )
     const profIsYear = $derived(sel.period === "jaar")
     const profAxis = $derived<ProfileAxis>({
@@ -371,12 +379,81 @@
     const profStackGap = $derived(
         profStacks && !liveProfile && profStack == null,
     )
+
+    // ---- per-connection split (multi-GC selection) --------------------------------------------------------
+    // A selection of several connections is drawn as ONE stack: the engine builds an EnergyCoop over them and
+    // the profile charts read its year results. The toggle swaps the same two charts for a stack of the members'
+    // own parts of that stack — their electricity, their heat use, or their final energy and primary production —
+    // which the server cuts out of the same window, so the stack and the total always describe the same stretch
+    // of the year. Over the year a member's part is daily averages.
+    let splitByGc = $state(false)
+    /**
+     * The most connections the switch is offered for. With more, the bands get too thin to read. The server
+     * sends each connection's part for groups up to the same number (ProfilesChart.MAX_CONNECTIONS_APART).
+     */
+    const SPLIT_MAX_CONNECTIONS = 6
+    /**
+     * How many connections of the group count toward that limit: the ones that take part in the run. An energy
+     * hub's own solar field, wind farm and battery count once their slider is raised.
+     */
+    const splitCount = $derived(
+        (data.scope?.memberIds ?? []).filter((id) => activeIds?.has(id) ?? true)
+            .length,
+    )
+    const splitFits = $derived(splitCount <= SPLIT_MAX_CONNECTIONS)
+    /**
+     * Whether the toggle is offered at all. Two connections is the floor: a "stack" of one is the aggregate with
+     * extra words. More than the limit above and it is not offered either. Consumptie/Productie only, for every
+     * carrier and every period: the server sends the members' parts with each stack of that page.
+     */
+    const canSplitGc = $derived(
+        (profStack?.members.length ?? 0) > 1
+            && splitFits
+            && !profStackGap
+            && sel.chart === "profielen"
+            && profPage === "consprod",
+    )
+    const profMembers = $derived(profStack?.members ?? [])
+    const splitOn = $derived(canSplitGc && splitByGc)
+    /** The year apart per connection: the members' parts are daily averages only, so there is no quarter-hour view. */
+    const splitYear = $derived(splitOn && profIsYear)
+    // Live streams a group's connections apart on request under the same limit: on Consumptie/Productie for every
+    // carrier, and on Import/Export as electricity's net line per connection.
+    const liveCanSplit = $derived(
+        liveProfile
+            && (profPage === "consprod" || sel.carrier !== "ALL")
+            && (data.scope?.memberIds?.length ?? 0) > 1
+            && splitFits,
+    )
+    const liveSplit = $derived(liveCanSplit && splitByGc)
+    /**
+     * Whether the switch is drawn. It stands above the graphs rather than among them, so it asks here what the
+     * graph area asks on its way down: a chart that can be drawn for this selection, and on live, points to split.
+     */
+    const splitShown = $derived(
+        chartDef?.available === true
+            && scopeGap == null
+            && (liveProfile
+                ? liveCanSplit
+                  && data.scope?.kind !== "node"
+                  && liveRows.count > 0
+                : canSplitGc),
+    )
+    // A selection that stops being splittable must not leave the toggle latched on behind the reader's back:
+    // the next multi-GC selection would then open split without them asking for it.
+    $effect(() => {
+        if (!canSplitGc && !liveCanSplit && splitByGc) {
+            splitByGc = false
+        }
+    })
+
     /** Zoom only where the year is served per time step: a year of daily averages has no finer picture. */
     const yearZoomable = $derived((profStack?.resolution_h ?? 24) < 24)
     let yearQuarterHours = $state(false)
     const canSwitchYearResolution = $derived(
         sel.chart === "profielen"
             && profIsYear
+            && !splitYear
             && (profStacks
                 ? yearZoomable
                   && ((profStack?.consumption.totalDaily_kW.length ?? 0) > 0
@@ -387,7 +464,9 @@
     const yearDaily = $derived(canSwitchYearResolution && !yearQuarterHours)
     // The title of a profile graph says which values it draws: daily averages, or the values per quarter
     // hour. A year that was only kept in daily averages has no switch, and its graphs are daily too.
-    const drawsDaily = $derived(yearDaily || (profYearPanels && !yearZoomable))
+    const drawsDaily = $derived(
+        yearDaily || splitYear || (profYearPanels && !yearZoomable),
+    )
     const panelHeading = (label: string): string =>
         `${label} · ${t(drawsDaily ? "rc.prof.dailyAverages" : "rc.tool.quarterHours")}`
     $effect(() => {
@@ -421,70 +500,6 @@
             ? `${stampAt(chartRange.min)} – ${stampAt(chartRange.max)}`
             : "",
     )
-
-    // ---- per-connection split (multi-GC selection) --------------------------------------------------------
-    // A selection of several connections is drawn as ONE stack: the engine builds an EnergyCoop over them and
-    // the profile charts read its year results. The toggle swaps the same two charts for a stack of the members'
-    // own parts of the group's electricity, which the server cuts out of the same window, so the stack and the
-    // total always describe the same stretch of the year.
-    let splitByGc = $state(false)
-    /** The most connections the switch is offered for. With more, the bands get too thin to read. */
-    const SPLIT_MAX_CONNECTIONS = 6
-    /**
-     * How many connections of the group count toward that limit: the ones that take part in the run. An energy
-     * hub's own solar field, wind farm and battery count once their slider is raised.
-     */
-    const splitCount = $derived(
-        (data.scope?.memberIds ?? []).filter((id) => activeIds?.has(id) ?? true)
-            .length,
-    )
-    const splitFits = $derived(splitCount <= SPLIT_MAX_CONNECTIONS)
-    /**
-     * Whether the toggle is offered at all. Two connections is the floor: a "stack" of one is the aggregate with
-     * extra words. More than the limit above and it is not offered either. NOT on the year panels: those already
-     * stack by device, and stacking a stack has no reading. Electricity only: the members' parts are their
-     * electricity.
-     */
-    const canSplitGc = $derived(
-        (profWindow?.members.length ?? 0) > 1
-            && splitFits
-            && sel.carrier === "ELECTRICITY"
-            && !profStackGap
-            && !profYearPanels
-            && sel.chart === "profielen"
-            && profPage === "consprod",
-    )
-    const profMembers = $derived(profWindow?.members ?? [])
-    const splitOn = $derived(canSplitGc && splitByGc)
-    // Live streams a group's connections apart on request, on both pages, for electricity only, under the same
-    // limit.
-    const liveCanSplit = $derived(
-        liveProfile
-            && (sel.carrier ?? "ELECTRICITY") === "ELECTRICITY"
-            && (data.scope?.memberIds?.length ?? 0) > 1
-            && splitFits,
-    )
-    const liveSplit = $derived(liveCanSplit && splitByGc)
-    /**
-     * Whether the switch is drawn. It stands above the graphs rather than among them, so it asks here what the
-     * graph area asks on its way down: a chart that can be drawn for this selection, and on live, points to split.
-     */
-    const splitShown = $derived(
-        chartDef?.available === true
-            && scopeGap == null
-            && (liveProfile
-                ? liveCanSplit
-                  && data.scope?.kind !== "node"
-                  && liveRows.count > 0
-                : canSplitGc),
-    )
-    // A selection that stops being splittable must not leave the toggle latched on behind the reader's back:
-    // the next multi-GC selection would then open split without them asking for it.
-    $effect(() => {
-        if (!canSplitGc && !liveCanSplit && splitByGc) {
-            splitByGc = false
-        }
-    })
 
     // ---- Totals ---------------------------------------------------------------------------------------------
     // The period and split the menu stands on, as the server sends it: the two sides with their parts.
@@ -561,6 +576,7 @@
     const yearReading = $derived(
         !yearWindowed
             || yearDaily
+            || splitYear
             || (chartRange ? chartRange.max - chartRange.min : 8760)
                 <= READ_MAX_SPAN_H,
     )
@@ -1453,22 +1469,22 @@
             kind === "consumption"
                 ? profStack?.consumption
                 : profStack?.production
-        if (profYearPanels) {
-            return profileStackOption(side, profAxis, yearDaily, chartRange)
-        }
         if (splitOn) {
-            const electricity = profWindow?.stacks.find(
-                (stack) => stack.carrier.name === "ELECTRICITY",
-            )
+            // The members' parts come at their own resolution: daily over the year, where the stack itself may
+            // be finer. The tooltip's total is then the side's daily total.
+            const resolution_h =
+                profMembers[0]?.resolution_h ?? profAxis.resolution_h
+            const daily = resolution_h !== profStack?.resolution_h
             return profileMembersOption(
                 profMembers,
                 kind,
-                (kind === "consumption"
-                    ? electricity?.consumption.total_kW
-                    : electricity?.production.total_kW) ?? [],
-                profAxis,
-                xWindow,
+                (daily ? side?.totalDaily_kW : side?.total_kW) ?? [],
+                { ...profAxis, resolution_h },
+                profYearPanels ? chartRange : xWindow,
             )
+        }
+        if (profYearPanels) {
+            return profileStackOption(side, profAxis, yearDaily, chartRange)
         }
         return profileStackOption(side, profAxis, false, xWindow)
     }
@@ -2120,9 +2136,9 @@
         {/if}
         <KeyFigures rows={kfRows} onlayout={scheduleFit} />
 
-        <!-- THE SWITCH PER CONNECTION, ABOVE THE GRAPHS. It acts on every graph below it, so it stands over all of
-           them and outside their frame. Inside the frame the body would open with it, and the reading tools would
-           lose the title line of the first graph. -->
+        <!-- THE SWITCH PER CONNECTION, ABOVE THE GRAPHS AT THE RIGHT. It acts on every graph below it, so it stands
+           over all of them and outside their frame. Inside the frame the body would open with it, and the reading
+           tools would lose the title line of the first graph. -->
         {#if splitShown}
             <label class="rc-split" data-testid="prof-split-toggle">
                 <input type="checkbox" bind:checked={splitByGc} />
@@ -2446,7 +2462,7 @@
                                 range={yearRange}
                                 shadow={data.yearBalanceDaily_kW ?? []}
                                 edges={barEdges}
-                                realtime={yearDaily}
+                                realtime={yearDaily || splitYear}
                                 onrange={(r) => (chartRange = r)}
                             />
                         {/if}
@@ -3091,12 +3107,15 @@
      gone with it. */
 
     /* ---- legends: two-up rows, marks in the colour of the thing they name ---------------------------------------- */
-    /* The switch per connection: one line above the graphs and outside their frame, so it reads as a control on
-     all of them and leaves the title line of the first graph to the reading tools. */
+    /* The switch per connection: one line above the graphs and outside their frame, at the right, so it reads as
+     a control on all of them and leaves the title line of the first graph to the reading tools. Only as wide as
+     its box and words, so the empty rest of the line does not toggle it. */
     .rc-split {
         display: flex;
         align-items: center;
         gap: 8px;
+        width: fit-content;
+        margin-left: auto;
         padding: 2px 0 8px;
         cursor: pointer;
     }

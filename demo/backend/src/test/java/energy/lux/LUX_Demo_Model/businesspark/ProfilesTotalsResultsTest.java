@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import energy.lux.dto.CarrierSelection;
 import energy.lux.dto.ProfilesMember;
 import energy.lux.dto.ProfilesPeriod;
+import energy.lux.dto.ProfilesReading;
 import energy.lux.dto.ProfilesSeries;
 import energy.lux.dto.ProfilesSide;
 import energy.lux.dto.ProfilesStack;
@@ -115,18 +116,36 @@ public class ProfilesTotalsResultsTest {
     }
 
     @Test
-    void theMembersOfAGroupAddUpToItsElectricity() {
+    void theMembersOfAGroupAddUpToEachOfItsStacks() {
         ResultsData results = group();
-        ProfilesWindow week = window(results, ProfilesPeriod.PEAK_WEEK_DELIVERY);
-        ProfilesMember[] members = week.getMembers();
-        assertEquals(GROUP.size(), members.length);
-        Double[] total = stack(week, CarrierSelection.ELECTRICITY).getConsumption().getTotal_kW();
+        for (ProfilesPeriod period : List.of(ProfilesPeriod.PEAK_WEEK_DELIVERY, ProfilesPeriod.YEAR)) {
+            List<CarrierSelection> checked = new java.util.ArrayList<>();
+            for (ProfilesStack stack : window(results, period).getStacks()) {
+                if (stack.getReading() != ProfilesReading.CONSUMPTION_PRODUCTION) {
+                    assertEquals(0, stack.getMembers().length, period + ": import and export are not split");
+                    continue;
+                }
+                ProfilesMember[] members = stack.getMembers();
+                assertEquals(GROUP.size(), members.length, period + " " + stack.getCarrier());
+                // Over the year a connection's part is daily averages, also where the stack has finer values.
+                boolean daily = members[0].getResolution_h() != stack.getResolution_h();
+                assertMembersAddUp(stack.getConsumption(), members, daily, false, period + " " + stack.getCarrier());
+                assertMembersAddUp(stack.getProduction(), members, daily, true, period + " " + stack.getCarrier());
+                checked.add(stack.getCarrier());
+            }
+            assertTrue(checked.containsAll(List.of(CarrierSelection.ELECTRICITY, CarrierSelection.ALL)), period + ": " + checked);
+        }
+    }
+
+    private static void assertMembersAddUp(ProfilesSide side, ProfilesMember[] members, boolean daily, boolean production, String what) {
+        Double[] total = daily ? side.getTotalDaily_kW() : side.getTotal_kW();
         for (int i = 0; i < total.length; i++) {
             double sum = 0;
             for (ProfilesMember member : members) {
-                sum += member.getConsumption_kW()[i];
+                Double[] part = production ? member.getProduction_kW() : member.getConsumption_kW();
+                sum += i < part.length ? part[i] : 0;
             }
-            assertEquals(total[i], sum, 0.01, "step " + i);
+            assertEquals(total[i], sum, 0.01 * members.length, what + " point " + i);
         }
     }
 
@@ -174,7 +193,7 @@ public class ProfilesTotalsResultsTest {
         ResultsData results = area();
         // Over a week, electricity's import and export are its net line split in two.
         ProfilesWindow week = window(results, ProfilesPeriod.PEAK_WEEK_DELIVERY);
-        ProfilesStack weekAll = stack(week, CarrierSelection.ALL);
+        ProfilesStack weekAll = stack(week, CarrierSelection.ALL, ProfilesReading.IMPORT_EXPORT);
         Double[] import_kW = seriesOf(weekAll.getConsumption(), "ELECTRICITY");
         Double[] export_kW = seriesOf(weekAll.getProduction(), "ELECTRICITY");
         for (int i = 0; i < week.getBalance_kW().length; i++) {
@@ -183,12 +202,36 @@ public class ProfilesTotalsResultsTest {
             assertEquals(Math.max(0, -net_kW), valueAt(export_kW, i), ROUNDING_kW, "export step " + i);
         }
         // Over the year, every carrier adds up to what the totals of every carrier import and export.
-        ProfilesStack yearAll = stack(window(results, ProfilesPeriod.YEAR), CarrierSelection.ALL);
+        ProfilesStack yearAll = stack(window(results, ProfilesPeriod.YEAR), CarrierSelection.ALL, ProfilesReading.IMPORT_EXPORT);
         TotalsPeriodTotal totals = periodTotal(results, TotalsPeriod.YEAR, TotalsSplit.ALL_CARRIERS);
         assertSameMWh(totals.getSides()[0].getParts(), yearAll.getConsumption(), yearAll.getResolution_h());
         assertSameMWh(totals.getSides()[1].getParts(), yearAll.getProduction(), yearAll.getResolution_h());
         assertTrue(Arrays.stream(yearAll.getConsumption().getSeries()).anyMatch(series -> series.getKey().equals("METHANE")),
                 "the gas the park burns comes in as gas");
+    }
+
+    @Test
+    void everyCarrierTogetherUsesFinalEnergyAndProducesPrimaryEnergy() {
+        J_RapidRunData data = energyModel.v_rapidRunData;
+        ResultsData results = area();
+        // The year is the model's own daily averages, one series on each side.
+        ProfilesStack year = stack(window(results, ProfilesPeriod.YEAR), CarrierSelection.ALL);
+        assertEquals(1, year.getConsumption().getSeries().length);
+        assertEquals(1, year.getProduction().getSeries().length);
+        assertSameSeries(data.acc_dailyAverageFinalEnergyConsumption_kW.getTimeSeries_kW(),
+                seriesOf(year.getConsumption(), "FINAL_ENERGY_CONSUMPTION"));
+        assertSameSeries(data.acc_dailyAverageEnergyProduction_kW.getTimeSeries_kW(),
+                seriesOf(year.getProduction(), "PRIMARY_ENERGY_PRODUCTION"));
+        // A peak week repeats each day's average over its time steps.
+        ProfilesWindow week = window(results, ProfilesPeriod.PEAK_WEEK_DELIVERY);
+        Double[] weekFinal_kW = seriesOf(stack(week, CarrierSelection.ALL).getConsumption(), "FINAL_ENERGY_CONSUMPTION");
+        double timeStep_h = results.getTimeParameters().getTimeStep_h();
+        int from = (int) Math.round(week.getStart_h() / timeStep_h);
+        Double[] yearFinal_kW = seriesOf(year.getConsumption(), "FINAL_ENERGY_CONSUMPTION");
+        for (int i = 0; i < weekFinal_kW.length; i++) {
+            int day = (int) Math.floor((from + i) * timeStep_h / 24.0);
+            assertEquals(yearFinal_kW[day], weekFinal_kW[i], ROUNDING_kW, "step " + i);
+        }
     }
 
     @Test
@@ -259,6 +302,13 @@ public class ProfilesTotalsResultsTest {
         }
     }
 
+    private static void assertSameSeries(double[] expected_kW, Double[] served_kW) {
+        assertEquals(expected_kW.length, served_kW.length);
+        for (int i = 0; i < expected_kW.length; i++) {
+            assertEquals(expected_kW[i], served_kW[i], ROUNDING_kW, "day " + i);
+        }
+    }
+
     private static Double[] seriesOf(ProfilesSide side, String key) {
         return Arrays.stream(side.getSeries())
                 .filter(series -> series.getKey().equals(key))
@@ -304,8 +354,12 @@ public class ProfilesTotalsResultsTest {
     }
 
     private static ProfilesStack stack(ProfilesWindow window, CarrierSelection carrier) {
+        return stack(window, carrier, ProfilesReading.CONSUMPTION_PRODUCTION);
+    }
+
+    private static ProfilesStack stack(ProfilesWindow window, CarrierSelection carrier, ProfilesReading reading) {
         return Arrays.stream(window.getStacks())
-                .filter(stack -> stack.getCarrier() == carrier)
+                .filter(stack -> stack.getCarrier() == carrier && stack.getReading() == reading)
                 .findFirst()
                 .orElseThrow();
     }

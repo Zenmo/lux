@@ -329,17 +329,13 @@ export function pagesFor(selection: Sel, context: DimCtx): Opt[] {
     if (context.netOnly) {
         return optsFromIds(["imexp"], PAGE_OPTS)
     }
-    // EVERY CARRIER TOGETHER IS IMPORT/EXPORT ONLY. Adding up what is used and produced over all carriers counts
-    // energy twice where one carrier is turned into another (gas into heat, electricity into hydrogen), so this
-    // carrier draws what each carrier brings in and sends out instead.
-    switch (selection.carrier) {
-        case "HEAT":
-            return optsFromIds(["consprod"], PAGE_OPTS)
-        case "ALL":
-            return optsFromIds(["imexp"], PAGE_OPTS)
-        default:
-            return optsFromIds(["consprod", "imexp"], PAGE_OPTS)
-    }
+    // Every carrier together has both readings. Its Consumptie/Productie is the final energy used and the primary
+    // energy produced, and its Import/Export is what each carrier brings in and sends out: neither adds up the
+    // carriers one by one, which would count energy twice where one carrier is turned into another.
+    return optsFromIds(
+        selection.carrier === "HEAT" ? ["consprod"] : ["consprod", "imexp"],
+        PAGE_OPTS,
+    )
 }
 
 /** One row of the Weergave list: a view, and the page inside it when that view has pages. */

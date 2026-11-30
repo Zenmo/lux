@@ -12,6 +12,7 @@ import {
     AssetFlowSide,
     Direction,
     EnergyCarrier,
+    EnergyTotal,
     LiveDataScope,
     TimeSeriesMeta,
     createLiveDataRequest,
@@ -32,6 +33,8 @@ import {
     chartTextStyle,
     dowShort,
     ecName,
+    energyTotalColorVar,
+    energyTotalLabel,
     monthsShort,
     seriesName,
     timeAxis,
@@ -112,9 +115,13 @@ const isGroup = (scope: LiveDataScope): boolean =>
     scope instanceof LiveDataScope.CoopScope
 
 /**
- * The series one picture needs. A transformer only has its load, on both pages. Every carrier together is
- * Import/Export: what each carrier brings in and sends out. Otherwise Import/Export is electricity's net line;
- * split per connection, a group sends each connection's own electricity instead of its devices.
+ * The series one picture needs. A transformer only has its load, on both pages. Every carrier together is the
+ * final energy used and the primary energy produced, or on Import/Export what each carrier brings in and sends
+ * out. Otherwise Import/Export is electricity's net line.
+ *
+ * Split per connection, a group sends each connection's own part of the same picture instead: its devices summed
+ * per side, its final energy and primary production, or its own net line. Import and export of every carrier are
+ * not split.
  */
 export function liveRequestOf(
     scope: LiveDataScope,
@@ -128,41 +135,34 @@ export function liveRequestOf(
             directions: [Direction.NET_LOAD],
         })
     }
+    const perGridConnection = split && isGroup(scope)
     if (carrier === "ALL") {
-        return createLiveDataRequest({
-            scope,
-            directions: [Direction.IMPORT, Direction.EXPORT],
-            energyCarriers: EnergyCarrier.values(),
-        })
+        return page === "imexp"
+            ? createLiveDataRequest({
+                  scope,
+                  directions: [Direction.IMPORT, Direction.EXPORT],
+                  energyCarriers: EnergyCarrier.values(),
+              })
+            : createLiveDataRequest({
+                  scope,
+                  energyTotals: EnergyTotal.values(),
+                  perGridConnection,
+              })
     }
-    const perConnection = split && isGroup(scope)
     if (page === "imexp") {
         return createLiveDataRequest({
             scope,
             directions: [Direction.NET_LOAD],
             energyCarriers: [EnergyCarrier.ELECTRICITY],
-            perGridConnection: perConnection,
+            perGridConnection,
         })
     }
-    switch (carrier) {
-        case "HEAT":
-            return createLiveDataRequest({
-                scope,
-                assetFlowCategories: AssetFlowCategory.HEAT_DEVICES,
-            })
-        default:
-            return perConnection
-                ? createLiveDataRequest({
-                      scope,
-                      directions: [Direction.CONSUMPTION, Direction.PRODUCTION],
-                      energyCarriers: [EnergyCarrier.ELECTRICITY],
-                      perGridConnection: true,
-                  })
-                : createLiveDataRequest({
-                      scope,
-                      assetFlowCategories: ELECTRIC_DEVICES,
-                  })
-    }
+    return createLiveDataRequest({
+        scope,
+        assetFlowCategories:
+            carrier === "HEAT" ? AssetFlowCategory.HEAT_DEVICES : ELECTRIC_DEVICES,
+        perGridConnection,
+    })
 }
 
 // ---- the points kept ----------------------------------------------------------------------------------------
@@ -210,6 +210,34 @@ const sideOf = (direction: Direction): LiveSide =>
 const isCrossing = (direction: Direction): boolean =>
     direction === Direction.IMPORT || direction === Direction.EXPORT
 
+/**
+ * One connection's band, called by its name. A connection keeps its colour by the order it first came in, the
+ * same on both sides of the picture.
+ */
+function memberBand(
+    gridConnectionId: string,
+    name: string,
+    what: string,
+    side: LiveSide,
+    points: LivePoints,
+): Omit<LiveBand, "values_kW"> {
+    const known = new Set(
+        points.bands
+            .filter((band) => band.key.startsWith("member:"))
+            .map((band) => band.key.split(":")[1]),
+    )
+    const slot = known.has(gridConnectionId)
+        ? [...known].indexOf(gridConnectionId)
+        : known.size
+    return {
+        key: `member:${gridConnectionId}:${what}`,
+        label: name,
+        colorVar: `--dv-gc-${(slot % 10) + 1}`,
+        side,
+        crossing: false,
+    }
+}
+
 /** What a series is called and how it is painted. Each connection keeps its colour by the order it came in. */
 function bandOf(
     meta: TimeSeriesMeta,
@@ -228,22 +256,47 @@ function bandOf(
             crossing: false,
         }
     }
-    if (meta instanceof TimeSeriesMeta.GridConnectionMeta) {
-        const known = new Set(
-            points.bands
-                .filter((band) => band.key.startsWith("member:"))
-                .map((band) => band.key.split(":")[1]),
-        )
-        const slot = known.has(meta.gridConnectionId)
-            ? [...known].indexOf(meta.gridConnectionId)
-            : known.size
+    if (meta instanceof TimeSeriesMeta.EnergyMeta) {
+        const energyTotal = meta.energyTotal
         return {
-            key: `member:${meta.gridConnectionId}:${meta.direction.name}`,
-            label: meta.name,
-            colorVar: `--dv-gc-${(slot % 10) + 1}`,
-            side: sideOf(meta.direction),
+            key: `energy:${energyTotal.name}`,
+            label: energyTotalLabel(energyTotal.name),
+            colorVar: energyTotalColorVar(energyTotal.name),
+            side:
+                energyTotal.side === AssetFlowSide.CONSUMPTION
+                    ? "consumption"
+                    : "production",
             crossing: false,
         }
+    }
+    if (meta instanceof TimeSeriesMeta.GridConnectionMeta) {
+        return memberBand(
+            meta.gridConnectionId,
+            meta.name,
+            meta.direction.name,
+            sideOf(meta.direction),
+            points,
+        )
+    }
+    if (meta instanceof TimeSeriesMeta.GridConnectionAssetFlowMeta) {
+        return memberBand(
+            meta.gridConnectionId,
+            meta.name,
+            meta.side.name,
+            meta.side === AssetFlowSide.CONSUMPTION ? "consumption" : "production",
+            points,
+        )
+    }
+    if (meta instanceof TimeSeriesMeta.GridConnectionEnergyMeta) {
+        return memberBand(
+            meta.gridConnectionId,
+            meta.name,
+            meta.energyTotal.name,
+            meta.energyTotal.side === AssetFlowSide.CONSUMPTION
+                ? "consumption"
+                : "production",
+            points,
+        )
     }
     const carrierMeta = meta as TimeSeriesMeta.CarrierMeta
     const carrier = carrierMeta.energyCarriersArray[0]

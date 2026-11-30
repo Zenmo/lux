@@ -76,6 +76,11 @@ const LIVE_CONSPROD_HEAT: ChartInfo = {
     purpose: "info.profielen.consprod.live.heat.purpose",
     read: "info.profielen.consprod.live.heat.read",
 }
+const LIVE_CONSPROD_ALL: ChartInfo = {
+    what: "info.profielen.consprod.live.all.what",
+    purpose: "info.profielen.consprod.live.all.purpose",
+    read: "info.profielen.consprod.live.all.read",
+}
 const LIVE_IMEXP_ALL: ChartInfo = {
     what: "info.profielen.imexp.live.all.what",
     purpose: "info.profielen.imexp.live.all.purpose",
@@ -93,12 +98,16 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         purpose: "info.profielen.consprod.jaar.purpose",
         read: "info.profielen.consprod.jaar.read",
     },
-    // Heat has Consumptie/Productie only and every carrier together Import/Export only, each with one text for
-    // all their periods.
+    // Heat and every carrier together have one text per page for all their periods.
     "profielen.HEAT.consprod": {
         what: "info.profielen.heat.what",
         purpose: "info.profielen.heat.purpose",
         read: "info.profielen.heat.read",
+    },
+    "profielen.ALL.consprod": {
+        what: "info.profielen.all.consprod.what",
+        purpose: "info.profielen.all.consprod.purpose",
+        read: "info.profielen.all.consprod.read",
     },
     "profielen.ALL.imexp": {
         what: "info.profielen.all.what",
@@ -154,6 +163,8 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
     "profielen.consprod.liveDay": LIVE_CONSPROD,
     "profielen.consprod.liveWeek.HEAT": LIVE_CONSPROD_HEAT,
     "profielen.consprod.liveDay.HEAT": LIVE_CONSPROD_HEAT,
+    "profielen.consprod.liveWeek.ALL": LIVE_CONSPROD_ALL,
+    "profielen.consprod.liveDay.ALL": LIVE_CONSPROD_ALL,
     "profielen.imexp.liveWeek.ALL": LIVE_IMEXP_ALL,
     "profielen.imexp.liveDay.ALL": LIVE_IMEXP_ALL,
     "profielen.imexp.liveWeek": LIVE_IMEXP,
