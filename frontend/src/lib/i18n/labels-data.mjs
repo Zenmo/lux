@@ -2331,8 +2331,28 @@ export const LABELS = {
 
     // --- Asset-flow labels — lm_assetFlowLabels (UI_Results/AOC.UI_Results.xml r.27-43), Dutch verbatim -----------
     "flow.fixedConsumptionElectric": {
-        nl: "Elektr. behoefte basis",
-        en: "Electr. base demand",
+        nl: "Elektr. basislast",
+        en: "Electr. base load",
+    },
+    "flow.baseloadHouseholds": {
+        nl: "Elektr. basislast huishoudens",
+        en: "Electr. base load households",
+    },
+    "flow.baseloadIndustry": {
+        nl: "Elektr. basislast industrie",
+        en: "Electr. base load industry",
+    },
+    "flow.baseloadAgriculture": {
+        nl: "Elektr. basislast landbouw",
+        en: "Electr. base load agriculture",
+    },
+    "flow.baseloadUtility": {
+        nl: "Elektr. basislast utiliteit",
+        en: "Electr. base load services",
+    },
+    "flow.baseloadICT": {
+        nl: "Elektr. basislast ICT",
+        en: "Electr. base load ICT",
     },
     "flow.batteriesCharging": {
         nl: "Opladen batterijen",
