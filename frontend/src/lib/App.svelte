@@ -347,9 +347,13 @@
             .map((id, position) => ({
                 id,
                 index: position + 1,
-                name: String(topState.results.gcRows.get(id)?.name || id),
+                name: String(
+                    topState.results.gcRows.get(id)?.name
+                        || mapConns.get(id)?.name
+                        || id,
+                ),
             }))
-            .filter((entry) => topState.results.gcIds.has(entry.id))
+            .filter((entry) => selectableConnIds.has(entry.id))
         // Two connections with the same name are told apart by their id.
         const nameCount = new Map<string, number>()
         for (const entry of entries) {
@@ -391,7 +395,7 @@
                     ...click.building,
                     connIds: clickedConnIds(click),
                 },
-                topState.results.gcIds,
+                selectableConnIds,
             )
             return
         }
@@ -561,6 +565,13 @@
         }
         return byId
     })
+    // The connections a map click may select: those in the results and those on the map. A scenario or
+    // slider that switches a connection on (an electrolyser, say) only reads the map again, so without the
+    // map's ids such a connection is drawn but a click on it selects nothing. The map only holds active
+    // connections, so one that is switched off still cannot be selected.
+    const selectableConnIds = $derived(
+        new Set<string>([...topState.results.gcIds, ...mapConns.keys()]),
+    )
     const isCustomAsset = (gcId: string | null | undefined) =>
         !!gcId && mapConns.get(gcId)?.custom === true
     const hasCustomGcs = $derived(
