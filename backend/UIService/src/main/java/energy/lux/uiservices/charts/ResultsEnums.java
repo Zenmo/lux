@@ -59,6 +59,11 @@ public final class ResultsEnums {
             case hydrogenFuelCellProductionElectric_kW -> AssetFlowCategory.hydrogenFuelCellProductionElectric_kW;
             case hydrogenForTransport_kW -> AssetFlowCategory.hydrogenForTransport_kW;
             case petroleumFuelForTransport_kW -> AssetFlowCategory.petroleumFuelForTransport_kW;
+            case baseloadHouseholds_kW -> AssetFlowCategory.baseloadHouseholds_kW;
+            case baseloadIndustry_kW -> AssetFlowCategory.baseloadIndustry_kW;
+            case baseloadAgriculture_kW -> AssetFlowCategory.baseloadAgriculture_kW;
+            case baseloadUtility_kW -> AssetFlowCategory.baseloadUtility_kW;
+            case baseloadICT_kW -> AssetFlowCategory.baseloadICT_kW;
         };
     }
 }
