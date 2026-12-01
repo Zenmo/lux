@@ -360,7 +360,8 @@ enum class ProfilesReading {
 @Serializable
 data class ProfilesStack(
     val carrier: CarrierSelection,
-    val resolution_h: Double = 0.25,
+    /** Hours per value: the run's time step, or 24 where the year was kept per day. No default, see [ProfilesMember.resolution_h]. */
+    val resolution_h: Double,
     val consumption: ProfilesSide = ProfilesSide(),
     val production: ProfilesSide = ProfilesSide(),
     val reading: ProfilesReading = ProfilesReading.CONSUMPTION_PRODUCTION,
@@ -422,8 +423,12 @@ data class ProfilesMember(
     val label: String = "",
     val consumption_kW: Array<Double> = emptyArray(),
     val production_kW: Array<Double> = emptyArray(),
-    /** Hours per value. Over the year a connection's part is daily averages, also where its stack has finer ones. */
-    val resolution_h: Double = 0.25,
+    /**
+     * Hours per value. Over the year a connection's part is daily averages, also where its stack has finer ones:
+     * per time step it would about double the year for a small group, and the peak week and day windows already
+     * show each connection per time step. No default: the server always sets it, from the run's own step.
+     */
+    val resolution_h: Double,
 )
 
 /** One carrier's year balance (+ = offtake, − = feed-in). */
