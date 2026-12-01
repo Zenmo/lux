@@ -16,7 +16,8 @@ weather is the same 2012 in every KM year, but KM's wind curves get more full-lo
 later years (newer turbines): onshore 2483 h in 2025, 3235 h in 2030, 3304 h in 2050)
 ------------------------------------------------------------------------------------------
 - weather: the scenario's own uploaded curves (custom_curves/weather/*): air temperature,
-  wind inland / coastal / offshore, solar PV.
+  wind inland / coastal / offshore, solar PV. KM has one solar curve for every orientation, so the
+  south and east-west columns the loader reads are both that curve.
 - electricity demand: curves/merit_order.csv; heat: household_heat, buildings_heat;
   industry heat: network_gas + hydrogen (burner / final-demand nodes per subsector).
 - prices: curves/electricity_price.csv of KM 2025 / 2030 / 2035 / 2040 / 2050 (495, 12102, 501, 504, 506).
@@ -28,8 +29,8 @@ Cooling is a column of its own and is NOT inside house_e_demand_other / building
 Industry electricity leaves out flexible load (p2h boilers, demand-side load shifting), which
 ETM dispatches on price.
 
-The workbook is changed by adding new sheet parts to the .xlsx zip; existing sheets stay
-byte-for-byte the same. A sheet that already exists is left alone.
+The workbook is changed by adding new sheet parts to the .xlsx zip; the other sheets stay
+byte-for-byte the same. Run again, it replaces its own three sheets.
 
 Usage:
     python build_profiles_2012.py              # backend/Loader/data/db_profiles.xlsx
@@ -144,9 +145,11 @@ def build() -> tuple[pd.DataFrame, list[tuple[str, str, str, str]]]:
     add("ambientTemperature_degC", custom_curve("weather/air_temperature"), None,
         "Outdoor air temperature, climate year 2012 (degC).", "Interval-start",
         f"{src}: custom curve weather/air_temperature (PECD 2012)")
-    add("solar_e_prod_normalized", custom_curve("weather/solar_pv_profile_1"), "max",
-        "Normalized PV production (one orientation), climate year 2012.", acc,
-        f"{src}: custom curve weather/solar_pv_profile_1 (PECD 2012)")
+    solar = custom_curve("weather/solar_pv_profile_1")
+    for name in ("solar_e_prod_south35deg_normalized", "solar_e_prod_eastwest15deg_normalized"):
+        add(name, solar, "max",
+            "Normalized PV production, climate year 2012. KM has one solar curve for all orientations, so south and east-west are the same.", acc,
+            f"{src}: custom curve weather/solar_pv_profile_1 (PECD 2012)")
     for name, key, where in (("wind_e_prod_normalized", "wind_inland_baseline", "onshore (inland)"),
                              ("wind_e_prod_normalized_coastal", "wind_coastal_baseline", "coastal"),
                              ("wind_e_prod_normalized_offshore", "wind_offshore_baseline", "offshore")):
@@ -250,13 +253,29 @@ def sheet_xml(header: list[str], rows) -> str:
     return "".join(parts)
 
 
+def drop_sheets(wb: str, rels: str, ctypes: str, names: list[str]) -> tuple[str, str, str, set[str]]:
+    """Takes sheets out of workbook.xml, its rels and the content types; returns the parts to leave out."""
+    dropped = set()
+    for name in names:
+        m = re.search(rf'<sheet name="{re.escape(name)}" [^>]*r:id="(rId\d+)"[^>]*/>', wb)
+        if not m:
+            continue
+        rel = re.search(rf'<Relationship Id="{m.group(1)}" [^>]*Target="([^"]+)"[^>]*/>', rels)
+        part = "xl/" + rel.group(1)
+        wb = wb.replace(m.group(0), "")
+        rels = rels.replace(rel.group(0), "")
+        ctypes = re.sub(rf'<Override PartName="/{re.escape(part)}"[^>]*/>', "", ctypes)
+        dropped.add(part)
+    return wb, rels, ctypes, dropped
+
+
 def main() -> None:
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else WORKBOOK
     zin = zipfile.ZipFile(path)
-    wb = zin.read("xl/workbook.xml").decode()
-    if f'name="{SHEET}"' in wb:
-        print(f"{SHEET} already in the workbook; nothing done.")
-        return
+    wb, rels, ctypes, dropped = drop_sheets(zin.read("xl/workbook.xml").decode(), zin.read("xl/_rels/workbook.xml.rels").decode(),
+                                            zin.read("[Content_Types].xml").decode(), [SHEET, SHEET_H, DOC_SHEET])
+    if dropped:
+        print(f"Replacing {SHEET}, {SHEET_H} and {DOC_SHEET}.")
 
     hourly, doc = build()
     quarter = to_quarter(hourly)
@@ -268,8 +287,6 @@ def main() -> None:
                   (DOC_SHEET, sheet_xml(["Profile", "Definition", "Convention", "File", "Source"],
                                         [(n, d, c, THIS_FILE, s) for n, d, c, s in doc]))]
 
-    rels = zin.read("xl/_rels/workbook.xml.rels").decode()
-    ctypes = zin.read("[Content_Types].xml").decode()
     app = zin.read("docProps/app.xml").decode()
     next_file = max(int(x) for x in re.findall(r"worksheets/sheet(\d+)\.xml", rels)) + 1
     next_rid = max(int(x) for x in re.findall(r'Id="rId(\d+)"', rels)) + 1
@@ -303,6 +320,8 @@ def main() -> None:
     tmp = path.with_suffix(".tmp.xlsx")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
         for item in zin.infolist():
+            if item.filename in dropped:
+                continue
             data = changed[item.filename].encode() if item.filename in changed else zin.read(item.filename)
             zout.writestr(item, data, compress_type=zipfile.ZIP_DEFLATED)
         for part, xml in added_parts.items():
