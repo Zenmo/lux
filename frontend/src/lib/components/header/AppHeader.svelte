@@ -6,6 +6,7 @@
     import SegmentedControl, {type SegOption,} from "../common/SegmentedControl.svelte"
     import LiveClock from "../../map/LiveClock.svelte"
     import { t } from "../../i18n/labels"
+    import InfoPopover from "../common/InfoPopover.svelte"
 
     // The map's own controls live on the map now: the building selection top-left (MapFilterButton), and the
     // layers and the legend in the drawer at the bottom centre (MapDrawer). What stays up here is what is not
@@ -23,6 +24,7 @@
         viewDim = $bindable(),
         basemap = $bindable(),
         blocked = false,
+        publicModel = false,
         onendsession = undefined,
     }: {
         logoHeight: number
@@ -38,6 +40,8 @@
         viewDim?: string
         basemap?: string
         blocked?: boolean
+        /** The model on screen is a public version, with some features switched off. */
+        publicModel?: boolean
         onendsession?: () => void | Promise<void>
     } = $props()
 </script>
@@ -54,6 +58,19 @@
     <h1 class="flex">
         <Logo height={logoHeight} />
     </h1>
+    <!-- A public version of a model has some features switched off, and says so next to the logo. The full
+         sentence only fits on a wide window; a narrower one shows the short form. The ⓘ explains it either
+         way. Like the buttons, it is never dropped from the row, so the logos make room for it. -->
+    {#if publicModel}
+        <div class="flex items-center gap-1.5 font-heading text-sm font-semibold text-danger-fg">
+            <span class="hidden 2xl:inline">{t("app.publicVersion.warning")}</span>
+            <span class="2xl:hidden">{t("app.publicVersion.title")}</span>
+            <InfoPopover
+                title={t("app.publicVersion.title")}
+                info={{ what: t("app.publicVersion.info") }}
+            />
+        </div>
+    {/if}
     <!-- TWO SPACERS, one on each side of the button block: both grow from zero, so the leftover space is
          split in two equal halves and the buttons sit in the middle of whatever is left — centred in the
          remaining space, however many logos on the right (LUX on the left is fixed either way). They are

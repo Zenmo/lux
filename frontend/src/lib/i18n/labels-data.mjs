@@ -4172,6 +4172,21 @@ export const LABELS = {
         nl: "Geen verbinding met de Engine.",
         en: "No connection to the Engine.",
     },
+    /** remake — next to the logo when the model is a public version */
+    "app.publicVersion.warning": {
+        nl: "Dit is een publieke versie met beperkte functionaliteiten",
+        en: "This is a public version with limited features",
+    },
+    /** remake — the explanation behind the ⓘ next to that warning */
+    "app.publicVersion.info": {
+        nl: "In de publieke variant zijn een aantal functionaliteiten uitgezet en zijn bepaalde bedrijven en hun data afgeschermd.",
+        en: "In the public version some features are switched off, and certain companies and their data are hidden.",
+    },
+    /** lux2 — the title of that explanation, and the warning itself where the full sentence does not fit */
+    "app.publicVersion.title": {
+        nl: "Publieke versie",
+        en: "Public version",
+    },
     "app.aria.dataset": {
         nl: "Kies dataset",
         en: "Choose dataset",

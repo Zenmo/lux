@@ -2638,15 +2638,25 @@
         }
     })
 
+    // A public version of a model has some features switched off, and the header says so. The catalog tells,
+    // and only the catalog of the model on screen counts: while another model loads, or after a failed
+    // load, the header shows no warning.
+    const isPublicModel = $derived(
+        topState.inputTabs.catalogDataset === dataset
+            && topState.inputTabs.catalog?.settings.isPublicModel === true,
+    )
+
     // The bar is always the full width of the window, so the observer above only ever fires on a RESIZE.
     // What it cannot see is the CONTENT of the row getting wider or narrower on its own: the NL->EN switch
-    // makes labels longer, the clock's speed changes its words, and the dataset picker fills in once
-    // /datasets answers. This sibling effect re-runs the same fit after any of those, one frame later —
-    // by then the new widths are laid out and getBoundingClientRect tells the truth.
+    // makes labels longer, the clock's speed changes its words, the dataset picker fills in once
+    // /datasets answers, and the public-version warning comes and goes with the model. This sibling effect
+    // re-runs the same fit after any of those, one frame later — by then the new widths are laid out and
+    // getBoundingClientRect tells the truth.
     $effect(() => {
         void datasets
         void liveClock.speed
         void langState.current
+        void isPublicModel
         if (typeof requestAnimationFrame === "undefined") {
             return
         }
@@ -2865,6 +2875,7 @@
     bind:viewDim
     bind:basemap
     blocked={customGcModeActive}
+    publicModel={isPublicModel}
     onendsession={onEndSession}
 />
 
