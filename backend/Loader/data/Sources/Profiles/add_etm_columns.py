@@ -12,16 +12,14 @@ house_e_demand_cooling
     Normalised to an annual sum of 1.
 building_e_demand_cooling
     Services cooling: the sum of the `buildings_cooling_*` electricity curves, as above.
-day_ahead_price_nbnl_km_<year>_eur_p_mwh  (2025, 2030, 2035, 2040, 2050)
-    ETM `electricity_price` of the published Netbeheer Nederland "Koersvaste
-    Middenweg" scenarios on the pinned 2025-01 engine, exactly as published (with
-    their own weather curves; not re-run on another weather year). Absolute EUR/MWh,
-    like day_ahead_price_eur_p_mwh.
+
+Future ETM prices (Koersvaste Middenweg) are NOT added here: they follow the weather and
+weekdays of climate year 2012 and do not fit these sheets. They are only in profiles_2012
+(build_profiles_2012.py).
 
 Calendar and resolution: ETM curves are laid on the weekdays of 2023 and shifted by whole days for other years (2024 +1,
-2025 +3; the 366-day sheet gets 366 days). Quarter-hour sheets: demand profiles are
-interpolated linearly (sum ~4, like the other quarter-hour demand columns); prices
-are held for the four quarters of the hour, like day_ahead_price_eur_p_mwh.
+2025 +3; the 366-day sheet gets 366 days). Quarter-hour sheets: the profiles are
+interpolated linearly (sum ~4, like the other quarter-hour demand columns).
 
 The workbook is changed by appending cells to the sheet XML, so everything else in
 the file (other columns, formatting) stays byte-for-byte the same. A column that is
@@ -83,8 +81,6 @@ def to_quarter(hourly: np.ndarray) -> np.ndarray:
 
 PROFILES_SCENARIO = 1451042  # Drechtsteden 2023 present-day (ES18_drechtsteden), as for the industry columns
 PROFILES_URL = "https://engine.energytransitionmodel.com/api/v3/scenarios/{id}/curves/electricity_profiles.csv"
-PRICE_URL = "https://2025-01.engine.energytransitionmodel.com/api/v3/scenarios/{id}/curves/electricity_price.csv"
-KM_SCENARIOS = {2025: 495, 2030: 12102, 2035: 501, 2040: 504, 2050: 506}  # NBNL Koersvaste Middenweg, ETM engine 2025-01
 ICT_COL = "industry_final_demand_for_other_ict_electricity.input (MW)"
 THIS_FILE = "backend/Loader/data/Sources/Profiles/add_etm_columns.py"
 WORKBOOK = Path(__file__).resolve().parents[2] / "db_profiles.xlsx"
@@ -126,24 +122,12 @@ def fetch() -> list[tuple[str, np.ndarray, str, str, str]]:
          f"ETM scenario {PROFILES_SCENARIO} (electricity_profiles, retrieved {today}): sum of "
          + ", ".join(cooling_b_cols) + f"; {shift}"),
     ]
-    for year, sid in KM_SCENARIOS.items():
-        price = get_csv(PRICE_URL.format(id=sid))["Price (Euros)"].to_numpy(dtype=float)
-        out.append((f"day_ahead_price_nbnl_km_{year}_eur_p_mwh", price, "price",
-                    f"Electricity price (EUR/MWh) per hour in the Netbeheer Nederland scenario "
-                    f"Koersvaste Middenweg {year} (ETM merit order).",
-                    f"ETM scenario {sid} on engine 2025-01 (electricity_price, retrieved {today}), "
-                    f"as published; {shift}"))
     return out
 
 
 def values_for(curve: np.ndarray, kind: str, year: int, days: int, quarter: bool) -> np.ndarray:
-    if kind == "demand":
-        hourly = for_year(curve, year, days)
-        return to_quarter(hourly) if quarter else hourly
-    k = day_offset(year)
-    by_day = curve.reshape(365, 24)
-    hourly = np.concatenate([by_day[(i + k) % 365] for i in range(days)])
-    return np.repeat(hourly, 4) if quarter else hourly
+    hourly = for_year(curve, year, days)
+    return to_quarter(hourly) if quarter else hourly
 
 
 def col_letter(n: int) -> str:
@@ -227,7 +211,7 @@ def main() -> None:
         r += 1
         rows += f'<row r="{r}" spans="1:5">' + "".join(
             inline(f"{col_letter(i + 1)}{r}", t) for i, t in
-            enumerate([name, definition, "Interval-start (hourly price held for each quarter)" if "price" in name else "Accumulative/interval-end", THIS_FILE, source])) + "</row>"
+            enumerate([name, definition, "Accumulative/interval-end", THIS_FILE, source])) + "</row>"
     if rows:
         doc = doc.replace("</sheetData>", rows + "</sheetData>")
         doc = re.sub(r'<dimension ref="A1:E\d+"/>', f'<dimension ref="A1:E{r}"/>', doc)
