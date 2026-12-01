@@ -1,5 +1,7 @@
-// Theme state (LUX: data-theme="dark|light" on <html>). DESIGN.md §0.2: every screen works in both.
+// Theme state (LUX: data-theme="dark|light" on the app root). DESIGN.md §0.2: every screen works in both.
 // Reactive across modules via an exported $state object.
+import { uiRoot } from "./uiRoot"
+
 export const themeState = $state<{ current: "dark" | "light" }>({
     current: "dark",
 })
@@ -29,7 +31,7 @@ export function toggleTheme() {
 
 function apply(t: "dark" | "light") {
     themeState.current = t
-    document.documentElement.setAttribute("data-theme", t)
+    uiRoot().setAttribute("data-theme", t)
     try {
         localStorage.setItem(KEY, t)
     } catch {

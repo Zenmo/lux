@@ -22,6 +22,7 @@
     //            with the same floors, and nothing above the card is measured.
     import { tick, untrack } from "svelte"
     import { uiZoom } from "../../uiZoom.js"
+    import { uiWindowRect } from "../../uiRoot"
     import ChartPanel from "./ChartPanel.svelte"
     import ChartLegend from "./ChartLegend.svelte"
     import ExportMenu from "./ExportMenu.svelte"
@@ -1836,7 +1837,7 @@
         }
         const dock = root.closest(".panel-dock") as HTMLElement | null
         const screenBelowTop =
-            window.innerHeight - root.getBoundingClientRect().top
+            uiWindowRect().bottom - root.getBoundingClientRect().top
         const spaceBelowTop = screenBelowTop / uiZoom()
         const railH = dock
             ? dock.clientHeight

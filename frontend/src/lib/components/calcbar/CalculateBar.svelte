@@ -31,6 +31,7 @@
     // made: it is what makes the words and the four states impossible to fork, because a face is
     // handed CalcBarViewProps and decides nothing.
     // ============================================================================================
+    import { uiRoot } from "../../uiRoot"
     import { t, tf } from "../../i18n/labels"
     import type { CalcState, CalcBarViewProps } from "./types"
     import CalcBarPill from "./CalcBarPill.svelte"
@@ -119,7 +120,7 @@
     /**
      * THE SPACE THIS MODULE TAKES, PUBLISHED. The floating windows over the map start where the rails start
      * (--lux-header-offset), which is exactly where this dock sits — so while it is on screen they have to
-     * start below it instead. Its height (plus one gutter) goes onto <html> as --lux-calcbar-clear for as
+     * start below it instead. Its height (plus one gutter) goes onto the app root as --lux-calcbar-clear for as
      * long as the dock is drawn AND docked; the token file adds it to the offset, and taking it away puts
      * every window back level with the rails. Inline (the portal's top bar) and below lg (normal flow, no
      * fixed dock) it takes nothing from the band, so it publishes nothing.
@@ -130,7 +131,7 @@
         if (!el || inline) {
             return
         }
-        const root = document.documentElement
+        const root = uiRoot()
         const publish = (): void => {
             const height =
                 getComputedStyle(el).position === "fixed" ? el.offsetHeight : 0
@@ -178,7 +179,7 @@
 
      WIDTH. The two rails start at the same y as this module, so a fixed 440 px block centred on a
      1280 px screen would sit on top of the right one. Centred on the screen, the binding constraint
-     is the WIDER clearance of the two: the module may grow to 100vw - 2 x --lux-dock-right-clear
+     is the WIDER clearance of the two: the module may grow to --lux-window-w - 2 x --lux-dock-right-clear
      (464 px = gap + the 440 px rail + gap) before its right edge reaches that rail. That is the full
      440 px from 1368 px up, and a narrower module below it, down to a 260 px floor.
      Two things the arithmetic does not cover, both deliberate. Below ~1190 px the floor wins and the
@@ -193,10 +194,10 @@
         flex-direction: column;
         align-items: center;
         gap: var(--lux-space-2);
-        width: min(440px, 92vw);
+        width: min(440px, calc(0.92 * var(--lux-window-w)));
         margin: var(--lux-space-3) auto;
     }
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .calcbar {
             position: fixed;
             top: var(--lux-header-gap);
@@ -226,7 +227,7 @@
         width: auto;
         margin: 0;
     }
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .calcbar--inline {
             position: static;
             transform: none;

@@ -40,6 +40,7 @@
     // THE CLOCK of the original's header is deliberately NOT rebuilt here: this app computes a whole year in
     // one go, so there is no simulation clock to show. (The top strip that used to carry the run period was
     // removed in smaakronde 1, Auke 26 juli.)
+    import { eventOrigin, portal } from "../../uiRoot"
     import ChartBoard from "./ChartBoard.svelte"
     import type { ResolvedChartSelection } from "../../results"
     import Skeleton from "../common/Skeleton.svelte"
@@ -450,12 +451,6 @@
         }
     }
 
-    /** The pop-up hangs from the page itself, so it lies above the whole screen. */
-    function portal(node: HTMLElement) {
-        document.body.appendChild(node)
-        return { destroy: () => node.remove() }
-    }
-
     function focusOnMount(node: HTMLElement) {
         node.focus()
     }
@@ -514,10 +509,11 @@
             return
         }
         const onDown = (e: PointerEvent): void => {
+            const origin = eventOrigin(e)
             if (
                 tripEl
-                && e.target instanceof Node
-                && tripEl.contains(e.target)
+                && origin instanceof Node
+                && tripEl.contains(origin)
             ) {
                 return
             }
@@ -1082,7 +1078,7 @@
         gap: var(--lux-space-3);
         min-height: 0;
     }
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         /* THE WHOLE WINDOW, app header included. The portal used to start at --lux-header-offset and leave the
        header showing above it, which made it read as a panel inside the app; it is a screen of its own and
        now says so. `--lux-z-drawer` (60) is above the header's own z-30. The way back is the button at the
@@ -1118,7 +1114,7 @@
     /* Van rand tot rand: het scherm heeft --lux-space-3 padding, dus de balk trekt die er weer af en telt
      hem bij zijn eigen padding op. Zonder dit is de balk een blok met een witte rand eromheen — een kaart,
      geen balk. Alleen vanaf `lg`, want daaronder heeft het scherm die padding niet. */
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .portal__top {
             margin: calc(-1 * var(--lux-space-3)) calc(-1 * var(--lux-space-3))
                 0;
@@ -1268,7 +1264,7 @@
     /* DE RIJTIJDEN-CONFIGURATOR. Hij hangt naast de rail, over het bord heen: de knop die hem opent staat in
      de Transport-stapel links, dus daar moet hij ook opengaan. Onder `lg` is er geen rail om naast te
      hangen en valt hij terug in de kolom, waar alles stapelt. */
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .tripwrap {
             position: absolute;
             left: calc(var(--lux-rail-left-w) + var(--lux-space-3));
@@ -1284,7 +1280,7 @@
         }
     }
 
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .portal__body {
             position: relative;
             display: grid;

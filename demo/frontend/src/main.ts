@@ -1,51 +1,22 @@
 import { mount as svelteMount, unmount as svelteUnmount } from "svelte"
 import type { MountParameters, EntrypointModule } from "@zenmo/orchestrator-entrypoint"
-import { setBaseUrl } from "lux-frontend"
+import { createUiRoot, setBaseUrl, setFavicon } from "lux-frontend"
 import DemoProject from "./DemoProject.svelte"
-import "./app.css"
+import css from "./app.css?inline"
 
 // Check that this module can be used from the LUX Orchestrator
 import * as entrypoint from "./main";
 entrypoint satisfies EntrypointModule;
 
 /**
- * Inject the model's compiled stylesheet into `document.head` when dynamically imported.
- *
- * Note: Because `style.css` includes Tailwind's global reset (`@layer base` rules on `html`, `body`,
- * `*`) and utility classes, appending it to `document.head` affects the host page's styles as well
- * (and `initTheme()` sets `data-theme` on `document.documentElement`).
- *
- * Mounting inside a ShadowRoot would isolate the CSS reset and selectors from the host document,
- * although `@font-face` declarations still need to be registered on the outer document and
- * document-level lookups (`document.documentElement`, `document.querySelector("header")`) in the
- * model frontend would need to be adapted to query the shadow root instead.
- */
-function ensureStylesheetLoaded(): void {
-    if (typeof document === "undefined") {
-        return
-    }
-    const stylesheetUrl = new URL("./style.css", import.meta.url).href
-    const existingLink = Array.from(
-        document.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
-    ).find((linkElement) => linkElement.href === stylesheetUrl)
-
-    if (!existingLink) {
-        const linkElement = document.createElement("link")
-        linkElement.rel = "stylesheet"
-        linkElement.href = stylesheetUrl
-        document.head.appendChild(linkElement)
-    }
-}
-
-/**
  * Mount the LUX demo frontend into the target DOM element and connect it to the session base URL.
+ * The model fills the element and keeps its styles inside it.
  */
 export function mount(parameters: MountParameters) {
-    ensureStylesheetLoaded()
     setBaseUrl(parameters.baseUrl)
 
     const instance = svelteMount(DemoProject, {
-        target: parameters.element,
+        target: createUiRoot(parameters.element, css),
         props: {
             onEndSession: parameters.endSession,
         },
@@ -64,6 +35,7 @@ const standaloneTarget =
         : null
 
 if (standaloneTarget) {
+    setFavicon()
     mount({
         baseUrl: import.meta.env?.VITE_ENGINE_API ?? "http://localhost:8080",
         element: standaloneTarget,

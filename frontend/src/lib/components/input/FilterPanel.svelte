@@ -440,7 +440,7 @@
     }
     /* Clears the docked left panel via --lux-dock-left-clear (gap + rail width + gap), so a rail-width
      change moves this panel with it instead of leaving it overlapping. */
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .fp {
             left: var(--lux-dock-left-clear);
         }

@@ -154,7 +154,7 @@
         backdrop-filter: blur(8px);
     }
     /* Clear of the docked rails, like the filter panel and the overlay strip. */
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .ehb {
             /* Right of the filter button in the map's top-left corner, which sits at this same height. */
             --ehb-left: calc(

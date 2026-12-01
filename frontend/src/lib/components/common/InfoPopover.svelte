@@ -7,6 +7,7 @@
     // Focus ring: relies on lux-tokens.css's default focus ring (2px, meets WCAG 1.4.11's 3:1 non-text
     // contrast minimum) rather than a per-component override — a prior `ring-accent/50` override
     // measured below that minimum.
+    import { eventOrigin, uiWindowRect } from "../../uiRoot"
     import { tick } from "svelte"
     import { uiZoom } from "../../uiZoom.js"
     import type { InfoText } from "../../chartInfo.js"
@@ -45,16 +46,17 @@
         if (!button || !popover) {
             return
         }
-        // Screen px to CSS px.
+        // Screen px to CSS px, from the corner of the model's window: the popover is fixed inside it.
         const zoom = uiZoom()
         const screen = button.getBoundingClientRect()
+        const frame = uiWindowRect()
         const rect = {
-            top: screen.top / zoom,
-            right: screen.right / zoom,
-            bottom: screen.bottom / zoom,
+            top: (screen.top - frame.top) / zoom,
+            right: (screen.right - frame.left) / zoom,
+            bottom: (screen.bottom - frame.top) / zoom,
         }
-        const viewW = window.innerWidth / zoom,
-            viewH = window.innerHeight / zoom
+        const viewW = frame.width / zoom,
+            viewH = frame.height / zoom
         const width = popover.offsetWidth,
             height = popover.offsetHeight
         const margin = 8
@@ -89,7 +91,7 @@
             }
         }
         const onPointer = (e: PointerEvent) => {
-            const target = e.target as Node
+            const target = eventOrigin(e) as Node
             if (button?.contains(target) || popover?.contains(target)) {
                 return
             }

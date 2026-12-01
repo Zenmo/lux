@@ -11,6 +11,7 @@
      * Colour carries nothing: a ticked row is the check-mark shape plus a bold label; a disabled row is an
      * empty box, a faint label, and its written reason.
      */
+    import { uiDocument } from "../../uiRoot"
     import { tick } from "svelte"
     import { t, tf } from "../../i18n/labels"
     import {
@@ -87,7 +88,7 @@
         }
         const first = focusable[0]
         const last = focusable[focusable.length - 1]
-        const activeElement = document.activeElement
+        const activeElement = uiDocument().activeElement
         if (!event.shiftKey && activeElement === last) {
             event.preventDefault()
             first?.focus()
@@ -263,7 +264,7 @@
         gap: var(--lux-space-2) var(--lux-space-5);
         margin-top: var(--lux-space-5);
     }
-    @media (max-width: 460px) {
+    @container lux-window (max-width: 460px) {
         .cx__cols {
             grid-template-columns: 1fr;
         }

@@ -132,7 +132,7 @@
         color: var(--lux-text);
     }
     /* Where the window has the room, the legend is wider: more space before the numbers. */
-    @media (min-width: 1440px) {
+    @container lux-window (min-width: 1440px) {
         .mlg__n {
             padding-left: var(--lux-space-5);
         }
