@@ -2,6 +2,7 @@
     // The NL/EN language switch, in the header so it's reachable from every screen — and in the
     // Bedrijfsportaal's own top bar, which is a screen that covers the header.
     import { langState, setLanguage, type Lang } from "../../i18n/lang.svelte"
+    import { t } from "../../i18n/labels"
 
     const other = $derived<Lang>(langState.current === "nl" ? "en" : "nl")
 
@@ -16,18 +17,19 @@
 <div
     class="flex items-center gap-2"
     role="group"
-    aria-label="Taal / Language"
+    aria-label={t("lang.switch")}
     data-testid="lang-switch"
 >
     <!-- Shares the theme toggle's class, so the two can't drift apart visually. The label IS the state,
-       so aria-label spells out both halves: where you are, and where the click goes. -->
+       so aria-label spells out both halves: where you are, and where the click goes. The hover shows only
+       the button's name. -->
     <button
         type="button"
         class="nd-theme-toggle lang-toggle cursor-pointer transition hover:bg-border/40 rounded-sm border"
         onclick={switchLanguage}
         data-testid="lang-toggle"
         data-lang={langState.current}
-        title={`${ENDONYM[langState.current]} → ${ENDONYM[other]}`}
+        title={t("lang.switch")}
         aria-label={`Taal / Language: ${ENDONYM[langState.current]}. ${other.toUpperCase()} — ${ENDONYM[other]}`}
     >
         {langState.current.toUpperCase()}

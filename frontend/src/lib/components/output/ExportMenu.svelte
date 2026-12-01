@@ -1,7 +1,8 @@
 <script lang="ts">
     // One export button for a chart. It opens a small menu: the data as a file, or a picture of the chart.
     // `actions` is asked when the menu opens, because what can be exported depends on what is drawn now.
-    import { t } from "../../i18n/labels"
+    // A choice that can't be made now is greyed out, and its hover text says it is not available.
+    import { t, tf } from "../../i18n/labels"
     import { icon } from "../../resultsIcons"
 
     type Action = (() => void) | null
@@ -77,7 +78,9 @@
                 role="menuitem"
                 data-testid="chart-export-data"
                 disabled={!current.data}
-                title={current.data ? undefined : t("rc.opt.notAvailable")}
+                title={current.data
+                    ? undefined
+                    : tf("common.unavailable", { name: t("export.asData") })}
                 onclick={() => run(current.data)}
             >
                 {@html icon("table", 15)}
@@ -89,7 +92,9 @@
                 role="menuitem"
                 data-testid="chart-export-photo"
                 disabled={!current.photo}
-                title={current.photo ? undefined : t("rc.opt.notAvailable")}
+                title={current.photo
+                    ? undefined
+                    : tf("common.unavailable", { name: t("export.asPhoto") })}
                 onclick={() => run(current.photo)}
             >
                 {@html icon("image", 15)}

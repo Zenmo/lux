@@ -508,6 +508,11 @@ export const LABELS = {
         nl: "Filters",
         en: "Filters",
     },
+    /** lux2 — the tag on an active filter whose values the app works out itself */
+    "filter.tag.derived": {
+        nl: "afgeleid",
+        en: "derived",
+    },
     "filter.panel.close": {
         nl: "Filterpaneel sluiten",
         en: "Close filter panel",
@@ -1165,10 +1170,6 @@ export const LABELS = {
     "ehub.error.engine": {
         nl: "De engine zegt letterlijk:",
         en: "The engine says, literally:",
-    },
-    "ehub.error.dismiss": {
-        nl: "Melding sluiten",
-        en: "Close message",
     },
     "ehub.error.offline": {
         nl: "Geen verbinding met de Engine; capaciteitsdeling kan niet rekenen.",
@@ -1963,6 +1964,11 @@ export const LABELS = {
     "common.ok": {
         nl: "OK",
         en: "OK",
+    },
+    /** lux2 — the hover text of a button that can't be used right now: its name, and no reason. */
+    "common.unavailable": {
+        nl: "{name} (niet beschikbaar)",
+        en: "{name} (not available)",
     },
 
     // --- The pop-up for a warning or an error -------------------------------------------------------------------
@@ -3364,6 +3370,10 @@ export const LABELS = {
         nl: "Terug naar de langste levensduur ({years} jaar)",
         en: "Back to the longest lifetime ({years} years)",
     },
+    "results.totalWaterfall.reset": {
+        nl: "Terugzetten",
+        en: "Reset",
+    },
     "results.totalWaterfall.perYear": {
         nl: "Totale kosten per jaar",
         en: "Total costs per year",
@@ -3677,8 +3687,8 @@ export const LABELS = {
         en: "Move {title} right",
     },
     "board.drag": {
-        nl: "Versleep om te herschikken",
-        en: "Drag to rearrange",
+        nl: "Verslepen",
+        en: "Drag",
     },
     "board.dragAria": {
         nl: "{title} verslepen om te herschikken",
@@ -3763,10 +3773,6 @@ export const LABELS = {
     "company.customScenarioNote": {
         nl: "Voor deze aansluiting is geen preset beschikbaar: het projectbestand heeft er geen scenario-record voor.",
         en: "No preset is available for this grid connection: the project file has no scenario record for it.",
-    },
-    "company.trip.noVehicles": {
-        nl: "Deze aansluiting heeft geen voertuigen van dit type",
-        en: "This grid connection has no vehicles of this type",
     },
     "company.trip.configure": {
         nl: "Configureer rijtijden ({n})",
@@ -4431,17 +4437,19 @@ export const LABELS = {
         nl: "Schakel naar donker thema",
         en: "Switch to the dark theme",
     },
+    /** lux2 — the theme button's name, shown on hover */
+    "theme.title": {
+        nl: "Thema",
+        en: "Theme",
+    },
+    /** lux2 — the language button's name, shown on hover; in both languages, so either reader finds it */
+    "lang.switch": {
+        nl: "Taal / Language",
+        en: "Taal / Language",
+    },
     "mapLegend.empty": {
         nl: "Niets om uit te leggen: er staat nog geen laag aan.",
         en: "Nothing to explain: no layer is switched on yet.",
-    },
-    "live.pause": {
-        nl: "Pauzeer de live simulatie (loopt nu op {speed})",
-        en: "Pause the live simulation (currently running at {speed})",
-    },
-    "live.play": {
-        nl: "Start de live simulatie ({speed})",
-        en: "Start the live simulation ({speed})",
     },
     "live.pauseAria": {
         nl: "Pauzeer",
@@ -4463,6 +4471,10 @@ export const LABELS = {
         nl: "Afspeelsnelheid (gesimuleerde tijd per seconde)",
         en: "Playback speed (simulated time per second)",
     },
+    "live.speed.name": {
+        nl: "Afspeelsnelheid",
+        en: "Playback speed",
+    },
     "live.speed.min": {
         nl: "{n} min/s",
         en: "{n} min/s",
@@ -4476,8 +4488,8 @@ export const LABELS = {
         en: "{n} day/s",
     },
     "live.moment": {
-        nl: "Gesimuleerd moment: dag {day} van 2025 · engine-stap {step} van {steps} (tijdstap {minutes} min, start 1 januari 2025)",
-        en: "Simulated moment: day {day} of 2025 · engine step {step} of {steps} (time step {minutes} min, starting 1 January 2025)",
+        nl: "Gesimuleerd moment",
+        en: "Simulated moment",
     },
     "live.scrubAria": {
         nl: "Moment in het gesimuleerde jaar",
@@ -4833,14 +4845,6 @@ export const LABELS = {
         nl: "Type",
         en: "Type",
     },
-    "controls.ehub.show": {
-        nl: "De energiehub tonen",
-        en: "Show the energy hub",
-    },
-    "controls.ehub.notWired": {
-        nl: "De energiehub is hier nog niet aangesloten",
-        en: "The energy hub is not wired up here yet",
-    },
     "controls.ehub.configured": {
         nl: "Er staat een energiehub open",
         en: "An energy hub is open",
@@ -5113,10 +5117,6 @@ export const LABELS = {
         nl: "{dim} wijzigen — nu {value}",
         en: "Change {dim} — now {value}",
     },
-    "rc.opt.notAvailable": {
-        nl: "Niet beschikbaar",
-        en: "Not available",
-    },
     /* remake — the scope band above the column: WHAT these numbers describe, and the way into that
      connection's own portal. */
     "rc.scope.connection": {
@@ -5270,6 +5270,10 @@ export const LABELS = {
     "rc.tool.ylock": {
         nl: "Zelfde y-as — verbruik en productie op één schaal, zodat hun hoogtes te vergelijken zijn; uit schaalt elk paneel op zijn eigen piek",
         en: "Same y-axis — consumption and production on one scale, so their heights compare; off, each panel scales to its own peak",
+    },
+    "rc.tool.ylock.name": {
+        nl: "Zelfde y-as",
+        en: "Same y-axis",
     },
     "rc.tool.quarterHours": {
         nl: "Kwartierwaarden",

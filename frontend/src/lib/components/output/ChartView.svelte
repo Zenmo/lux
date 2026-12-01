@@ -2177,7 +2177,7 @@
                             class="rc-tool"
                             data-testid="prof-ylock-toggle"
                             aria-pressed={yLock}
-                            title={t("rc.tool.ylock")}
+                            title={t("rc.tool.ylock.name")}
                             aria-label={t("rc.tool.ylock")}
                             onclick={() => (yLock = !yLock)}
                         >
@@ -2788,7 +2788,7 @@
                                         type="button"
                                         class="rc-wf__reset"
                                         style:visibility={waterfallHorizon != null && waterfallHorizon !== totalWaterfall.longestYear ? "visible" : "hidden"}
-                                        title={tf("results.totalWaterfall.resetTitle", { years: totalWaterfall.longestYear })}
+                                        title={t("results.totalWaterfall.reset")}
                                         aria-label={tf("results.totalWaterfall.resetTitle", { years: totalWaterfall.longestYear })}
                                         onclick={() => (waterfallHorizon = null)}
                                     >

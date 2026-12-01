@@ -229,6 +229,7 @@
         return presetTab ? typeLabel(presetTab) : id
     }
     // What TypeTabs draws: the visible tabs, then the E-hub, whose id is not a preset tab at all.
+    const EHUB_LABEL = "E-hub"
     const typeTabs = $derived([
         ...visibleTabs.map((tab) => ({
             id: tab.id,
@@ -238,7 +239,7 @@
         {
             id: "ehub",
             type: "ehub",
-            label: "E-hub",
+            label: EHUB_LABEL,
             disabled: !onehub,
             testid: "z1-type-ehub",
             marked: ehubConfigured,
@@ -251,13 +252,10 @@
                     ? "controls.ehub.active"
                     : "controls.ehub.configured",
             ),
-            title: t(
-                ehubConfigured
-                    ? "controls.ehub.configured"
-                    : onehub
-                      ? "controls.ehub.show"
-                      : "controls.ehub.notWired",
-            ),
+            // The hover shows the tab's name, and that it is not available while no hub is wired up here.
+            title: onehub
+                ? EHUB_LABEL
+                : tf("common.unavailable", { name: EHUB_LABEL }),
         },
     ])
     const activeType = $derived(ehubSelected ? "ehub" : activeTab)
