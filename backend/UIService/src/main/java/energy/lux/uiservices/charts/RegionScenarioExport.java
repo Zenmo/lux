@@ -47,6 +47,9 @@ public class RegionScenarioExport {
     private static final int LABEL_COLUMN_WIDTH = 35 * 256;
     private static final String HOUSEHOLD_ELECTRICITY_DEMAND = "default_house_electricity_demand_fr";
     private static final String SERVICES_ELECTRICITY_DEMAND = "default_office_electricity_demand_fr";
+    // Cooling share of the household and services base load (own asset with the cooling profile)
+    private static final String HOUSEHOLD_COOLING_ELECTRICITY_DEMAND = "default_house_cooling_electricity_demand_fr";
+    private static final String SERVICES_COOLING_ELECTRICITY_DEMAND = "default_office_cooling_electricity_demand_fr";
     private static final String INDUSTRY_ELECTRICITY_DEMAND = "default_industry_other_electricity_demand_fr";
     private static final String AGRICULTURE_ELECTRICITY_DEMAND = "default_agriculture_electricity_demand_fr";
     private static final String ICT_ELECTRICITY_DEMAND = "default_ict_electricity_demand_fr";
@@ -206,7 +209,7 @@ public class RegionScenarioExport {
         for (GridConnection GC : gcList) {
             totalElectricityConsumption_Agriculture_kWh += f_totalConsumption_kWh(GC, AGRICULTURE_ELECTRICITY_DEMAND);
             totalElectricityConsumption_Industry_kWh += f_totalConsumption_kWh(GC, INDUSTRY_ELECTRICITY_DEMAND);
-            totalElectricityConsumption_Services_kWh += f_totalConsumption_kWh(GC, SERVICES_ELECTRICITY_DEMAND);
+            totalElectricityConsumption_Services_kWh += f_totalConsumption_kWh(GC, SERVICES_ELECTRICITY_DEMAND) + f_totalConsumption_kWh(GC, SERVICES_COOLING_ELECTRICITY_DEMAND);
             totalElectricityConsumption_ICT_kWh += f_totalConsumption_kWh(GC, ICT_ELECTRICITY_DEMAND);
 
             if (GC.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
@@ -231,7 +234,7 @@ public class RegionScenarioExport {
         double totalHeatDeliveryFromHeatGridForHouses_kWh = 0;
 
         for (GridConnection GC : gcList) {
-            totalElecBaseloadConsumptionHouseholds_kWh += f_totalConsumption_kWh(GC, HOUSEHOLD_ELECTRICITY_DEMAND);
+            totalElecBaseloadConsumptionHouseholds_kWh += f_totalConsumption_kWh(GC, HOUSEHOLD_ELECTRICITY_DEMAND) + f_totalConsumption_kWh(GC, HOUSEHOLD_COOLING_ELECTRICITY_DEMAND);
             if (GC.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
                 householdHeatpumpConsumption_kWh += heatingManagement.getTotalHouseholdElectricityForHeatingConsumption_kWh();
                 householdMethaneConsumption_kWh += heatingManagement.getTotalHouseholdMethaneForHeatingConsumption_kWh();
