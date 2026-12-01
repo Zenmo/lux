@@ -21,8 +21,8 @@ export interface CalcBarViewProps {
     /** `rc.calc.run` — the action, in the current language. */
     label: string
     /** The honesty line: which of the four states the picture is in. Never omit it silently; a face
-     *  that has no room for it must still expose it (title + an aria-live region), because three of
-     *  the four states say the picture is NOT the current inputs. */
+     *  that has no room for it must still expose it (an aria-live region), because three of the four
+     *  states say the picture is NOT the current inputs. A hover shows only the button's name. */
     note: string
     /** How many edits are staged and unrun. 0 in every state but `stale`. */
     staged: number

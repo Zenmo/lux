@@ -80,7 +80,7 @@
                 <button
                     type="button"
                     class="ehb__confirm"
-                    title={t("ehub.error.dismiss")}
+                    title={t("message.confirm")}
                     onclick={() => ondismisserror?.()}
                 >
                     {t("message.confirm")}

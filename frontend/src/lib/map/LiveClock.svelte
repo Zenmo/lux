@@ -13,7 +13,7 @@
         canFaster,
         formatSpeed,
     } from "./liveClock.svelte.js"
-    import { formatMoment, momentOf, HOURS_IN_YEAR } from "./simCalendar.js"
+    import { formatMoment, momentOf } from "./simCalendar.js"
     import { t, tf } from "../i18n/labels"
 
     const read = $derived.by(() => {
@@ -33,20 +33,11 @@
             year: liveClock.year,
         })
     })
-    const step = $derived(Math.round(liveClock.hour / liveClock.stepH))
-    const steps = $derived(Math.round(HOURS_IN_YEAR / liveClock.stepH))
-    const dayNumber = $derived(
-        liveClock.timeStamp
-            ? liveClock.timeStamp.toZonedDateTimeISO("Europe/Amsterdam").dayOfYear
-            : Math.floor(liveClock.hour / 24) + 1,
-    )
     const speedText = $derived(formatSpeed(liveClock.speed))
 
-    const playTitle = $derived(
-        liveClock.playing
-            ? tf("live.pause", { speed: speedText })
-            : tf("live.play", { speed: speedText }),
-    )
+    /** A step button's name on hover, with "not available" at the end of the list of speeds. */
+    const stepTitle = (key: "live.slower" | "live.faster", can: boolean) =>
+        can ? t(key) : tf("common.unavailable", { name: t(key) })
 </script>
 
 <div
@@ -60,7 +51,7 @@
         onclick={togglePlay}
         aria-pressed={liveClock.playing}
         data-testid="live-clock-play"
-        title={playTitle}
+        title={t(liveClock.playing ? "live.pauseAria" : "live.playAria")}
         aria-label={t(liveClock.playing ? "live.pauseAria" : "live.playAria")}
     >
         {#if liveClock.playing}
@@ -88,15 +79,7 @@
         {/if}
     </button>
 
-    <div
-        class="liveclk__read"
-        title={tf("live.moment", {
-            day: dayNumber,
-            step,
-            steps,
-            minutes: liveClock.stepH * 60,
-        })}
-    >
+    <div class="liveclk__read" title={t("live.moment")}>
         <span class="liveclk__time" data-testid="live-clock-time">
             {read.time}
         </span>
@@ -116,7 +99,7 @@
             onclick={slower}
             disabled={!canSlower()}
             data-testid="live-clock-slower"
-            title={t("live.slower")}
+            title={stepTitle("live.slower", canSlower())}
             aria-label={t("live.slower")}
         >
             <svg
@@ -135,7 +118,7 @@
         <span
             class="liveclk__rate"
             data-testid="live-clock-speed"
-            title={t("live.speed.title")}
+            title={t("live.speed.name")}
         >
             {speedText}
         </span>
@@ -145,7 +128,7 @@
             onclick={faster}
             disabled={!canFaster()}
             data-testid="live-clock-faster"
-            title={t("live.faster")}
+            title={stepTitle("live.faster", canFaster())}
             aria-label={t("live.faster")}
         >
             <svg

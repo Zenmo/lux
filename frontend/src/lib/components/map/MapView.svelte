@@ -68,9 +68,13 @@
         overlayDef,
         ordinalOf,
         coloursAssets,
+        MAP_OVERLAY_TYPES,
         type HeatGridLevel,
+        type LayerInfo,
+        type MapOverlay,
     } from "../../overlays"
     import type { LegendItem } from "../../buildingLayers"
+    import type { InfoText } from "../../chartInfo"
     import { labelText, t, tf, type LabelKey } from "../../i18n/labels"
     import { COLOUR_SLOTS } from "../../map/supplyAreaColours"
     const HEAT_GRID_ROW_KEYS: Readonly<Record<HeatGridLevel, LabelKey>> = {
@@ -83,7 +87,11 @@
         TRANSPORT: "map.overlay.heatGrid.many.transport",
         DISTRIBUTION: "map.overlay.heatGrid.many.distribution",
     }
-    import type { CapacityDirection, CapacitySource } from "../../mapLayers"
+    import {
+        mapLayerInfo,
+        type CapacityDirection,
+        type CapacitySource,
+    } from "../../mapLayers"
     import type { GeoGisObject, GeoResponse } from "lux-shared"
 
     /** A standing hub's members: the buildings they sit in, and the connection ids themselves. */
@@ -3849,6 +3857,20 @@
             + (assetsColoured ? legendAssetObjects.length : 0)
             + (nbhColoured ? legendNeighbourhoodCount : 0),
     )
+    /** The ⓘ of a legend group, headed by the name of what it explains. No texts, no ⓘ. */
+    const legendInfo = (
+        name: string,
+        text: InfoText | null | undefined,
+    ): LegendGroup["info"] => (text ? { name, text } : undefined)
+    // The two groups that are always there explain the plain map: its buildings and its stations.
+    const BUILDINGS_INFO: LayerInfo = {
+        what: "mapLegend.info.buildings.what",
+        read: "mapLegend.info.buildings.read",
+    }
+    const STATIONS_INFO: LayerInfo = {
+        what: "mapLegend.info.stations.what",
+        read: "mapLegend.info.stations.read",
+    }
     const overlayLegendGroup = $derived.by((): LegendGroup | null => {
         if (!overlayOn) {
             return null
@@ -3951,8 +3973,18 @@
         const overlayName = overlayPaint?.buildingLayer
             ? labelText(overlayPaint.buildingLayer.label)
             : t(overlayDef(overlayId).labelKey)
+        // The ⓘ: a library layer has texts of its own; a project's own layer shows its note, when it has one.
+        const projectNote = overlayPaint?.buildingLayer?.note
+        const info: InfoText | null = (
+            MAP_OVERLAY_TYPES as readonly string[]
+        ).includes(overlayId)
+            ? overlayDef(overlayId as MapOverlay).info
+            : projectNote
+              ? { what: labelText(projectNote) }
+              : null
         return {
             title: `${t("map.legend.overlayTitle")} - ${overlayName}`,
+            info: legendInfo(overlayName, info),
             rows,
         }
     })
@@ -4044,6 +4076,7 @@
         }
         out.push({
             title: t("map.legend.buildingsTitle"),
+            info: legendInfo(t("map.legend.buildingsTitle"), BUILDINGS_INFO),
             rows: base,
         })
         // The grid nodes have a group of their own: a row per type, in the shape and colour the map draws
@@ -4066,6 +4099,7 @@
             }
             out.push({
                 title: t("map.legend.stationsTitle"),
+                info: legendInfo(t("map.legend.stationsTitle"), STATIONS_INFO),
                 rows: stations,
             })
         }
@@ -4076,6 +4110,7 @@
         if (showNet && legendCableTypes.size) {
             out.push({
                 title: t("map.legend.netTitle"),
+                info: legendInfo(t("map.legend.netTitle"), mapLayerInfo("net")),
                 rows: CABLE_KINDS.filter(([type]) => legendCableTypes.has(type))
                     .reverse()
                     .map((kind) => ({
@@ -4088,6 +4123,10 @@
         if (showCongestie && congestie) {
             out.push({
                 title: t("map.legend.congestionTitle"),
+                info: legendInfo(
+                    t("map.legend.congestionTitle"),
+                    mapLayerInfo("congestion"),
+                ),
                 note: tf("map.legend.capacityNote", {
                     source: t(
                         congSource === "tennet"

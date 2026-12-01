@@ -964,8 +964,13 @@
                                                         ?? 0) === 0}
                                                     title={(openCtl.vehicleCount
                                                         ?? 0) === 0
-                                                        ? t(
-                                                              "company.trip.noVehicles",
+                                                        ? tf(
+                                                              "common.unavailable",
+                                                              {
+                                                                  name: labelOf(
+                                                                      openCtl,
+                                                                  ),
+                                                              },
                                                           )
                                                         : labelOf(openCtl)}
                                                     onclick={() =>

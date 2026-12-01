@@ -37,7 +37,10 @@ export interface BuildingLayer {
     /** Must differ from every other colouring id in the strip, the library's included. */
     readonly id: string
     readonly label: ProjectLabel
-    /** Shown when the user hovers the tile. Say where the colours come from. */
+    /**
+     * Shown behind the ⓘ next to this layer in the map legend. Say what the colours mean and where they come
+     * from. Hovering the tile shows only the label.
+     */
     readonly note?: ProjectLabel
     /** Set it when the layer reads `consumed_MWh`, so the tile waits for a year run. */
     readonly needsYearRun?: boolean
@@ -72,7 +75,7 @@ function categoricalLayer(
     return {
         id,
         label: libraryLabel(def.labelKey),
-        note: def.sourceNoteKey ? libraryLabel(def.sourceNoteKey) : undefined,
+        // No `note`: the legend explains a library layer with its own texts, from `def.info`.
         needsYearRun: def.requiresResults,
         legendItems: () =>
             bucketsFor(id).map((bucket) => ({
