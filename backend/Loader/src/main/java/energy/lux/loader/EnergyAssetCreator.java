@@ -463,7 +463,7 @@ public class EnergyAssetCreator {
                 break;
 
             case IRON_POWDER_BURNER:
-                new J_EAConversionIronPowderBurner(parentGC, maxHeatOutputPower_kW, avgcData.avgEfficiencyIronPowderBurner_fr(), avgcData.avgMinimumPowerIronPowderBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureIronPowderBurner_degC());
+                new J_EAConversionIronPowderBurner(parentGC, maxHeatOutputPower_kW, avgcData.avgEfficiencyIronPowderBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureIronPowderBurner_degC());
                 break;
 
             case DISTRICTHEAT:

@@ -337,7 +337,7 @@ public class DistrictHeatingStationStorageTest {
     }
 
     @Test
-    void ironPowderBurnerStationGetsTheBurnerWithItsMinimumAndTheStationManagement() {
+    void ironPowderBurnerStationGetsTheBurnerAndTheStationManagement() {
         EnergyModel em = createModel();
         GCDistrictHeating gc = createStation(em);
 
@@ -349,7 +349,6 @@ public class DistrictHeatingStationStorageTest {
                 assertInstanceOf(J_EAConversionIronPowderBurner.class, gc.c_heatingAssets.get(0));
         assertEquals(5000.0, burner.getOutputCapacity_kW(), TOL);
         assertEquals(0.9, burner.getEta_r(), TOL);
-        assertEquals(1000.0, burner.getMinimumPower_kW(), TOL);
         assertInstanceOf(J_HeatingManagementDistrictHeating.class, gc.f_getHeatingManagement());
         assertNull(gc.p_heatBuffer);
     }
@@ -456,7 +455,6 @@ public class DistrictHeatingStationStorageTest {
                 .avgOutputTemperatureHydrogenBurner_degC(80.0)
                 .avgEfficiencyIronPowderBurner_fr(0.9)
                 .avgOutputTemperatureIronPowderBurner_degC(90.0)
-                .avgMinimumPowerIronPowderBurner_fr(0.2)
                 .avgMinHeatBufferTemperature_degC(40.0)
                 .avgMaxHeatBufferTemperature_degC(80.0)
                 .build();

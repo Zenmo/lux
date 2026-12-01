@@ -60,6 +60,8 @@ public class J_AVGC_data {
     double minHydrogenBurnerOutputCapacity_kW;
     double avgEfficiencyIronPowderBurner_fr;
     double avgOutputTemperatureIronPowderBurner_degC;
+    // The lowest power an iron powder burner can burn at, as a share of its full power. The burner itself
+    // doesn't keep to it; it is there for a management that does.
     double avgMinimumPowerIronPowderBurner_fr;
     double avgEfficiencyDistrictHeatingDeliverySet_fr;
     double avgOutputTemperatureDistrictHeatingDeliverySet_degC;

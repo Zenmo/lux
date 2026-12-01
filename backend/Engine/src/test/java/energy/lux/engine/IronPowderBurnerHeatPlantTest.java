@@ -14,15 +14,15 @@ import energy.lux.engine.optionlists.OL_HeatNodeType;
 import org.junit.jupiter.api.Test;
 
 /**
- * A heat plant with an iron powder burner, run by the standard heat plant management: the burner follows what
- * the heat network asks for, and below its minimum it still burns at its minimum.
+ * A heat plant with an iron powder burner, run by the standard heat plant management: the burner makes what
+ * the heat network asks for, also when that is little.
  */
 public class IronPowderBurnerHeatPlantTest {
     private static final J_TimeParameters TIME_PARAMS = new J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
     private static final double TOL = 1e-6;
 
     @Test
-    void theBurnerFollowsTheHeatNetworkAndKeepsToItsMinimum() {
+    void theBurnerFollowsTheHeatNetwork() {
         EnergyModel em = new EnergyModel();
         em.p_timeParameters = TIME_PARAMS;
         J_TimeVariables tv = new J_TimeVariables(0, TIME_PARAMS);
@@ -48,25 +48,25 @@ public class IronPowderBurnerHeatPlantTest {
         plant.p_parentNodeHeat = root;
         plant.v_isActive = true;
         root.f_connectToChild(plant);
-        // 1000 kW of heat, 90% efficient, never burning below a fifth of its full power.
+        // 1000 kW of heat, 90% efficient.
         J_EAConversionIronPowderBurner burner =
-                new J_EAConversionIronPowderBurner(plant, 1000.0, 0.9, 0.2, TIME_PARAMS, 90.0);
+                new J_EAConversionIronPowderBurner(plant, 1000.0, 0.9, TIME_PARAMS, 90.0);
         J_HeatingManagementDistrictHeating management =
                 new J_HeatingManagementDistrictHeating(
                         plant,
                         TIME_PARAMS,
                         OL_GridConnectionHeatingType.IRON_POWDER_BURNER
         );
-        // Above its minimum it makes what the network asks for.
+        // It makes what the network asks for.
         house.fm_currentBalanceFlows_kW.put(OL_EnergyCarriers.HEAT, 500.0);
         management.manageHeating(tv);
         assertEquals(-500.0, burner.getLastFlows().get(OL_EnergyCarriers.HEAT), TOL);
         assertEquals(500.0 / 0.9, burner.getLastFlows().get(OL_EnergyCarriers.IRON_POWDER), TOL);
-        // Below its minimum of 200 kW it still burns for 200 kW, and delivers the 100 kW that is asked for.
+        // Asked for little, it burns only for that.
         house.fm_currentBalanceFlows_kW.put(OL_EnergyCarriers.HEAT, 100.0);
         management.manageHeating(tv);
         assertEquals(-100.0, burner.getLastFlows().get(OL_EnergyCarriers.HEAT), TOL);
-        assertEquals(200.0 / 0.9, burner.getLastFlows().get(OL_EnergyCarriers.IRON_POWDER), TOL);
+        assertEquals(100.0 / 0.9, burner.getLastFlows().get(OL_EnergyCarriers.IRON_POWDER), TOL);
         // Without demand it is off.
         house.fm_currentBalanceFlows_kW.put(OL_EnergyCarriers.HEAT, 0.0);
         management.manageHeating(tv);
