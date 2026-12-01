@@ -28,10 +28,13 @@ public class EngineProfileBuilder {
         energyModel.pp_windProduction_fr = f_createEngineProfile(energyModel, "wind_production_fr", args, ConversionUtil.doubleListToArray(d.windProductionProfile_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
         
         //EPEX data
-        energyModel.pp_dayAheadElectricityPricing_eurpMWh = f_createEngineProfile(energyModel, "epex_price_eurpMWh", args, ConversionUtil.doubleListToArray(d.epexProfile_eurpMWh()), OL_ProfileUnits.PRICE_EURPMWH);
-        // Every price column of the sheet under its column name, for EnergyModel.f_setElectricityPriceProfile (a price per scenario).
-        d.electricityPriceProfiles_eurpMWh().forEach((column, values) ->
-                f_createEngineProfile(energyModel, column, args, ConversionUtil.doubleListToArray(values), OL_ProfileUnits.PRICE_EURPMWH));
+        // The price of every scenario year of this weather year; the model starts with the current scenario year, and a
+        // scenario switches to its own year (EnergyModel.f_setElectricityPriceScenarioYear).
+        energyModel.p_weatherYear = d.weatherYear();
+        d.electricityPricePerScenarioYear_eurpMWh().forEach((scenarioYear, values) -> energyModel.c_electricityPricePerScenarioYear_eurpMWh.put(scenarioYear,
+                f_createProfilePointer("day_ahead_price_" + scenarioYear + "_eurpMWh", args, ConversionUtil.doubleListToArray(values), OL_ProfileUnits.PRICE_EURPMWH, null, energyModel.p_timeParameters)));
+        energyModel.pp_dayAheadElectricityPricing_eurpMWh = f_createEngineProfile(energyModel, "epex_price_eurpMWh", args, ConversionUtil.doubleListToArray(d.electricityPricePerScenarioYear_eurpMWh().get(d.currentScenarioYear())), OL_ProfileUnits.PRICE_EURPMWH);
+        energyModel.v_electricityPriceScenarioYear = d.currentScenarioYear();
 
         //CO2 emission data
         energyModel.pp_CO2EmissionFactorElectricityImport_kgpkWh = f_createEngineProfile(energyModel, "CO2EmissionFactorElectricityImport_kgpkWh", args, ConversionUtil.doubleListToArray(d.CO2EmissionFactorElectricityImport_kgpkWh()), OL_ProfileUnits.CO2EMISSION_KGPKWH);

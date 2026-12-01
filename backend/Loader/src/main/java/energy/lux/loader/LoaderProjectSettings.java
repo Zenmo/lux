@@ -53,10 +53,10 @@ public abstract class LoaderProjectSettings {
 		@lombok.Builder.Default
 		int winter_week_number = 49; //Week number of the year where data will be stored for to display a 'default' winterweek
 
-		//Profiles (db_profiles.xlsx)
-		String profiles_sheet; // Sheet with the time-series profiles. Empty: profiles_<start_year>.
-		@lombok.Builder.Default
-		String electricity_price_profile = "day_ahead_price_eur_p_mwh"; // Price column the model starts with; a scenario can switch to another price column of the same sheet.
+		//Profiles (db_profiles.xlsx). The weather year picks the sheet, profiles_<weather_year>; the scenario year of the
+		//current situation picks its electricity price in that sheet. Both default to start_year.
+		Integer weather_year;
+		Integer current_scenario_year;
 
 		//Simulation settings (Startup)
 		boolean reload_database; // Reloads the excels into the project database
@@ -68,9 +68,4 @@ public abstract class LoaderProjectSettings {
 		List<String> subscopesToSimulate;	// Selected subscopes to simulate (used for larger models that have memory/speed problems).
 
 		boolean is_public_model; // Boolean used to control if the model should be ran in a public version mode. // Not functional yet!
-
-		/** The db_profiles sheet this project reads: {@link #profiles_sheet}, or profiles_&lt;start_year&gt; when not set. */
-		public String profilesSheetName() {
-			return profiles_sheet != null && !profiles_sheet.isBlank() ? profiles_sheet : "profiles_" + start_year;
-		}
 }

@@ -34,18 +34,18 @@ public abstract class RegionModelScenario implements I_Scenario {
             }
             GCNBHScenarioSetter.setGCNBHScenario(nbh, settings, energyModel);
         }
-        String priceProfile = getElectricityPriceProfile();
-        if (priceProfile != null) {
-            energyModel.f_setElectricityPriceProfile(priceProfile);
+        Integer scenarioYear = getScenarioYear();
+        if (scenarioYear != null) {
+            energyModel.f_setElectricityPriceScenarioYear(scenarioYear);
         }
         return energyModel;
     }
 
     /**
-     * The price column of db_profiles this scenario runs with, e.g. day_ahead_price_nbnl_km_2050_eur_p_mwh for a 2050
-     * scenario. Null (default): the price the model was loaded with.
+     * The year this scenario describes; the model takes the electricity price of that year (with its own weather year).
+     * Null (default): the year of the current situation, the price the model was loaded with.
      */
-    public String getElectricityPriceProfile() {
+    public Integer getScenarioYear() {
         return null;
     }
 }

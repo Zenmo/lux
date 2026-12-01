@@ -4,9 +4,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.anylogic.engine.TextFile;
 
@@ -195,27 +197,23 @@ public class DataReader implements AutoCloseable {
         TextFile householdTripsCSV = textFileIfPresent(GENERIC_DATA_DIR.resolve("AlbatrossProcessedVehicleTrips.csv"));
         TextFile cookingPatternCSV = textFileIfPresent(GENERIC_DATA_DIR.resolve("inputECookerPatterns.csv"));
 
-        String sheet = project.profilesSheetName();
+        int weatherYear = project.weather_year() != null ? project.weather_year() : project.start_year();
+        int currentScenarioYear = project.current_scenario_year() != null ? project.current_scenario_year() : project.start_year();
+        String sheet = PROFILES_DATA_SHEET_NAME_PREFIX + weatherYear;
         try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "db_profiles", sheet)) {
-            // Every price column of the sheet, so a scenario can switch the model to another price (EnergyModel.f_setElectricityPriceProfile).
-            Map<String, List<Double>> electricityPrices = new LinkedHashMap<>();
-            for (String column : r.columnNames()) {
-                if (column != null && column.startsWith("day_ahead_price")) {
-                    electricityPrices.put(column, r.readQuarterHourlyYearColumn(column));
-                }
-            }
-            List<Double> electricityPrice = electricityPrices.get(project.electricity_price_profile());
-            if (electricityPrice == null) {
-                throw new IllegalArgumentException("db_profiles sheet " + sheet + " has no price column " + project.electricity_price_profile() + "; it has " + electricityPrices.keySet());
+            Map<Integer, List<Double>> electricityPricePerScenarioYear = readElectricityPricePerScenarioYear(r, sheet, weatherYear);
+            if (!electricityPricePerScenarioYear.containsKey(currentScenarioYear)) {
+                throw new IllegalArgumentException("db_profiles sheet " + sheet + " has no electricity price for scenario year " + currentScenarioYear + "; it has " + electricityPricePerScenarioYear.keySet());
             }
             defaultProfiles_data = DefaultProfilesData.builder()
                     .arguments_hr(r.readQuarterHourlyYearColumn("t_h"))
                     .ambientTemperatureProfile_degC(r.readQuarterHourlyYearColumn("ambientTemperature_degC"))
-                    .PVProductionProfile35DegSouth_fr(r.readQuarterHourlyYearColumn(firstColumn(r, "solar_e_prod_south35deg_normalized", "solar_e_prod_normalized")))
-                    .PVProductionProfile15DegEastWest_fr(r.readQuarterHourlyYearColumn(firstColumn(r, "solar_e_prod_eastwest15deg_normalized", "solar_e_prod_normalized")))
+                    .PVProductionProfile35DegSouth_fr(r.readQuarterHourlyYearColumn("solar_e_prod_south35deg_normalized"))
+                    .PVProductionProfile15DegEastWest_fr(r.readQuarterHourlyYearColumn("solar_e_prod_eastwest15deg_normalized"))
                     .windProductionProfile_fr(r.readQuarterHourlyYearColumn("wind_e_prod_normalized"))
-                    .epexProfile_eurpMWh(electricityPrice)
-                    .electricityPriceProfiles_eurpMWh(electricityPrices)
+                    .weatherYear(weatherYear)
+                    .currentScenarioYear(currentScenarioYear)
+                    .electricityPricePerScenarioYear_eurpMWh(electricityPricePerScenarioYear)
                     .CO2EmissionFactorElectricityImport_kgpkWh(r.hasColumn("co2_factor_kg_per_kwh")
                             ? r.readQuarterHourlyYearColumn("co2_factor_kg_per_kwh")
                             : readStartYearCO2Factor(project))
@@ -236,14 +234,33 @@ public class DataReader implements AutoCloseable {
         }
     }
 
-    /** The first of these columns that the sheet has (a sheet with one solar profile has no orientation split). */
-    private static String firstColumn(ColumnReader r, String... columns) {
-        for (String column : columns) {
-            if (r.hasColumn(column)) {
-                return column;
+    private static final Pattern SCENARIO_YEAR_IN_PRICE_COLUMN = Pattern.compile("_(\\d{4})_");
+
+    /**
+     * The sheet's electricity prices by scenario year. A price follows a weather year (the sheet) and a scenario year
+     * (the energy system: capacity, demand, fuel and CO2 prices). day_ahead_price_eur_p_mwh is the measured market price
+     * of the sheet's own year; a scenario price has its year in the name, e.g. day_ahead_price_nbnl_km_2050_eur_p_mwh.
+     */
+    static Map<Integer, List<Double>> readElectricityPricePerScenarioYear(ColumnReader r, String sheet, int weatherYear) {
+        Map<Integer, List<Double>> prices = new TreeMap<>();
+        for (String column : r.columnNames()) {
+            if (column == null || !column.startsWith("day_ahead_price")) {
+                continue;
+            }
+            Matcher year = SCENARIO_YEAR_IN_PRICE_COLUMN.matcher(column);
+            int scenarioYear;
+            if (column.equals("day_ahead_price_eur_p_mwh")) {
+                scenarioYear = weatherYear;
+            } else if (year.find()) {
+                scenarioYear = Integer.parseInt(year.group(1));
+            } else {
+                throw new IllegalArgumentException("db_profiles sheet " + sheet + ": price column " + column + " has no scenario year in its name");
+            }
+            if (prices.put(scenarioYear, r.readQuarterHourlyYearColumn(column)) != null) {
+                throw new IllegalArgumentException("db_profiles sheet " + sheet + " has more than one electricity price for scenario year " + scenarioYear);
             }
         }
-        throw new IllegalArgumentException("db_profiles sheet has none of the columns " + String.join(", ", columns));
+        return prices;
     }
 
     /**

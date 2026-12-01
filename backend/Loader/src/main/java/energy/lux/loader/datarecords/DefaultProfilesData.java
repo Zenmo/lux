@@ -22,9 +22,10 @@ public class DefaultProfilesData {
 	List<Double> PVProductionProfile15DegEastWest_fr;
 	List<Double> windProductionProfile_fr;
 
-	//EPEX data
-	List<Double> epexProfile_eurpMWh;
-	Map<String, List<Double>> electricityPriceProfiles_eurpMWh; // every price column of the sheet, by column name
+	//Electricity price per scenario year, all for the weather year of the sheet; the model starts with currentScenarioYear
+	int weatherYear;
+	int currentScenarioYear;
+	Map<Integer, List<Double>> electricityPricePerScenarioYear_eurpMWh;
 
 	//CO2 emission factor data
 	List<Double> CO2EmissionFactorElectricityImport_kgpkWh;
