@@ -32,18 +32,27 @@ import energy.lux.endpoints.sseError
 import energy.lux.endpoints.ValuesEndpoint
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
+import org.eclipse.jetty.server.Server
 import org.http4k.core.ContentType
 import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Method
+import org.http4k.core.PolyFilter
 import org.http4k.core.PolyHandler
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status
 import org.http4k.core.then
+import org.http4k.filter.AllowAll
 import org.http4k.filter.AllowAllOriginPolicy
+import org.http4k.filter.CorsAndRebindProtection
 import org.http4k.filter.CorsPolicy
+import org.http4k.filter.HttpRebindProtection
+import org.http4k.filter.OriginPolicy
+import org.http4k.filter.Pattern
+import org.http4k.filter.PolyFilters
 import org.http4k.filter.ServerFilters
+import org.http4k.filter.SseRebindProtection
 import org.http4k.routing.RoutingHttpHandler
 import org.http4k.routing.RoutingSseHandler
 import org.http4k.routing.ResourceLoader
@@ -57,6 +66,7 @@ import org.http4k.routing.to
 import org.http4k.server.Http4kServer
 import org.http4k.server.Jetty
 import org.http4k.server.asServer
+import org.http4k.sse.SseFilter
 import org.http4k.sse.SseHandler
 import org.http4k.sse.SseResponse
 
@@ -105,6 +115,17 @@ fun createServer(
 }
 
 /**
+ * This CORS policy is mostly for development.
+ * When the model is run by the Orchestrator, it takes over CORS handling.
+ */
+val corsPolicy = CorsPolicy(
+    originPolicy = OriginPolicy.AllowAll(),
+    headers = listOf("content-type", "cache-control", "last-event-id"),
+    methods = Method.entries,
+    credentials = true,
+)
+
+/**
  * The HTTP routes and the SSE routes combined. The SSE routes only answer requests with an
  * `Accept: text/event-stream` header; anything else falls through to the HTTP routes.
  */
@@ -112,16 +133,24 @@ fun createPolyHandler(
     sessions: SessionRegistry,
     fallback: HttpHandler = defaultFallback,
 ): PolyHandler =
-    accessLogFilter
-        .then(corsFilter)
-        .then(poly(httpRoutes(sessions, fallback), sseRoutes(sessions)))
+    polyAccessLogFilter
+        .then(PolyFilters.CorsAndRebindProtection(corsPolicy))
+        .then(
+            PolyHandler(
+                http = httpRoutes(sessions, fallback),
+                sse = sseRoutes(sessions),
+            )
+        )
 
+/**
+ * Handler without SSE for testing only.
+ */
 fun createHandler(
     sessions: SessionRegistry,
     fallback: HttpHandler = defaultFallback,
 ): HttpHandler {
     return accessLogFilter
-        .then(corsFilter)
+        .then(ServerFilters.HttpRebindProtection(corsPolicy))
         .then(httpRoutes(sessions, fallback))
 }
 
@@ -194,20 +223,3 @@ private fun sessionHandler(
         handle(sessions.getSession(dataset), request)
     }
 }
-
-/**
- * Allow the browser to read this server's routes.
- *
- * [ServerFilters.Cors] is the intended tool and also answers the `OPTIONS` preflight. The policy is
- * any origin, no credentials — so the header is a literal `*`, and it is sent even to a caller that
- * presents no `Origin` at all. The header lens replaces rather than appends, so a response that
- * already carries a `*` keeps exactly one.
- */
-val corsFilter: Filter = ServerFilters.Cors(
-    CorsPolicy(
-        originPolicy = AllowAllOriginPolicy,
-        headers = listOf("content-type", "cache-control", "last-event-id"),
-        methods = Method.entries,
-        credentials = false,
-    )
-)

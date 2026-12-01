@@ -816,7 +816,7 @@ export function bucketOf(
 }
 
 // `loopColor(k)` used to live here and hand out an OKABE_ITO hex per grid loop. Deleted with the rest of the
-// literals: GRID_NEIGHBOURS gets its colour from overlayPalette.ts' QUAL_CYCLE, keyed on the same rank, in both
+// literals: GRID_NEIGHBOURS gets its colour from overlayPalette.ts' QUAL_CYCLE (no grey), keyed on the same rank, in both
 // readers (the map and the legend). The rank IS the identity of a loop; the colour is a rendering decision.
 
 /** Honest counter for the session report: how many of the 8 enum values this frontend actually paints. */

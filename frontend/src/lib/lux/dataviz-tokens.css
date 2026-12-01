@@ -228,6 +228,13 @@
     --dv-qual-6: #d55e00;
     --dv-qual-7: #cc79a7;
     --dv-qual-8: #999999;
+    /* ADDED after the E1 freeze: the 8th colour of the map layers' colour cycle (overlayPalette.ts
+     QUAL_CYCLE), in place of the grey --dv-qual-8 — on a map layer grey means only "unknown". Not
+     black: it vanishes on the dark map (contrast 1.1) and the aerial photo (1.3). Measured as palette 2
+     (OKLab x100, Machado 2009): closest of qual-1..7 at 22.1 normal / 10.8 red-green / 10.0 tritan
+     (their own closest pair: 15.6 / 7.6 / 8.5), 16.6 from --dv-unknown, contrast 4.3 on the dark map,
+     4.0 on the light map, 3.7 on the aerial photo. --dv-qual-8 itself stays for the results charts. */
+    --dv-qual-violet: #c000f8;
 
     /* ---------------------------------------------------------
      7b. PER-CONNECTION SERIES (10) — the stacked profile charts, when the reader asks a multi-GC
@@ -333,6 +340,11 @@
      Dark is SELECTED, not flipped: same hue per category, its own lightness step against #1d1d1b.
      --------------------------------------------------------- */
     --dv-flow-fixed-consumption: #439fa2; /* basisvraag        — teal          (was lightBlue) */
+    --dv-flow-baseload-households: #439fa2; /* basisvraag households — AnyLogic: base */
+    --dv-flow-baseload-industry: #204d4f; /* basisvraag industry — AnyLogic: base darker x2 */
+    --dv-flow-baseload-agriculture: #5fe3e7; /* basisvraag agriculture — AnyLogic: base brighter */
+    --dv-flow-baseload-utility: #2e6f71; /* basisvraag utility — AnyLogic: base darker */
+    --dv-flow-baseload-ict: #87ffff; /* basisvraag ict — AnyLogic: base brighter x2 */
     --dv-flow-batteries-charging: #65e06e; /* opslag in         — licht groen */
     --dv-flow-electric-hob: #d08439; /* elektrisch koken  — oranje        (was peachPuff) */
     --dv-flow-electrolyser: #afcdf5; /* elektrolyser      — licht azuur   (was dodgerBlue) */
@@ -435,6 +447,11 @@
     /* 7c on white — same hue AND same lightness ORDER per device as the dark set, re-solved against white.
      All >= 3.1:1 on #ffffff; see the before/after table in 7c for what that headroom bought. */
     --dv-flow-fixed-consumption: #286668;
+    --dv-flow-baseload-households: #286668; /* basisvraag households — AnyLogic: base */
+    --dv-flow-baseload-industry: #133132; /* basisvraag industry — AnyLogic: base darker x2 */
+    --dv-flow-baseload-agriculture: #399194; /* basisvraag agriculture — AnyLogic: base brighter */
+    --dv-flow-baseload-utility: #1c4748; /* basisvraag utility — AnyLogic: base darker */
+    --dv-flow-baseload-ict: #51cfd3; /* basisvraag ict — AnyLogic: base brighter x2 */
     --dv-flow-batteries-charging: #429949;
     --dv-flow-electric-hob: #895522;
     --dv-flow-electrolyser: #3f89e8;
