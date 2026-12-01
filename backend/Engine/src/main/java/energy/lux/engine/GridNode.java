@@ -69,9 +69,6 @@ public class GridNode extends Agent {
     public double v_weekendExcessImport_MWh = 0;
     public double v_weekendExcessExport_MWh = 0;
     public ZeroAccumulator acc_annualElectricityBalance_kW;
-    public double v_currentLocalNodalPrice_eurpkWh;
-    public double v_currentTotalNodalPrice_eurpkWh;
-    public double v_currentParentNodalPrice_eurpkWh = 0.1;
     public double v_totalInstalledWindPower_kW = 0;
     public double v_totalInstalledPVPower_kW = 0;
     public double v_electricityYieldForecast_fr = 0.0;
@@ -86,7 +83,6 @@ public class GridNode extends Agent {
     // like the sibling acc_annualElectricityBalance_kW (line 123). Faithful: never read in the active
     // calc.
     public ZeroAccumulator acc_DLR_kW;
-    public double v_currentDLRCapacity_kW = 0;
     public double v_currentLoad_kW;
     public double v_totalImport_MWh;
     public double v_totalExport_MWh;
@@ -125,10 +121,8 @@ public class GridNode extends Agent {
     public String p_description;
     public boolean p_realCapacityAvailable;
     public Color p_uniqueColor;
-    public double p_localNodalPricingFactor_eurpkWh;
     public Color p_defaultLineColor;
     public Color p_defaultFillColor;
-    public double p_localNodalPricingTreshold_fr;
     public double p_originalCapacity_kW;
     public OL_GridNodeProfileLoaderType p_profileType = OL_GridNodeProfileLoaderType.NO_PROFILE;
     // PHASE2B port-gap fix: AnyLogic GridNode param p_profileType defaults to NO_PROFILE
@@ -308,17 +302,7 @@ public class GridNode extends Agent {
         if (p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
             v_currentLoadElectricityLowPassed_kW += v_lowPassFactor_fr * (v_currentLoad_kW - v_currentLoadElectricityLowPassed_kW);
             v_filteredLoadCongestionPricing_kW += v_lowPassFactorCongestionPricing_fr * (v_currentLoad_kW - v_filteredLoadCongestionPricing_kW);
-            // v_currentLocalNodalPrice_eurpkWh = v_filteredLoadCongestionPricing_kW / p_capacity_kW *
-            // p_localNodalPricingFactor_eurpkWh;
-            v_currentDLRCapacity_kW = energyModel.v_currentDLRfactor_fr * p_capacity_kW;
-            v_currentLocalNodalPrice_eurpkWh = signum(v_filteredLoadCongestionPricing_kW) * max(
-                    0,
-                    abs(v_filteredLoadCongestionPricing_kW) - v_currentDLRCapacity_kW * p_localNodalPricingTreshold_fr
-            ) / ((1 - p_localNodalPricingTreshold_fr) * v_currentDLRCapacity_kW) * p_localNodalPricingFactor_eurpkWh;
         }
-        // v_currentLocalNodalPrice_eurpkWh = (abs(v_filteredLoadCongestionPricing_kW /
-        // currentNodeCapacity_kW) - p_localNodalPricingTreshold_fr) /
-        // (1-p_localNodalPricingTreshold_fr) * p_localNodalPricingFactor_eurpkWh;
         if (isRapidRun) {
             if (p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
                 if (abs(v_currentLoadElectricityLowPassed_kW) > p_capacity_kW) {
@@ -379,7 +363,6 @@ public class GridNode extends Agent {
         // Current status
         v_currentLoad_kW = 0;
         v_currentLoadElectricityLowPassed_kW = 0;
-        v_currentDLRCapacity_kW = p_capacity_kW;
         v_congested = false;
         v_currentCongestionPrice_eurpkWh = 0;
         v_filteredLoadCongestionPricing_kW = 0;
