@@ -13,6 +13,8 @@
 // nothing. The tidier end state is for MapView to call `publishLegend(legendGroups)` directly and drop the
 // mount.
 
+import type { InfoText } from "../chartInfo"
+
 /** One LEGENDA row: the shape/colour cues plus the words. Absent fields are simply not drawn. */
 export type MapLegendRow = {
     label: string
@@ -39,6 +41,8 @@ export type LegendGroup = {
     title: string
     note?: string
     demoId?: string
+    /** What the ⓘ next to the title explains: the name it is headed by, and the texts. Absent = no ⓘ. */
+    info?: { readonly name: string; readonly text: InfoText }
     rows: ReadonlyArray<MapLegendRow>
 }
 

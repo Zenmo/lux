@@ -9,6 +9,7 @@
 // offering a tile that does not exist.
 
 import type { LabelKey } from "./i18n/labels"
+import type { LayerInfo } from "./overlays"
 
 export const MAP_LAYER_IDS = [
     "net",
@@ -26,10 +27,15 @@ export type CapacityDirection = "afname" | "opwek"
 
 export interface MapLayerDef {
     readonly id: MapLayerId
-    /** Tile tooltip and full name. */
+    /** Full name. */
     readonly labelKey: LabelKey
-    /** Shorter name for under the picture, when the full one does not fit. Defaults to [labelKey]. */
+    /**
+     * Shorter name for under the picture and on hover, when the full one does not fit. Defaults to
+     * [labelKey].
+     */
     readonly shortLabelKey?: LabelKey
+    /** What the ⓘ next to this layer's group in the map legend says. Absent = no ⓘ. */
+    readonly info?: LayerInfo
     /**
      * Does the strip have a tile for this layer? A layer without one is left out: a tile is a picture of
      * what the layer draws, and there is nothing to show without it.
@@ -46,6 +52,10 @@ export const MAP_LAYER_REGISTRY: readonly MapLayerDef[] = [
     {
         id: "net",
         labelKey: "app.layers.netLines",
+        info: {
+            what: "mapLegend.info.net.what",
+            read: "mapLegend.info.net.read",
+        },
         hasTile: true,
         choice: null,
     },
@@ -53,6 +63,10 @@ export const MAP_LAYER_REGISTRY: readonly MapLayerDef[] = [
         id: "congestion",
         labelKey: "app.layers.congestion",
         shortLabelKey: "app.layers.congestionShort",
+        info: {
+            what: "mapLegend.info.capacity.what",
+            read: "mapLegend.info.capacity.read",
+        },
         hasTile: true,
         choice: "congestionDirection",
     },
@@ -80,6 +94,11 @@ const byId: ReadonlyMap<MapLayerId, MapLayerDef> = new Map(
     MAP_LAYER_REGISTRY.map((def) => [def.id, def]),
 )
 
+/** What the ⓘ next to a layer's group in the map legend says, when the layer has one. */
+export function mapLayerInfo(id: MapLayerId): LayerInfo | undefined {
+    return byId.get(id)?.info
+}
+
 /** The layers a project gets without saying anything: the two the strip has always shown. */
 export const defaultMapLayers: readonly MapLayerId[] = ["net", "congestion"]
 
@@ -99,8 +118,8 @@ export function resolveMapLayers(
             continue
         }
         seen.add(id)
-        // overlays.ts renders a listed-but-unavailable entry disabled with its reason. Here there is no
-        // tile to render at all, so the layer is dropped instead.
+        // overlays.ts renders a listed-but-unavailable entry disabled, marked as not available. Here there
+        // is no tile to render at all, so the layer is dropped instead.
         if (!def.hasTile) {
             console.warn(
                 `mapLayers: "${id}" has no tile in the strip, so it is not offered.`,

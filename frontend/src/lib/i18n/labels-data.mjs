@@ -229,34 +229,18 @@ export const LABELS = {
         nl: "Elektr. consumptie",
         en: "Electr. consumption",
     },
-    "map.overlay.electricityConsumption.note": {
-        nl: "Jaarverbruik per pand uit de doorrekening (som van zijn aansluitingen).",
-        en: "Annual consumption per building from the model run (the sum of its grid connections).",
-    },
     /** remake — OL_MapOverlayTypes.PV_PRODUCTION */
     "map.overlay.pvProduction": {
         nl: "PV opwek",
         en: "PV generation",
     },
-    "map.overlay.pvProduction.note": {
-        nl: "Opgesteld PV-vermogen per pand, zoals het nu in het model staat (som van zijn aansluitingen).",
-        en: "Installed PV capacity per building, as the model holds it now (the sum of its grid connections).",
-    },
     "map.overlay.selfConsumption": {
         nl: "Zelfconsumptie",
         en: "Self-consumption",
     },
-    "map.overlay.selfConsumption.note": {
-        nl: "Aandeel van de eigen opwek dat het pand zelf verbruikt, over het doorgerekende jaar.",
-        en: "Share of the building's own generation that it uses itself, over the year that was run.",
-    },
     "map.overlay.gridImpact": {
         nl: "Netimpact",
         en: "Grid impact",
-    },
-    "map.overlay.gridImpact.note": {
-        nl: "Hoeveel de hoogste afname of teruglevering van het pand of de buurt veranderd is ten opzichte van de eerste jaarberekening. Alleen voor aansluitingen waarvan die eerste berekening bewaard is.",
-        en: "How much the building's or neighbourhood's highest offtake or feed-in has changed compared with the first year run. Only for connections whose first run was kept.",
     },
     "map.overlay.gridImpact.direction": {
         nl: "Richting",
@@ -273,10 +257,6 @@ export const LABELS = {
     "map.overlay.heatGrid": {
         nl: "Warmtenet",
         en: "Heat grid",
-    },
-    "map.overlay.heatGrid.note": {
-        nl: "Welke panden en buurten aan hetzelfde warmtenet hangen. Alleen wie warmte uit een (lage-temperatuur) warmtenet krijgt, kleurt mee.",
-        en: "Which buildings and neighbourhoods hang from the same heat grid. Only those heated by (low-temperature) district heating are coloured.",
     },
     "map.overlay.heatGrid.level": {
         nl: "Niveau",
@@ -326,34 +306,18 @@ export const LABELS = {
         nl: "Warmtestrategie",
         en: "Heat strategy",
     },
-    "map.overlay.heatStrategy.note": {
-        nl: "De warmtestrategie van de buurt uit de scenariogegevens van het project.",
-        en: "The neighbourhood's heat strategy from the project's scenario data.",
-    },
     "map.overlay.heatingType": {
         nl: "Warmte voorziening",
         en: "Heating type",
-    },
-    "map.overlay.heatingType.note": {
-        nl: "Hoe het pand of de buurt verwarmd wordt, zoals het nu in het model staat. Een buurt krijgt de kleur van een type dat meer dan 90% van haar warmte levert, anders gemengd.",
-        en: "How the building or neighbourhood is heated, as the model holds it now. A neighbourhood takes the colour of a type that delivers over 90% of its heat, otherwise mixed.",
     },
     /** remake — OL_MapOverlayTypes.GRID_NEIGHBOURS */
     "map.overlay.gridNeighbours": {
         nl: "Netburen",
         en: "Grid neighbours",
     },
-    "map.overlay.gridNeighbours.note": {
-        nl: "Eén kleur + één nummer per MS-lus: het pand, zijn trafo en alles wat verder aan die lus hangt krijgen dezelfde kleur. Panden en transformatoren die onder geen enkele lus vallen zijn onbekend.",
-        en: "One colour + one number per MV loop: the building, its transformer and everything else on that loop share one colour. Buildings and transformers that sit under no loop are unknown.",
-    },
     "map.overlay.supplyAreas": {
         nl: "Voedingsgebieden",
         en: "Supply areas",
-    },
-    "map.overlay.supplyAreas.note": {
-        nl: "Eén kleur per netstation van het gekozen type: elk object krijgt de kleur van het station waar het onder valt.",
-        en: "One colour per grid node of the chosen type: every object takes the colour of the node it sits under.",
     },
     "map.overlay.supplyAreas.level": {
         nl: "Type netstation:",
@@ -364,36 +328,20 @@ export const LABELS = {
         nl: "Congestie",
         en: "Congestion",
     },
-    "map.overlay.congestion.note": {
-        nl: "Belastingsgraad van de trafo achter het pand: piek gedeeld door capaciteit.",
-        en: "Load factor of the transformer behind the building: peak divided by capacity.",
-    },
     /** remake — OL_MapOverlayTypes.ENERGY_LABEL ("Energie\nlabel") */
     "map.overlay.energyLabel": {
         nl: "Energielabel",
         en: "Energy label",
-    },
-    "map.overlay.energyLabel.note": {
-        nl: "De engine kent het label (p_energyLabel A–G), maar /results serveert het niet. Uitgeschakeld tot de backend het meestuurt.",
-        en: "The engine knows the label (p_energyLabel A–G), but /results does not serve it. Disabled until the backend sends it along.",
     },
     /** remake — OL_MapOverlayTypes.PARKING_TYPE ("Parkeer-\ntype") */
     "map.overlay.parkingType": {
         nl: "Parkeertype",
         en: "Parking type",
     },
-    "map.overlay.parkingType.note": {
-        nl: "De loader kent eigen oprit per woning, maar /results serveert het niet. Uitgeschakeld tot de backend het meestuurt.",
-        en: "The loader knows whether a home has its own driveway, but /results does not serve it. Disabled until the backend sends it along.",
-    },
     /** remake — OL_MapOverlayTypes.CUSTOM; the placeholder text is verbatim, projects must override it */
     "map.overlay.custom": {
         nl: "OVERSCHRIJF DIT VELD",
         en: "OVERWRITE THIS FIELD",
-    },
-    "map.overlay.custom.note": {
-        nl: "Lege haak voor projectspecifieke kleuring; dit project vult hem niet in.",
-        en: "An empty hook for project-specific colouring; this project does not fill it in.",
     },
     /** remake — f_setMapOverlay error string for ELECTRICITY_CONSUMPTION / CONGESTION without a year run */
     "map.overlay.needsYearRun": {
@@ -1245,20 +1193,8 @@ export const LABELS = {
 
     // --- Reasons that are now out of date --------------------------------------------------------------
     // The rows above (`.note`, without "2") describe fields the backend didn't serve yet. The `.note2`
-    // rows below are what's actually shown today — the overlay/filter registries read the `note2` keys.
+    // rows below are what's actually shown today — the filter registry reads the `note2` keys.
     // The old rows are stale duplicates, kept only until someone removes them.
-    "map.overlay.energyLabel.note2": {
-        nl: 'Energielabel per pand, uit p_energyLabel (A t/m G) — het veld dat de loader uit het projectbestand vult. Panden zonder label krijgen hun eigen klasse "onbekend", nooit die van een gelabeld pand.',
-        en: 'Energy label per building, from p_energyLabel (A to G) — the field the loader fills from the project file. Buildings without a label get their own class "unknown", never that of a labelled building.',
-    },
-    "map.overlay.parkingType.note2": {
-        nl: "Eén schaal, twee soorten object. Panden: uit private_parking in het Buildings-blad (p_eigenOprit) — alle woningen een oprit is privé, één woning zonder oprit maakt het pand openbaar parkeren, en een pand zonder woningen blijft onbekend. Parkeervlakken: hun eigen soort uit het ParkingSpaces-blad. Een woning met oprit krijgt dus dezelfde kleur als een privé parkeerplek, precies zoals in de bron.",
-        en: "One scale, two kinds of object. Buildings: from private_parking in the Buildings sheet (p_eigenOprit) — all homes with a driveway is private, one home without makes the building public parking, and a building with no homes stays unknown. Parking polygons: their own type from the ParkingSpaces sheet. A home with a driveway therefore gets the same colour as a private parking space, exactly as in the source.",
-    },
-    "map.overlay.custom.note2": {
-        nl: 'Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten.',
-        en: 'An empty hook for project-specific colouring ("OVERWRITE THIS FIELD" in the source). Filled here with the year built from this project\'s building data, as an example of what a project can put in it.',
-    },
     "filter.option.detailed.note2": {
         nl: "Aansluitingen waarvan de eigenaar enquêtegegevens heeft ingevuld (p_owner.p_detailedCompany).",
         en: "Grid connections whose owner filled in survey data (p_owner.p_detailedCompany).",
@@ -4914,6 +4850,147 @@ export const LABELS = {
     "mapLegend.title": {
         nl: "Legenda",
         en: "Legend",
+    },
+
+    // --- The ⓘ next to each group in the map legend: what the layer shows, and how to read it -----------------
+    // lux2 — `what` is one sentence about what the layer shows; `read` explains the colours, the numbers and
+    // any choice the layer has. The building layers read these through lib/overlays.ts, the map layers through
+    // lib/mapLayers.ts, and the two base groups straight from MapView.
+    "mapLegend.info.buildings.what": {
+        nl: "Alles in het gebied met een aansluiting op het net: panden, buurten en installaties zonder pand, zoals een zonnepark of een batterij.",
+        en: "Everything in the area with a connection to the grid: buildings, neighbourhoods and installations without a building, such as a solar park or a battery.",
+    },
+    "mapLegend.info.buildings.read": {
+        nl: "Met de gebouwlaag Standaard krijgt elk pand de kleur van zijn soort, zoals woning of bedrijf. Kies je een andere gebouwlaag, dan krijgen de panden de kleuren van die laag. Een gekozen pand of energiehub heeft een eigen kleur. Het getal is hoeveel er op de kaart staan.",
+        en: "With the Default building layer, each building takes the colour of its kind, such as home or company. When you choose another building layer, the buildings take that layer's colours. A chosen building or energy hub has a colour of its own. The number is how many there are on the map.",
+    },
+    "mapLegend.info.stations.what": {
+        nl: "De stations van het elektriciteitsnet en, als het project er een heeft, van het warmtenet.",
+        en: "The stations of the electricity grid and, if the project has one, of the heat grid.",
+    },
+    "mapLegend.info.stations.read": {
+        nl: "Elke soort station heeft een eigen vorm en kleur. Een driehoek is een klein station en een ruit een groot; hoe groter de vorm, hoe hoger de spanning. LS staat voor laagspanning, MS voor middenspanning en HS voor hoogspanning. Warmtestations zijn rondjes. Het getal is hoeveel er op de kaart staan.",
+        en: "Each kind of station has its own shape and colour. A triangle is a small station and a diamond a large one; the bigger the shape, the higher the voltage. LV stands for low voltage, MV for medium voltage and HV for high voltage. Heat stations are dots. The number is how many there are on the map.",
+    },
+    "mapLegend.info.net.what": {
+        nl: "De kabels van het elektriciteitsnet in het gebied.",
+        en: "The cables of the electricity grid in the area.",
+    },
+    "mapLegend.info.net.read": {
+        nl: "Elke soort kabel heeft een eigen kleur: laagspanning (LS) of middenspanning (MS). Zet de kaartlaag Kabels & lijnen uit om de kabels te verbergen.",
+        en: "Each kind of cable has its own colour: low voltage (LV) or medium voltage (MV). Switch off the Cables & lines map layer to hide the cables.",
+    },
+    "mapLegend.info.capacity.what": {
+        nl: "Hoeveel ruimte er nog op het elektriciteitsnet is voor nieuwe of grotere aansluitingen, volgens de landelijke capaciteitskaart van de netbeheerders.",
+        en: "How much room there is left on the electricity grid for new or larger connections, according to the grid operators' national capacity map.",
+    },
+    "mapLegend.info.capacity.read": {
+        nl: "Elk gebied krijgt een kleur: ruim, beperkt, vol of wachtrij / congestie. Boven de knop van deze kaartlaag kies je de netbeheerder (TenneT, DSO voor de regionale netbeheerder, of Totaal voor beide samen) en de richting (levering of teruglevering).",
+        en: "Each area takes a colour: ample, limited, full or queue / congestion. Above this map layer's button you choose the grid operator (TenneT, DSO for the regional grid operator, or Total for both together) and the direction (delivery or feed-in).",
+    },
+    "mapLegend.info.electricityConsumption.what": {
+        nl: "Hoeveel elektriciteit elk pand in een jaar verbruikt, volgens de laatste jaarsimulatie.",
+        en: "How much electricity each building uses in a year, according to the latest year simulation.",
+    },
+    "mapLegend.info.electricityConsumption.read": {
+        nl: "Elke kleur is een klasse in MWh per jaar, van minder dan 3 tot 500 of meer. Een pand met meerdere aansluitingen telt ze bij elkaar op. Grijs is onbekend. Het getal is hoeveel er op de kaart in die klasse vallen. Deze laag werkt pas na een jaarsimulatie.",
+        en: "Each colour is a class in MWh per year, from less than 3 to 500 or more. A building with several connections adds them up. Grey is unknown. The number is how many on the map fall in that class. This layer only works after a year simulation.",
+    },
+    "mapLegend.info.pvProduction.what": {
+        nl: "Hoeveel zonnepanelen elk pand heeft, als vermogen in kWp, zoals het nu in het model staat.",
+        en: "How many solar panels each building has, as capacity in kWp, as the model holds it now.",
+    },
+    "mapLegend.info.pvProduction.read": {
+        nl: "Elke kleur is een klasse, van geen zonnepanelen tot 500 kWp of meer. Een pand met meerdere aansluitingen telt ze bij elkaar op. Het getal is hoeveel er op de kaart in die klasse vallen.",
+        en: "Each colour is a class, from no solar panels to 500 kWp or more. A building with several connections adds them up. The number is how many on the map fall in that class.",
+    },
+    "mapLegend.info.selfConsumption.what": {
+        nl: "Welk deel van zijn eigen opgewekte stroom elk pand zelf gebruikt, over het gesimuleerde jaar.",
+        en: "What share of its own generated electricity each building uses itself, over the simulated year.",
+    },
+    "mapLegend.info.selfConsumption.read": {
+        nl: "Elke kleur is een klasse in procenten: hoe hoger, hoe meer het pand zelf gebruikt in plaats van terug te leveren aan het net. Panden zonder eigen opwek hebben een eigen klasse. Deze laag werkt pas na een jaarsimulatie.",
+        en: "Each colour is a class in percent: the higher, the more the building uses itself instead of feeding it back into the grid. Buildings without their own generation have a class of their own. This layer only works after a year simulation.",
+    },
+    "mapLegend.info.gridImpact.what": {
+        nl: "Hoeveel de hoogste afname of teruglevering van elk pand of elke buurt veranderd is sinds de eerste jaarsimulatie.",
+        en: "How much the highest offtake or feed-in of each building or neighbourhood has changed since the first year simulation.",
+    },
+    "mapLegend.info.gridImpact.read": {
+        nl: "Boven de knop van deze laag kies je afname of teruglevering. Elke kleur is een klasse: lager, geen verandering of hoger, in procenten. Alleen aansluitingen waarvan de eerste simulatie bewaard is krijgen een kleur. Deze laag werkt pas na een jaarsimulatie.",
+        en: "Above this layer's button you choose offtake or feed-in. Each colour is a class: lower, no change or higher, in percent. Only connections whose first simulation was kept get a colour. This layer only works after a year simulation.",
+    },
+    "mapLegend.info.heatGrid.what": {
+        nl: "Welke panden en buurten aan hetzelfde warmtenet hangen.",
+        en: "Which buildings and neighbourhoods are connected to the same heat grid.",
+    },
+    "mapLegend.info.heatGrid.read": {
+        nl: "Elk warmtenet heeft een eigen kleur. Heeft het warmtenet meerdere niveaus, dan kies je boven de knop van deze laag het hele warmtenet, het transportnet of het distributienet. Alleen wat warmte uit een warmtenet krijgt, kleurt mee; de rest is grijs.",
+        en: "Each heat grid has its own colour. When the heat grid has several levels, you choose the whole heat grid, the transport network or the distribution network above this layer's button. Only what gets heat from a heat grid is coloured; the rest is grey.",
+    },
+    "mapLegend.info.heatStrategy.what": {
+        nl: "Welke warmtestrategie elke buurt heeft, uit de plannen die bij het project horen.",
+        en: "Which heat strategy each neighbourhood has, from the plans that come with the project.",
+    },
+    "mapLegend.info.heatStrategy.read": {
+        nl: "Elke kleur is een strategie, zoals blijven op het gasnet, een warmtenet op korte of lange termijn, of all-electric. Elk pand krijgt de kleur van de strategie van zijn buurt.",
+        en: "Each colour is a strategy, such as staying on the gas grid, a heat grid in the short or long term, or all-electric. Each building takes the colour of its neighbourhood's strategy.",
+    },
+    "mapLegend.info.heatingType.what": {
+        nl: "Hoe elk pand of elke buurt verwarmd wordt, zoals het nu in het model staat.",
+        en: "How each building or neighbourhood is heated, as the model holds it now.",
+    },
+    "mapLegend.info.heatingType.read": {
+        nl: "Elke kleur is een soort verwarming, zoals een gasketel, een warmtepomp of een warmtenet. Een buurt krijgt de kleur van een soort die meer dan 90% van haar warmte levert; anders is ze gemengd.",
+        en: "Each colour is a kind of heating, such as a gas boiler, a heat pump or district heating. A neighbourhood takes the colour of a kind that delivers more than 90% of its heat; otherwise it is mixed.",
+    },
+    "mapLegend.info.gridNeighbours.what": {
+        nl: "Welke panden aan dezelfde lus van het middenspanningsnet (MS) hangen.",
+        en: "Which buildings are connected to the same loop of the medium-voltage (MV) grid.",
+    },
+    "mapLegend.info.gridNeighbours.read": {
+        nl: "Elke MS-lus heeft een eigen kleur en nummer. Het pand, de trafo erachter en alles wat verder aan die lus hangt, krijgen dezelfde kleur. Wat onder geen enkele lus valt, is onbekend.",
+        en: "Each MV loop has its own colour and number. The building, the transformer behind it and everything else on that loop share one colour. Whatever is under no loop is unknown.",
+    },
+    "mapLegend.info.supplyAreas.what": {
+        nl: "Onder welk station van het elektriciteitsnet elk pand valt.",
+        en: "Which station of the electricity grid each building falls under.",
+    },
+    "mapLegend.info.supplyAreas.read": {
+        nl: "Boven de knop van deze laag kies je de soort station, zoals MS-LS. Elk station van die soort heeft een eigen kleur, en alles wat eronder valt krijgt die kleur. Het getal is hoeveel er onder dat station vallen.",
+        en: "Above this layer's button you choose the kind of station, such as MV-LV. Each station of that kind has its own colour, and everything under it takes that colour. The number is how many fall under that station.",
+    },
+    "mapLegend.info.congestion.what": {
+        nl: "Hoe zwaar de trafo achter elk pand belast wordt: zijn hoogste belasting gedeeld door wat hij aankan.",
+        en: "How heavily the transformer behind each building is loaded: its highest load divided by what it can handle.",
+    },
+    "mapLegend.info.congestion.read": {
+        nl: "Elke kleur is een klasse in procenten: onder 60%, 60 tot 80%, 80 tot 100%, en 100% of meer (overbelast). Boven de knop van deze laag kies je afname, teruglevering of beide. De trafo's krijgen zelf ook die kleur. Deze laag werkt pas na een jaarsimulatie.",
+        en: "Each colour is a class in percent: below 60%, 60 to 80%, 80 to 100%, and 100% or more (overloaded). Above this layer's button you choose delivery, feed-in or both. The transformers take that colour too. This layer only works after a year simulation.",
+    },
+    "mapLegend.info.energyLabel.what": {
+        nl: "Het energielabel van elk pand, van A (zuinig) tot G (onzuinig).",
+        en: "The energy label of each building, from A (efficient) to G (inefficient).",
+    },
+    "mapLegend.info.energyLabel.read": {
+        nl: "Elke kleur is een label. Heeft een pand meerdere adressen, dan telt het slechtste label. Een pand zonder label is onbekend en hoort nooit bij een label.",
+        en: "Each colour is a label. When a building has several addresses, the worst label counts. A building without a label is unknown and never joins a label.",
+    },
+    "mapLegend.info.parkingType.what": {
+        nl: "Wat voor parkeren er is, bij panden en op parkeervlakken.",
+        en: "What kind of parking there is, at buildings and on parking areas.",
+    },
+    "mapLegend.info.parkingType.read": {
+        nl: "Elke kleur is een soort parkeren: publiek, privé, elektrisch, gehandicaptenplek of kiss & ride. Een pand waarvan alle woningen een eigen oprit hebben is privé; heeft één woning geen oprit, dan is het publiek. Een pand zonder woningen is onbekend.",
+        en: "Each colour is a kind of parking: public, private, electric, disabled or kiss & ride. A building whose homes all have their own driveway is private; if one home has none, it is public. A building without homes is unknown.",
+    },
+    "mapLegend.info.custom.what": {
+        nl: "Een voorbeeld van een eigen kaartlaag: elk pand krijgt de kleur van zijn bouwjaar.",
+        en: "An example of a project's own layer: each building takes the colour of the year it was built.",
+    },
+    "mapLegend.info.custom.read": {
+        nl: "Elke kleur is een bouwperiode, van voor 1945 tot vanaf 2005. Een project kan deze laag vervangen door een eigen kleuring met een eigen naam.",
+        en: "Each colour is a building period, from before 1945 to from 2005. A project can replace this layer with its own colouring and its own name.",
     },
 
     // --- Mode ids in download names — the raw state id that used to leak into the PNG name ------------------------
