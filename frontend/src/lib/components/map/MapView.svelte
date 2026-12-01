@@ -3685,12 +3685,21 @@
         }
         return counts
     })
-    /** The grid nodes, counted per type. The legend only reads the types the map draws (see nodeFC). */
+    /**
+     * The grid nodes, counted per type. The legend only reads the types the map draws (see nodeFC). A grid node
+     * with several locations is in /geo once per location, and counts once.
+     */
     const legendNodeCounts = $derived.by(() => {
-        const counts = new Map<string, number>()
+        const idsPerType = new Map<string, Set<string>>()
         for (const node of geo?.gridNodesArray ?? []) {
             const type = node.type ?? ""
-            counts.set(type, (counts.get(type) ?? 0) + 1)
+            const ids = idsPerType.get(type) ?? new Set<string>()
+            ids.add(String(node.id))
+            idsPerType.set(type, ids)
+        }
+        const counts = new Map<string, number>()
+        for (const [type, ids] of idsPerType) {
+            counts.set(type, ids.size)
         }
         return counts
     })
