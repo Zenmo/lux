@@ -116,7 +116,7 @@ public final class CustomGcUtil {
         area.p_latitude = ring[0];
         area.p_longitude = ring[1];
         area.setLatLon(area.p_latitude, area.p_longitude);
-        area.p_GISRegion_coords = toWkt(ring);
+        area.p_GISRegion_coords = GISUtil.toPolygonString(ring);
 
         area.c_containedGridConnections.add(gc);
         gc.c_connectedGISObjects.add(area);
@@ -127,15 +127,6 @@ public final class CustomGcUtil {
         gc.p_latitude = area.p_latitude;
         gc.p_longitude = area.p_longitude;
         gc.setLatLon(gc.p_latitude, gc.p_longitude);
-    }
-
-    private static String toWkt(double[] ring) {
-        StringBuilder wkt = new StringBuilder("POLYGON ((");
-        for (int i = 0; i < ring.length; i += 2) {
-            if (i > 0) wkt.append(',');
-            wkt.append(ring[i + 1]).append(',').append(ring[i]);
-        }
-        return wkt.append("))").toString();
     }
 
     /// Look-ups the settings share
