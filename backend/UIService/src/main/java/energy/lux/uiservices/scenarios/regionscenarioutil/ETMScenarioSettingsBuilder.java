@@ -230,19 +230,39 @@ public final class ETMScenarioSettingsBuilder {
 		double hybridHeatPumpCOPThreshold = 2.74;
 
 		//Grid capacity
-		double pvInfluenceFactor = 0.34;
-		double windInfluenceFactor = 1.0;
+		double minConnectionCapacityDelivery_kW = 1000000;
+		double baseLoad_kW = baseLoad_kW(nbh, dwellingFactor);
+		double gridCapacityDelivery_kW = Math.max(minConnectionCapacityDelivery_kW, baseLoad_kW);
+		double gridCapacityFeedIn_kW = gridCapacityFeedIn_kW(nbh, baseLoad_kW, rooftopPV_households_kW, rooftopPV_companies_kW, solarOnLandPower_kW, windPower_kW);
+
+		return GCNBHScenarioSettings.builder().scenario(etm.scenarioVariant()).hasValuesSet(true).gridCapacityDelivery_kW(gridCapacityDelivery_kW).gridCapacityFeedIn_kW(gridCapacityFeedIn_kW).gridCapacityDelivery_kW_visual(gridCapacityDelivery_kW).heatSavings_households_fr(heatSavings_households_fr).heatDemandGrowth_households_fr(heatDemandGrowth_households_fr).electricitySavings_households_fr(electricitySavings_households_fr).mobilitySavings_households_fr(mobilitySavings_households_fr).naturalGasBurner_households_fr(naturalGasBurner_households_fr).electricHeatPump_households_fr(electricHeatPump_households_fr).hybridHeatPump_households_fr(hybridHeatPump_households_fr).districtHeating_households_fr(districtHeating_households_fr).electricCars_households_pct(electricCars_households_pct).dieselCars_households_pct(dieselCars_households_pct).rooftopPV_households_kW(rooftopPV_households_kW).heatSavings_agriculture_fr(heatSavings_agriculture_fr).electricitySavings_agriculture_fr(electricitySavings_agriculture_fr).naturalGasBurner_agriculture_fr(naturalGasBurner_agriculture_fr).electricHeatPump_agriculture_fr(electricHeatPump_agriculture_fr).hybridHeatPump_agriculture_fr(hybridHeatPump_agriculture_fr).districtHeating_agriculture_fr(districtHeating_agriculture_fr).heatSavings_industry_fr(heatSavings_industry_fr).heatDemandGrowth_industry_fr(heatDemandGrowth_industry_fr).electricitySavings_industry_fr(electricitySavings_industry_fr).naturalGasBurner_industry_fr(naturalGasBurner_industry_fr).electricHeatPump_industry_fr(electricHeatPump_industry_fr).hybridHeatPump_industry_fr(hybridHeatPump_industry_fr).districtHeating_industry_fr(districtHeating_industry_fr).hydrogenConsumptionFractionOfHeatConsumption_industry_fr(hydrogenConsumptionFractionOfHeatConsumption_industry_fr).heatSavings_services_fr(heatSavings_services_fr).heatDemandGrowth_services_fr(heatDemandGrowth_services_fr).electricitySavings_services_fr(electricitySavings_services_fr).electricitySavings_ict_fr(electricitySavings_ict_fr).naturalGasBurner_services_fr(naturalGasBurner_services_fr).electricHeatPump_services_fr(electricHeatPump_services_fr).hybridHeatPump_services_fr(hybridHeatPump_services_fr).districtHeating_services_fr(districtHeating_services_fr).mobilitySavings_companies_fr(mobilitySavings_companies_fr).electricVans_companies_pct(electricVans_companies_pct).dieselVans_companies_pct(dieselVans_companies_pct).hydrogenVans_companies_pct(hydrogenVans_companies_pct).electricTrucks_companies_pct(electricTrucks_companies_pct).dieselTrucks_companies_pct(dieselTrucks_companies_pct).hydrogenTrucks_companies_pct(hydrogenTrucks_companies_pct).rooftopPV_companies_kW(rooftopPV_companies_kW).solarOnLandPower_kW(solarOnLandPower_kW).windPower_kW(windPower_kW).curtailment(curtailment).chargingAttitude(chargingAttitude).V2GActive(V2GActive).avgCarsAvailableForV2G_fr(etm.transport_car_using_electricity_availability() / 100.0).avgV2GBatteryCapacityAvailable_fr(1).gridBatteryCapacity_kWh(0.0).totalHouseholdBatteryCapacity_kWh(totalHouseholdBatteryCapacity_kWh).gridBatteryOperationMode(OL_BatteryOperationMode.PRICE).hybridHeatPumpCOPThreshold(hybridHeatPumpCOPThreshold).build();
+	}
+
+	/** The growth in dwellings of the neighbourhood over the scenario period, as build computes it. */
+	static double dwellingFactor(GCNeighborhood nbh, ETMScenarioData etm) {
+		double[][] areaDwellings = etm.getAreaDwellings();
+		double[][] dwellings = nbh.regionScenarioData.dwellingsPerTypeAndPeriod();
+		if (dwellings == null || nbh.regionScenarioData.floorArea_m2PerTypeAndPeriod() == null) {
+			dwellings = areaDwellings;
+		}
+		return projectedDwellingFactor(dwellings, etm.getHouseholdRemainingFraction(areaDwellings), etm.getNewDwellingsPerExistingDwelling(areaDwellings));
+	}
+
+	/** The load the grid capacity is sized on: the households, grown by dwellingFactor, and the companies. */
+	static double baseLoad_kW(GCNeighborhood nbh, double dwellingFactor) {
 		double avgCompanyBaseLoad_kW = 1;
 		double avgHouseholdBaseLoad_kW = 0.5;
-		double minConnectionCapacityDelivery_kW = 1000000;
+		return nbh.p_nbHouseholds * dwellingFactor * avgHouseholdBaseLoad_kW + nbh.p_nbCompaniesTotal * avgCompanyBaseLoad_kW;
+	}
+
+	/** The feed-in capacity for this production: the larger of the wind and 34% of the solar, minus the base load, at least 100 kW. */
+	static double gridCapacityFeedIn_kW(GCNeighborhood nbh, double baseLoad_kW, double rooftopPV_households_kW, double rooftopPV_companies_kW, double solarOnLandPower_kW, double windPower_kW) {
+		double pvInfluenceFactor = 0.34;
+		double windInfluenceFactor = 1.0;
 		double minConnectionCapacityFeedIn_kW = 100;
 		double totalWindPower_kW = windPower_kW + existingWind_kW(nbh);
 		double totalSolarPower_kW = rooftopPV_households_kW + rooftopPV_companies_kW + solarOnLandPower_kW + existingSolarField_kW(nbh);
-		double baseLoad_kW = nbh.p_nbHouseholds * dwellingFactor * avgHouseholdBaseLoad_kW + nbh.p_nbCompaniesTotal * avgCompanyBaseLoad_kW;
-		double gridCapacityDelivery_kW = Math.max(minConnectionCapacityDelivery_kW, baseLoad_kW);
-		double gridCapacityFeedIn_kW = Math.max(minConnectionCapacityFeedIn_kW, Math.max(totalWindPower_kW * windInfluenceFactor, totalSolarPower_kW * pvInfluenceFactor) - baseLoad_kW);
-
-		return GCNBHScenarioSettings.builder().scenario(etm.scenarioVariant()).hasValuesSet(true).gridCapacityDelivery_kW(gridCapacityDelivery_kW).gridCapacityFeedIn_kW(gridCapacityFeedIn_kW).gridCapacityDelivery_kW_visual(gridCapacityDelivery_kW).heatSavings_households_fr(heatSavings_households_fr).heatDemandGrowth_households_fr(heatDemandGrowth_households_fr).electricitySavings_households_fr(electricitySavings_households_fr).mobilitySavings_households_fr(mobilitySavings_households_fr).naturalGasBurner_households_fr(naturalGasBurner_households_fr).electricHeatPump_households_fr(electricHeatPump_households_fr).hybridHeatPump_households_fr(hybridHeatPump_households_fr).districtHeating_households_fr(districtHeating_households_fr).electricCars_households_pct(electricCars_households_pct).dieselCars_households_pct(dieselCars_households_pct).rooftopPV_households_kW(rooftopPV_households_kW).heatSavings_agriculture_fr(heatSavings_agriculture_fr).electricitySavings_agriculture_fr(electricitySavings_agriculture_fr).naturalGasBurner_agriculture_fr(naturalGasBurner_agriculture_fr).electricHeatPump_agriculture_fr(electricHeatPump_agriculture_fr).hybridHeatPump_agriculture_fr(hybridHeatPump_agriculture_fr).districtHeating_agriculture_fr(districtHeating_agriculture_fr).heatSavings_industry_fr(heatSavings_industry_fr).heatDemandGrowth_industry_fr(heatDemandGrowth_industry_fr).electricitySavings_industry_fr(electricitySavings_industry_fr).naturalGasBurner_industry_fr(naturalGasBurner_industry_fr).electricHeatPump_industry_fr(electricHeatPump_industry_fr).hybridHeatPump_industry_fr(hybridHeatPump_industry_fr).districtHeating_industry_fr(districtHeating_industry_fr).hydrogenConsumptionFractionOfHeatConsumption_industry_fr(hydrogenConsumptionFractionOfHeatConsumption_industry_fr).heatSavings_services_fr(heatSavings_services_fr).heatDemandGrowth_services_fr(heatDemandGrowth_services_fr).electricitySavings_services_fr(electricitySavings_services_fr).electricitySavings_ict_fr(electricitySavings_ict_fr).naturalGasBurner_services_fr(naturalGasBurner_services_fr).electricHeatPump_services_fr(electricHeatPump_services_fr).hybridHeatPump_services_fr(hybridHeatPump_services_fr).districtHeating_services_fr(districtHeating_services_fr).mobilitySavings_companies_fr(mobilitySavings_companies_fr).electricVans_companies_pct(electricVans_companies_pct).dieselVans_companies_pct(dieselVans_companies_pct).hydrogenVans_companies_pct(hydrogenVans_companies_pct).electricTrucks_companies_pct(electricTrucks_companies_pct).dieselTrucks_companies_pct(dieselTrucks_companies_pct).hydrogenTrucks_companies_pct(hydrogenTrucks_companies_pct).rooftopPV_companies_kW(rooftopPV_companies_kW).solarOnLandPower_kW(solarOnLandPower_kW).windPower_kW(windPower_kW).curtailment(curtailment).chargingAttitude(chargingAttitude).V2GActive(V2GActive).avgCarsAvailableForV2G_fr(etm.transport_car_using_electricity_availability() / 100.0).avgV2GBatteryCapacityAvailable_fr(1).gridBatteryCapacity_kWh(0.0).totalHouseholdBatteryCapacity_kWh(totalHouseholdBatteryCapacity_kWh).gridBatteryOperationMode(OL_BatteryOperationMode.PRICE).hybridHeatPumpCOPThreshold(hybridHeatPumpCOPThreshold).build();
+		return Math.max(minConnectionCapacityFeedIn_kW, Math.max(totalWindPower_kW * windInfluenceFactor, totalSolarPower_kW * pvInfluenceFactor) - baseLoad_kW);
 	}
 
 	private static double extraForTarget(GCNeighborhood nbh, Collection<GCNeighborhood> scope, double targetTotal_kW, ToDoubleFunction<GCNeighborhood> existing, ToDoubleFunction<GCNeighborhood> planned) {
@@ -286,12 +306,12 @@ public final class ETMScenarioSettingsBuilder {
 		return total;
 	}
 
-	private static double plannedSolarField_kW(GCNeighborhood nbh) {
+	static double plannedSolarField_kW(GCNeighborhood nbh) {
 		Double planned_kW = nbh.regionScenarioData.RESPVPlanned_kW();
 		return planned_kW == null ? 0 : planned_kW;
 	}
 
-	private static double plannedWind_kW(GCNeighborhood nbh) {
+	static double plannedWind_kW(GCNeighborhood nbh) {
 		Double planned_kW = nbh.regionScenarioData.RESWindPlanned_kW();
 		return planned_kW == null ? 0 : planned_kW;
 	}
@@ -363,7 +383,7 @@ public final class ETMScenarioSettingsBuilder {
 		return matrix;
 	}
 
-	private static void checkFractionsSumTo100(String label, double... fractions_0to1) {
+	static void checkFractionsSumTo100(String label, double... fractions_0to1) {
 		double sum = 0;
 		for (double f : fractions_0to1) {
 			sum += f;
@@ -374,7 +394,7 @@ public final class ETMScenarioSettingsBuilder {
 		}
 	}
 
-	private static void checkPercentagesSumTo100(String label, double... percentages_0to100) {
+	static void checkPercentagesSumTo100(String label, double... percentages_0to100) {
 		double sum = 0;
 		for (double p : percentages_0to100) {
 			sum += p;
