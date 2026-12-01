@@ -26,6 +26,9 @@ public class GCNeighborhood extends GridConnection {
     public List<J_EAProduction> existingWindfarms = new ArrayList<>();
     public int v_nbCurrentHouseholdsWithBattery;
     public double householdsWithBattery_pct;
+    //Size of one home battery (the neighbourhood battery holds all of them)
+    public double householdBatteryStorage_kWh;
+    public double householdBatteryPower_kW;
 
     //Potentials
     public double rooftopPVPotentialHouseholds_kW;

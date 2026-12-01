@@ -281,16 +281,16 @@ public class GCNBHScenarioSetter {
         //Grid battery
         J_EAStorageElectric GridBattery = (J_EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof J_EAStorageElectric);
 
-        //Set storage capacity
-        double storageCapacity_kWh = scenarioSettings.gridBatteryCapacity_kWh() + scenarioSettings.totalHouseholdBatteryCapacity_kWh();
+        //Home batteries: the size of one battery, and the share of households that have one
+        NBH.householdBatteryStorage_kWh = scenarioSettings.householdBatteryStorage_kWh();
+        NBH.householdBatteryPower_kW = scenarioSettings.householdBatteryPower_kW();
+        NBH.householdsWithBattery_pct = RegionHouseholdBatteriesSlider.householdsWithBattery_pct(NBH, scenarioSettings.totalHouseholdBatteryCapacity_kWh());
+
+        //Storage and power: grid battery by the avg ratio, home batteries by their own size
+        double storageCapacity_kWh = scenarioSettings.gridBatteryCapacity_kWh() + RegionHouseholdBatteriesSlider.householdBatteryCapacity_kWh(NBH);
         GridBattery.setStorageCapacity_kWh(storageCapacity_kWh, NBH);
-
-        //Power: grid battery by the avg ratio, home batteries as the scenario gives them
-        double capacityElectric_kW = scenarioSettings.gridBatteryCapacity_kWh() / energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() + scenarioSettings.totalHouseholdBatteryPower_kW();
+        double capacityElectric_kW = scenarioSettings.gridBatteryCapacity_kWh() / energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() + RegionHouseholdBatteriesSlider.householdBatteryPower_kW(NBH);
         GridBattery.setCapacityElectric_kW(capacityElectric_kW);
-
-        //Set households with battery
-        NBH.householdsWithBattery_pct = RegionHouseholdBatteriesSlider.householdsWithBattery_pct(energyModel, NBH, scenarioSettings.totalHouseholdBatteryCapacity_kWh());
 
         //Set battery management mode
         switch (scenarioSettings.gridBatteryOperationMode()) {

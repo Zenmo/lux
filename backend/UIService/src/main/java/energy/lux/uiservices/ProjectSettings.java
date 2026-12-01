@@ -20,6 +20,9 @@ public class ProjectSettings extends LoaderProjectSettings {
 		Double map_centre_longitude;
 		Double map_scale;
 
+		//ETM scenarios size home batteries (kWh and kW per battery) as the ETM does, instead of the AVGC defaults
+		boolean household_battery_size_from_etm;
+
 		//Custom project scenarios
 		@lombok.Builder.Default
 		List<I_Scenario> projectScenarios = new ArrayList<>();

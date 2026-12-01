@@ -5,6 +5,7 @@ import static com.anylogic.engine.UtilitiesCollection.findAll;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCNeighborhood;
+import energy.lux.uiservices.ProjectSettings;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -19,6 +20,8 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
     }
 
     private List<ETMScenarioData> etmScenarios = List.of();
+    private boolean householdBatterySizeFromETM;
+
     public abstract List<Integer> getETMKeys();
 
     /** The end year of its ETM scenarios, which must all be the same. */
@@ -46,6 +49,11 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
             info.append(" ").append(etm.savedScenarioTitle()).append(" (saved on ").append(etm.savedScenarioDate()).append(", ETM scenario updated on ").append(etm.scenarioUpdatedDate()).append(").");
         }
         return info.toString();
+    }
+
+    @Override
+    public void configure(ProjectSettings project) {
+        householdBatterySizeFromETM = project.household_battery_size_from_etm();
     }
 
     @Override
@@ -96,7 +104,8 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
     private FetchedScenario fetchAndBuild(int etmKey, EnergyModel energyModel, ExcelScenarioOverrides overrides) {
         ETMScenarioData etm = fetch(etmKey);
         List<GCNeighborhood> scope = etm.areaCode().startsWith("GM") ? findAll(energyModel.Neighborhoods, nbh -> etm.municipalityCode().equals(nbh.p_municipalityCode)) : energyModel.Neighborhoods;
-        Map<String, GCNBHScenarioSettings> settings = ETMScenarioSettingsBuilder.build(etm, scope);
+        HouseholdBatterySize householdBattery = householdBatterySizeFromETM ? HouseholdBatterySize.fromETM(etm) : HouseholdBatterySize.fromAVGC(energyModel.avgc_data);
+        Map<String, GCNBHScenarioSettings> settings = ETMScenarioSettingsBuilder.build(etm, scope, householdBattery);
         for (GCNeighborhood nbh : scope) {
             settings.put(nbh.p_gridConnectionID, overrides.apply(nbh, settings.get(nbh.p_gridConnectionID), etm));
         }

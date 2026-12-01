@@ -24,6 +24,7 @@ import energy.lux.engine.optionlists.OL_Sectors;
 import energy.lux.engine.optionlists.OL_VehicleType;
 import energy.lux.uiservices.engineinterfaces.electricity.region.RegionCompanyRooftopPVSlider;
 import energy.lux.uiservices.engineinterfaces.electricity.region.RegionGridBatteriesSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.region.RegionHouseholdBatteriesSlider;
 import energy.lux.uiservices.engineinterfaces.electricity.region.RegionHouseholdRooftopPVSlider;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -314,14 +315,15 @@ public class RegionScenarioExport {
         for (GridConnection GC : gcList) {
             if (GC instanceof GCNeighborhood NBH && NBH.p_batteryAsset != null && NBH.p_batteryAsset.getStorageCapacity_kWh() > 0) {
                 double storageCapacity_kWh = NBH.p_batteryAsset.getStorageCapacity_kWh();
-                double gridBatteryCapacity_kWh = RegionGridBatteriesSlider.gridBatteryCapacity_kWh(energyModel, NBH);
+                double gridBatteryCapacity_kWh = RegionGridBatteriesSlider.gridBatteryCapacity_kWh(NBH);
                 double homeBatteryCapacity_kWh = storageCapacity_kWh - gridBatteryCapacity_kWh;
+                double homeBatteryPower_kW = RegionHouseholdBatteriesSlider.householdBatteryPower_kW(NBH);
                 double batteryPower_kW = NBH.p_batteryAsset.getChargeCapacity_kW();
 
                 totalGridBatteryCapacity_kWh += gridBatteryCapacity_kWh;
-                totalGridBatteryPower_kW += gridBatteryCapacity_kWh / storageCapacity_kWh * batteryPower_kW;
+                totalGridBatteryPower_kW += Math.max(0.0, batteryPower_kW - homeBatteryPower_kW);
                 totalHomeBatteryCapacity_kWh += homeBatteryCapacity_kWh;
-                totalHomeBatteryPower_kW += homeBatteryCapacity_kWh / storageCapacity_kWh * batteryPower_kW;
+                totalHomeBatteryPower_kW += homeBatteryPower_kW;
             }
         }
 

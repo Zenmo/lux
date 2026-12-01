@@ -85,7 +85,8 @@ public class GCNBHScenarioSettings {
     double avgV2GBatteryCapacityAvailable_fr;
     double gridBatteryCapacity_kWh;
     double totalHouseholdBatteryCapacity_kWh;
-    double totalHouseholdBatteryPower_kW;
+    double householdBatteryStorage_kWh; // One home battery
+    double householdBatteryPower_kW; // One home battery
     @lombok.Builder.Default OL_BatteryOperationMode gridBatteryOperationMode = OL_BatteryOperationMode.PEAK_SHAVING;
     boolean hasLocalBalanceEMS;
     @lombok.Builder.Default double hybridHeatPumpCOPThreshold = 2.74;

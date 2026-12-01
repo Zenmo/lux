@@ -1,6 +1,5 @@
 package energy.lux.uiservices.engineinterfaces.electricity.region;
 
-import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAStorageElectric;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.inputs.ElectricitySliderIds;
@@ -25,7 +24,7 @@ public class RegionHouseholdBatteriesSlider implements I_InputDefImplementation 
 
     @Override
     public InputDef getInputDef() {
-        return new InputDef(ElectricitySliderIds.REGION_HOUSEHOLD_BATTERIES_PCT, "Huizen met batterij", "Houses with a battery", "el_region_flex", 0, 100, 1, 0, "%", InputType.SLIDER, (m, gcs) -> householdBatteries_pct(getActiveNeighborhoods(gcs)), (m, v, gcs) -> setHouseholdBatteries_pct(m, v, getActiveNeighborhoods(gcs)), null);
+        return new InputDef(ElectricitySliderIds.REGION_HOUSEHOLD_BATTERIES_PCT, "Huizen met batterij", "Houses with a battery", "el_region_flex", 0, 100, 1, 0, "%", InputType.SLIDER, (m, gcs) -> householdBatteries_pct(getActiveNeighborhoods(gcs)), (m, v, gcs) -> setHouseholdBatteries_pct(v, getActiveNeighborhoods(gcs)), null);
     }
 
     // Reader
@@ -42,27 +41,39 @@ public class RegionHouseholdBatteriesSlider implements I_InputDefImplementation 
         return 100.0 * totalHouseholdsWithBattery / totalHouseholds;
     }
 
-    public static double householdBatteryCapacity_kWh(EnergyModel em, GCNeighborhood NBH) {
-        return NBH.p_nbHouseholds * NBH.householdsWithBattery_pct / 100.0 * em.avgc_data.averageHouseholdBatteryStorageCapacity_kWh();
+    // Home batteries are sized per neighbourhood: AVGC by default, or the ETM's size when the project chooses that.
+    public static double householdBatteryCapacity_kWh(GCNeighborhood NBH) {
+        return householdsWithBattery(NBH) * NBH.householdBatteryStorage_kWh;
     }
 
-    public static double householdsWithBattery_pct(EnergyModel em, GCNeighborhood NBH, double householdBatteryCapacity_kWh) {
-        double fullHouseholdBatteryCapacity_kWh = NBH.p_nbHouseholds * em.avgc_data.averageHouseholdBatteryStorageCapacity_kWh();
-        if (fullHouseholdBatteryCapacity_kWh == 0) {
+    public static double householdBatteryPower_kW(GCNeighborhood NBH) {
+        return householdsWithBattery(NBH) * NBH.householdBatteryPower_kW;
+    }
+
+    private static double householdsWithBattery(GCNeighborhood NBH) {
+        return NBH.p_nbHouseholds * NBH.householdsWithBattery_pct / 100.0;
+    }
+
+    public static double householdsWithBattery_pct(GCNeighborhood NBH, double householdBatteryCapacity_kWh) {
+        if (NBH.p_nbHouseholds == 0) {
             return 0.0;
         }
-        return 100.0 * householdBatteryCapacity_kWh / fullHouseholdBatteryCapacity_kWh;
+        if (!(NBH.householdBatteryStorage_kWh > 0)) {
+            throw new IllegalStateException("Neighbourhood " + NBH.p_gridConnectionID + " has no home battery size");
+        }
+        return 100.0 * householdBatteryCapacity_kWh / (NBH.p_nbHouseholds * NBH.householdBatteryStorage_kWh);
     }
 
     // Effect
-    public static void setHouseholdBatteries_pct(EnergyModel em, double sliderValue_pct, List<GCNeighborhood> neighborhoods) {
+    public static void setHouseholdBatteries_pct(double sliderValue_pct, List<GCNeighborhood> neighborhoods) {
         for (GCNeighborhood NBH : neighborhoods) {
-            double gridBatteryCapacity_kWh = RegionGridBatteriesSlider.gridBatteryCapacity_kWh(em, NBH);
-            NBH.householdsWithBattery_pct = sliderValue_pct;
-            double storageCapacity_kWh = gridBatteryCapacity_kWh + householdBatteryCapacity_kWh(em, NBH);
             J_EAStorageElectric GridBattery = (J_EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof J_EAStorageElectric);
-            GridBattery.setStorageCapacity_kWh(storageCapacity_kWh, NBH);
-            GridBattery.setCapacityElectric_kW(storageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power());
+            // The grid battery part keeps its storage and power; only the home batteries change.
+            double gridBatteryCapacity_kWh = RegionGridBatteriesSlider.gridBatteryCapacity_kWh(NBH);
+            double gridBatteryPower_kW = Math.max(0.0, GridBattery.getCapacityElectric_kW() - householdBatteryPower_kW(NBH));
+            NBH.householdsWithBattery_pct = sliderValue_pct;
+            GridBattery.setStorageCapacity_kWh(gridBatteryCapacity_kWh + householdBatteryCapacity_kWh(NBH), NBH);
+            GridBattery.setCapacityElectric_kW(gridBatteryPower_kW + householdBatteryPower_kW(NBH));
         }
     }
 }
