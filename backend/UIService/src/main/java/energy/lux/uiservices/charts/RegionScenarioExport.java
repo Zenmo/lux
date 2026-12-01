@@ -205,11 +205,13 @@ public class RegionScenarioExport {
         double totalEnergyConsumptionForHeating_Services_kWh = 0;
         double totalElectricityConsumption_Services_kWh = 0;
         double totalElectricityConsumption_ICT_kWh = 0;
+        double totalElectricityForCooling_Services_kWh = 0;
 
         for (GridConnection GC : gcList) {
             totalElectricityConsumption_Agriculture_kWh += f_totalConsumption_kWh(GC, AGRICULTURE_ELECTRICITY_DEMAND);
             totalElectricityConsumption_Industry_kWh += f_totalConsumption_kWh(GC, INDUSTRY_ELECTRICITY_DEMAND);
             totalElectricityConsumption_Services_kWh += f_totalConsumption_kWh(GC, SERVICES_ELECTRICITY_DEMAND) + f_totalConsumption_kWh(GC, SERVICES_COOLING_ELECTRICITY_DEMAND);
+            totalElectricityForCooling_Services_kWh += f_totalConsumption_kWh(GC, SERVICES_COOLING_ELECTRICITY_DEMAND);
             totalElectricityConsumption_ICT_kWh += f_totalConsumption_kWh(GC, ICT_ELECTRICITY_DEMAND);
 
             if (GC.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
@@ -223,18 +225,21 @@ public class RegionScenarioExport {
         scenarioExport.final_demand_from_industry_PJ = f_convertKWhToPJ(totalEnergyConsumptionForHeating_Industry_kWh + totalElectricityConsumption_Industry_kWh);
         scenarioExport.final_demand_from_buildings_PJ = f_convertKWhToPJ(totalEnergyConsumptionForHeating_Services_kWh + totalElectricityConsumption_Services_kWh + totalElectricityConsumption_ICT_kWh);
         scenarioExport.final_demand_of_electricity_ict_TJ = f_convertKWhToTJ(totalElectricityConsumption_ICT_kWh);
+        scenarioExport.electricity_used_for_cooling_in_buildings_TJ = f_convertKWhToTJ(totalElectricityForCooling_Services_kWh);
 
         f_fillExportWithTransportValues(scenarioExport, data);
     }
 
     private static void f_fillExportWithHouseholdSubdividedValues(RegionScenarioExportData scenarioExport, List<GridConnection> gcList) {
         double totalElecBaseloadConsumptionHouseholds_kWh = 0;
+        double totalElectricityForCooling_Households_kWh = 0;
         double householdHeatpumpConsumption_kWh = 0;
         double householdMethaneConsumption_kWh = 0;
         double totalHeatDeliveryFromHeatGridForHouses_kWh = 0;
 
         for (GridConnection GC : gcList) {
             totalElecBaseloadConsumptionHouseholds_kWh += f_totalConsumption_kWh(GC, HOUSEHOLD_ELECTRICITY_DEMAND) + f_totalConsumption_kWh(GC, HOUSEHOLD_COOLING_ELECTRICITY_DEMAND);
+            totalElectricityForCooling_Households_kWh += f_totalConsumption_kWh(GC, HOUSEHOLD_COOLING_ELECTRICITY_DEMAND);
             if (GC.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
                 householdHeatpumpConsumption_kWh += heatingManagement.getTotalHouseholdElectricityForHeatingConsumption_kWh();
                 householdMethaneConsumption_kWh += heatingManagement.getTotalHouseholdMethaneForHeatingConsumption_kWh();
@@ -243,6 +248,7 @@ public class RegionScenarioExport {
         }
 
         scenarioExport.final_demand_of_electricity_in_households_TJ = f_convertKWhToTJ(totalElecBaseloadConsumptionHouseholds_kWh + householdHeatpumpConsumption_kWh);
+        scenarioExport.electricity_used_for_cooling_in_households_TJ = f_convertKWhToTJ(totalElectricityForCooling_Households_kWh);
         scenarioExport.final_demand_of_natural_gas_in_households_TJ = f_convertKWhToTJ(householdMethaneConsumption_kWh);
         scenarioExport.final_demand_of_heat_from_heat_network_in_households_TJ = f_convertKWhToTJ(totalHeatDeliveryFromHeatGridForHouses_kWh);
         scenarioExport.final_demand_from_households_PJ = f_convertKWhToPJ(totalElecBaseloadConsumptionHouseholds_kWh + householdHeatpumpConsumption_kWh + householdMethaneConsumption_kWh + totalHeatDeliveryFromHeatGridForHouses_kWh);

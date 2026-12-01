@@ -129,12 +129,12 @@ public class GCNeighbourhoodBuilder {
 	protected void createElectricityProfiles(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		//HOUSEHOLDS
 		double yearlyDemandElectricity_houses_kWh = nbhData.avg_house_elec_delivery_kwh_p_yr() * nbhData.nbOfHouseholds(); // ?? Delivery or consumption (was delivery, what is the actual source data ?)
-		createBaseloadAndCooling(GCNBH, yearlyDemandElectricity_houses_kWh, nbhData.electricityDemandCoolingHouseholds_kWh(), "default_house_electricity_demand_fr", "default_house_cooling_electricity_demand_fr", OL_AssetFlowCategories.baseloadHouseholds_kW, energyModel);
+		createBaseloadAndCooling(GCNBH, yearlyDemandElectricity_houses_kWh, nbhData.electricityDemandCoolingHouseholds_kWh(), "default_house_electricity_demand_fr", "default_house_cooling_electricity_demand_fr", OL_AssetFlowCategories.baseloadHouseholds_kW, OL_AssetFlowCategories.coolingHouseholds_kW, energyModel);
 
 		//SERVICES
 		double yearlyDemandElectricity_services_kWh = nbhData.electricityDemandSectorGI_kWh() + nbhData.electricityDemandSectorH_kWh() + nbhData.electricityDemandSectorKL_kWh()
 													 + nbhData.electricityDemandSectorMN_kWh() + nbhData.electricityDemandSectorOQ_kWh() + nbhData.electricityDemandSectorRU_kWh();
-		createBaseloadAndCooling(GCNBH, yearlyDemandElectricity_services_kWh, nbhData.electricityDemandCoolingServices_kWh(), "default_office_electricity_demand_fr", "default_office_cooling_electricity_demand_fr", OL_AssetFlowCategories.baseloadUtility_kW, energyModel);
+		createBaseloadAndCooling(GCNBH, yearlyDemandElectricity_services_kWh, nbhData.electricityDemandCoolingServices_kWh(), "default_office_electricity_demand_fr", "default_office_cooling_electricity_demand_fr", OL_AssetFlowCategories.baseloadUtility_kW, OL_AssetFlowCategories.coolingUtility_kW, energyModel);
 
 		//INDUSTRY
 		double yearlyDemandElectricity_industry_kWh = nbhData.electricityDemandSectorBF_kWh();
@@ -150,12 +150,13 @@ public class GCNeighbourhoodBuilder {
 	}
 
 	/**
-	 * A sector's base-load electricity as two assets in the same flow category: its cooling part (from the data, with
-	 * the cooling profile) and the rest. The sector total stays the measured total; scenarios scale the two separately.
+	 * A sector's measured electricity as two assets: its cooling part (from the data, with the cooling profile and its
+	 * own flow category) and the rest of the base load. Together they are the measured total; scenarios scale them
+	 * separately.
 	 */
-	protected void createBaseloadAndCooling(GCNeighborhood GCNBH, double yearlyBaseload_kWh, double yearlyCooling_kWh, String baseloadProfile, String coolingProfile, OL_AssetFlowCategories category, EnergyModel energyModel) {
-		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, baseloadProfile, yearlyBaseload_kWh - yearlyCooling_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile(baseloadProfile), category);
-		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, coolingProfile, yearlyCooling_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile(coolingProfile), category);
+	protected void createBaseloadAndCooling(GCNeighborhood GCNBH, double yearlyBaseload_kWh, double yearlyCooling_kWh, String baseloadProfile, String coolingProfile, OL_AssetFlowCategories baseloadCategory, OL_AssetFlowCategories coolingCategory, EnergyModel energyModel) {
+		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, baseloadProfile, yearlyBaseload_kWh - yearlyCooling_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile(baseloadProfile), baseloadCategory);
+		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, coolingProfile, yearlyCooling_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile(coolingProfile), coolingCategory);
 	}
 
 	protected void createVehicles(GCNeighborhood GC_NBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
