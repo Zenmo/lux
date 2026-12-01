@@ -1679,6 +1679,7 @@ export const ASSET_NAME: Readonly<Record<string, LabelKey>> = {
     PETROLEUM_FUEL_TRUCK: "asset.petroleumFuelTruck",
     STORAGE_GAS: "asset.storageGas",
     HYDROGEN_BURNER: "asset.hydrogenBurner",
+    IRON_POWDER_BURNER: "asset.ironPowderBurner",
     HEAT_DELIVERY_SET: "asset.heatDeliverySet",
     HEAT_PUMP_GROUND: "asset.heatPumpGround",
     HEAT_PUMP_WATER: "asset.heatPumpWater",

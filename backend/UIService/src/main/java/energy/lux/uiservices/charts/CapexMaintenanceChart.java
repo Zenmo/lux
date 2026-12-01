@@ -97,6 +97,7 @@ public final class CapexMaintenanceChart {
             case METHANE_GENERATOR -> OL_EnergyAssetType.METHANE_GENERATOR;
             case GAS_BURNER -> OL_EnergyAssetType.GAS_BURNER;
             case HYDROGEN_BURNER -> OL_EnergyAssetType.HYDROGEN_BURNER;
+            case IRON_POWDER_BURNER -> OL_EnergyAssetType.IRON_POWDER_BURNER;
             case HEAT_DELIVERY_SET -> OL_EnergyAssetType.HEAT_DELIVERY_SET;
             case METHANE_CHP -> OL_EnergyAssetType.METHANE_CHP;
             case AIR_CONDITIONER -> OL_EnergyAssetType.AIR_CONDITIONER;

@@ -2,20 +2,26 @@ package energy.lux.engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import energy.lux.engine.dataclasses.J_AssetsMetaData;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
 import energy.lux.engine.energyassets.J_EAConversionIronPowderBurner;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
 import energy.lux.engine.gridconnections.GCHouse;
+import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeating;
+import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_HeatNodeType;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
  * A heat plant with an iron powder burner, run by the standard heat plant management: the burner makes what
- * the heat network asks for, also when that is little.
+ * the heat network asks for, also when that is little. The year results count it like a gas burner.
  */
 public class IronPowderBurnerHeatPlantTest {
     private static final J_TimeParameters TIME_PARAMS = new J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
@@ -74,6 +80,27 @@ public class IronPowderBurnerHeatPlantTest {
         // More than it can make stops the run, as for the other burners.
         house.fm_currentBalanceFlows_kW.put(OL_EnergyCarriers.HEAT, 1200.0);
         assertThrows(RuntimeException.class, () -> management.manageHeating(tv));
+    }
+
+    @Test
+    void theResultsCountTheBurnerByTheIronPowderItCanTakeIn() {
+        EnergyModel em = new EnergyModel();
+        em.p_timeParameters = TIME_PARAMS;
+        em.p_timeVariables = new J_TimeVariables(0, TIME_PARAMS);
+        em.b_isInitialized = true;
+        GCDistrictHeating plant = em.add_DistrictHeatingSystems();
+        plant.energyModel = em;
+        plant.onCreate();
+        plant.v_isActive = true;
+        new J_EAConversionIronPowderBurner(plant, 1000.0, 0.9, TIME_PARAMS, 90.0);
+
+        J_AssetsMetaData assets = new J_AssetsMetaData();
+        assets.saveActiveAssetAndCapacities(new ArrayList<GridConnection>(List.of(plant)));
+
+        // Like the gas burner, its costs go by the power it can take in, so the cost chart shows it.
+        assertTrue(assets.getActiveAssets().contains(OL_EnergyAssetType.IRON_POWDER_BURNER));
+        assertEquals(1.0, assets.getNumberOfActiveAssets(OL_EnergyAssetType.IRON_POWDER_BURNER), TOL);
+        assertEquals(1000.0 / 0.9, assets.getActiveAssetCapacity_kW(OL_EnergyAssetType.IRON_POWDER_BURNER), TOL);
     }
 
     private static GridNode heatNode(EnergyModel em, String id, OL_HeatNodeType heatNodeType, GridNode parent) {
