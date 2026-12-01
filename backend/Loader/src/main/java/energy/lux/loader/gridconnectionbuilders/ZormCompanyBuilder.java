@@ -59,7 +59,7 @@ public class ZormCompanyBuilder {
     private int v_numberOfSurveyCompanyGC;
 
     // Whether the building service (BAG) could not be reached the last time the survey companies were made.
-    private boolean v_bagApiOffline;
+    private boolean isBAGApiOffline;
 
     public ZormCompanyBuilder() {
     }
@@ -67,7 +67,7 @@ public class ZormCompanyBuilder {
     public RemainingTotalsManager f_createSurveyCompanies_Zorm(EnergyModel energyModel, DataReader db, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, User user, LoaderProjectSettings project, RemainingTotalsManager p_remainingTotals, Set<String> c_gridNodeIDsInScope, LoaderRandom random) {
         //Start survey company GC counter
         v_numberOfSurveyCompanyGC = 0;
-        v_bagApiOffline = false;
+        isBAGApiOffline = false;
 
         //Get the survey data
         List<com.zenmo.zummon.companysurvey.Survey> surveys = getSurveys(project, user);
@@ -78,7 +78,7 @@ public class ZormCompanyBuilder {
             f_loadBagBuildings(db, surveys);
         }
         catch (Exception e){ //if the building service is down, go on without its buildings and remember it, so the screen can warn
-            v_bagApiOffline = true;
+            isBAGApiOffline = true;
             Utilities.traceln("BAG API is offline, het is mogelijk dat bepaalde panden niet zijn ingeladen!");
         }
 
@@ -240,8 +240,8 @@ public class ZormCompanyBuilder {
     }
 
     /** Whether the building service (BAG) could not be reached, so some buildings may be missing from the model. */
-    public boolean isBagApiOffline() {
-        return v_bagApiOffline;
+    public boolean isBAGApiOffline() {
+        return isBAGApiOffline;
     }
 
     protected List<com.zenmo.zummon.companysurvey.Survey> getSurveys(LoaderProjectSettings project, User user){

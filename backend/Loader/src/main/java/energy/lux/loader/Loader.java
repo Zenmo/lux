@@ -110,8 +110,8 @@ public class Loader {
     private final CustomGCBuilder customGCBuilder = new CustomGCBuilder();
 
     /** Whether the building service (BAG) was offline while the model loaded, so some buildings may be missing. */
-    public boolean isBagApiOffline() {
-        return zormCompanyBuilder.isBagApiOffline();
+    public boolean isBAGApiOffline() {
+        return zormCompanyBuilder.isBAGApiOffline();
     }
 
 

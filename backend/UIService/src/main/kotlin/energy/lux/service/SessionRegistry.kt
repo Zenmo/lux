@@ -90,7 +90,7 @@ constructor(
 
     /** What went wrong while [loader] loaded its model without stopping it, as codes the screen knows. */
     private fun loadWarningsOf(loader: Loader): List<String> = buildList {
-        if (loader.isBagApiOffline) {
+        if (loader.isBAGApiOffline) {
             add(LoadWarnings.BAG_API_OFFLINE)
         }
     }
