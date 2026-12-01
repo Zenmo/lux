@@ -381,8 +381,10 @@ public class HouseBuilder {
     protected PBLSpaceHeatingAndResidentsData f_getPBLObject_spaceHeatingAndResidents(OL_PBL_DwellingType dwellingType, int buildYear, OL_PBL_OwnershipType ownershipType, OL_GridConnectionInsulationLabel insulationLabel, PBLSpaceHeatingAndResidentsLookupTable spaceHeatingAndResidentsLookupTablePBL){
         int constructionPeriod = PBLUtil.getConstructionPeriodOption_spaceHeatingAndResidents(buildYear);
         int regressionPopulation = PBLUtil.getPBLRegressionPopulation(insulationLabel, dwellingType);
+        // Population 3 holds the houses without a known label; the table has its rows only under the label UNKNOWN.
+        OL_GridConnectionInsulationLabel labelInTable = regressionPopulation == 3 ? OL_GridConnectionInsulationLabel.UNKNOWN : insulationLabel;
 
-        return spaceHeatingAndResidentsLookupTablePBL.get(dwellingType, constructionPeriod, ownershipType, insulationLabel, regressionPopulation);
+        return spaceHeatingAndResidentsLookupTablePBL.get(dwellingType, constructionPeriod, ownershipType, labelInTable, regressionPopulation);
     }
 
     protected double f_getSpaceHeatingDemand_PBL_kWh(double floorSurfaceArea_m2, PBLSpaceHeatingAndResidentsData spaceHeatingObjectPBL, double localFactor, double regionalClimateCorrectionFactor, J_AVGC_data avgc_data){
