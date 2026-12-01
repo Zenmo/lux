@@ -30,12 +30,10 @@ import java.util.*;
  * cooking assets, the heat-asset and vehicle creators) is handed in by the loader as arguments and threaded
  * down to the helpers, so the ported bodies keep their original semantics and their AnyLogic line references.
  *
- * <p><b>NOT PORTED (PBL residential demand):</b> {@code f_getPBLObject_spaceHeatingAndResidents},
- * {@code f_getSpaceHeatingDemand_PBL_kWh}, {@code f_getNumberOfResidents_PBL} and
- * {@code f_getPBLObject_DHWAndCooking} have no headless implementation — Woonwijk hardcodes
- * {@code use_pbl_data=false}, so {@code house.p_PBLParameters} is always null and the PBL branch in
- * {@link #f_addHeatAssetsToHouses} throws instead of computing. They are deferred with the PBL run; the throw
- * in that branch is where they would be called.
+ * <p><b>PBL residential demand:</b> unless its data switches PBL off, a house whose dwelling type, ownership type
+ * and local and climate factors are known takes its space heating demand, number of residents and hot water and
+ * cooking demand from the PBL tables. Other houses split their gas use by average shares and get a random number
+ * of residents.
  *
  * <p><i>PORT-DOC (bucket B) — written for the lux2 port, not AnyLogic-era text.</i>
  */
@@ -91,8 +89,7 @@ public class HouseBuilder {
             GCH.p_buildYear = houseBuildingData.build_year();
             GCH.p_eigenOprit = houseBuildingData.has_private_parking() != null ? houseBuildingData.has_private_parking() : false;
 
-            // PBL heating: use_pbl_data is hardcoded false in the Woonwijk builder, so this never fires; kept
-            // for structure fidelity. It feeds ONLY the (skipped) heat path — no electricity impact.
+            // PBL heating: only when the data allows it and the PBL inputs are known.
             boolean dataAvailablePBL = houseBuildingData.dwelling_type() != OL_PBL_DwellingType.UNKNOWN
                     && houseBuildingData.ownership_type() != OL_PBL_OwnershipType.UNKNOWN
                     && houseBuildingData.local_factor() != null
@@ -103,10 +100,8 @@ public class HouseBuilder {
                         houseBuildingData.local_factor(), houseBuildingData.regional_climate_correction_factor());
             }
 
-            // Energy/insulation label. For Woonwijk energy_label + insulation_label are left null in the ingest
-            // (heat-only fields; the PBLUtil enum-map is deferred with the heat run), so the else-branch fires:
-            // f_estimateEnergyLabel(buildYear). Labels feed ONLY the skipped heat assets -> zero electricity
-            // impact (a faithful-for-electricity reconstruction).
+            // Energy and insulation label: when only one is given, the other follows from it; when neither is,
+            // both are estimated from the build year.
             if (houseBuildingData.energy_label() != null) {
                 GCH.p_energyLabel = houseBuildingData.energy_label();
                 GCH.p_insulationLabel = houseBuildingData.insulation_label() != null
