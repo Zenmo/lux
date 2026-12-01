@@ -347,9 +347,13 @@
             .map((id, position) => ({
                 id,
                 index: position + 1,
-                name: String(topState.results.gcRows.get(id)?.name || id),
+                name: String(
+                    topState.results.gcRows.get(id)?.name
+                        || mapConns.get(id)?.name
+                        || id,
+                ),
             }))
-            .filter((entry) => topState.results.gcIds.has(entry.id))
+            .filter((entry) => selectableConnIds.has(entry.id))
         // Two connections with the same name are told apart by their id.
         const nameCount = new Map<string, number>()
         for (const entry of entries) {
@@ -391,7 +395,7 @@
                     ...click.building,
                     connIds: clickedConnIds(click),
                 },
-                topState.results.gcIds,
+                selectableConnIds,
             )
             return
         }
@@ -561,6 +565,13 @@
         }
         return byId
     })
+    // The connections a map click may select: those in the results and those on the map. A scenario or
+    // slider that switches a connection on (an electrolyser, say) only reads the map again, so without the
+    // map's ids such a connection is drawn but a click on it selects nothing. The map only holds active
+    // connections, so one that is switched off still cannot be selected.
+    const selectableConnIds = $derived(
+        new Set<string>([...topState.results.gcIds, ...mapConns.keys()]),
+    )
     const isCustomAsset = (gcId: string | null | undefined) =>
         !!gcId && mapConns.get(gcId)?.custom === true
     const hasCustomGcs = $derived(
@@ -569,12 +580,14 @@
     // A grid loop ('netlus') IS an MS ring — a SUBMV node, and nothing else. The GRID_NEIGHBOURS overlay
     // and the loop filter agree on that.
     const MV_RING_TYPE = "SUBMV"
-    /** Every MS ring the map draws, in the grid-node structure's own order. */
-    const ringNodeIds = $derived(
-        (geo?.gridNodesArray ?? [])
-            .filter((node) => node.type === MV_RING_TYPE)
-            .map((node) => String(node.id)),
-    )
+    /** Every MS ring the map draws, in the grid-node structure's own order (once, also with several locations). */
+    const ringNodeIds = $derived([
+        ...new Set(
+            (geo?.gridNodesArray ?? [])
+                .filter((node) => node.type === MV_RING_TYPE)
+                .map((node) => String(node.id)),
+        ),
+    ])
     const nodePickerEntries = $derived.by(() => {
         const stationId = topState.scope.selectedStationId
         if (!stationId || uiModeState.current !== "DEFAULT") {
@@ -786,12 +799,16 @@
         if (id === "SUPPLY_AREAS") {
             const level = supplyAreaLevel
             const key = level.toLowerCase() as Lowercase<SupplyAreaLevel>
-            const areaIds = (geo?.gridNodesArray ?? [])
-                .filter((node) => node.type === level)
-                .map((node) => String(node.id))
-                .sort((idA, idB) =>
-                    idA.localeCompare(idB, "en", { numeric: true }),
-                )
+            // A grid node with several locations on the map is in /geo once per location, but is one area.
+            const areaIds = [
+                ...new Set(
+                    (geo?.gridNodesArray ?? [])
+                        .filter((node) => node.type === level)
+                        .map((node) => String(node.id)),
+                ),
+            ].sort((idA, idB) =>
+                idA.localeCompare(idB, "en", { numeric: true }),
+            )
             const rankByArea = new Map<string, number>(
                 areaIds.map((areaId, index) => [areaId, index + 1]),
             )

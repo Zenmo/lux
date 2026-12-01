@@ -2745,17 +2745,55 @@
         if (bounds.isEmpty()) {
             return false
         }
-        map.fitBounds(bounds, {
-            padding: {
+        // A map without a size yet (mounted in a box that is still hidden) cannot be framed. The area then
+        // stays un-framed, and the resize observer frames it as soon as the map has a size.
+        if (container.clientWidth === 0 || container.clientHeight === 0) {
+            return false
+        }
+        const options = {
+            padding: fitPadding({
                 top: pxOf("--lux-header-offset") + RAIL_GUTTER,
                 left: pxOf("--lux-dock-left-clear") + RAIL_GUTTER,
                 right: pxOf("--lux-dock-right-clear") + RAIL_GUTTER,
                 bottom: 80,
-            },
+            }),
             duration: 0,
             maxZoom: 17,
-        })
+        }
+        if (!map.cameraForBounds(bounds, options)) {
+            return false
+        }
+        map.fitBounds(bounds, options)
         return true
+    }
+
+    /** A fit never takes more room around the area than this share of the map's width or height. */
+    const MAX_FIT_PADDING_SHARE = 0.7
+
+    /**
+     * The room a fit leaves around the area, for the header and the rails, shrunk to the map's own size.
+     *
+     * That room follows the WINDOW, but the map can be smaller than the window: a model mounted in the LUX
+     * Orchestrator sits in a viewport panel of at most ~930 px wide, less than the two rails together (892 px,
+     * 1052 px from a 1700 px window). With the full room MapLibre refuses to fit at all, and the map stays on its
+     * starting view over the demo area. So each pair of opposite sides gets at most MAX_FIT_PADDING_SHARE of the
+     * map: in a small map the area then lies partly under a rail, but it is on screen.
+     */
+    function fitPadding(padding: { top: number; left: number; right: number; bottom: number }) {
+        const horizontal = Math.min(
+            1,
+            (MAX_FIT_PADDING_SHARE * container.clientWidth) / Math.max(1, padding.left + padding.right),
+        )
+        const vertical = Math.min(
+            1,
+            (MAX_FIT_PADDING_SHARE * container.clientHeight) / Math.max(1, padding.top + padding.bottom),
+        )
+        return {
+            top: padding.top * vertical,
+            bottom: padding.bottom * vertical,
+            left: padding.left * horizontal,
+            right: padding.right * horizontal,
+        }
     }
     /** The area the camera has already been set to. See `fitIfNewArea`. */
     let fittedDataset: string | null = null
@@ -2825,12 +2863,12 @@
             return
         }
         map.fitBounds(bounds, {
-            padding: {
+            padding: fitPadding({
                 top: pxOf("--lux-header-offset") + HUB_BANNER_CLEAR,
                 left: pxOf("--lux-dock-left-clear") + RAIL_GUTTER,
                 right: pxOf("--lux-dock-right-clear") + RAIL_GUTTER,
                 bottom: 80,
-            },
+            }),
             maxZoom: 17,
             duration: 600,
         })
@@ -3448,7 +3486,13 @@
                 setViewDim(viewDim)
             }
         })
-        const resizeObserver = new ResizeObserver(() => map?.resize())
+        // A resize also frames an area that could not be framed yet, because the map had no size then.
+        const resizeObserver = new ResizeObserver(() => {
+            map?.resize()
+            if (loaded && geo) {
+                fitIfNewArea(geo)
+            }
+        })
         resizeObserver.observe(container)
         setTimeout(() => map?.resize(), 300)
         // Follow the theme toggle: re-tokenise vector colours (App handles the basemap swap via the basemap prop).
@@ -3641,12 +3685,21 @@
         }
         return counts
     })
-    /** The grid nodes, counted per type. The legend only reads the types the map draws (see nodeFC). */
+    /**
+     * The grid nodes, counted per type. The legend only reads the types the map draws (see nodeFC). A grid node
+     * with several locations is in /geo once per location, and counts once.
+     */
     const legendNodeCounts = $derived.by(() => {
-        const counts = new Map<string, number>()
+        const idsPerType = new Map<string, Set<string>>()
         for (const node of geo?.gridNodesArray ?? []) {
             const type = node.type ?? ""
-            counts.set(type, (counts.get(type) ?? 0) + 1)
+            const ids = idsPerType.get(type) ?? new Set<string>()
+            ids.add(String(node.id))
+            idsPerType.set(type, ids)
+        }
+        const counts = new Map<string, number>()
+        for (const [type, ids] of idsPerType) {
+            counts.set(type, ids.size)
         }
         return counts
     })
