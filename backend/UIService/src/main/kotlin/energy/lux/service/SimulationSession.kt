@@ -58,11 +58,16 @@ import kotlinx.coroutines.flow.flow
  * All calls of the API for a specific [EnergyModel] should go through this class
  * or a subclass of [SimulationSession].
  */
-open class SimulationSession(
+open class SimulationSession @JvmOverloads constructor(
     @JvmField var em: EnergyModel,
     @JvmField var catalog: InputCatalog,
     @JvmField val dataset: String,
     @JvmField val label: String,
+    /**
+     * Problems the engine ran into while loading this model, which it loaded anyway: codes from
+     * [energy.lux.dto.LoadWarnings]. The catalog carries them, so the screen can tell the user.
+     */
+    @JvmField val loadWarnings: List<String> = emptyList(),
 ) : AutoCloseable {
     @JvmField var scenarioUUID: String? = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString()
 
@@ -529,7 +534,14 @@ open class SimulationSession(
             val check = CapacitySharingEffects.checkCapacitySharingContract(
                 receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
             )
-            if (!check.ok()) throw CapacityCheckFailedException(check.message() ?: "contract does not fit")
+            if (!check.ok()) {
+                throw CapacityCheckFailedException(
+                    check.message() ?: "contract does not fit",
+                    check.reason(),
+                    check.sender(),
+                    check.requested_kW(),
+                )
+            }
             CapacitySharingEffects.setCapacitySharingContract(
                 em, receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
             )
@@ -742,6 +754,7 @@ open class SimulationSession(
         val coop = customCoop()
         val isEnergyHub = coopId != null && coop != null && coop.p_uid == coopId && CustomCoop.isEnergyHub(coop)
         CatalogMapper.toResponse(catalog, em, coopId, scenarioUUID, isEnergyHub)
+            .copy(loadWarnings = loadWarnings)
     }
 
     // ------------------------------------------------------------------ the energy hub

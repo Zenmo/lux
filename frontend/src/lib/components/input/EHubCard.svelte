@@ -68,7 +68,14 @@
             data-error-key={ehubState.error.key}
         >
             <p>{t(ehubState.error.key)}</p>
-            {#if ehubState.error.detail}
+            {#if ehubState.error.sentence}
+                <p class="eh__error-engine" data-testid="ehub-error-sentence">
+                    {tf(
+                        ehubState.error.sentence.key,
+                        ehubState.error.sentence.vars ?? {},
+                    )}
+                </p>
+            {:else if ehubState.error.detail}
                 <p class="eh__error-engine">
                     <b>{t("ehub.error.engine")}</b>
                     <span data-testid="ehub-error-engine">

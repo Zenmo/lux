@@ -162,13 +162,40 @@ data class CapacitySharingRequest(
  * A rejected request, in the engine's own words. `kind` is `guard` when a connection is missing or
  * picked twice (the source itself throws here) or `capacity` when the check fails (which used to pop
  * up an error screen).
+ *
+ * For a refusal the screen knows, `reason` says which one it is, and `sender` and `requested_kW` carry
+ * the values its sentence names, so the screen can write that sentence in the chosen language.
  */
 @JsExport
 @Serializable
 data class CapacitySharingRefusal(
     val kind: String? = null,
     val error: String? = null,
-)
+    /** Which known refusal this is, from [CapacitySharingRefusalReason]; null for any other. */
+    val reason: String? = null,
+    /** The owner of the connection that would give the capacity. */
+    val sender: String? = null,
+    /** The most capacity the contract would ask of the sender in any hour. */
+    val requested_kW: Double? = null,
+) {
+    fun toJsonString(): String = encodeDto(serializer())
+}
+
+/** The refusals the screen can write in the chosen language; see [CapacitySharingRefusal.reason]. */
+@JsExport
+object CapacitySharingRefusalReason {
+    /** Two different connections have to be picked. */
+    const val PICK_TWO = "pickTwo"
+
+    /** The sender has too little delivery capacity, with only delivery shared. */
+    const val CAPACITY_SHARING_DELIVERY = "capacitySharingDelivery"
+
+    /** The sender has too little delivery capacity, with delivery and feed-in shared. */
+    const val NON_FIRM_ATO_DELIVERY = "nonFirmAtoDelivery"
+
+    /** The sender has too little feed-in capacity. */
+    const val NON_FIRM_ATO_FEEDIN = "nonFirmAtoFeedin"
+}
 
 /**
  * Response body of `POST /capacity-sharing` on success: the refreshed state, the contract that was
@@ -198,6 +225,12 @@ data class CapacitySharingPostResponse(
     val status: Int,
     val kind: String? = null,
     val error: String? = null,
+    /** See [CapacitySharingRefusal.reason]. */
+    val reason: String? = null,
+    /** See [CapacitySharingRefusal.sender]. */
+    val sender: String? = null,
+    /** See [CapacitySharingRefusal.requested_kW]. */
+    val requested_kW: Double? = null,
     val state: CapacitySharingState? = null,
     val contract: CapacitySharingContract? = null,
     val results: ResultsData? = null,

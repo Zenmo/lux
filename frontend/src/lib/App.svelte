@@ -47,7 +47,9 @@
         type GridNodeSummary,
         type HeatGridIds,
         type SupplyAreaIds,
+        CapacitySharingRefusalReason as _CapacitySharingRefusalReason,
         HeatSliderIds as _HeatSliderIds,
+        LoadWarnings as _LoadWarnings,
     } from "lux-shared"
     import { client, resolveAssetUrl } from "./client.js"
     import { messagePopup } from "./messagePopup.svelte"
@@ -286,6 +288,21 @@
         if (HEAT_NETWORK_SLIDERS.some((id) => (values[id] ?? 0) > 0)) {
             heatNetworkNoticeShown = true
             messagePopup.show({ key: "heat.network.noHeatSource" })
+        }
+    }
+
+    // A problem the engine ran into while loading the model, which it loaded anyway, is told in a pop-up as
+    // soon as the model is open.
+    const LoadWarnings = _LoadWarnings.getInstance()
+    const LOAD_WARNING_TEXT: Readonly<Record<string, LabelKey>> = {
+        [LoadWarnings.BAG_API_OFFLINE]: "load.warning.bagOffline",
+    }
+    function noticeLoadWarnings(warnings: readonly string[]) {
+        const key = warnings
+            .map((warning) => LOAD_WARNING_TEXT[warning])
+            .find((known) => known !== undefined)
+        if (key) {
+            messagePopup.show({ key })
         }
     }
 
@@ -1846,16 +1863,49 @@
         setUiMode(ehubState.phase === "ACTIVE" ? "EHUB" : "DEFAULT")
     }
 
-    /** Maps an engine refusal to a table row; the literal message travels along as detail. */
+    // The refusals the screen can write in the chosen language, by the engine's code for them.
+    const RefusalReason = _CapacitySharingRefusalReason.getInstance()
+    const REFUSAL_SENTENCES: Readonly<Record<string, LabelKey>> = {
+        [RefusalReason.PICK_TWO]: "ehub.refusal.pickTwo",
+        [RefusalReason.CAPACITY_SHARING_DELIVERY]:
+            "ehub.refusal.capacitySharingDelivery",
+        [RefusalReason.NON_FIRM_ATO_DELIVERY]:
+            "ehub.refusal.nonFirmAtoDelivery",
+        [RefusalReason.NON_FIRM_ATO_FEEDIN]: "ehub.refusal.nonFirmAtoFeedin",
+    }
+
+    /**
+     * Maps an engine refusal to a table row. A refusal the screen knows comes with its sentence in the chosen
+     * language; any other keeps the engine's literal message as detail.
+     */
     function ehubErrorFor(
-        refusal: Pick<CapacitySharingPostResponse, "kind" | "error">,
-    ): { key: LabelKey; detail?: string } {
+        refusal: Pick<
+            CapacitySharingPostResponse,
+            "kind" | "error" | "reason" | "sender" | "requested_kW"
+        >,
+    ): NonNullable<typeof ehubState.error> {
         const key: LabelKey =
             refusal.kind === "capacity"
                 ? "ehub.error.capacity"
                 : refusal.kind === "guard"
                   ? "ehub.error.needTwo"
                   : "ehub.error.request"
+        const sentenceKey = refusal.reason
+            ? REFUSAL_SENTENCES[refusal.reason]
+            : undefined
+        if (sentenceKey) {
+            return {
+                key,
+                sentence: {
+                    key: sentenceKey,
+                    // A whole number without thousands separator reads the same in both languages.
+                    vars: {
+                        sender: refusal.sender ?? "",
+                        kW: Math.round(refusal.requested_kW ?? 0),
+                    },
+                },
+            }
+        }
         return { key, detail: refusal.error ?? undefined }
     }
 
@@ -2432,6 +2482,7 @@
                 return
             }
             topState.applyDatasetCatalog(catalogData, datasetId)
+            noticeLoadWarnings(catalogData.loadWarningsArray)
             filterCoopId = null
             filterCoopIds = []
             filterAsks++
