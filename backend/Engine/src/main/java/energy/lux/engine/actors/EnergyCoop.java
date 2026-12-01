@@ -42,7 +42,6 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     public String v_contractEnergySupplier;
     public String v_contractGridOperator;
     public boolean v_enable_nfATO_b = false;
-    public J_ActorData j_ActorData;
     public J_DeliveryContract v_contractDelivery;
     public J_TransportContract v_contractTransport;
     public J_TaxContract v_contractTax;

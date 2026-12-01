@@ -17,9 +17,6 @@ import java.util.*;
 public class ConnectionOwner extends Actor {
     public EnergyModel energyModel;
     public ZLink connections = new ZLink();
-    public ZLink energySupplier = new ZLink();
-    public Agent v_energySupplierDistrictHeat;
-    public J_ActorData j_ActorData;
     public double v_electricityVariablePrice_eurpkWh;
     public TreeMap<Double, Double> v_priceBandsDelivery;
     public double v_currentNodalPrice_eurpkWh = 0;
@@ -40,7 +37,6 @@ public class ConnectionOwner extends Actor {
     public Actor p_hydrogenSupplier;
     public Actor p_heatSupplier;
     public boolean p_detailedCompany;
-    public String p_energySupplierID;
     public String p_energyCoopID;
     public boolean b_dataSharingAgreed;
     public boolean b_dataIsAccessible;
