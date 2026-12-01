@@ -198,6 +198,35 @@ public class MinimumPowerSchedulingTest {
         assertEquals(0.0, electricVehicle.profile_kW[3]);
     }
 
+    // With congestion a move up and a move down are priced apart, so the best charge and discharge can be one timestep.
+    @Test
+    void aPairDoesNotChargeAndDischargeInOneTimeStep() {
+        J_VirtualBattery electricVehicle = createElectricVehicle(4, 30.0);
+        double[] upwards_eurpMWh = {10, 100, 100, 200};
+        double[] downwards_eurpMWh = {500, 100, 100, 300};
+        boolean[] available = {true, true, true, true};
+
+        J_BatteryScheduler.ChargingDischaringStep step = J_BatteryScheduler.schedule_battery_discharging_and_charging_iteration(
+                new double[4],
+                electricVehicle,
+                upwards_eurpMWh,
+                downwards_eurpMWh,
+                J_BatteryScheduler.argsort(upwards_eurpMWh),
+                J_BatteryScheduler.argsort(downwards_eurpMWh),
+                timeStep_h,
+                available,
+                available.clone(),
+                true,
+                v2gPriceSpreadThreshold_eurpMWh,
+                J_ZeroNetLoad.none()
+        );
+
+        assertEquals(Integer.valueOf(0), step.chargeTimeStep_n);
+        assertEquals(Integer.valueOf(3), step.dischargeTimeStep_n);
+        assertEquals(minimumDischargePower_kW, electricVehicle.profile_kW[0], tolerance);
+        assertEquals(-minimumDischargePower_kW, electricVehicle.profile_kW[3], tolerance);
+    }
+
     // Cheapest at timestep 0 and most expensive at the last one, whatever the prices are.
     private static J_BatteryScheduler.ChargingDischaringStep schedulePair(J_VirtualBattery electricVehicle) {
         double[] priceCurve_eurpMWh = {10, 100, 100, 500};

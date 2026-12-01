@@ -312,7 +312,7 @@ public class J_BatteryScheduler {
                     battery,
                     cheapestTimeIdxsDownwardsSorted,
                     timeStep_h,
-                    availableToDischarge,
+                    without(availableToDischarge, chargeStep.chargeTimeStep_n),
                     chargeStep,
                     zeroNetLoad
             );
@@ -335,7 +335,7 @@ public class J_BatteryScheduler {
                     battery,
                     cheapestTimeIdxsUpwardsSorted,
                     timeStep_h,
-                    availableToCharge,
+                    without(availableToCharge, dischargeStep.chargeTimeStep_n),
                     dischargeStep,
                     zeroNetLoad
             );
@@ -673,6 +673,18 @@ public class J_BatteryScheduler {
      */
     private static boolean mustDischargeWait(J_VirtualBattery battery, double energyAddedBySeparateSteps_kWh) {
         return battery.powerRange.hasMinimumPower() && energyAddedBySeparateSteps_kWh < -energyBalanceMargin_kWh;
+    }
+
+    /**
+     * The timesteps still available to the second move of a pair: not the one of its first move. The prices of a move up
+     * and a move down are found apart, and with congestion they can differ in one timestep, so the cheapest charge and
+     * the dearest discharge can fall together. That pair would only lose energy, and its two moves are each checked
+     * against the minimum powers on their own, so together they could end in a forbidden band.
+     */
+    private static boolean[] without(boolean[] available, int timeStep) {
+        boolean[] otherTimeSteps = available.clone();
+        otherTimeSteps[timeStep] = false;
+        return otherTimeSteps;
     }
 
     private static boolean pairLandsOnAllowedPowers(
