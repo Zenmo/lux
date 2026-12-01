@@ -209,7 +209,6 @@ data class ResultsKpis(
     val totalEnergySelfConsumed_MWh: Double? = null,
     val modelSelfConsumption_fr: Double? = null,
     val modelSelfSufficiency_fr: Double? = null,
-    val batteryStoredEnergyDelta_MWh: Double? = null,
     val energyBalanceClosure_MWh: Double? = null,
 )
 
