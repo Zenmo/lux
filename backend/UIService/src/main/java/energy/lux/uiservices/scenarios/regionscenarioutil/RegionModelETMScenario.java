@@ -5,9 +5,6 @@ import static com.anylogic.engine.UtilitiesCollection.findAll;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCNeighborhood;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -23,34 +20,10 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
     private List<ETMScenarioData> etmScenarios = List.of();
     public abstract List<Integer> getETMKeys();
 
-    /**
-     * The Excel file with the override sheets, by convention RegionScenarios_{project}.xlsx in the project's data
-     * folder. Needed only when getExcelOverrideSheetName is filled in.
-     */
-    public Path getExcelOverrideFile() {
-        return null;
-    }
-
-    /**
-     * The sheet of getExcelOverrideFile whose filled-in cells override what this scenario derives from ETM (see
-     * ExcelRegionScenarioReader). Null or empty: the plain ETM scenario.
-     */
-    public String getExcelOverrideSheetName() {
-        return null;
-    }
-
-    private boolean hasExcelOverrides() {
-        String sheetName = getExcelOverrideSheetName();
-        return sheetName != null && !sheetName.isBlank();
-    }
-
     public String getScenarioInfoDutch() {
         StringBuilder info = new StringBuilder("Scenario uit het Energietransitiemodel.");
         for (ETMScenarioData etm : etmScenarios) {
             info.append(" ").append(etm.savedScenarioTitle()).append(" (opgeslagen op ").append(etm.savedScenarioDate()).append(", ETM-scenario bijgewerkt op ").append(etm.scenarioUpdatedDate()).append(").");
-        }
-        if (hasExcelOverrides()) {
-            info.append(" Aangepast met Excel-blad ").append(getExcelOverrideSheetName()).append(".");
         }
         return info.toString();
     }
@@ -59,9 +32,6 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
         StringBuilder info = new StringBuilder("Scenario from the Energy Transition Model.");
         for (ETMScenarioData etm : etmScenarios) {
             info.append(" ").append(etm.savedScenarioTitle()).append(" (saved on ").append(etm.savedScenarioDate()).append(", ETM scenario updated on ").append(etm.scenarioUpdatedDate()).append(").");
-        }
-        if (hasExcelOverrides()) {
-            info.append(" Adjusted with Excel sheet ").append(getExcelOverrideSheetName()).append(".");
         }
         return info.toString();
     }
@@ -103,18 +73,12 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
         }
     }
 
-    private ExcelScenarioOverrides readExcelOverrides(EnergyModel energyModel) {
-        if (!hasExcelOverrides()) {
-            return ExcelScenarioOverrides.NONE;
-        }
-        if (getExcelOverrideFile() == null) {
-            throw new IllegalStateException("Scenario " + getScenarioNameEnglish() + " reads Excel sheet " + getExcelOverrideSheetName() + ", but getExcelOverrideFile gives no file");
-        }
-        try {
-            return new ExcelRegionScenarioReader().read(getExcelOverrideFile(), getExcelOverrideSheetName(), energyModel.Neighborhoods);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+    /**
+     * The overrides put on top of what this scenario takes from ETM. None for a plain ETM scenario;
+     * RegionModelETMScenarioExcelOverride reads them from its Excel sheet.
+     */
+    protected ExcelScenarioOverrides readExcelOverrides(EnergyModel energyModel) {
+        return ExcelScenarioOverrides.NONE;
     }
 
     private FetchedScenario fetchAndBuild(int etmKey, EnergyModel energyModel, ExcelScenarioOverrides overrides) {
