@@ -2,12 +2,13 @@
    LUX energy twin frontend — LUX design system → Tailwind v4 bridge.
    Load order (critical): LUX tokens → Tailwind → dataviz tokens → LUX components.
    Rule (Auke): styleguide first; Tailwind only where LUX is silent (layout/utilities).
-   All colours/sizes/fonts resolve to var(--lux-*) and flip with <html data-theme>.
+   All colours/sizes/fonts resolve to var(--lux-*) and flip with data-theme on .lux-app.
    ============================================================ */
 @import "./lux/lux-tokens.css";
 @import "tailwindcss";
 @import "./lux/dataviz-tokens.css";
 @import "./lux/lux-components.css";
+@import "maplibre-gl/dist/maplibre-gl.css";
 
 /* ---- Tailwind v4 token bridge: utilities (bg-surface, text-muted, p-4, rounded-brand, font-heading, text-lg)
         resolve to LUX tokens by REFERENCE, so they re-resolve on theme switch for free. LUX wins on conflicts. ---- */
@@ -103,50 +104,55 @@
      That replaces the 64/72/76px literals the E0 audit found at 12 sites. */
 }
 
-/* ---- UI scale: on big windows the whole page zooms in steps, so the panels keep their share of the screen.
+/* ---- The frame is the model's window: it fills the host element, and fixed panels and the container queries
+        below go by its box instead of the browser window. ---- */
+.lux-frame {
+    container: lux-window / size;
+    contain: layout;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+/* ---- UI scale: on a big frame the whole app zooms in steps, so the panels keep their share of the screen.
         The map canvas undoes the zoom (MapView .map).
-        Inside the zoom, use --lux-window-w/-h instead of 100vw/100vh, and offsetWidth/offsetHeight instead of
+        Inside the zoom, use --lux-window-w/-h instead of 100cqw/100cqh, and offsetWidth/offsetHeight instead of
         getBoundingClientRect(); where screen px can't be avoided, divide by uiZoom(). ---- */
-html {
+.lux-app {
     --lux-ui-scale: 1;
-    --lux-window-w: calc(100vw / var(--lux-ui-scale));
-    --lux-window-h: calc(100vh / var(--lux-ui-scale));
+    --lux-window-w: calc(100cqw / var(--lux-ui-scale));
+    --lux-window-h: calc(100cqh / var(--lux-ui-scale));
     zoom: var(--lux-ui-scale);
 }
-/* Small text grows a px too, or it stays hard to read. html[data-theme] outranks the tokens' [data-theme]. */
-@media (min-width: 2048px) and (min-height: 1150px) {
-    html {
+/* Small text grows a px too, or it stays hard to read. .lux-app[data-theme] outranks the tokens' [data-theme]. */
+@container lux-window (min-width: 2048px) and (min-height: 1150px) {
+    .lux-app {
         --lux-ui-scale: 1.1;
     }
-    html[data-theme] {
+    .lux-app[data-theme] {
         --lux-text-xs: 13px;
         --lux-text-sm: 14px;
     }
 }
-@media (min-width: 2400px) and (min-height: 1350px) {
-    html {
+@container lux-window (min-width: 2400px) and (min-height: 1350px) {
+    .lux-app {
         --lux-ui-scale: 1.25;
     }
 }
-@media (min-width: 3000px) and (min-height: 1700px) {
-    html {
+@container lux-window (min-width: 3000px) and (min-height: 1700px) {
+    .lux-app {
         --lux-ui-scale: 1.5;
     }
 }
-@media (min-width: 3600px) and (min-height: 2000px) {
-    html {
+@container lux-window (min-width: 3600px) and (min-height: 2000px) {
+    .lux-app {
         --lux-ui-scale: 1.75;
     }
 }
 
-/* ---- Base: the LUX root styling on the page (tokens.css .lux-root only applies bg/colour/font on .lux-root;
-        <html data-theme> defines the token VALUES but not these, so apply them here once). ---- */
+/* ---- Base: the LUX root styling (tokens.css defines the token VALUES on [data-theme], not these). ---- */
 @layer base {
-    html {
-        min-height: 100%;
-    }
-    body {
-        margin: 0;
+    .lux-app {
         min-height: var(--lux-window-h);
         background: var(--lux-bg);
         color: var(--lux-text);
@@ -159,3 +165,6 @@ html {
             color var(--lux-transition);
     }
 }
+
+/* Tailwind's lg: goes by the frame too. */
+@custom-variant lg (@container lux-window (min-width: 1024px));

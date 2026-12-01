@@ -1,12 +1,14 @@
 // THE UI LANGUAGE (A-16 "make the interface bilingual"). One exported `$state` object, exactly the shape the
 // theme store already uses (`lib/theme.svelte.js` → `themeState`): default `nl`, persisted to localStorage,
-// and mirrored onto `document.documentElement.lang` so the browser, screen readers and the CSS `:lang()`
+// and mirrored onto the app root's `lang` so the browser, screen readers and the CSS `:lang()`
 // selector all agree with what is on screen.
 //
 // Why the state lives HERE and not in `labels.ts`: runes only compile in `.svelte.ts` / `.svelte.js` modules,
 // and `labels.ts` is a plain `.ts` module imported by the app. A `$state` proxy carries its own signals, so a
 // plain module that READS `langState.current` — which is what `t()` in labels.ts does — is still reactive
 // inside a component. That is what makes the switch re-render every visible label without a page reload.
+
+import { uiRoot } from "../uiRoot"
 
 export type Lang = "nl" | "en"
 
@@ -46,7 +48,7 @@ export function setLanguage(lang: Lang): void {
 function apply(lang: Lang): void {
     langState.current = lang
     try {
-        document.documentElement.lang = lang
+        uiRoot().lang = lang
     } catch {
         /* ignore */
     }

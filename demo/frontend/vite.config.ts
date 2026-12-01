@@ -5,8 +5,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte"
 import tailwindcss from "@tailwindcss/vite"
 
 /**
- * Emit a standalone `index.html` alongside the library entrypoint `index.js` and `style.css`
- * so the built frontend works both when dynamically imported by the orchestrator client library
+ * Emit a standalone `index.html` alongside the library entrypoint `index.js`, so the built frontend works both when dynamically imported by the orchestrator client library
  * and when opened directly in a browser.
  */
 function standaloneIndexHtmlPlugin(): Plugin {
@@ -17,7 +16,7 @@ function standaloneIndexHtmlPlugin(): Plugin {
             const sourceHtml = fs.readFileSync(path.resolve("index.html"), "utf-8")
             const builtHtml = sourceHtml.replace(
                 '<script type="module" src="/src/main.ts"></script>',
-                '<link rel="stylesheet" href="./style.css" />\n        <script type="module" src="./index.js"></script>',
+                '<script type="module" src="./index.js"></script>',
             )
             fs.writeFileSync(path.join(outputDirectory, "index.html"), builtHtml, "utf-8")
         },
@@ -28,7 +27,8 @@ function standaloneIndexHtmlPlugin(): Plugin {
 export default defineConfig({
     base: "./",
     envDir: "../../frontend",
-    plugins: [tailwindcss(), svelte(), standaloneIndexHtmlPlugin()],
+    // Component styles go into the shadow root the app mounts in (see createUiRoot), not into the page.
+    plugins: [tailwindcss(), svelte({ compilerOptions: { css: "injected" } }), standaloneIndexHtmlPlugin()],
     experimental: {
         renderBuiltUrl(filename, { hostType }) {
             if (hostType === "js") {
@@ -40,7 +40,6 @@ export default defineConfig({
         },
     },
     build: {
-        cssCodeSplit: false,
         rolldownOptions: {
             input: {
                 index: "src/main.ts",
@@ -49,14 +48,7 @@ export default defineConfig({
             output: {
                 entryFileNames: "[name].js",
                 chunkFileNames: "assets/[name]-[hash].js",
-                assetFileNames: (assetInfo) => {
-                    if (
-                        assetInfo.names?.some((name) => name.endsWith(".css"))
-                    ) {
-                        return "style.css"
-                    }
-                    return "assets/[name]-[hash][extname]"
-                },
+                assetFileNames: "assets/[name]-[hash][extname]",
             },
         },
     },

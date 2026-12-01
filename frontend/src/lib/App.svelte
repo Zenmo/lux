@@ -1,6 +1,6 @@
 <script lang="ts">
+    import { uiRoot } from "./uiRoot"
     import { tick, untrack } from "svelte"
-    import "./app.css"
     import { initTheme } from "./theme.svelte.js"
     import { initLang } from "./i18n/lang.svelte"
     import ControlPanel from "./components/input/ControlPanel.svelte"
@@ -55,7 +55,6 @@
     import { hasNoYearNumbers } from "./state/results.svelte.js"
     import { TopState } from "./state/topState.svelte.js"
     import { themeState } from "./theme.svelte.js"
-    import { setFavicon } from "./favicon.js"
     import { t, tf, type LabelKey } from "./i18n/labels"
     import { langState } from "./i18n/lang.svelte"
     import {
@@ -147,7 +146,6 @@
 
     initTheme()
     initLang()
-    setFavicon()
 
     // Dataset picker: a dataset the project gave a glyph is icon-only, with no visible label and no
     // tooltip — the name lives in a screen-reader-only span. One without keeps its name. Selection reads
@@ -2554,7 +2552,7 @@
 
     // The header can wrap to two rows on a narrow window, which changes every fixed size below it. This
     // effect only reads the <header> element's own height and writes it (+13px) to --lux-header-gap on
-    // <html>; --lux-header-offset derives from that. Without the observer the flat fallback in
+    // the app root; --lux-header-offset derives from that. Without the observer the flat fallback in
     // lux-tokens.css is used. The same observer also decides which logos fit — see the drop-order comment
     // near HEADER_FIT_MARGIN below — so one measurement drives both the height token and the logo decision.
     $effect(() => {
@@ -2564,14 +2562,14 @@
             headerWrap = true
             return
         }
-        const header = document.querySelector("header")
+        const header = uiRoot().querySelector("header")
         if (!header) {
             return
         }
         const apply = () => {
             const height = header.offsetHeight
             if (height > 0) {
-                document.documentElement.style.setProperty(
+                uiRoot().style.setProperty(
                     "--lux-header-gap",
                     `${height + 13}px`,
                 )
@@ -2583,7 +2581,7 @@
         observer.observe(header)
         return () => {
             observer.disconnect()
-            document.documentElement.style.removeProperty("--lux-header-gap")
+            uiRoot().style.removeProperty("--lux-header-gap")
         }
     })
 
@@ -2600,7 +2598,7 @@
             return
         }
         const frameId = requestAnimationFrame(() => {
-            const header = document.querySelector("header")
+            const header = uiRoot().querySelector("header")
             if (header) {
                 fitHeader(header)
             }
@@ -2984,7 +2982,7 @@
 <!-- Multi-connection building click: address picker (index 0 = building total). -->
 {#if topState.scope.buildingSelection && topState.scope.showPicker}
     <div
-        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
+        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,calc(0.92*var(--lux-window-w)))] -translate-x-1/2"
     >
         <GcPicker
             entries={pickerEntries}
@@ -2998,7 +2996,7 @@
 
 {#if topState.scope.selectedStationId && nodePickerEntries.length}
     <div
-        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
+        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,calc(0.92*var(--lux-window-w)))] -translate-x-1/2"
     >
         <GcPicker
             entries={nodePickerEntries}
@@ -3036,7 +3034,7 @@
      the per-scope detail panel on the right is used instead. -->
 {#if topState.scope.selectedGc && topState.scope.luxScope.kind === "model" && !topState.scope.showPicker}
     <div
-        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4"
+        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(360px,calc(0.92*var(--lux-window-w)))] -translate-x-1/2 lux-panel p-4"
     >
         <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
@@ -3137,7 +3135,7 @@
 >
     {#if topState.error}
         <div
-            class="pointer-events-auto mx-auto mt-4 w-fit max-w-[92vw] lux-panel p-4 text-center text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2"
+            class="pointer-events-auto mx-auto mt-4 w-fit max-w-[calc(0.92*var(--lux-window-w))] lux-panel p-4 text-center text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2"
         >
             {t("app.error.engine")}
         </div>
@@ -3354,7 +3352,7 @@
         z-index: var(--lux-z-drawer);
     }
 
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .zone-grid {
             display: grid;
             grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr) var(
@@ -3383,7 +3381,7 @@
     }
     /* Wide screens give the results rail more width, for a roomier chart canvas, matching the original's
      ~30% right column. */
-    @media (min-width: 1700px) {
+    @container lux-window (min-width: 1700px) {
         .zone-grid {
             grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr) var(
                     --lux-rail-right-w-wide
@@ -3407,7 +3405,7 @@
         position: relative;
         min-height: 100%;
     }
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .rail-content {
             height: 100%;
         }
@@ -3453,7 +3451,7 @@
         left: 50%;
         top: var(--lux-header-offset);
         z-index: 30;
-        width: min(340px, 92vw);
+        width: min(340px, calc(0.92 * var(--lux-window-w)));
         transform: translateX(-50%);
         pointer-events: auto;
     }
@@ -3462,7 +3460,7 @@
      the results. This box is as tall as the filter panel and stays inside the window. The pop-up in it is
      never taller than that: a long list scrolls inside it. Only the pop-up takes clicks. */
     @supports (anchor-name: --lux-filter-panel) {
-        @media (min-width: 1024px) {
+        @container lux-window (min-width: 1024px) {
             .manual-pick {
                 position-anchor: --lux-filter-panel;
                 left: calc(anchor(right) + var(--lux-space-2));

@@ -7,6 +7,7 @@
     //
     // The layer pictures come from the caller as `layers`. The legend rows come from the shared map-chrome
     // state, published by MapView; LegendBody.svelte draws them.
+    import { uiRoot } from "../../uiRoot"
     import type { Snippet } from "svelte"
     import { slide } from "svelte/transition"
     import LegendBody from "../../map/LegendBody.svelte"
@@ -48,7 +49,7 @@
     // that text can end before them.
     let tabsWidth = $state(0)
     $effect(() => {
-        const root = document.documentElement
+        const root = uiRoot()
         root.style.setProperty("--lux-map-tabs-w", `${tabsWidth}px`)
         return () => root.style.removeProperty("--lux-map-tabs-w")
     })
@@ -159,12 +160,12 @@
         justify-content: center;
         pointer-events: none;
     }
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .mdr {
             --mdr-left: var(--lux-dock-left-clear);
         }
     }
-    @media (min-width: 1280px) {
+    @container lux-window (min-width: 1280px) {
         .mdr {
             bottom: var(--lux-space-3);
         }
@@ -285,7 +286,7 @@
         max-height: calc(var(--lux-window-h) / 3);
         overflow-y: auto;
     }
-    @media (min-width: 1440px) {
+    @container lux-window (min-width: 1440px) {
         .mdr__legend {
             gap: var(--lux-space-2) var(--lux-space-6);
             padding: var(--lux-space-1) var(--lux-space-3);
