@@ -34,6 +34,10 @@ import java.util.function.ToDoubleFunction;
  * <p>Two settings that ETMScenarioSettingsBuilder derives from others follow them, unless the sheet fills them in too:
  * the feed-in capacity is recalculated when the rooftop PV, solar field or wind changes, and the visual delivery
  * capacity follows the delivery capacity.
+ *
+ * <p>A heating mix that the sheet fills in only partly still adds up to 100%: the heating shares it leaves on ETM keep
+ * ETM's own proportions, scaled to fill what the filled-in shares leave. So 0.5 for districtHeating_households_fr gives
+ * half of the households district heating, and the other half ETM's mix of gas, heat pumps and hybrids.
  */
 public final class ExcelScenarioOverrides {
 
@@ -154,6 +158,43 @@ public final class ExcelScenarioOverrides {
         Boolean hasLocalBalanceEMS = c.getBooleanN("hasLocalBalanceEMS");
         Double hybridHeatPumpCOPThreshold = c.getDoubleN("hybridHeatPumpCOPThreshold");
 
+        //Heating shares the sheet leaves on ETM fill the rest of their mix, in ETM's own proportions
+        if (anyFilledIn(naturalGasBurner_households_fr, electricHeatPump_households_fr, hybridHeatPump_households_fr, districtHeating_households_fr, lowTempHeatgrid_households_fr)) {
+            double scale = restScale(new Double[] {naturalGasBurner_households_fr, electricHeatPump_households_fr, hybridHeatPump_households_fr, districtHeating_households_fr, lowTempHeatgrid_households_fr},
+                    etmSettings.naturalGasBurner_households_fr(), etmSettings.electricHeatPump_households_fr(), etmSettings.hybridHeatPump_households_fr(), etmSettings.districtHeating_households_fr(), etmSettings.lowTempHeatgrid_households_fr());
+            naturalGasBurner_households_fr = restOf(naturalGasBurner_households_fr, etmSettings.naturalGasBurner_households_fr(), scale);
+            electricHeatPump_households_fr = restOf(electricHeatPump_households_fr, etmSettings.electricHeatPump_households_fr(), scale);
+            hybridHeatPump_households_fr = restOf(hybridHeatPump_households_fr, etmSettings.hybridHeatPump_households_fr(), scale);
+            districtHeating_households_fr = restOf(districtHeating_households_fr, etmSettings.districtHeating_households_fr(), scale);
+            lowTempHeatgrid_households_fr = restOf(lowTempHeatgrid_households_fr, etmSettings.lowTempHeatgrid_households_fr(), scale);
+        }
+        if (anyFilledIn(naturalGasBurner_agriculture_fr, electricHeatPump_agriculture_fr, hybridHeatPump_agriculture_fr, districtHeating_agriculture_fr)) {
+            double scale = restScale(new Double[] {naturalGasBurner_agriculture_fr, electricHeatPump_agriculture_fr, hybridHeatPump_agriculture_fr, districtHeating_agriculture_fr},
+                    etmSettings.naturalGasBurner_agriculture_fr(), etmSettings.electricHeatPump_agriculture_fr(), etmSettings.hybridHeatPump_agriculture_fr(), etmSettings.districtHeating_agriculture_fr());
+            naturalGasBurner_agriculture_fr = restOf(naturalGasBurner_agriculture_fr, etmSettings.naturalGasBurner_agriculture_fr(), scale);
+            electricHeatPump_agriculture_fr = restOf(electricHeatPump_agriculture_fr, etmSettings.electricHeatPump_agriculture_fr(), scale);
+            hybridHeatPump_agriculture_fr = restOf(hybridHeatPump_agriculture_fr, etmSettings.hybridHeatPump_agriculture_fr(), scale);
+            districtHeating_agriculture_fr = restOf(districtHeating_agriculture_fr, etmSettings.districtHeating_agriculture_fr(), scale);
+        }
+        if (anyFilledIn(naturalGasBurner_industry_fr, electricHeatPump_industry_fr, hybridHeatPump_industry_fr, districtHeating_industry_fr, hydrogenConsumptionFractionOfHeatConsumption_industry_fr)) {
+            double scale = restScale(new Double[] {naturalGasBurner_industry_fr, electricHeatPump_industry_fr, hybridHeatPump_industry_fr, districtHeating_industry_fr, hydrogenConsumptionFractionOfHeatConsumption_industry_fr},
+                    etmSettings.naturalGasBurner_industry_fr(), etmSettings.electricHeatPump_industry_fr(), etmSettings.hybridHeatPump_industry_fr(), etmSettings.districtHeating_industry_fr(), etmSettings.hydrogenConsumptionFractionOfHeatConsumption_industry_fr());
+            naturalGasBurner_industry_fr = restOf(naturalGasBurner_industry_fr, etmSettings.naturalGasBurner_industry_fr(), scale);
+            electricHeatPump_industry_fr = restOf(electricHeatPump_industry_fr, etmSettings.electricHeatPump_industry_fr(), scale);
+            hybridHeatPump_industry_fr = restOf(hybridHeatPump_industry_fr, etmSettings.hybridHeatPump_industry_fr(), scale);
+            districtHeating_industry_fr = restOf(districtHeating_industry_fr, etmSettings.districtHeating_industry_fr(), scale);
+            hydrogenConsumptionFractionOfHeatConsumption_industry_fr = restOf(hydrogenConsumptionFractionOfHeatConsumption_industry_fr, etmSettings.hydrogenConsumptionFractionOfHeatConsumption_industry_fr(), scale);
+        }
+        if (anyFilledIn(naturalGasBurner_services_fr, electricHeatPump_services_fr, hybridHeatPump_services_fr, districtHeating_services_fr, lowTempHeatgrid_services_fr)) {
+            double scale = restScale(new Double[] {naturalGasBurner_services_fr, electricHeatPump_services_fr, hybridHeatPump_services_fr, districtHeating_services_fr, lowTempHeatgrid_services_fr},
+                    etmSettings.naturalGasBurner_services_fr(), etmSettings.electricHeatPump_services_fr(), etmSettings.hybridHeatPump_services_fr(), etmSettings.districtHeating_services_fr(), etmSettings.lowTempHeatgrid_services_fr());
+            naturalGasBurner_services_fr = restOf(naturalGasBurner_services_fr, etmSettings.naturalGasBurner_services_fr(), scale);
+            electricHeatPump_services_fr = restOf(electricHeatPump_services_fr, etmSettings.electricHeatPump_services_fr(), scale);
+            hybridHeatPump_services_fr = restOf(hybridHeatPump_services_fr, etmSettings.hybridHeatPump_services_fr(), scale);
+            districtHeating_services_fr = restOf(districtHeating_services_fr, etmSettings.districtHeating_services_fr(), scale);
+            lowTempHeatgrid_services_fr = restOf(lowTempHeatgrid_services_fr, etmSettings.lowTempHeatgrid_services_fr(), scale);
+        }
+
         //Settings ETMScenarioSettingsBuilder derives from others follow them, unless the sheet fills them in too
         if (gridCapacityDelivery_kW_visual == null) {
             gridCapacityDelivery_kW_visual = gridCapacityDelivery_kW;
@@ -272,6 +313,29 @@ public final class ExcelScenarioOverrides {
 
     private static double valueOr(Double value, double etmValue) {
         return value != null ? value : etmValue;
+    }
+
+    /**
+     * The factor for the shares of a heating mix that the sheet leaves on ETM (null), so that together with the shares it
+     * fills in the mix adds up to 100% again. 1 when the shares left on ETM are all zero: then nothing can fill the rest,
+     * and the share check reports it.
+     */
+    private static double restScale(Double[] filledIn, double... etmShares) {
+        double filledIn_fr = 0;
+        double etmRest_fr = 0;
+        for (int i = 0; i < filledIn.length; i++) {
+            if (filledIn[i] != null) {
+                filledIn_fr += filledIn[i];
+            } else {
+                etmRest_fr += etmShares[i];
+            }
+        }
+        return etmRest_fr > 0 ? Math.max(0, 1 - filledIn_fr) / etmRest_fr : 1;
+    }
+
+    /** The share the sheet fills in, or else ETM's share scaled by restScale. */
+    private static Double restOf(Double filledIn, double etmShare, double scale) {
+        return filledIn != null ? filledIn : etmShare * scale;
     }
 
     private Double spreadValue(String rowName, GCNeighborhood nbh) {
