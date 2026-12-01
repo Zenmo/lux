@@ -12,6 +12,7 @@ import {
     AssetFlowSide,
     Direction,
     EnergyCarrier,
+    EnergyTotal,
     LiveDataScope,
     TimeSeriesMeta,
     createLiveDataRequest,
@@ -28,10 +29,12 @@ import {
     assetFlowLabel,
     axisBase,
     balanceOption,
+    carrierColorVar,
     chartTextStyle,
-    co2CarrierColorVar,
     dowShort,
     ecName,
+    energyTotalColorVar,
+    energyTotalLabel,
     monthsShort,
     seriesName,
     timeAxis,
@@ -112,8 +115,13 @@ const isGroup = (scope: LiveDataScope): boolean =>
     scope instanceof LiveDataScope.CoopScope
 
 /**
- * The series one picture needs. A transformer only has its load, on both pages. Import/Export is electricity
- * only; split per connection, a group sends each connection's own electricity instead of its devices.
+ * The series one picture needs. A transformer only has its load, on both pages. Every carrier together is the
+ * final energy used and the primary energy produced, or on Import/Export what each carrier brings in and sends
+ * out. Otherwise Import/Export is electricity's net line.
+ *
+ * Split per connection, a group sends each connection's own part of the same picture instead: its devices summed
+ * per side, its final energy and primary production, or its own net line. Import and export of every carrier are
+ * not split.
  */
 export function liveRequestOf(
     scope: LiveDataScope,
@@ -127,44 +135,34 @@ export function liveRequestOf(
             directions: [Direction.NET_LOAD],
         })
     }
-    const perConnection = split && isGroup(scope)
+    const perGridConnection = split && isGroup(scope)
+    if (carrier === "ALL") {
+        return page === "imexp"
+            ? createLiveDataRequest({
+                  scope,
+                  directions: [Direction.IMPORT, Direction.EXPORT],
+                  energyCarriers: EnergyCarrier.values(),
+              })
+            : createLiveDataRequest({
+                  scope,
+                  energyTotals: EnergyTotal.values(),
+                  perGridConnection,
+              })
+    }
     if (page === "imexp") {
         return createLiveDataRequest({
             scope,
             directions: [Direction.NET_LOAD],
             energyCarriers: [EnergyCarrier.ELECTRICITY],
-            perGridConnection: perConnection,
+            perGridConnection,
         })
     }
-    switch (carrier) {
-        case "HEAT":
-            return createLiveDataRequest({
-                scope,
-                assetFlowCategories: AssetFlowCategory.HEAT_DEVICES,
-            })
-        case "ALL":
-            return createLiveDataRequest({
-                scope,
-                assetFlowCategories: [
-                    ...ELECTRIC_DEVICES,
-                    ...AssetFlowCategory.OUTSIDE_HEAT_DEVICES,
-                ],
-                directions: [Direction.CONSUMPTION, Direction.PRODUCTION],
-                energyCarriers: EnergyCarrier.OTHER_CARRIERS,
-            })
-        default:
-            return perConnection
-                ? createLiveDataRequest({
-                      scope,
-                      directions: [Direction.CONSUMPTION, Direction.PRODUCTION],
-                      energyCarriers: [EnergyCarrier.ELECTRICITY],
-                      perGridConnection: true,
-                  })
-                : createLiveDataRequest({
-                      scope,
-                      assetFlowCategories: ELECTRIC_DEVICES,
-                  })
-    }
+    return createLiveDataRequest({
+        scope,
+        assetFlowCategories:
+            carrier === "HEAT" ? AssetFlowCategory.HEAT_DEVICES : ELECTRIC_DEVICES,
+        perGridConnection,
+    })
 }
 
 // ---- the points kept ----------------------------------------------------------------------------------------
@@ -176,6 +174,8 @@ export interface LiveBand {
     /** The colour token that paints it, shared with its legend row. */
     readonly colorVar: string
     readonly side: LiveSide
+    /** A carrier's import or export, which is only drawn while something crosses (see `bandsOn`). */
+    readonly crossing: boolean
     values_kW: number[]
 }
 
@@ -200,12 +200,43 @@ export function noLivePoints(): LivePoints {
     }
 }
 
+// Import is drawn in the upper stack, where consumption is, and export in the lower one.
 const sideOf = (direction: Direction): LiveSide =>
-    direction === Direction.CONSUMPTION
+    direction === Direction.CONSUMPTION || direction === Direction.IMPORT
         ? "consumption"
-        : direction === Direction.PRODUCTION
+        : direction === Direction.PRODUCTION || direction === Direction.EXPORT
           ? "production"
           : "net"
+const isCrossing = (direction: Direction): boolean =>
+    direction === Direction.IMPORT || direction === Direction.EXPORT
+
+/**
+ * One connection's band, called by its name. A connection keeps its colour by the order it first came in, the
+ * same on both sides of the picture.
+ */
+function memberBand(
+    gridConnectionId: string,
+    name: string,
+    what: string,
+    side: LiveSide,
+    points: LivePoints,
+): Omit<LiveBand, "values_kW"> {
+    const known = new Set(
+        points.bands
+            .filter((band) => band.key.startsWith("member:"))
+            .map((band) => band.key.split(":")[1]),
+    )
+    const slot = known.has(gridConnectionId)
+        ? [...known].indexOf(gridConnectionId)
+        : known.size
+    return {
+        key: `member:${gridConnectionId}:${what}`,
+        label: name,
+        colorVar: `--dv-gc-${(slot % 10) + 1}`,
+        side,
+        crossing: false,
+    }
+}
 
 /** What a series is called and how it is painted. Each connection keeps its colour by the order it came in. */
 function bandOf(
@@ -222,33 +253,61 @@ function bandOf(
                 device.side === AssetFlowSide.CONSUMPTION
                     ? "consumption"
                     : "production",
+            crossing: false,
+        }
+    }
+    if (meta instanceof TimeSeriesMeta.EnergyMeta) {
+        const energyTotal = meta.energyTotal
+        return {
+            key: `energy:${energyTotal.name}`,
+            label: energyTotalLabel(energyTotal.name),
+            colorVar: energyTotalColorVar(energyTotal.name),
+            side:
+                energyTotal.side === AssetFlowSide.CONSUMPTION
+                    ? "consumption"
+                    : "production",
+            crossing: false,
         }
     }
     if (meta instanceof TimeSeriesMeta.GridConnectionMeta) {
-        const known = new Set(
-            points.bands
-                .filter((band) => band.key.startsWith("member:"))
-                .map((band) => band.key.split(":")[1]),
+        return memberBand(
+            meta.gridConnectionId,
+            meta.name,
+            meta.direction.name,
+            sideOf(meta.direction),
+            points,
         )
-        const slot = known.has(meta.gridConnectionId)
-            ? [...known].indexOf(meta.gridConnectionId)
-            : known.size
-        return {
-            key: `member:${meta.gridConnectionId}:${meta.direction.name}`,
-            label: meta.name,
-            colorVar: `--dv-gc-${(slot % 10) + 1}`,
-            side: sideOf(meta.direction),
-        }
+    }
+    if (meta instanceof TimeSeriesMeta.GridConnectionAssetFlowMeta) {
+        return memberBand(
+            meta.gridConnectionId,
+            meta.name,
+            meta.side.name,
+            meta.side === AssetFlowSide.CONSUMPTION ? "consumption" : "production",
+            points,
+        )
+    }
+    if (meta instanceof TimeSeriesMeta.GridConnectionEnergyMeta) {
+        return memberBand(
+            meta.gridConnectionId,
+            meta.name,
+            meta.energyTotal.name,
+            meta.energyTotal.side === AssetFlowSide.CONSUMPTION
+                ? "consumption"
+                : "production",
+            points,
+        )
     }
     const carrierMeta = meta as TimeSeriesMeta.CarrierMeta
     const carrier = carrierMeta.energyCarriersArray[0]
     const side = sideOf(carrierMeta.direction)
+    // A carrier takes the colour it has in the year's stack of every carrier together.
     return {
         key: `carrier:${carrierMeta.direction.name}:${carrier.name}`,
         label: side === "net" ? seriesName.net() : ecName(carrier.name),
-        colorVar:
-            side === "net" ? "--dv-net" : co2CarrierColorVar(carrier.name),
+        colorVar: side === "net" ? "--dv-net" : carrierColorVar(carrier.name),
         side,
+        crossing: isCrossing(carrierMeta.direction),
     }
 }
 
@@ -532,14 +591,27 @@ const yAxisOn = (range: YRange | null, labelRoom: number) => ({
 
 // ---- the pictures -------------------------------------------------------------------------------------------
 
-/** One side of Consumptie/Productie, stacked per device, carrier or connection. */
+/**
+ * The bands of one side, in the order they are stacked. A carrier's import or export of which nothing crosses in
+ * the points kept is left out, as the year leaves it out: the model counts heat as used and made in every heated
+ * building, and none of it leaves the building.
+ */
+function bandsOn(points: LivePoints, side: LiveSide): LiveBand[] {
+    return points.bands.filter(
+        (band) =>
+            band.side === side
+            && (!band.crossing || band.values_kW.some((value_kW) => value_kW > 0)),
+    )
+}
+
+/** One side of Consumptie/Productie or of every carrier's Import/Export, stacked per device, carrier or connection. */
 export function liveStackOption(
     points: LivePoints,
     side: "consumption" | "production",
     frame: LiveFrame,
     range: YRange | null,
 ) {
-    const bands = points.bands.filter((band) => band.side === side)
+    const bands = bandsOn(points, side)
     const total_kW =
         side === "consumption"
             ? points.consumptionTotal_kW
@@ -670,8 +742,7 @@ export function liveBalanceOption(
 
 /** The legend rows of the bands on one side, in the order they are stacked. */
 export function liveLegendRows(points: LivePoints, side: LiveSide) {
-    return points.bands
-        .filter((band) => band.side === side)
+    return bandsOn(points, side)
         .map((band) => ({
             label: band.label,
             toggle: band.label,

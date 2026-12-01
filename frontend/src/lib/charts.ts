@@ -2712,15 +2712,38 @@ export function carrierColorVar(carrier: string): string {
     return CARRIER_TOKEN[carrier] ?? "--dv-unknown"
 }
 
-/** What the legend and the tooltip call a series of a profile stack: its device, or its carrier. */
+/** The energy of every carrier together (`EnergyTotal`): what it is called and how it is painted. */
+const ENERGY_TOTAL_LABEL: Readonly<Record<string, LabelKey>> = {
+    FINAL_ENERGY_CONSUMPTION: "energy.finalConsumption",
+    PRIMARY_ENERGY_PRODUCTION: "energy.primaryProduction",
+}
+const ENERGY_TOTAL_TOKEN: Readonly<Record<string, string>> = {
+    FINAL_ENERGY_CONSUMPTION: "--dv-cat-1",
+    PRIMARY_ENERGY_PRODUCTION: "--dv-pv",
+}
+export function energyTotalLabel(energyTotal: string): string {
+    const key = ENERGY_TOTAL_LABEL[energyTotal]
+    return key ? t(key) : energyTotal
+}
+export function energyTotalColorVar(energyTotal: string): string {
+    return ENERGY_TOTAL_TOKEN[energyTotal] ?? "--dv-unknown"
+}
+
+/** What the legend and the tooltip call a series of a profile stack: its device, its carrier, or all energy. */
 export function profileSeriesLabel(series: ProfilesSeries): string {
-    return series.key in ASSET_FLOW_LABEL
-        ? assetFlowLabel(series.key)
+    if (series.key in ASSET_FLOW_LABEL) {
+        return assetFlowLabel(series.key)
+    }
+    return series.key in ENERGY_TOTAL_LABEL
+        ? energyTotalLabel(series.key)
         : ecName(series.key)
 }
 export function profileSeriesColorVar(series: ProfilesSeries): string {
-    return series.key in ASSET_FLOW_LABEL
-        ? assetFlowColorVar(series.key)
+    if (series.key in ASSET_FLOW_LABEL) {
+        return assetFlowColorVar(series.key)
+    }
+    return series.key in ENERGY_TOTAL_LABEL
+        ? energyTotalColorVar(series.key)
         : carrierColorVar(series.key)
 }
 
