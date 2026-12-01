@@ -108,14 +108,6 @@ public class J_EAStorageGas extends J_EAStorage {
         return capacityGas_kW;
     }
 
-    public double getTotalChargeAmount_kWh() {
-        return charged_kWh;
-    }
-
-    public double getTotalDischargeAmount_kWh() {
-        return discharged_kWh;
-    }
-
     @Override
     protected void updateStateOfCharge(double deltaEnergy_kWh) {
         stateOfCharge_fr += deltaEnergy_kWh / storageCapacity_kWh;

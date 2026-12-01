@@ -113,7 +113,9 @@
                 class="cbc__tool"
                 data-testid="board-move-left"
                 disabled={!canLeft}
-                title={t("board.moveLeft")}
+                title={canLeft
+                    ? t("board.moveLeft")
+                    : tf("common.unavailable", { name: t("board.moveLeft") })}
                 aria-label={tf("board.moveLeftAria", { title })}
                 onclick={() => onmove(-1)}
             >
@@ -124,7 +126,9 @@
                 class="cbc__tool"
                 data-testid="board-move-right"
                 disabled={!canRight}
-                title={t("board.moveRight")}
+                title={canRight
+                    ? t("board.moveRight")
+                    : tf("common.unavailable", { name: t("board.moveRight") })}
                 aria-label={tf("board.moveRightAria", { title })}
                 onclick={() => onmove(1)}
             >

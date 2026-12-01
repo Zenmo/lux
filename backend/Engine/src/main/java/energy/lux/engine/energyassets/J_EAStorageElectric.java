@@ -158,14 +158,6 @@ public class J_EAStorageElectric extends J_EAStorage implements Serializable {
         return this.chargeCapacity_kW;
     }
 
-    public double getTotalChargeAmount_kWh() {
-        return this.charged_kWh;
-    }
-
-    public double getTotalDischargeAmount_kWh() {
-        return this.discharged_kWh;
-    }
-
     public double getChargingEfficiency_r() {
         return this.etaCharge_r;
     }

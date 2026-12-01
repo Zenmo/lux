@@ -203,6 +203,7 @@ class ClientRoundTripTest {
                         stacks = arrayOf(
                             ProfilesStack(
                                 carrier = CarrierSelection.ELECTRICITY,
+                                resolution_h = 0.25,
                                 production = ProfilesSide(
                                     series = arrayOf(ProfilesSeries.Device(AssetFlowCategory.pvProductionElectric_kW, arrayOf(1.0, 2.0))),
                                 ),

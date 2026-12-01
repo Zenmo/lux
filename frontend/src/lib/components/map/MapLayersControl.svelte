@@ -17,9 +17,12 @@
     // the map wraps onto a next row.
     //
     // Colour is never the only carrier: a picture that is on has a ring AND a check mark AND a bold name; a
-    // colouring that cannot be chosen is dashed and faded, with the reason in its tooltip.
+    // colouring that cannot be chosen is dashed and faded, and its hover text says it is not available.
+    //
+    // Hovering a picture shows only its name. What a layer shows and how to read it is in the legend, behind
+    // the ⓘ next to the layer.
     import { slide } from "svelte/transition"
-    import { labelText, t } from "../../i18n/labels"
+    import { labelText, t, tf } from "../../i18n/labels"
     import {
         SUPPLY_AREA_LEVELS,
         GRID_IMPACT_DIRECTIONS,
@@ -32,6 +35,7 @@
         resolveMapLayers,
         type CapacityDirection,
         type CapacitySource,
+        type MapLayerDef,
         type MapLayerId,
     } from "../../mapLayers"
     import {
@@ -108,12 +112,15 @@
     function nameOf(s: OverlaySlot): string {
         return "custom" in s ? labelText(s.custom.label) : t(s.def.labelKey)
     }
-    /** A tile's tooltip: where the colouring's numbers come from. DEFAULT has no such note. */
-    function noteOf(s: OverlaySlot): string {
-        if ("custom" in s) {
-            return s.custom.note ? labelText(s.custom.note) : ""
-        }
-        return s.def.sourceNoteKey ? t(s.def.sourceNoteKey) : ""
+    /** A tile's hover text: its name, and whether it can be chosen. */
+    function hoverOf(s: OverlaySlot): string {
+        return enabledOf(s)
+            ? nameOf(s)
+            : tf("common.unavailable", { name: nameOf(s) })
+    }
+    /** A map layer's name on hover: the one under its picture, without the hyphenation hint. */
+    function layerNameOf(layer: MapLayerDef): string {
+        return t(layer.shortLabelKey ?? layer.labelKey).replace(/\u00AD/g, "")
     }
     function pick(s: OverlaySlot): void {
         if (enabledOf(s)) {
@@ -364,7 +371,7 @@
                     aria-disabled={!enabled}
                     data-overlay-id={s.id}
                     data-enabled={enabled}
-                    title={noteOf(s)}
+                    title={hoverOf(s)}
                     onclick={() => pick(s)}
                 >
                     <span class="lyr__pic">
@@ -482,7 +489,7 @@
                     role="switch"
                     aria-checked={layerOn[layer.id]}
                     data-testid="map-layers-{layer.id}"
-                    title={t(layer.labelKey)}
+                    title={layerNameOf(layer)}
                     onclick={() => ontoggle(layer.id)}
                 >
                     <span class="lyr__pic">
@@ -708,7 +715,7 @@
         background: var(--lux-accent-fill);
         color: var(--lux-on-accent);
     }
-    /* Cannot be chosen: faded picture, dashed frame, faint name — and the reason in the tooltip. */
+    /* Cannot be chosen: faded picture, dashed frame, faint name — and "not available" in the hover text. */
     .lyr__tile[aria-disabled="true"] {
         cursor: not-allowed;
         color: var(--lux-text-faint);

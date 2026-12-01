@@ -47,7 +47,9 @@
         type GridNodeSummary,
         type HeatGridIds,
         type SupplyAreaIds,
+        CapacitySharingRefusalReason as _CapacitySharingRefusalReason,
         HeatSliderIds as _HeatSliderIds,
+        LoadWarnings as _LoadWarnings,
     } from "lux-shared"
     import { client, resolveAssetUrl } from "./client.js"
     import { messagePopup } from "./messagePopup.svelte"
@@ -289,6 +291,21 @@
         }
     }
 
+    // A problem the engine ran into while loading the model, which it loaded anyway, is told in a pop-up as
+    // soon as the model is open.
+    const LoadWarnings = _LoadWarnings.getInstance()
+    const LOAD_WARNING_TEXT: Readonly<Record<string, LabelKey>> = {
+        [LoadWarnings.BAG_API_OFFLINE]: "load.warning.bagOffline",
+    }
+    function noticeLoadWarnings(warnings: readonly string[]) {
+        const key = warnings
+            .map((warning) => LOAD_WARNING_TEXT[warning])
+            .find((known) => known !== undefined)
+        if (key) {
+            messagePopup.show({ key })
+        }
+    }
+
     const topState: TopState = new TopState({
         getDataset: () => dataset,
         getChartSelection: () => resultsChartSelection,
@@ -347,9 +364,13 @@
             .map((id, position) => ({
                 id,
                 index: position + 1,
-                name: String(topState.results.gcRows.get(id)?.name || id),
+                name: String(
+                    topState.results.gcRows.get(id)?.name
+                        || mapConns.get(id)?.name
+                        || id,
+                ),
             }))
-            .filter((entry) => topState.results.gcIds.has(entry.id))
+            .filter((entry) => selectableConnIds.has(entry.id))
         // Two connections with the same name are told apart by their id.
         const nameCount = new Map<string, number>()
         for (const entry of entries) {
@@ -391,7 +412,7 @@
                     ...click.building,
                     connIds: clickedConnIds(click),
                 },
-                topState.results.gcIds,
+                selectableConnIds,
             )
             return
         }
@@ -561,6 +582,13 @@
         }
         return byId
     })
+    // The connections a map click may select: those in the results and those on the map. A scenario or
+    // slider that switches a connection on (an electrolyser, say) only reads the map again, so without the
+    // map's ids such a connection is drawn but a click on it selects nothing. The map only holds active
+    // connections, so one that is switched off still cannot be selected.
+    const selectableConnIds = $derived(
+        new Set<string>([...topState.results.gcIds, ...mapConns.keys()]),
+    )
     const isCustomAsset = (gcId: string | null | undefined) =>
         !!gcId && mapConns.get(gcId)?.custom === true
     const hasCustomGcs = $derived(
@@ -569,12 +597,14 @@
     // A grid loop ('netlus') IS an MS ring — a SUBMV node, and nothing else. The GRID_NEIGHBOURS overlay
     // and the loop filter agree on that.
     const MV_RING_TYPE = "SUBMV"
-    /** Every MS ring the map draws, in the grid-node structure's own order. */
-    const ringNodeIds = $derived(
-        (geo?.gridNodesArray ?? [])
-            .filter((node) => node.type === MV_RING_TYPE)
-            .map((node) => String(node.id)),
-    )
+    /** Every MS ring the map draws, in the grid-node structure's own order (once, also with several locations). */
+    const ringNodeIds = $derived([
+        ...new Set(
+            (geo?.gridNodesArray ?? [])
+                .filter((node) => node.type === MV_RING_TYPE)
+                .map((node) => String(node.id)),
+        ),
+    ])
     const nodePickerEntries = $derived.by(() => {
         const stationId = topState.scope.selectedStationId
         if (!stationId || uiModeState.current !== "DEFAULT") {
@@ -786,12 +816,16 @@
         if (id === "SUPPLY_AREAS") {
             const level = supplyAreaLevel
             const key = level.toLowerCase() as Lowercase<SupplyAreaLevel>
-            const areaIds = (geo?.gridNodesArray ?? [])
-                .filter((node) => node.type === level)
-                .map((node) => String(node.id))
-                .sort((idA, idB) =>
-                    idA.localeCompare(idB, "en", { numeric: true }),
-                )
+            // A grid node with several locations on the map is in /geo once per location, but is one area.
+            const areaIds = [
+                ...new Set(
+                    (geo?.gridNodesArray ?? [])
+                        .filter((node) => node.type === level)
+                        .map((node) => String(node.id)),
+                ),
+            ].sort((idA, idB) =>
+                idA.localeCompare(idB, "en", { numeric: true }),
+            )
             const rankByArea = new Map<string, number>(
                 areaIds.map((areaId, index) => [areaId, index + 1]),
             )
@@ -1829,16 +1863,49 @@
         setUiMode(ehubState.phase === "ACTIVE" ? "EHUB" : "DEFAULT")
     }
 
-    /** Maps an engine refusal to a table row; the literal message travels along as detail. */
+    // The refusals the screen can write in the chosen language, by the engine's code for them.
+    const RefusalReason = _CapacitySharingRefusalReason.getInstance()
+    const REFUSAL_SENTENCES: Readonly<Record<string, LabelKey>> = {
+        [RefusalReason.PICK_TWO]: "ehub.refusal.pickTwo",
+        [RefusalReason.CAPACITY_SHARING_DELIVERY]:
+            "ehub.refusal.capacitySharingDelivery",
+        [RefusalReason.NON_FIRM_ATO_DELIVERY]:
+            "ehub.refusal.nonFirmAtoDelivery",
+        [RefusalReason.NON_FIRM_ATO_FEEDIN]: "ehub.refusal.nonFirmAtoFeedin",
+    }
+
+    /**
+     * Maps an engine refusal to a table row. A refusal the screen knows comes with its sentence in the chosen
+     * language; any other keeps the engine's literal message as detail.
+     */
     function ehubErrorFor(
-        refusal: Pick<CapacitySharingPostResponse, "kind" | "error">,
-    ): { key: LabelKey; detail?: string } {
+        refusal: Pick<
+            CapacitySharingPostResponse,
+            "kind" | "error" | "reason" | "sender" | "requested_kW"
+        >,
+    ): NonNullable<typeof ehubState.error> {
         const key: LabelKey =
             refusal.kind === "capacity"
                 ? "ehub.error.capacity"
                 : refusal.kind === "guard"
                   ? "ehub.error.needTwo"
                   : "ehub.error.request"
+        const sentenceKey = refusal.reason
+            ? REFUSAL_SENTENCES[refusal.reason]
+            : undefined
+        if (sentenceKey) {
+            return {
+                key,
+                sentence: {
+                    key: sentenceKey,
+                    // A whole number without thousands separator reads the same in both languages.
+                    vars: {
+                        sender: refusal.sender ?? "",
+                        kW: Math.round(refusal.requested_kW ?? 0),
+                    },
+                },
+            }
+        }
         return { key, detail: refusal.error ?? undefined }
     }
 
@@ -2415,6 +2482,7 @@
                 return
             }
             topState.applyDatasetCatalog(catalogData, datasetId)
+            noticeLoadWarnings(catalogData.loadWarningsArray)
             filterCoopId = null
             filterCoopIds = []
             filterAsks++

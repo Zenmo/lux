@@ -1,5 +1,6 @@
 package energy.lux.service
 
+import energy.lux.dto.LoadWarnings
 import energy.lux.engine.EnergyModel
 import energy.lux.loader.Loader
 import energy.lux.uiservices.ProjectSettings
@@ -68,7 +69,8 @@ constructor(
         val spec = getDatasetSpec(dataset)
         System.out.println("[SessionService] loading dataset '$dataset' ...")
         val t0 = System.currentTimeMillis()
-        val em: EnergyModel = spec.loader.get().loadAndBuild()
+        val loader = spec.loader.get()
+        val em: EnergyModel = loader.loadAndBuild()
         val catalog = spec.inputCatalogFactory.createInputCatalog(em)
         em.f_runRapidSimulation()
         System.out.printf(
@@ -82,7 +84,15 @@ constructor(
             catalog,
             dataset,
             spec.config.project_name(),
+            loadWarningsOf(loader),
         )
+    }
+
+    /** What went wrong while [loader] loaded its model without stopping it, as codes the screen knows. */
+    private fun loadWarningsOf(loader: Loader): List<String> = buildList {
+        if (loader.isBAGApiOffline) {
+            add(LoadWarnings.BAG_API_OFFLINE)
+        }
     }
 
     data class DatasetRef(val id: String, val label: String)

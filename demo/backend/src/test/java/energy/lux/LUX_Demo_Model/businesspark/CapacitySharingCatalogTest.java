@@ -2,6 +2,7 @@ package energy.lux.LUX_Demo_Model.businesspark;
 
 import energy.lux.dto.CapacityPicture;
 import energy.lux.dto.CapacitySharingControl;
+import energy.lux.dto.CapacitySharingRefusalReason;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.mapper.CapacitySharingMapper;
@@ -176,6 +177,11 @@ public class CapacitySharingCatalogTest {
         // DELIVERY branch (the other two branches say "Non-Firm ATO" — that inconsistency is preserved).
         assertTrue(check.message().startsWith("Invalid Capacity Sharing settings, "), check.message());
         assertTrue(check.message().contains("does not have a delivery capacity of"), check.message());
+        // Which refusal it is and the values its sentence names, so the screen can write it in either language.
+        assertEquals(CapacitySharingRefusalReason.CAPACITY_SHARING_DELIVERY, check.reason());
+        assertEquals(sending.p_ownerID, check.sender());
+        assertEquals(tooMuch, check.requested_kW(), 1e-9);
+        assertTrue(check.message().contains(check.sender() + " does not have"), check.message());
         assertFalse(CapacitySharingEffects.hasAnyCapacitySharingContract(em), "a refused check must not create anything");
     }
 

@@ -460,6 +460,9 @@ abstract class LuxClient<T : AssetDataResult>(
             status = response.status.value,
             kind = refusal?.kind ?: "unknown",
             error = refusal?.error ?: "HTTP error! status: ${response.status}",
+            reason = refusal?.reason,
+            sender = refusal?.sender,
+            requested_kW = refusal?.requested_kW,
         )
     }
 

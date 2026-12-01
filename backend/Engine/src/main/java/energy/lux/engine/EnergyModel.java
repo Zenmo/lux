@@ -296,7 +296,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
     public double v_modelSelfSufficiency_fr = 0;
     public double v_modelSelfConsumption_fr = 0;
     public boolean v_isRapidRun = false;
-    public double v_batteryStoredEnergyDeltaSinceStart_MWh = 0;
+    public double storedEnergyDeltaSinceStart_MWh = 0;
     // Results-plumbing exposure (PORT-GAP, fold into extract_agents.py): total end-of-sim
     // stored-energy delta
     // (battery + thermal) used by the engine's own balance check (line 1207). Was a method-LOCAL —
@@ -602,32 +602,31 @@ public class EnergyModel extends Agent implements I_EnergyData {
         for (J_EA ea : c_energyAssets) {
             // Single loop of all assets without using c_EVs and c_storageAssets
             if (ea.ownerIsActive()) {
-                if (ea instanceof J_EAStorageElectric storageElectric) {
-                    v_totalBatteryDischargeAmount_MWh += storageElectric.getTotalDischargeAmount_kWh() / 1000;
-                    v_totalBatteryChargeAmount_MWh += storageElectric.getTotalChargeAmount_kWh() / 1000;
-                    v_totalBatteryEnergyUsed_MWh += storageElectric.getEnergyUsed_kWh() / 1000;
-                }
-
-                if (ea instanceof J_EAEV ev) {
+                // J_EAStorageHeat (incl. J_EABuilding) does not track charged/discharged and is
+                // already counted via its state of charge in f_performEnergyBalanceCheck.
+                // Other storage (J_EAStorageElectric, J_EAStorageGas) is counted here.
+                if (ea instanceof J_EAStorage storage && !(ea instanceof J_EAStorageHeat)) {
+                    v_totalBatteryDischargeAmount_MWh += storage.getTotalDischargeAmount_kWh() / 1000;
+                    v_totalBatteryChargeAmount_MWh += storage.getTotalChargeAmount_kWh() / 1000;
+                    v_totalBatteryEnergyUsed_MWh += storage.getEnergyUsed_kWh() / 1000;
+                } else if (ea instanceof J_EAEV ev) {
                     v_totalBatteryDischargeAmount_MWh += ev.getTotalDischargeAmount_kWh() / 1000;
                     v_totalBatteryChargeAmount_MWh += ev.getTotalChargeAmount_kWh() / 1000;
                     v_totalBatteryEnergyUsed_MWh += ev.getEnergyUsed_kWh() / 1000;
-                }
-
-                if (ea instanceof J_EAChargingSession cs) {
+                } else if (ea instanceof J_EAChargingSession cs) {
                     v_totalBatteryDischargeAmount_MWh += cs.getTotalDischargeAmount_kWh() / 1000;
                     v_totalBatteryChargeAmount_MWh += cs.getTotalChargeAmount_kWh() / 1000;
                     v_totalBatteryEnergyUsed_MWh += cs.getEnergyUsed_kWh() / 1000;
                 }
             }
         }
-        // Calculate delta stored energy in battery for energy balance check
-        v_batteryStoredEnergyDeltaSinceStart_MWh = v_totalBatteryChargeAmount_MWh - v_totalBatteryDischargeAmount_MWh - v_totalBatteryEnergyUsed_MWh;
-        if (v_batteryStoredEnergyDeltaSinceStart_MWh == Double.NaN) {
-            v_batteryStoredEnergyDeltaSinceStart_MWh = 0;
+        // Calculate delta stored energy in storage (batteries, EVs, gas) for energy balance check
+        storedEnergyDeltaSinceStart_MWh = v_totalBatteryChargeAmount_MWh - v_totalBatteryDischargeAmount_MWh - v_totalBatteryEnergyUsed_MWh;
+        if (Double.isNaN(storedEnergyDeltaSinceStart_MWh)) {
+            storedEnergyDeltaSinceStart_MWh = 0;
         }
-        traceln("Electricity delta in batteries (including EVs): "
-                + v_batteryStoredEnergyDeltaSinceStart_MWh
+        traceln("Energy delta in storage (batteries, EVs, gas storage): "
+                + storedEnergyDeltaSinceStart_MWh
                 + " MWh");
     }
 
@@ -1505,7 +1504,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
             }
         }
         // (field, not local — see decl above)
-        v_totalDeltaStoredEnergy_MWh = v_batteryStoredEnergyDeltaSinceStart_MWh
+        v_totalDeltaStoredEnergy_MWh = storedEnergyDeltaSinceStart_MWh
                 + deltaThermalEnergySinceStart_MWh // Positive number means more energy stored at the
         ;
         // end of the simulation.
@@ -1543,7 +1542,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         // v_modelSelfSufficiency_fr = 1 - (v_totalElectricityImport_MWh +
         // max(0,v_totalMethaneImport_MWh - v_totalMethaneExport_MWh) + max(0,v_totalHydrogenImport_MWh
         // - v_totalHydrogenExport_MWh) + v_totalPetroleumFuelImport_MWh -
-        // v_batteryStoredEnergyDeltaSinceStart_MWh - deltaThermalEnergySinceStart_MWh) /
+        // storedEnergyDeltaSinceStart_MWh - deltaThermalEnergySinceStart_MWh) /
         // v_totalEnergyUsed_MWh;
         // Calculation based on (total_consumption - total_import)
         v_modelSelfSufficiency_fr = v_totalEnergySelfConsumed_MWh / v_totalEnergyConsumed_MWh;

@@ -324,15 +324,16 @@ export function pagesFor(selection: Sel, context: DimCtx): Opt[] {
     }
     // ONE METERING POINT, ONE READING (issue #149). A transformer measures the net flow through it, and there
     // is no production or consumption behind that to tell apart — so at a node scope Consumptie/Productie is
-    // not offered at all, rather than offered and then drawn empty. The net line is electricity's, so heat and
-    // every carrier together have Consumptie/Productie only.
+    // not offered at all, rather than offered and then drawn empty. The net line is electricity's, so heat has
+    // Consumptie/Productie only.
     if (context.netOnly) {
         return optsFromIds(["imexp"], PAGE_OPTS)
     }
+    // Every carrier together has both readings. Its Consumptie/Productie is the final energy used and the primary
+    // energy produced, and its Import/Export is what each carrier brings in and sends out: neither adds up the
+    // carriers one by one, which would count energy twice where one carrier is turned into another.
     return optsFromIds(
-        selection.carrier === "ELECTRICITY" || selection.carrier == null
-            ? ["consprod", "imexp"]
-            : ["consprod"],
+        selection.carrier === "HEAT" ? ["consprod"] : ["consprod", "imexp"],
         PAGE_OPTS,
     )
 }
@@ -620,9 +621,7 @@ export const LIVE_PERIODS: readonly string[] = ["liveWeek", "liveDay"]
 export const isLivePeriod = (period: string | null | undefined): boolean =>
     period != null && LIVE_PERIODS.includes(period)
 const streamsEveryCarrier = (selection: Sel): boolean =>
-    selection.chart === "profielen"
-    && isLivePeriod(selection.period)
-    && selection.page !== "imexp"
+    selection.chart === "profielen" && isLivePeriod(selection.period)
 // A carrier the results have nothing for in this chart — heat in a selection without heat — is drawn, struck
 // through and inert. It keeps its place — a choice that vanishes is one the reader stops looking for — but
 // nothing can land on it: not a click, not a hover preview, and not a fall-back when some other dimension moves.

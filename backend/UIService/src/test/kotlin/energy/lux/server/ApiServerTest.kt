@@ -3,6 +3,8 @@ package energy.lux.server
 import energy.lux.dto.CapacitySharingContract
 import energy.lux.dto.CapacitySharingControl
 import energy.lux.dto.CapacitySharingMutation
+import energy.lux.dto.CapacitySharingRefusal
+import energy.lux.dto.CapacitySharingRefusalReason
 import energy.lux.dto.CapacitySharingRequest
 import energy.lux.dto.CapacitySharingState
 import energy.lux.dto.GeoResponse
@@ -16,6 +18,7 @@ import energy.lux.engine.EnergyModel
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalogFactory
+import energy.lux.service.CapacityCheckFailedException
 import energy.lux.service.FixtureSession
 import energy.lux.service.SessionRegistry
 import energy.lux.service.SimulationSession
@@ -29,6 +32,7 @@ import org.http4k.core.Request
 import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.NOT_FOUND
 import org.http4k.core.Status.Companion.OK
+import org.http4k.core.Status.Companion.UNPROCESSABLE_ENTITY
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -727,6 +731,37 @@ class ApiServerTest {
         val body = response.bodyString()
         assertTrue(body.contains("\"kind\":\"guard\""), body)
         assertTrue(body.contains("different"), body)
+        // It also says which refusal it is, so the screen can write it in the chosen language.
+        assertTrue(body.contains("\"reason\":\"${CapacitySharingRefusalReason.PICK_TWO}\""), body)
+    }
+
+    @Test
+    fun postCapacitySharingCapacityRefusalNamesItsReasonAndValues() {
+        // The real check needs a loaded model, so the session refuses the way the check does.
+        val base = testSession(EnergyModel())
+        val session = object : SimulationSession(base.em, base.catalog, base.dataset, base.label) {
+            override fun createCapacitySharingContract(request: CapacitySharingRequest): CapacitySharingMutation =
+                throw CapacityCheckFailedException(
+                    "Invalid Capacity Sharing settings, Demo bedrijf A does not have a delivery capacity of 150.0 kW available",
+                    CapacitySharingRefusalReason.CAPACITY_SHARING_DELIVERY,
+                    "Demo bedrijf A",
+                    150.0,
+                )
+        }
+        val handler = createHandler(testSessionService(session.em, session = session))
+
+        val response = handler(
+            Request(POST, "/capacity-sharing?dataset=businesspark")
+                .body("""{"action":"create","receivingId":"GC-1","sendingId":"GC-2"}""")
+        )
+
+        assertEquals(UNPROCESSABLE_ENTITY, response.status)
+        val refusal = dtoJson.decodeFromString(CapacitySharingRefusal.serializer(), response.bodyString())
+        assertEquals("capacity", refusal.kind)
+        assertEquals(CapacitySharingRefusalReason.CAPACITY_SHARING_DELIVERY, refusal.reason)
+        assertEquals("Demo bedrijf A", refusal.sender)
+        assertEquals(150.0, refusal.requested_kW)
+        assertTrue(refusal.error!!.startsWith("Invalid Capacity Sharing settings, "), refusal.error)
     }
 
     @Test

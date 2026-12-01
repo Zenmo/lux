@@ -19,12 +19,17 @@ data class CatalogResponse(
     val scenarios: List<ScenarioMetaData>,
     val settings: CatalogSettings,
     val tabs: List<CatalogTab>,
+    /** Problems the engine ran into while loading the model, which it loaded anyway: codes from [LoadWarnings]. */
+    val loadWarnings: List<String> = emptyList(),
 ) {
     /** JS interop */
     val scenariosArray get() = scenarios.toTypedArray()
 
     /** JS interop */
     val tabsArray get() = tabs.toTypedArray()
+
+    /** JS interop */
+    val loadWarningsArray get() = loadWarnings.toTypedArray()
 
     /** Resolve the localized display name of a scenario UUID from the catalog metadata. */
     fun scenarioNameOf(scenarioUUID: String?, language: String): String? {
@@ -39,6 +44,13 @@ data class CatalogResponse(
     }
 
     fun toJsonString(): String = encodeDto(serializer())
+}
+
+/** Codes for problems the engine ran into while loading a model, which it loaded anyway. */
+@JsExport
+object LoadWarnings {
+    /** The building service (BAG) could not be reached, so some buildings may be missing from the model. */
+    const val BAG_API_OFFLINE = "BAG_API_OFFLINE"
 }
 
 @JsExport

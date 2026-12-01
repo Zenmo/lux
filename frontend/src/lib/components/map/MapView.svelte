@@ -68,9 +68,13 @@
         overlayDef,
         ordinalOf,
         coloursAssets,
+        MAP_OVERLAY_TYPES,
         type HeatGridLevel,
+        type LayerInfo,
+        type MapOverlay,
     } from "../../overlays"
     import type { LegendItem } from "../../buildingLayers"
+    import type { InfoText } from "../../chartInfo"
     import { labelText, t, tf, type LabelKey } from "../../i18n/labels"
     import { COLOUR_SLOTS } from "../../map/supplyAreaColours"
     const HEAT_GRID_ROW_KEYS: Readonly<Record<HeatGridLevel, LabelKey>> = {
@@ -83,7 +87,11 @@
         TRANSPORT: "map.overlay.heatGrid.many.transport",
         DISTRIBUTION: "map.overlay.heatGrid.many.distribution",
     }
-    import type { CapacityDirection, CapacitySource } from "../../mapLayers"
+    import {
+        mapLayerInfo,
+        type CapacityDirection,
+        type CapacitySource,
+    } from "../../mapLayers"
     import type { GeoGisObject, GeoResponse } from "lux-shared"
 
     /** A standing hub's members: the buildings they sit in, and the connection ids themselves. */
@@ -2745,17 +2753,55 @@
         if (bounds.isEmpty()) {
             return false
         }
-        map.fitBounds(bounds, {
-            padding: {
+        // A map without a size yet (mounted in a box that is still hidden) cannot be framed. The area then
+        // stays un-framed, and the resize observer frames it as soon as the map has a size.
+        if (container.clientWidth === 0 || container.clientHeight === 0) {
+            return false
+        }
+        const options = {
+            padding: fitPadding({
                 top: pxOf("--lux-header-offset") + RAIL_GUTTER,
                 left: pxOf("--lux-dock-left-clear") + RAIL_GUTTER,
                 right: pxOf("--lux-dock-right-clear") + RAIL_GUTTER,
                 bottom: 80,
-            },
+            }),
             duration: 0,
             maxZoom: 17,
-        })
+        }
+        if (!map.cameraForBounds(bounds, options)) {
+            return false
+        }
+        map.fitBounds(bounds, options)
         return true
+    }
+
+    /** A fit never takes more room around the area than this share of the map's width or height. */
+    const MAX_FIT_PADDING_SHARE = 0.7
+
+    /**
+     * The room a fit leaves around the area, for the header and the rails, shrunk to the map's own size.
+     *
+     * That room follows the WINDOW, but the map can be smaller than the window: a model mounted in the LUX
+     * Orchestrator sits in a viewport panel of at most ~930 px wide, less than the two rails together (892 px,
+     * 1052 px from a 1700 px window). With the full room MapLibre refuses to fit at all, and the map stays on its
+     * starting view over the demo area. So each pair of opposite sides gets at most MAX_FIT_PADDING_SHARE of the
+     * map: in a small map the area then lies partly under a rail, but it is on screen.
+     */
+    function fitPadding(padding: { top: number; left: number; right: number; bottom: number }) {
+        const horizontal = Math.min(
+            1,
+            (MAX_FIT_PADDING_SHARE * container.clientWidth) / Math.max(1, padding.left + padding.right),
+        )
+        const vertical = Math.min(
+            1,
+            (MAX_FIT_PADDING_SHARE * container.clientHeight) / Math.max(1, padding.top + padding.bottom),
+        )
+        return {
+            top: padding.top * vertical,
+            bottom: padding.bottom * vertical,
+            left: padding.left * horizontal,
+            right: padding.right * horizontal,
+        }
     }
     /** The area the camera has already been set to. See `fitIfNewArea`. */
     let fittedDataset: string | null = null
@@ -2825,12 +2871,12 @@
             return
         }
         map.fitBounds(bounds, {
-            padding: {
+            padding: fitPadding({
                 top: pxOf("--lux-header-offset") + HUB_BANNER_CLEAR,
                 left: pxOf("--lux-dock-left-clear") + RAIL_GUTTER,
                 right: pxOf("--lux-dock-right-clear") + RAIL_GUTTER,
                 bottom: 80,
-            },
+            }),
             maxZoom: 17,
             duration: 600,
         })
@@ -3448,7 +3494,13 @@
                 setViewDim(viewDim)
             }
         })
-        const resizeObserver = new ResizeObserver(() => map?.resize())
+        // A resize also frames an area that could not be framed yet, because the map had no size then.
+        const resizeObserver = new ResizeObserver(() => {
+            map?.resize()
+            if (loaded && geo) {
+                fitIfNewArea(geo)
+            }
+        })
         resizeObserver.observe(container)
         setTimeout(() => map?.resize(), 300)
         // Follow the theme toggle: re-tokenise vector colours (App handles the basemap swap via the basemap prop).
@@ -3641,12 +3693,21 @@
         }
         return counts
     })
-    /** The grid nodes, counted per type. The legend only reads the types the map draws (see nodeFC). */
+    /**
+     * The grid nodes, counted per type. The legend only reads the types the map draws (see nodeFC). A grid node
+     * with several locations is in /geo once per location, and counts once.
+     */
     const legendNodeCounts = $derived.by(() => {
-        const counts = new Map<string, number>()
+        const idsPerType = new Map<string, Set<string>>()
         for (const node of geo?.gridNodesArray ?? []) {
             const type = node.type ?? ""
-            counts.set(type, (counts.get(type) ?? 0) + 1)
+            const ids = idsPerType.get(type) ?? new Set<string>()
+            ids.add(String(node.id))
+            idsPerType.set(type, ids)
+        }
+        const counts = new Map<string, number>()
+        for (const [type, ids] of idsPerType) {
+            counts.set(type, ids.size)
         }
         return counts
     })
@@ -3796,6 +3857,20 @@
             + (assetsColoured ? legendAssetObjects.length : 0)
             + (nbhColoured ? legendNeighbourhoodCount : 0),
     )
+    /** The ⓘ of a legend group, headed by the name of what it explains. No texts, no ⓘ. */
+    const legendInfo = (
+        name: string,
+        text: InfoText | null | undefined,
+    ): LegendGroup["info"] => (text ? { name, text } : undefined)
+    // The two groups that are always there explain the plain map: its buildings and its stations.
+    const BUILDINGS_INFO: LayerInfo = {
+        what: "mapLegend.info.buildings.what",
+        read: "mapLegend.info.buildings.read",
+    }
+    const STATIONS_INFO: LayerInfo = {
+        what: "mapLegend.info.stations.what",
+        read: "mapLegend.info.stations.read",
+    }
     const overlayLegendGroup = $derived.by((): LegendGroup | null => {
         if (!overlayOn) {
             return null
@@ -3898,8 +3973,18 @@
         const overlayName = overlayPaint?.buildingLayer
             ? labelText(overlayPaint.buildingLayer.label)
             : t(overlayDef(overlayId).labelKey)
+        // The ⓘ: a library layer has texts of its own; a project's own layer shows its note, when it has one.
+        const projectNote = overlayPaint?.buildingLayer?.note
+        const info: InfoText | null = (
+            MAP_OVERLAY_TYPES as readonly string[]
+        ).includes(overlayId)
+            ? overlayDef(overlayId as MapOverlay).info
+            : projectNote
+              ? { what: labelText(projectNote) }
+              : null
         return {
             title: `${t("map.legend.overlayTitle")} - ${overlayName}`,
+            info: legendInfo(overlayName, info),
             rows,
         }
     })
@@ -3991,6 +4076,7 @@
         }
         out.push({
             title: t("map.legend.buildingsTitle"),
+            info: legendInfo(t("map.legend.buildingsTitle"), BUILDINGS_INFO),
             rows: base,
         })
         // The grid nodes have a group of their own: a row per type, in the shape and colour the map draws
@@ -4013,6 +4099,7 @@
             }
             out.push({
                 title: t("map.legend.stationsTitle"),
+                info: legendInfo(t("map.legend.stationsTitle"), STATIONS_INFO),
                 rows: stations,
             })
         }
@@ -4023,6 +4110,7 @@
         if (showNet && legendCableTypes.size) {
             out.push({
                 title: t("map.legend.netTitle"),
+                info: legendInfo(t("map.legend.netTitle"), mapLayerInfo("net")),
                 rows: CABLE_KINDS.filter(([type]) => legendCableTypes.has(type))
                     .reverse()
                     .map((kind) => ({
@@ -4035,6 +4123,10 @@
         if (showCongestie && congestie) {
             out.push({
                 title: t("map.legend.congestionTitle"),
+                info: legendInfo(
+                    t("map.legend.congestionTitle"),
+                    mapLayerInfo("congestion"),
+                ),
                 note: tf("map.legend.capacityNote", {
                     source: t(
                         congSource === "tennet"

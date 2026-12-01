@@ -229,34 +229,18 @@ export const LABELS = {
         nl: "Elektr. consumptie",
         en: "Electr. consumption",
     },
-    "map.overlay.electricityConsumption.note": {
-        nl: "Jaarverbruik per pand uit de doorrekening (som van zijn aansluitingen).",
-        en: "Annual consumption per building from the model run (the sum of its grid connections).",
-    },
     /** remake — OL_MapOverlayTypes.PV_PRODUCTION */
     "map.overlay.pvProduction": {
         nl: "PV opwek",
         en: "PV generation",
     },
-    "map.overlay.pvProduction.note": {
-        nl: "Opgesteld PV-vermogen per pand, zoals het nu in het model staat (som van zijn aansluitingen).",
-        en: "Installed PV capacity per building, as the model holds it now (the sum of its grid connections).",
-    },
     "map.overlay.selfConsumption": {
         nl: "Zelfconsumptie",
         en: "Self-consumption",
     },
-    "map.overlay.selfConsumption.note": {
-        nl: "Aandeel van de eigen opwek dat het pand zelf verbruikt, over het doorgerekende jaar.",
-        en: "Share of the building's own generation that it uses itself, over the year that was run.",
-    },
     "map.overlay.gridImpact": {
         nl: "Netimpact",
         en: "Grid impact",
-    },
-    "map.overlay.gridImpact.note": {
-        nl: "Hoeveel de hoogste afname of teruglevering van het pand of de buurt veranderd is ten opzichte van de eerste jaarberekening. Alleen voor aansluitingen waarvan die eerste berekening bewaard is.",
-        en: "How much the building's or neighbourhood's highest offtake or feed-in has changed compared with the first year run. Only for connections whose first run was kept.",
     },
     "map.overlay.gridImpact.direction": {
         nl: "Richting",
@@ -273,10 +257,6 @@ export const LABELS = {
     "map.overlay.heatGrid": {
         nl: "Warmtenet",
         en: "Heat grid",
-    },
-    "map.overlay.heatGrid.note": {
-        nl: "Welke panden en buurten aan hetzelfde warmtenet hangen. Alleen wie warmte uit een (lage-temperatuur) warmtenet krijgt, kleurt mee.",
-        en: "Which buildings and neighbourhoods hang from the same heat grid. Only those heated by (low-temperature) district heating are coloured.",
     },
     "map.overlay.heatGrid.level": {
         nl: "Niveau",
@@ -326,34 +306,18 @@ export const LABELS = {
         nl: "Warmtestrategie",
         en: "Heat strategy",
     },
-    "map.overlay.heatStrategy.note": {
-        nl: "De warmtestrategie van de buurt uit de scenariogegevens van het project.",
-        en: "The neighbourhood's heat strategy from the project's scenario data.",
-    },
     "map.overlay.heatingType": {
         nl: "Warmte voorziening",
         en: "Heating type",
-    },
-    "map.overlay.heatingType.note": {
-        nl: "Hoe het pand of de buurt verwarmd wordt, zoals het nu in het model staat. Een buurt krijgt de kleur van een type dat meer dan 90% van haar warmte levert, anders gemengd.",
-        en: "How the building or neighbourhood is heated, as the model holds it now. A neighbourhood takes the colour of a type that delivers over 90% of its heat, otherwise mixed.",
     },
     /** remake — OL_MapOverlayTypes.GRID_NEIGHBOURS */
     "map.overlay.gridNeighbours": {
         nl: "Netburen",
         en: "Grid neighbours",
     },
-    "map.overlay.gridNeighbours.note": {
-        nl: "Eén kleur + één nummer per MS-lus: het pand, zijn trafo en alles wat verder aan die lus hangt krijgen dezelfde kleur. Panden en transformatoren die onder geen enkele lus vallen zijn onbekend.",
-        en: "One colour + one number per MV loop: the building, its transformer and everything else on that loop share one colour. Buildings and transformers that sit under no loop are unknown.",
-    },
     "map.overlay.supplyAreas": {
         nl: "Voedingsgebieden",
         en: "Supply areas",
-    },
-    "map.overlay.supplyAreas.note": {
-        nl: "Eén kleur per netstation van het gekozen type: elk object krijgt de kleur van het station waar het onder valt.",
-        en: "One colour per grid node of the chosen type: every object takes the colour of the node it sits under.",
     },
     "map.overlay.supplyAreas.level": {
         nl: "Type netstation:",
@@ -364,36 +328,20 @@ export const LABELS = {
         nl: "Congestie",
         en: "Congestion",
     },
-    "map.overlay.congestion.note": {
-        nl: "Belastingsgraad van de trafo achter het pand: piek gedeeld door capaciteit.",
-        en: "Load factor of the transformer behind the building: peak divided by capacity.",
-    },
     /** remake — OL_MapOverlayTypes.ENERGY_LABEL ("Energie\nlabel") */
     "map.overlay.energyLabel": {
         nl: "Energielabel",
         en: "Energy label",
-    },
-    "map.overlay.energyLabel.note": {
-        nl: "De engine kent het label (p_energyLabel A–G), maar /results serveert het niet. Uitgeschakeld tot de backend het meestuurt.",
-        en: "The engine knows the label (p_energyLabel A–G), but /results does not serve it. Disabled until the backend sends it along.",
     },
     /** remake — OL_MapOverlayTypes.PARKING_TYPE ("Parkeer-\ntype") */
     "map.overlay.parkingType": {
         nl: "Parkeertype",
         en: "Parking type",
     },
-    "map.overlay.parkingType.note": {
-        nl: "De loader kent eigen oprit per woning, maar /results serveert het niet. Uitgeschakeld tot de backend het meestuurt.",
-        en: "The loader knows whether a home has its own driveway, but /results does not serve it. Disabled until the backend sends it along.",
-    },
     /** remake — OL_MapOverlayTypes.CUSTOM; the placeholder text is verbatim, projects must override it */
     "map.overlay.custom": {
         nl: "OVERSCHRIJF DIT VELD",
         en: "OVERWRITE THIS FIELD",
-    },
-    "map.overlay.custom.note": {
-        nl: "Lege haak voor projectspecifieke kleuring; dit project vult hem niet in.",
-        en: "An empty hook for project-specific colouring; this project does not fill it in.",
     },
     /** remake — f_setMapOverlay error string for ELECTRICITY_CONSUMPTION / CONGESTION without a year run */
     "map.overlay.needsYearRun": {
@@ -507,6 +455,11 @@ export const LABELS = {
     "filter.panel.open": {
         nl: "Filters",
         en: "Filters",
+    },
+    /** lux2 — the tag on an active filter whose values the app works out itself */
+    "filter.tag.derived": {
+        nl: "afgeleid",
+        en: "derived",
     },
     "filter.panel.close": {
         nl: "Filterpaneel sluiten",
@@ -1166,10 +1119,6 @@ export const LABELS = {
         nl: "De engine zegt letterlijk:",
         en: "The engine says, literally:",
     },
-    "ehub.error.dismiss": {
-        nl: "Melding sluiten",
-        en: "Close message",
-    },
     "ehub.error.offline": {
         nl: "Geen verbinding met de Engine; capaciteitsdeling kan niet rekenen.",
         en: "No connection to the Engine; capacity sharing cannot compute.",
@@ -1177,6 +1126,28 @@ export const LABELS = {
     "ehub.error.request": {
         nl: "De engine gaf een fout terug.",
         en: "The engine returned an error.",
+    },
+    // A refusal of the engine that the screen writes in the chosen language. The English is the engine's own
+    // sentence; the Dutch is its translation. {sender} is the owner of the connection that would give capacity.
+    /** lux2 — only delivery is shared and the sender has too little of it */
+    "ehub.refusal.capacitySharingDelivery": {
+        nl: "Ongeldige instellingen voor capaciteitsdeling: {sender} heeft geen afnamecapaciteit van {kW} kW beschikbaar.",
+        en: "Invalid Capacity Sharing settings, {sender} does not have a delivery capacity of {kW} kW available",
+    },
+    /** lux2 — delivery and feed-in are shared and the sender has too little delivery capacity */
+    "ehub.refusal.nonFirmAtoDelivery": {
+        nl: "Ongeldige instellingen voor non-firm ATO: {sender} heeft geen afnamecapaciteit van {kW} kW beschikbaar.",
+        en: "Invalid Non-Firm ATO Settings, {sender} does not have a delivery capacity of {kW} kW available",
+    },
+    /** lux2 — the sender has too little feed-in capacity */
+    "ehub.refusal.nonFirmAtoFeedin": {
+        nl: "Ongeldige instellingen voor non-firm ATO: {sender} heeft geen terugleveringscapaciteit van {kW} kW beschikbaar.",
+        en: "Invalid Non-Firm ATO Settings, {sender} does not have a feed in capacity of {kW} kW available",
+    },
+    /** lux2 — no two different connections were picked */
+    "ehub.refusal.pickTwo": {
+        nl: "Ongeldige instellingen voor capaciteitsdeling: kies twee verschillende aansluitingen.",
+        en: "Invalid Capacity sharing contract settings, Please select two (different) gridconnections.",
     },
 
     // Coverage strip: what does and doesn't work, shown on the screen itself
@@ -1244,20 +1215,8 @@ export const LABELS = {
 
     // --- Reasons that are now out of date --------------------------------------------------------------
     // The rows above (`.note`, without "2") describe fields the backend didn't serve yet. The `.note2`
-    // rows below are what's actually shown today — the overlay/filter registries read the `note2` keys.
+    // rows below are what's actually shown today — the filter registry reads the `note2` keys.
     // The old rows are stale duplicates, kept only until someone removes them.
-    "map.overlay.energyLabel.note2": {
-        nl: 'Energielabel per pand, uit p_energyLabel (A t/m G) — het veld dat de loader uit het projectbestand vult. Panden zonder label krijgen hun eigen klasse "onbekend", nooit die van een gelabeld pand.',
-        en: 'Energy label per building, from p_energyLabel (A to G) — the field the loader fills from the project file. Buildings without a label get their own class "unknown", never that of a labelled building.',
-    },
-    "map.overlay.parkingType.note2": {
-        nl: "Eén schaal, twee soorten object. Panden: uit private_parking in het Buildings-blad (p_eigenOprit) — alle woningen een oprit is privé, één woning zonder oprit maakt het pand openbaar parkeren, en een pand zonder woningen blijft onbekend. Parkeervlakken: hun eigen soort uit het ParkingSpaces-blad. Een woning met oprit krijgt dus dezelfde kleur als een privé parkeerplek, precies zoals in de bron.",
-        en: "One scale, two kinds of object. Buildings: from private_parking in the Buildings sheet (p_eigenOprit) — all homes with a driveway is private, one home without makes the building public parking, and a building with no homes stays unknown. Parking polygons: their own type from the ParkingSpaces sheet. A home with a driveway therefore gets the same colour as a private parking space, exactly as in the source.",
-    },
-    "map.overlay.custom.note2": {
-        nl: 'Lege haak voor projectspecifieke kleuring ("OVERSCHRIJF DIT VELD" in de bron). Hier gevuld met het bouwjaar uit de gebouwgegevens van dit project, als voorbeeld van wat een project erin kan zetten.',
-        en: 'An empty hook for project-specific colouring ("OVERWRITE THIS FIELD" in the source). Filled here with the year built from this project\'s building data, as an example of what a project can put in it.',
-    },
     "filter.option.detailed.note2": {
         nl: "Aansluitingen waarvan de eigenaar enquêtegegevens heeft ingevuld (p_owner.p_detailedCompany).",
         en: "Grid connections whose owner filled in survey data (p_owner.p_detailedCompany).",
@@ -1305,16 +1264,28 @@ export const LABELS = {
         en: "Use (top) is shown as a stack with one colour per kind of use; production (bottom) stays empty. Over the year the chart starts on daily averages; use the clock button to switch to 15-minute values. The y-axis shows average power in kW. Click a legend entry to remove that band from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
     },
     "info.profielen.all.what": {
-        nl: "Verbruik en productie van alle energiedragers in de gekozen periode, opgestapeld per assetcategorie en per energiedrager.",
-        en: "Consumption and production of all energy carriers in the chosen period, stacked by asset category and by energy carrier.",
+        nl: "De import en export van alle energiedragers van de huidige selectie in de gekozen periode, opgestapeld per energiedrager.",
+        en: "The import and export of every energy carrier of the current selection in the chosen period, stacked by energy carrier.",
     },
     "info.profielen.all.purpose": {
-        nl: "Gebruik deze grafiek om te zien hoe elektriciteit zich verhoudt tot de andere energiedragers, zoals gas, diesel en waterstof, en wanneer elk daarvan wordt gebruikt of geproduceerd. Voor alleen elektriciteit of de netto netbelasting kies je de energiedrager Elektriciteit. Voor de totalen per energiedrager gebruik je Totalen, Alle energiedragers.",
-        en: "Use this chart to see how electricity compares to the other energy carriers, such as gas, diesel and hydrogen, and when each of them is used or produced. For electricity only, or for the net grid load, choose the energy carrier Electricity. For the totals per energy carrier, use Totals, All energy carriers.",
+        nl: "Gebruik deze grafiek om te zien wanneer de selectie elektriciteit, gas, diesel, waterstof of warmte van buiten haalt en wanneer ze die teruglevert. Energie die binnen de selectie wordt omgezet, zoals gas of elektriciteit in warmte, telt maar één keer mee: als de energiedrager waarmee ze binnenkomt. Voor hoeveel energie de selectie in totaal gebruikt en zelf opwekt kies je Consumptie/Productie. Voor de totalen per energiedrager gebruik je Totalen, Alle energiedragers.",
+        en: "Use this chart to see when the selection takes electricity, gas, diesel, hydrogen or heat from outside and when it sends them back. Energy converted inside the selection, such as gas or electricity into heat, counts only once: as the carrier it comes in as. For how much energy the selection uses in total and generates itself, choose Consumption/Production. For the totals per energy carrier, use Totals, All energy carriers.",
     },
     "info.profielen.all.read": {
-        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels. Elektriciteit is opgedeeld per assetcategorie, met één kleur per categorie. Daarbovenop staat één band per andere energiedrager, en warmte uit het warmtenet of van zonnecollectoren. Over het jaar toont de grafiek daggemiddelden. In een week of op een dag toont hij elektriciteit en warmte per kwartier, en de andere energiedragers als daggemiddelde. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die band uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
-        en: "Consumption (top) and production (bottom) are shown as separate stacks. Electricity is split by asset category, with one colour per category. On top of it there is one band per other energy carrier, and heat from district heating or from solar collectors. Over the year the chart shows daily averages. In a week or on a day it shows electricity and heat per 15 minutes, and the other energy carriers as daily averages. The y-axis shows average power in kW. Click a legend entry to remove that band from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+        nl: "Import (boven) en export (onder) staan in aparte stapels, met één kleur per energiedrager. Alleen wat de grens van de selectie passeert staat erin. Over het jaar toont de grafiek daggemiddelden. In een week of op een dag toont hij elektriciteit per kwartier en de andere energiedragers als daggemiddelde. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die band uit de stapel te halen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Import (top) and export (bottom) are shown as separate stacks, with one colour per energy carrier. Only what crosses the boundary of the selection is shown. Over the year the chart shows daily averages. In a week or on a day it shows electricity per 15 minutes and the other energy carriers as daily averages. The y-axis shows average power in kW. Click a legend entry to remove that band from the stack. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
+    },
+    "info.profielen.all.consprod.what": {
+        nl: "Hoeveel energie de huidige selectie in de gekozen periode in totaal verbruikt en zelf opwekt, over alle energiedragers samen.",
+        en: "How much energy the current selection uses up in total and generates itself in the chosen period, across all energy carriers together.",
+    },
+    "info.profielen.all.consprod.purpose": {
+        nl: "Gebruik deze grafiek om te zien hoeveel energie de selectie verbruikt en zelf opwekt, en wanneer. Energie die alleen wordt omgezet telt niet dubbel: de stroom van een warmtepomp en het gas van een ketel komen terug als warmte, en alleen die warmte en de verliezen tellen als verbruik. Wat een warmtepomp aan warmte levert bovenop de stroom die hij gebruikt, telt als primaire productie. Voor wat de selectie per energiedrager van buiten haalt en teruglevert kies je Import/Export. Voor elektriciteit per assetcategorie kies je de energiedrager Elektriciteit.",
+        en: "Use this chart to see how much energy the selection uses up and generates itself, and when. Energy that is only converted does not count twice: the electricity of a heat pump and the gas of a boiler come back as heat, and only that heat and the losses count as consumption. The heat a heat pump delivers on top of the electricity it uses counts as primary production. For what the selection takes from outside and sends back per energy carrier, choose Import/Export. For electricity per asset category, choose the energy carrier Electricity.",
+    },
+    "info.profielen.all.consprod.read": {
+        nl: "Het finale energieverbruik (boven) en de primaire energieproductie (onder) staan elk als één band. Over het jaar en in de piekweken en piekdagen toont de grafiek daggemiddelden. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die band te verbergen. Sleep over een gebied om op de x-as in te zoomen en dubbelklik om weer uit te zoomen. Met de exportknop sla je de afbeelding of de ruwe data op.",
+        en: "Final energy consumption (top) and primary energy production (bottom) are each shown as one band. Over the year and in the peak weeks and peak days the chart shows daily averages. The y-axis shows average power in kW. Click a legend entry to hide that band. Drag over an area to zoom the x-axis, and double-click to zoom back out. The export button saves the image or the raw data.",
     },
     "info.aansluitingen.selfcons.jaar.what": {
         nl: "De totale elektriciteitsconsumptie en -productie van de huidige selectie in de gekozen periode, opgedeeld in wat lokaal blijft en wat met het net wordt uitgewisseld.",
@@ -1481,16 +1452,28 @@ export const LABELS = {
         en: "Use (top) and solar heat (bottom) are shown as separate stacks, with one colour per use. Heat from a heat network is not shown separately here: it delivers the same heat that heating and hot water use. You find it under All energy carriers. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. Click a legend entry to remove that series from the stack.",
     },
     "info.profielen.consprod.live.all.what": {
-        nl: "Verbruik en productie van alle energiedragers van de huidige selectie: elektriciteit per apparaat, warmte uit een warmtenet, zonnewarmte en de overige energiedragers als geheel, direct bijgewerkt terwijl je de instellingen aanpast.",
-        en: "Consumption and production of every energy carrier of the current selection: electricity per device, heat from a heat network, solar heat and the other carriers as a whole, updating directly as you change the settings.",
+        nl: "Hoeveel energie de huidige selectie in totaal verbruikt en zelf opwekt, over alle energiedragers samen, direct bijgewerkt terwijl je de instellingen aanpast.",
+        en: "How much energy the current selection uses up in total and generates itself, across all energy carriers together, updating directly as you change the settings.",
     },
     "info.profielen.consprod.live.all.purpose": {
-        nl: "Gebruik deze grafiek om direct te zien hoe de selectie al haar energie gebruikt en opwekt, bijvoorbeeld na het vervangen van een gasketel door een warmtepomp. Voor het effect over het hele jaar gebruik je de Jaarweergave.",
-        en: "Use this chart to see right away how the selection uses and produces all of its energy, for example after replacing a gas boiler with a heat pump. For the effect over the whole year, use the Year view.",
+        nl: "Gebruik deze grafiek om direct te zien hoeveel energie de selectie in totaal gebruikt en zelf opwekt, bijvoorbeeld na het vervangen van een gasketel door een warmtepomp: het verbruik daalt met de verliezen van de ketel en de warmtepomp wekt omgevingswarmte op. Voor het effect over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to see right away how much energy the selection uses in total and generates itself, for example after replacing a gas boiler with a heat pump: the consumption drops by the boiler's losses and the heat pump draws in ambient heat. For the effect over the whole year, use the Year view.",
     },
     "info.profielen.consprod.live.all.read": {
-        nl: "Verbruik (boven) en productie (onder) staan in aparte stapels, met één kleur per apparaat of energiedrager. Warmte die binnen de selectie wordt gemaakt, zoals door een warmtepomp, telt niet nog eens mee: die zit al in de elektriciteit of het gas waaruit ze is gemaakt. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die reeks uit de stapel te halen.",
-        en: "Consumption (top) and production (bottom) are shown as separate stacks, with one colour per device or carrier. Heat made inside the selection, for example by a heat pump, is not counted again: it is already in the electricity or gas it was made from. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. Click a legend entry to remove that series from the stack.",
+        nl: "Het finale energieverbruik (boven) en de primaire energieproductie (onder) staan elk als één band. Energie die binnen de selectie wordt omgezet telt maar één keer mee. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die reeks te verbergen.",
+        en: "Final energy consumption (top) and primary energy production (bottom) are each shown as one band. Energy converted inside the selection counts only once. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. Click a legend entry to hide that series.",
+    },
+    "info.profielen.imexp.live.all.what": {
+        nl: "De import en export van alle energiedragers van de huidige selectie, per energiedrager, direct bijgewerkt terwijl je de instellingen aanpast.",
+        en: "The import and export of every energy carrier of the current selection, per carrier, updating directly as you change the settings.",
+    },
+    "info.profielen.imexp.live.all.purpose": {
+        nl: "Gebruik deze grafiek om direct te zien wat de selectie van buiten haalt en teruglevert, bijvoorbeeld na het vervangen van een gasketel door een warmtepomp: de gasimport verdwijnt en de elektriciteitsimport groeit. Voor het effect over het hele jaar gebruik je de Jaarweergave.",
+        en: "Use this chart to see right away what the selection takes from outside and sends back, for example after replacing a gas boiler with a heat pump: the gas import disappears and the electricity import grows. For the effect over the whole year, use the Year view.",
+    },
+    "info.profielen.imexp.live.all.read": {
+        nl: "Import (boven) en export (onder) staan in aparte stapels, met één kleur per energiedrager. Energie die binnen de selectie wordt omgezet, zoals gas in warmte door een ketel, telt maar één keer mee: als de energiedrager waarmee ze binnenkomt. De x-as loopt over de laatste week of de laatste dag tot nu. De y-as toont het gemiddelde vermogen in kW. Klik op een legenda-item om die reeks uit de stapel te halen.",
+        en: "Import (top) and export (bottom) are shown as separate stacks, with one colour per energy carrier. Energy converted inside the selection, such as gas into heat by a boiler, counts only once: as the carrier it comes in as. The x-axis covers the last week or the last day up to now. The y-axis shows average power in kW. Click a legend entry to remove that series from the stack.",
     },
     "info.profielen.imexp.live.what": {
         nl: "De netto uitwisseling van elektriciteit tussen de huidige selectie en het net, direct bijgewerkt terwijl je de instellingen aanpast.",
@@ -1940,6 +1923,11 @@ export const LABELS = {
         nl: "OK",
         en: "OK",
     },
+    /** lux2 — the hover text of a button that can't be used right now: its name, and no reason. */
+    "common.unavailable": {
+        nl: "{name} (niet beschikbaar)",
+        en: "{name} (not available)",
+    },
 
     // --- The pop-up for a warning or an error -------------------------------------------------------------------
     /** remake — the button that closes the error screen */
@@ -1951,6 +1939,11 @@ export const LABELS = {
     "message.label": {
         nl: "Melding",
         en: "Message",
+    },
+    /** remake — the model loaded without the buildings the building service (BAG) would have given */
+    "load.warning.bagOffline": {
+        nl: "BAG API is offline, het is mogelijk dat bepaalde panden niet zijn ingeladen!",
+        en: "BAG API is offline, some buildings may not have been loaded!",
     },
     /** lux2 — the first time homes are put on a heat network in a model that has no heat source */
     "heat.network.noHeatSource": {
@@ -2209,6 +2202,25 @@ export const LABELS = {
     "carrier.ironPowder": {
         nl: "IJzerpoeder",
         en: "Iron powder",
+    },
+
+    // --- The energy of every carrier together (EnergyTotal), lux2 ---------------------------------------------------
+    "energy.finalConsumption": {
+        nl: "Finaal energieverbruik",
+        en: "Final energy consumption",
+    },
+    "energy.primaryProduction": {
+        nl: "Primaire energieproductie",
+        en: "Primary energy production",
+    },
+    // Their definitions in the ⓘ of the every-carrier Consumptie/Productie stack (chartInfo.ts, ENERGY_TOTAL_TERMS).
+    "info.term.finalConsumption": {
+        nl: "Energie die echt wordt opgemaakt en niet meer terug te halen is. Bijvoorbeeld de elektrische basislast voor lampen en apparaten, de warmte voor verwarming en warm water, het rijden van een auto, en de verliezen bij het laden van een batterij of in een gasketel.",
+        en: "Energy that is actually used up and cannot be recovered. For example the electric base load for lights and appliances, the heat for space heating and hot water, driving a car, and the losses when charging a battery or in a gas boiler.",
+    },
+    "info.term.primaryProduction": {
+        nl: "Opwek die niet voortkomt uit het omzetten van een andere energiedrager. Bijvoorbeeld stroom uit zonnepanelen en windmolens, en warmte uit de omgeving die een warmtepomp benut.",
+        en: "Generation that does not come from converting another energy carrier. For example electricity from solar panels and wind turbines, and heat from the surroundings that a heat pump makes use of.",
     },
 
     // --- Asset names — f_getAssetName (UI_Results/Functions.java r.1024-1059), Dutch verbatim ---------------------
@@ -3321,6 +3333,10 @@ export const LABELS = {
         nl: "Terug naar de langste levensduur ({years} jaar)",
         en: "Back to the longest lifetime ({years} years)",
     },
+    "results.totalWaterfall.reset": {
+        nl: "Terugzetten",
+        en: "Reset",
+    },
     "results.totalWaterfall.perYear": {
         nl: "Totale kosten per jaar",
         en: "Total costs per year",
@@ -3634,8 +3650,8 @@ export const LABELS = {
         en: "Move {title} right",
     },
     "board.drag": {
-        nl: "Versleep om te herschikken",
-        en: "Drag to rearrange",
+        nl: "Verslepen",
+        en: "Drag",
     },
     "board.dragAria": {
         nl: "{title} verslepen om te herschikken",
@@ -3720,10 +3736,6 @@ export const LABELS = {
     "company.customScenarioNote": {
         nl: "Voor deze aansluiting is geen preset beschikbaar: het projectbestand heeft er geen scenario-record voor.",
         en: "No preset is available for this grid connection: the project file has no scenario record for it.",
-    },
-    "company.trip.noVehicles": {
-        nl: "Deze aansluiting heeft geen voertuigen van dit type",
-        en: "This grid connection has no vehicles of this type",
     },
     "company.trip.configure": {
         nl: "Configureer rijtijden ({n})",
@@ -4388,17 +4400,19 @@ export const LABELS = {
         nl: "Schakel naar donker thema",
         en: "Switch to the dark theme",
     },
+    /** lux2 — the theme button's name, shown on hover */
+    "theme.title": {
+        nl: "Thema",
+        en: "Theme",
+    },
+    /** lux2 — the language button's name, shown on hover; in both languages, so either reader finds it */
+    "lang.switch": {
+        nl: "Taal / Language",
+        en: "Taal / Language",
+    },
     "mapLegend.empty": {
         nl: "Niets om uit te leggen: er staat nog geen laag aan.",
         en: "Nothing to explain: no layer is switched on yet.",
-    },
-    "live.pause": {
-        nl: "Pauzeer de live simulatie (loopt nu op {speed})",
-        en: "Pause the live simulation (currently running at {speed})",
-    },
-    "live.play": {
-        nl: "Start de live simulatie ({speed})",
-        en: "Start the live simulation ({speed})",
     },
     "live.pauseAria": {
         nl: "Pauzeer",
@@ -4420,6 +4434,10 @@ export const LABELS = {
         nl: "Afspeelsnelheid (gesimuleerde tijd per seconde)",
         en: "Playback speed (simulated time per second)",
     },
+    "live.speed.name": {
+        nl: "Afspeelsnelheid",
+        en: "Playback speed",
+    },
     "live.speed.min": {
         nl: "{n} min/s",
         en: "{n} min/s",
@@ -4433,8 +4451,8 @@ export const LABELS = {
         en: "{n} day/s",
     },
     "live.moment": {
-        nl: "Gesimuleerd moment: dag {day} van 2025 · engine-stap {step} van {steps} (tijdstap {minutes} min, start 1 januari 2025)",
-        en: "Simulated moment: day {day} of 2025 · engine step {step} of {steps} (time step {minutes} min, starting 1 January 2025)",
+        nl: "Gesimuleerd moment",
+        en: "Simulated moment",
     },
     "live.scrubAria": {
         nl: "Moment in het gesimuleerde jaar",
@@ -4790,14 +4808,6 @@ export const LABELS = {
         nl: "Type",
         en: "Type",
     },
-    "controls.ehub.show": {
-        nl: "De energiehub tonen",
-        en: "Show the energy hub",
-    },
-    "controls.ehub.notWired": {
-        nl: "De energiehub is hier nog niet aangesloten",
-        en: "The energy hub is not wired up here yet",
-    },
     "controls.ehub.configured": {
         nl: "Er staat een energiehub open",
         en: "An energy hub is open",
@@ -4867,6 +4877,147 @@ export const LABELS = {
     "mapLegend.title": {
         nl: "Legenda",
         en: "Legend",
+    },
+
+    // --- The ⓘ next to each group in the map legend: what the layer shows, and how to read it -----------------
+    // lux2 — `what` is one sentence about what the layer shows; `read` explains the colours, the numbers and
+    // any choice the layer has. The building layers read these through lib/overlays.ts, the map layers through
+    // lib/mapLayers.ts, and the two base groups straight from MapView.
+    "mapLegend.info.buildings.what": {
+        nl: "Alles in het gebied met een aansluiting op het net: panden, buurten en installaties zonder pand, zoals een zonnepark of een batterij.",
+        en: "Everything in the area with a connection to the grid: buildings, neighbourhoods and installations without a building, such as a solar park or a battery.",
+    },
+    "mapLegend.info.buildings.read": {
+        nl: "Met de gebouwlaag Standaard krijgt elk pand de kleur van zijn soort, zoals woning of bedrijf. Kies je een andere gebouwlaag, dan krijgen de panden de kleuren van die laag. Een gekozen pand of energiehub heeft een eigen kleur. Het getal is hoeveel er op de kaart staan.",
+        en: "With the Default building layer, each building takes the colour of its kind, such as home or company. When you choose another building layer, the buildings take that layer's colours. A chosen building or energy hub has a colour of its own. The number is how many there are on the map.",
+    },
+    "mapLegend.info.stations.what": {
+        nl: "De stations van het elektriciteitsnet en, als het project er een heeft, van het warmtenet.",
+        en: "The stations of the electricity grid and, if the project has one, of the heat grid.",
+    },
+    "mapLegend.info.stations.read": {
+        nl: "Elke soort station heeft een eigen vorm en kleur. Een driehoek is een klein station en een ruit een groot; hoe groter de vorm, hoe hoger de spanning. LS staat voor laagspanning, MS voor middenspanning en HS voor hoogspanning. Warmtestations zijn rondjes. Het getal is hoeveel er op de kaart staan.",
+        en: "Each kind of station has its own shape and colour. A triangle is a small station and a diamond a large one; the bigger the shape, the higher the voltage. LV stands for low voltage, MV for medium voltage and HV for high voltage. Heat stations are dots. The number is how many there are on the map.",
+    },
+    "mapLegend.info.net.what": {
+        nl: "De kabels van het elektriciteitsnet in het gebied.",
+        en: "The cables of the electricity grid in the area.",
+    },
+    "mapLegend.info.net.read": {
+        nl: "Elke soort kabel heeft een eigen kleur: laagspanning (LS) of middenspanning (MS). Zet de kaartlaag Kabels & lijnen uit om de kabels te verbergen.",
+        en: "Each kind of cable has its own colour: low voltage (LV) or medium voltage (MV). Switch off the Cables & lines map layer to hide the cables.",
+    },
+    "mapLegend.info.capacity.what": {
+        nl: "Hoeveel ruimte er nog op het elektriciteitsnet is voor nieuwe of grotere aansluitingen, volgens de landelijke capaciteitskaart van de netbeheerders.",
+        en: "How much room there is left on the electricity grid for new or larger connections, according to the grid operators' national capacity map.",
+    },
+    "mapLegend.info.capacity.read": {
+        nl: "Elk gebied krijgt een kleur: ruim, beperkt, vol of wachtrij / congestie. Boven de knop van deze kaartlaag kies je de netbeheerder (TenneT, DSO voor de regionale netbeheerder, of Totaal voor beide samen) en de richting (levering of teruglevering).",
+        en: "Each area takes a colour: ample, limited, full or queue / congestion. Above this map layer's button you choose the grid operator (TenneT, DSO for the regional grid operator, or Total for both together) and the direction (delivery or feed-in).",
+    },
+    "mapLegend.info.electricityConsumption.what": {
+        nl: "Hoeveel elektriciteit elk pand in een jaar verbruikt, volgens de laatste jaarsimulatie.",
+        en: "How much electricity each building uses in a year, according to the latest year simulation.",
+    },
+    "mapLegend.info.electricityConsumption.read": {
+        nl: "Elke kleur is een klasse in MWh per jaar, van minder dan 3 tot 500 of meer. Een pand met meerdere aansluitingen telt ze bij elkaar op. Grijs is onbekend. Het getal is hoeveel er op de kaart in die klasse vallen. Deze laag werkt pas na een jaarsimulatie.",
+        en: "Each colour is a class in MWh per year, from less than 3 to 500 or more. A building with several connections adds them up. Grey is unknown. The number is how many on the map fall in that class. This layer only works after a year simulation.",
+    },
+    "mapLegend.info.pvProduction.what": {
+        nl: "Hoeveel zonnepanelen elk pand heeft, als vermogen in kWp, zoals het nu in het model staat.",
+        en: "How many solar panels each building has, as capacity in kWp, as the model holds it now.",
+    },
+    "mapLegend.info.pvProduction.read": {
+        nl: "Elke kleur is een klasse, van geen zonnepanelen tot 500 kWp of meer. Een pand met meerdere aansluitingen telt ze bij elkaar op. Het getal is hoeveel er op de kaart in die klasse vallen.",
+        en: "Each colour is a class, from no solar panels to 500 kWp or more. A building with several connections adds them up. The number is how many on the map fall in that class.",
+    },
+    "mapLegend.info.selfConsumption.what": {
+        nl: "Welk deel van zijn eigen opgewekte stroom elk pand zelf gebruikt, over het gesimuleerde jaar.",
+        en: "What share of its own generated electricity each building uses itself, over the simulated year.",
+    },
+    "mapLegend.info.selfConsumption.read": {
+        nl: "Elke kleur is een klasse in procenten: hoe hoger, hoe meer het pand zelf gebruikt in plaats van terug te leveren aan het net. Panden zonder eigen opwek hebben een eigen klasse. Deze laag werkt pas na een jaarsimulatie.",
+        en: "Each colour is a class in percent: the higher, the more the building uses itself instead of feeding it back into the grid. Buildings without their own generation have a class of their own. This layer only works after a year simulation.",
+    },
+    "mapLegend.info.gridImpact.what": {
+        nl: "Hoeveel de hoogste afname of teruglevering van elk pand of elke buurt veranderd is sinds de eerste jaarsimulatie.",
+        en: "How much the highest offtake or feed-in of each building or neighbourhood has changed since the first year simulation.",
+    },
+    "mapLegend.info.gridImpact.read": {
+        nl: "Boven de knop van deze laag kies je afname of teruglevering. Elke kleur is een klasse: lager, geen verandering of hoger, in procenten. Alleen aansluitingen waarvan de eerste simulatie bewaard is krijgen een kleur. Deze laag werkt pas na een jaarsimulatie.",
+        en: "Above this layer's button you choose offtake or feed-in. Each colour is a class: lower, no change or higher, in percent. Only connections whose first simulation was kept get a colour. This layer only works after a year simulation.",
+    },
+    "mapLegend.info.heatGrid.what": {
+        nl: "Welke panden en buurten aan hetzelfde warmtenet hangen.",
+        en: "Which buildings and neighbourhoods are connected to the same heat grid.",
+    },
+    "mapLegend.info.heatGrid.read": {
+        nl: "Elk warmtenet heeft een eigen kleur. Heeft het warmtenet meerdere niveaus, dan kies je boven de knop van deze laag het hele warmtenet, het transportnet of het distributienet. Alleen wat warmte uit een warmtenet krijgt, kleurt mee; de rest is grijs.",
+        en: "Each heat grid has its own colour. When the heat grid has several levels, you choose the whole heat grid, the transport network or the distribution network above this layer's button. Only what gets heat from a heat grid is coloured; the rest is grey.",
+    },
+    "mapLegend.info.heatStrategy.what": {
+        nl: "Welke warmtestrategie elke buurt heeft, uit de plannen die bij het project horen.",
+        en: "Which heat strategy each neighbourhood has, from the plans that come with the project.",
+    },
+    "mapLegend.info.heatStrategy.read": {
+        nl: "Elke kleur is een strategie, zoals blijven op het gasnet, een warmtenet op korte of lange termijn, of all-electric. Elk pand krijgt de kleur van de strategie van zijn buurt.",
+        en: "Each colour is a strategy, such as staying on the gas grid, a heat grid in the short or long term, or all-electric. Each building takes the colour of its neighbourhood's strategy.",
+    },
+    "mapLegend.info.heatingType.what": {
+        nl: "Hoe elk pand of elke buurt verwarmd wordt, zoals het nu in het model staat.",
+        en: "How each building or neighbourhood is heated, as the model holds it now.",
+    },
+    "mapLegend.info.heatingType.read": {
+        nl: "Elke kleur is een soort verwarming, zoals een gasketel, een warmtepomp of een warmtenet. Een buurt krijgt de kleur van een soort die meer dan 90% van haar warmte levert; anders is ze gemengd.",
+        en: "Each colour is a kind of heating, such as a gas boiler, a heat pump or district heating. A neighbourhood takes the colour of a kind that delivers more than 90% of its heat; otherwise it is mixed.",
+    },
+    "mapLegend.info.gridNeighbours.what": {
+        nl: "Welke panden aan dezelfde lus van het middenspanningsnet (MS) hangen.",
+        en: "Which buildings are connected to the same loop of the medium-voltage (MV) grid.",
+    },
+    "mapLegend.info.gridNeighbours.read": {
+        nl: "Elke MS-lus heeft een eigen kleur en nummer. Het pand, de trafo erachter en alles wat verder aan die lus hangt, krijgen dezelfde kleur. Wat onder geen enkele lus valt, is onbekend.",
+        en: "Each MV loop has its own colour and number. The building, the transformer behind it and everything else on that loop share one colour. Whatever is under no loop is unknown.",
+    },
+    "mapLegend.info.supplyAreas.what": {
+        nl: "Onder welk station van het elektriciteitsnet elk pand valt.",
+        en: "Which station of the electricity grid each building falls under.",
+    },
+    "mapLegend.info.supplyAreas.read": {
+        nl: "Boven de knop van deze laag kies je de soort station, zoals MS-LS. Elk station van die soort heeft een eigen kleur, en alles wat eronder valt krijgt die kleur. Het getal is hoeveel er onder dat station vallen.",
+        en: "Above this layer's button you choose the kind of station, such as MV-LV. Each station of that kind has its own colour, and everything under it takes that colour. The number is how many fall under that station.",
+    },
+    "mapLegend.info.congestion.what": {
+        nl: "Hoe zwaar de trafo achter elk pand belast wordt: zijn hoogste belasting gedeeld door wat hij aankan.",
+        en: "How heavily the transformer behind each building is loaded: its highest load divided by what it can handle.",
+    },
+    "mapLegend.info.congestion.read": {
+        nl: "Elke kleur is een klasse in procenten: onder 60%, 60 tot 80%, 80 tot 100%, en 100% of meer (overbelast). Boven de knop van deze laag kies je afname, teruglevering of beide. De trafo's krijgen zelf ook die kleur. Deze laag werkt pas na een jaarsimulatie.",
+        en: "Each colour is a class in percent: below 60%, 60 to 80%, 80 to 100%, and 100% or more (overloaded). Above this layer's button you choose delivery, feed-in or both. The transformers take that colour too. This layer only works after a year simulation.",
+    },
+    "mapLegend.info.energyLabel.what": {
+        nl: "Het energielabel van elk pand, van A (zuinig) tot G (onzuinig).",
+        en: "The energy label of each building, from A (efficient) to G (inefficient).",
+    },
+    "mapLegend.info.energyLabel.read": {
+        nl: "Elke kleur is een label. Heeft een pand meerdere adressen, dan telt het slechtste label. Een pand zonder label is onbekend en hoort nooit bij een label.",
+        en: "Each colour is a label. When a building has several addresses, the worst label counts. A building without a label is unknown and never joins a label.",
+    },
+    "mapLegend.info.parkingType.what": {
+        nl: "Wat voor parkeren er is, bij panden en op parkeervlakken.",
+        en: "What kind of parking there is, at buildings and on parking areas.",
+    },
+    "mapLegend.info.parkingType.read": {
+        nl: "Elke kleur is een soort parkeren: publiek, privé, elektrisch, gehandicaptenplek of kiss & ride. Een pand waarvan alle woningen een eigen oprit hebben is privé; heeft één woning geen oprit, dan is het publiek. Een pand zonder woningen is onbekend.",
+        en: "Each colour is a kind of parking: public, private, electric, disabled or kiss & ride. A building whose homes all have their own driveway is private; if one home has none, it is public. A building without homes is unknown.",
+    },
+    "mapLegend.info.custom.what": {
+        nl: "Een voorbeeld van een eigen kaartlaag: elk pand krijgt de kleur van zijn bouwjaar.",
+        en: "An example of a project's own layer: each building takes the colour of the year it was built.",
+    },
+    "mapLegend.info.custom.read": {
+        nl: "Elke kleur is een bouwperiode, van voor 1945 tot vanaf 2005. Een project kan deze laag vervangen door een eigen kleuring met een eigen naam.",
+        en: "Each colour is a building period, from before 1945 to from 2005. A project can replace this layer with its own colouring and its own name.",
     },
 
     // --- Mode ids in download names — the raw state id that used to leak into the PNG name ------------------------
@@ -5070,10 +5221,6 @@ export const LABELS = {
         nl: "{dim} wijzigen — nu {value}",
         en: "Change {dim} — now {value}",
     },
-    "rc.opt.notAvailable": {
-        nl: "Niet beschikbaar",
-        en: "Not available",
-    },
     /* remake — the scope band above the column: WHAT these numbers describe, and the way into that
      connection's own portal. */
     "rc.scope.connection": {
@@ -5227,6 +5374,10 @@ export const LABELS = {
     "rc.tool.ylock": {
         nl: "Zelfde y-as — verbruik en productie op één schaal, zodat hun hoogtes te vergelijken zijn; uit schaalt elk paneel op zijn eigen piek",
         en: "Same y-axis — consumption and production on one scale, so their heights compare; off, each panel scales to its own peak",
+    },
+    "rc.tool.ylock.name": {
+        nl: "Zelfde y-as",
+        en: "Same y-axis",
     },
     "rc.tool.quarterHours": {
         nl: "Kwartierwaarden",
