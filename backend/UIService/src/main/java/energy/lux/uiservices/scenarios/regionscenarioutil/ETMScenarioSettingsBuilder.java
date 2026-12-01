@@ -290,7 +290,7 @@ public final class ETMScenarioSettingsBuilder {
 		return total;
 	}
 
-	private static double existingSolarField_kW(GCNeighborhood nbh) {
+	static double existingSolarField_kW(GCNeighborhood nbh) {
 		double total = 0;
 		for (J_EAProduction solarfarm : nbh.existingSolarfarms) {
 			total += solarfarm.getCapacityElectric_kW();
@@ -298,7 +298,7 @@ public final class ETMScenarioSettingsBuilder {
 		return total;
 	}
 
-	private static double existingWind_kW(GCNeighborhood nbh) {
+	static double existingWind_kW(GCNeighborhood nbh) {
 		double total = 0;
 		for (J_EAProduction windfarm : nbh.existingWindfarms) {
 			total += windfarm.getCapacityElectric_kW();

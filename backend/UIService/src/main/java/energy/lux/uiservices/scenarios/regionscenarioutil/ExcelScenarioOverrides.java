@@ -31,6 +31,10 @@ import java.util.function.ToDoubleFunction;
  * households, and grid capacity and grid batteries by base load. Where that measure is zero for all of them, the total
  * is split equally, so a filled-in total is never lost.
  *
+ * <p>For the solar field (solarOnLandPower_kW) and wind (windPower_kW) the total includes the farms that already exist,
+ * like ETM's: 65000 for windPower_kW gives 65 MW of wind in total, and what is added is 65 MW minus the existing
+ * turbines.
+ *
  * <p>Two settings that ETMScenarioSettingsBuilder derives from others follow them, unless the sheet fills them in too:
  * the feed-in capacity is recalculated when the rooftop PV, solar field or wind changes, and the visual delivery
  * capacity follows the delivery capacity.
@@ -70,8 +74,8 @@ public final class ExcelScenarioOverrides {
         spreadByShare("gridCapacityDelivery_kW_visual", ExcelScenarioOverrides::baseLoad_kW);
         spreadByShare("rooftopPV_households_kW", nbh -> nbh.rooftopPVPotentialHouseholds_kW);
         spreadByShare("rooftopPV_companies_kW", nbh -> nbh.rooftopPVPotentialCompanies_kW);
-        spreadToPlannedThenByLand("solarOnLandPower_kW", ETMScenarioSettingsBuilder::plannedSolarField_kW);
-        spreadToPlannedThenByLand("windPower_kW", ETMScenarioSettingsBuilder::plannedWind_kW);
+        spreadToPlannedThenByLand("solarOnLandPower_kW", ETMScenarioSettingsBuilder::existingSolarField_kW, ETMScenarioSettingsBuilder::plannedSolarField_kW);
+        spreadToPlannedThenByLand("windPower_kW", ETMScenarioSettingsBuilder::existingWind_kW, ETMScenarioSettingsBuilder::plannedWind_kW);
         spreadByShare("gridBatteryCapacity_kWh", ExcelScenarioOverrides::baseLoad_kW);
         spreadByShare("totalHouseholdBatteryCapacity_kWh", nbh -> nbh.p_nbHouseholds);
     }
@@ -353,20 +357,29 @@ public final class ExcelScenarioOverrides {
         });
     }
 
-    /** Like ETMScenarioSettingsBuilder's solar and wind fields: planned projects first, what is left by land area. */
-    private void spreadToPlannedThenByLand(String rowName, ToDoubleFunction<GCNeighborhood> planned) {
+    /**
+     * Like ETMScenarioSettingsBuilder's solar and wind fields: the sheet's value is the total, the existing farms
+     * included. What that adds to the existing farms goes to the planned projects first, what is left by land area.
+     */
+    private void spreadToPlannedThenByLand(String rowName, ToDoubleFunction<GCNeighborhood> existing, ToDoubleFunction<GCNeighborhood> planned) {
         spread(rowName, (group, total_kW) -> {
+            double existing_kW = sum(group, existing);
+            double extra_kW = total_kW - existing_kW;
+            if (extra_kW < 0) {
+                traceln("Warning - Excel scenario total " + rowName + " of " + total_kW + " kW is below the " + existing_kW
+                        + " kW that already exists in its neighbourhoods: those stay, and nothing is added");
+            }
             double planned_kW = sum(group, planned);
             double land_ha = sum(group, LAND_AREA_HA);
             Map<String, Double> values = new HashMap<>();
             for (GCNeighborhood nbh : group) {
                 double value_kW;
-                if (total_kW <= 0) {
+                if (extra_kW <= 0) {
                     value_kW = 0;
-                } else if (total_kW <= planned_kW) {
-                    value_kW = planned.applyAsDouble(nbh) * total_kW / planned_kW;
+                } else if (extra_kW <= planned_kW) {
+                    value_kW = planned.applyAsDouble(nbh) * extra_kW / planned_kW;
                 } else {
-                    value_kW = planned.applyAsDouble(nbh) + share(nbh, group, LAND_AREA_HA, land_ha) * (total_kW - planned_kW);
+                    value_kW = planned.applyAsDouble(nbh) + share(nbh, group, LAND_AREA_HA, land_ha) * (extra_kW - planned_kW);
                 }
                 values.put(nbh.p_gridConnectionID, value_kW);
             }
