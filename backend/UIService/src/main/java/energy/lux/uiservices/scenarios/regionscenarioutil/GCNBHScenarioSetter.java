@@ -286,11 +286,19 @@ public class GCNBHScenarioSetter {
         NBH.householdBatteryPower_kW = scenarioSettings.householdBatteryPower_kW();
         NBH.householdsWithBattery_pct = RegionHouseholdBatteriesSlider.householdsWithBattery_pct(NBH, scenarioSettings.totalHouseholdBatteryCapacity_kWh());
 
-        //Storage and power: grid battery by the avg ratio, home batteries by their own size
+        //Storage: grid battery and home batteries
         double storageCapacity_kWh = scenarioSettings.gridBatteryCapacity_kWh() + RegionHouseholdBatteriesSlider.householdBatteryCapacity_kWh(NBH);
         GridBattery.setStorageCapacity_kWh(storageCapacity_kWh, NBH);
-        double capacityElectric_kW = scenarioSettings.gridBatteryCapacity_kWh() / energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() + RegionHouseholdBatteriesSlider.householdBatteryPower_kW(NBH);
+
+        //Power: grid battery and home batteries as the scenario gives them
+        if (scenarioSettings.gridBatteryCapacity_kWh() > 0 && !(scenarioSettings.gridBatteryPower_kW() > 0)) {
+            throw new IllegalStateException("Scenario " + scenarioSettings.scenario() + " gives neighbourhood " + NBH.p_gridConnectionID + " grid battery storage (" + scenarioSettings.gridBatteryCapacity_kWh() + " kWh) without grid battery power");
+        }
+        double capacityElectric_kW = scenarioSettings.gridBatteryPower_kW() + RegionHouseholdBatteriesSlider.householdBatteryPower_kW(NBH);
         GridBattery.setCapacityElectric_kW(capacityElectric_kW);
+
+        //Flow batteries (flowBatteryCapacity_kWh, flowBatteryPower_kW, flowBatteryOperationMode) are not applied:
+        //the engine has no flow battery asset yet, and they do not belong in the neighbourhood battery.
 
         //Set battery management mode
         switch (scenarioSettings.gridBatteryOperationMode()) {
