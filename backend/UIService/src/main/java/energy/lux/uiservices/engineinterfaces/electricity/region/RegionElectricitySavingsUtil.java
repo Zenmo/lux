@@ -35,11 +35,11 @@ public class RegionElectricitySavingsUtil {
         }
     }
 
-    /** The sector's base-load assets; households and services include their cooling asset. */
+    /** The sector's base-load assets, without cooling (that has its own scenario setting). */
     private static Set<String> electricityDemandAssetNames(OL_Sectors sector) {
         return switch (sector) {
-            case HOUSEHOLDS -> Set.of("default_house_electricity_demand_fr", "default_house_cooling_electricity_demand_fr");
-            case SERVICES -> Set.of("default_office_electricity_demand_fr", "default_office_cooling_electricity_demand_fr");
+            case HOUSEHOLDS -> Set.of("default_house_electricity_demand_fr");
+            case SERVICES -> Set.of("default_office_electricity_demand_fr");
             case INDUSTRY -> Set.of("default_industry_other_electricity_demand_fr");
             case AGRICULTURE -> Set.of("default_agriculture_electricity_demand_fr");
             default -> throw new IllegalArgumentException("No electricity demand profile for sector: " + sector);

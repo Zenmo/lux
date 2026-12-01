@@ -172,6 +172,8 @@ public class GCNeighbourhoodDataReader {
 				.electricityDemandSectorMN_kWh(orZero(r.getDoubleN("electricitydemandsectormn_kwh")))
 				.electricityDemandSectorOQ_kWh(orZero(r.getDoubleN("electricitydemandsectoroq_kwh")))
 				.electricityDemandSectorRU_kWh(orZero(r.getDoubleN("electricitydemandsectorru_kwh")))
+				.electricityDemandCoolingHouseholds_kWh(orZero(r.getDoubleN("electricitydemandcoolinghouseholds_kwh")))
+				.electricityDemandCoolingServices_kWh(orZero(r.getDoubleN("electricitydemandcoolingservices_kwh")))
 				.gasDemandSectorA_m3(orZero(r.getDoubleN("gasdemandsectora_m3")))
 				.gasDemandSectorBF_m3(orZero(r.getDoubleN("gasdemandsectorbf_m3")))
 				.gasDemandSectorGI_m3(orZero(r.getDoubleN("gasdemandsectorgi_m3")))

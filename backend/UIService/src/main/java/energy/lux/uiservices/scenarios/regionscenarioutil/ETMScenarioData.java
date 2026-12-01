@@ -526,12 +526,23 @@ public class ETMScenarioData {
                     continue;
                 }
                 JsonNode g = gqueries.get(key);
-                results.put(key, new double[] {g.path("present").asDouble(Double.NaN), g.path("future").asDouble(Double.NaN)});
+                double toMJ = toMJ(g.path("unit").asText(""));
+                results.put(key, new double[] {g.path("present").asDouble(Double.NaN) * toMJ, g.path("future").asDouble(Double.NaN) * toMJ});
             }
         } catch (Exception e) {
             System.out.println("ETMScenarioData: gqueries for scenario " + scenarioId + " could not be fetched: " + e.getMessage());
         }
         return results;
+    }
+
+    /** Gqueries come in different energy units (cooling in MJ, sector totals in PJ); stored in MJ. */
+    static double toMJ(String unit) {
+        return switch (unit) {
+            case "PJ" -> 1e9;
+            case "TJ" -> 1e6;
+            case "GJ" -> 1e3;
+            default -> 1.0;
+        };
     }
 
     private static JsonNode fetchArea(String areaCode) {
@@ -741,6 +752,18 @@ public class ETMScenarioData {
     public double getGqueryRatio(String key) {
         double[] v = gqueryResults.get(key);
         return (v == null || !(v[0] > 0) || Double.isNaN(v[1])) ? Double.NaN : v[1] / v[0];
+    }
+
+    /** Future/present of a total without one of its parts, e.g. a sector's electricity without its cooling. */
+    public double getGqueryRatioWithout(String totalKey, String partKey) {
+        double[] total = gqueryResults.get(totalKey);
+        double[] part = gqueryResults.get(partKey);
+        if (total == null || part == null) {
+            return Double.NaN;
+        }
+        double present = total[0] - part[0];
+        double future = total[1] - part[1];
+        return (!(present > 0) || Double.isNaN(future)) ? Double.NaN : future / present;
     }
 
     public double getGqueryPresent(String key) {

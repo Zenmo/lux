@@ -80,10 +80,9 @@ public class GCNBHScenarioSetter {
             heatingManagement.setHybridHeatpumpCOPThreshold(scenarioSettings.hybridHeatPumpCOPThreshold());
         }
 
-        //Elec savings Companies
-        J_EAConsumption elecConsumptionCompanyEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals("default_office_electricity_demand_fr"));
-        J_EAConsumption elecConsumptionCompanyCoolingEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals("default_office_cooling_electricity_demand_fr"));
-        setBaseLoadWithCooling(elecConsumptionCompanyEA, elecConsumptionCompanyCoolingEA, 1 - scenarioSettings.electricitySavings_services_fr(), scenarioSettings.electricityCoolingRemaining_services_fr());
+        //Elec savings Companies, and their cooling
+        setConsumptionScaling(NBH, "default_office_electricity_demand_fr", 1 - scenarioSettings.electricitySavings_services_fr());
+        setConsumptionScaling(NBH, "default_office_cooling_electricity_demand_fr", scenarioSettings.coolingDemandGrowth_services_fr());
 
         //Elec savings ICT / datacenters
         J_EAConsumption elecConsumptionIctEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals("default_ict_electricity_demand_fr"));
@@ -103,10 +102,9 @@ public class GCNBHScenarioSetter {
             elecConsumptionAgricultureEA.setProfileScaling_fr(1 - scenarioSettings.electricitySavings_agriculture_fr());
         }
 
-        //Elec savings Houses
-        J_EAConsumption elecConsumptionHouseEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals("default_house_electricity_demand_fr"));
-        J_EAConsumption elecConsumptionHouseCoolingEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals("default_house_cooling_electricity_demand_fr"));
-        setBaseLoadWithCooling(elecConsumptionHouseEA, elecConsumptionHouseCoolingEA, 1 - scenarioSettings.electricitySavings_households_fr(), scenarioSettings.electricityCoolingRemaining_households_fr());
+        //Elec savings Houses, and their cooling
+        setConsumptionScaling(NBH, "default_house_electricity_demand_fr", 1 - scenarioSettings.electricitySavings_households_fr());
+        setConsumptionScaling(NBH, "default_house_cooling_electricity_demand_fr", scenarioSettings.coolingDemandGrowth_households_fr());
 
         //Mobility savings all Companies
         List<I_Vehicle> all_CompanyVehicles = findAll(NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VAN || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VAN || vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_TRUCK || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_TRUCK);
@@ -347,29 +345,11 @@ public class GCNBHScenarioSetter {
         //nbh.setGridCapacityDelivery_kW_visual(scenarioSettings.gridCapacityDelivery_kW_visual());
     }
 
-    /**
-     * A sector's base load next to its cooling asset (AnyLogic Drechtsteden_RES, J_CoolingDemand.splitGrowth). The
-     * sector total follows the ETM ({@code totalRemaining_fr}); cooling follows the ETM cooling growth, and the rest
-     * takes what is left: share x cooling + (1 - share) x rest = total, with share the cooling share of today's demand.
-     * Without a cooling asset, or without a cooling growth (NaN), the whole sector scales with the total.
-     */
-    private static void setBaseLoadWithCooling(J_EAConsumption baseLoad, J_EAConsumption cooling, double totalRemaining_fr, double coolingRemaining_fr) {
-        if (baseLoad == null) {
-            return;
+    private static void setConsumptionScaling(GCNeighborhood NBH, String assetName, double scaling_fr) {
+        J_EAConsumption consumptionEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals(assetName));
+        if (consumptionEA != null) {
+            consumptionEA.setProfileScaling_fr(scaling_fr);
         }
-        double base_kWh = baseLoad.getBaseConsumption_kWh();
-        double cooling_kWh = cooling != null ? cooling.getBaseConsumption_kWh() : 0.0;
-        if (cooling_kWh <= 0 || base_kWh <= 0 || Double.isNaN(coolingRemaining_fr)) {
-            baseLoad.setProfileScaling_fr(totalRemaining_fr);
-            if (cooling != null) {
-                cooling.setProfileScaling_fr(totalRemaining_fr);
-            }
-            return;
-        }
-        double coolingShare_fr = cooling_kWh / (cooling_kWh + base_kWh);
-        double restRemaining_fr = Math.max(0.0, (totalRemaining_fr - coolingShare_fr * coolingRemaining_fr) / (1 - coolingShare_fr));
-        baseLoad.setProfileScaling_fr(restRemaining_fr);
-        cooling.setProfileScaling_fr(coolingRemaining_fr);
     }
 
     //V2G

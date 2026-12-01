@@ -169,7 +169,6 @@ public class Loader {
                                     avgc_data, random, db.spaceHeatingAndResidentsLookupTablePBL, db.DHWAndCookingLookupTablePBL, db.map_nrOfResidentsToDHWProfiles_data);
 
         //Create GCNeighbourhoods
-        gcNeighbourhoodBuilder.setCoolingShares(project.cooling_share_households_fr(), project.cooling_share_services_fr());
         gcNeighbourhoodBuilder.f_createGCNeighbourhoods(db.c_GCNeighbourhood_data, energyAssetCreator, gisBuilder, avgc_data, energyModel);
 
         //Create custom GCs: LAST GC builder, so it can look up and change anything the others made as well.

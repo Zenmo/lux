@@ -57,10 +57,6 @@ public abstract class LoaderProjectSettings {
 		String profiles_sheet; // Sheet with the time-series profiles. Empty: profiles_<start_year>.
 		@lombok.Builder.Default
 		String electricity_price_profile = "day_ahead_price_eur_p_mwh"; // Price column the model starts with; a scenario can switch to another price column of the same sheet.
-		@lombok.Builder.Default
-		double cooling_share_households_fr = 0.0; // Share of cooling in the households' base electricity demand; 0: no cooling asset.
-		@lombok.Builder.Default
-		double cooling_share_services_fr = 0.0; // Share of cooling in the services' base electricity demand; 0: no cooling asset.
 
 		//Simulation settings (Startup)
 		boolean reload_database; // Reloads the excels into the project database
