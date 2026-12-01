@@ -188,6 +188,37 @@
     --dv-pv-overlay-4: #fda63a;
     --dv-pv-overlay-5: #f4701f;
     --dv-pv-overlay-6: #dc2f1e;
+    --dv-selfcons-1: #fee08b;
+    --dv-selfcons-2: #d9ef8b;
+    --dv-selfcons-3: #66bd63;
+    --dv-selfcons-4: #006837;
+    --dv-heating-gas-burner: #a8a8a8;
+    --dv-heating-gas-chp: #dfc27d;
+    --dv-heating-hybrid-heatpump: #a6d96a;
+    --dv-heating-electric-heatpump: #1a9850;
+    --dv-heating-district-heat: #f1801f;
+    --dv-heating-lt-district-heat: #92c5de;
+    --dv-heating-hydrogen-burner: #2166ac;
+    --dv-heating-custom: #762a83;
+    --dv-heating-mixed: #fff3b8;
+    --dv-heatstrategy-gas-grid: #d3d3d3;
+    --dv-heatstrategy-all-electric-2040: #d0eef8;
+    --dv-heatstrategy-all-electric-2050: #bbd9e3;
+    --dv-heatstrategy-dh-short-term: #ffcd9d;
+    --dv-heatstrategy-dh-long-term: #e9b181;
+    --dv-heatstrategy-savings: #ffd3da;
+    --dv-heatstrategy-new-construction: #7e76ad;
+    --dv-heatstrategy-business-park: #62c9c3;
+    --dv-heatstrategy-excluded: #f8f8f8;
+    --dv-gridimpact-down-4: #1a9850;
+    --dv-gridimpact-down-3: #91cf60;
+    --dv-gridimpact-down-2: #d9ef8b;
+    --dv-gridimpact-down-1: #fee08b;
+    --dv-gridimpact-none: #c4c4c4;
+    --dv-gridimpact-up-1: #fdae61;
+    --dv-gridimpact-up-2: #f46d43;
+    --dv-gridimpact-up-3: #d73027;
+    --dv-gridimpact-up-4: #a50026;
     /* Okabe-Ito qualitative (8) — the categorical grid-loop overlay. Fixed order, do not skip. */
     --dv-qual-1: #e69f00;
     --dv-qual-2: #56b4e9;
@@ -197,6 +228,13 @@
     --dv-qual-6: #d55e00;
     --dv-qual-7: #cc79a7;
     --dv-qual-8: #999999;
+    /* ADDED after the E1 freeze: the 8th colour of the map layers' colour cycle (overlayPalette.ts
+     QUAL_CYCLE), in place of the grey --dv-qual-8 — on a map layer grey means only "unknown". Not
+     black: it vanishes on the dark map (contrast 1.1) and the aerial photo (1.3). Measured as palette 2
+     (OKLab x100, Machado 2009): closest of qual-1..7 at 22.1 normal / 10.8 red-green / 10.0 tritan
+     (their own closest pair: 15.6 / 7.6 / 8.5), 16.6 from --dv-unknown, contrast 4.3 on the dark map,
+     4.0 on the light map, 3.7 on the aerial photo. --dv-qual-8 itself stays for the results charts. */
+    --dv-qual-violet: #c000f8;
 
     /* ---------------------------------------------------------
      7b. PER-CONNECTION SERIES (10) — the stacked profile charts, when the reader asks a multi-GC
@@ -302,6 +340,11 @@
      Dark is SELECTED, not flipped: same hue per category, its own lightness step against #1d1d1b.
      --------------------------------------------------------- */
     --dv-flow-fixed-consumption: #439fa2; /* basisvraag        — teal          (was lightBlue) */
+    --dv-flow-baseload-households: #439fa2; /* basisvraag households — AnyLogic: base */
+    --dv-flow-baseload-industry: #204d4f; /* basisvraag industry — AnyLogic: base darker x2 */
+    --dv-flow-baseload-agriculture: #5fe3e7; /* basisvraag agriculture — AnyLogic: base brighter */
+    --dv-flow-baseload-utility: #2e6f71; /* basisvraag utility — AnyLogic: base darker */
+    --dv-flow-baseload-ict: #87ffff; /* basisvraag ict — AnyLogic: base brighter x2 */
     --dv-flow-batteries-charging: #65e06e; /* opslag in         — licht groen */
     --dv-flow-electric-hob: #d08439; /* elektrisch koken  — oranje        (was peachPuff) */
     --dv-flow-electrolyser: #afcdf5; /* elektrolyser      — licht azuur   (was dodgerBlue) */
@@ -404,6 +447,11 @@
     /* 7c on white — same hue AND same lightness ORDER per device as the dark set, re-solved against white.
      All >= 3.1:1 on #ffffff; see the before/after table in 7c for what that headroom bought. */
     --dv-flow-fixed-consumption: #286668;
+    --dv-flow-baseload-households: #286668; /* basisvraag households — AnyLogic: base */
+    --dv-flow-baseload-industry: #133132; /* basisvraag industry — AnyLogic: base darker x2 */
+    --dv-flow-baseload-agriculture: #399194; /* basisvraag agriculture — AnyLogic: base brighter */
+    --dv-flow-baseload-utility: #1c4748; /* basisvraag utility — AnyLogic: base darker */
+    --dv-flow-baseload-ict: #51cfd3; /* basisvraag ict — AnyLogic: base brighter x2 */
     --dv-flow-batteries-charging: #429949;
     --dv-flow-electric-hob: #895522;
     --dv-flow-electrolyser: #3f89e8;

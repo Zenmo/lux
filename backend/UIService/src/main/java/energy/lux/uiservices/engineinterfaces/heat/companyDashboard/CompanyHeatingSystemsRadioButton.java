@@ -197,7 +197,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                 efficiency = em.avgc_data.avgEfficiencyDistrictHeatingDeliverySet_fr();
                 outputTemperature_degC = em.avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
                 new J_EAConversionHeatDeliverySet(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
-                HeatingSystemsUtil.connectToDesignatedOrDefaultHeatGrid(em, gc);
+                HeatingSystemsUtil.connectToSliderHeatGrid(em, gc);
                 break;
 
             case GAS_CHP:

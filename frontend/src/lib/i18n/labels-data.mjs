@@ -242,14 +242,110 @@ export const LABELS = {
         nl: "Opgesteld PV-vermogen per pand, zoals het nu in het model staat (som van zijn aansluitingen).",
         en: "Installed PV capacity per building, as the model holds it now (the sum of its grid connections).",
     },
+    "map.overlay.selfConsumption": {
+        nl: "Zelfconsumptie",
+        en: "Self-consumption",
+    },
+    "map.overlay.selfConsumption.note": {
+        nl: "Aandeel van de eigen opwek dat het pand zelf verbruikt, over het doorgerekende jaar.",
+        en: "Share of the building's own generation that it uses itself, over the year that was run.",
+    },
+    "map.overlay.gridImpact": {
+        nl: "Netimpact",
+        en: "Grid impact",
+    },
+    "map.overlay.gridImpact.note": {
+        nl: "Hoeveel de hoogste afname of teruglevering van het pand of de buurt veranderd is ten opzichte van de eerste jaarberekening. Alleen voor aansluitingen waarvan die eerste berekening bewaard is.",
+        en: "How much the building's or neighbourhood's highest offtake or feed-in has changed compared with the first year run. Only for connections whose first run was kept.",
+    },
+    "map.overlay.gridImpact.direction": {
+        nl: "Richting",
+        en: "Direction",
+    },
+    "map.overlay.gridImpact.delivery": {
+        nl: "Afname",
+        en: "Offtake",
+    },
+    "map.overlay.gridImpact.feedin": {
+        nl: "Teruglevering",
+        en: "Feed-in",
+    },
+    "map.overlay.heatGrid": {
+        nl: "Warmtenet",
+        en: "Heat grid",
+    },
+    "map.overlay.heatGrid.note": {
+        nl: "Welke panden en buurten aan hetzelfde warmtenet hangen. Alleen wie warmte uit een (lage-temperatuur) warmtenet krijgt, kleurt mee.",
+        en: "Which buildings and neighbourhoods hang from the same heat grid. Only those heated by (low-temperature) district heating are coloured.",
+    },
+    "map.overlay.heatGrid.level": {
+        nl: "Niveau",
+        en: "Level",
+    },
+    "map.overlay.heatGrid.root": {
+        nl: "Totaal",
+        en: "Total",
+    },
+    "map.overlay.heatGrid.transport": {
+        nl: "Transport",
+        en: "Transport",
+    },
+    "map.overlay.heatGrid.distribution": {
+        nl: "Distributie",
+        en: "Distribution",
+    },
+    "map.overlay.heatGrid.none": {
+        nl: "geen warmtenet",
+        en: "no heat grid",
+    },
+    "map.overlay.heatGrid.row.root": {
+        nl: "Warmtenet",
+        en: "Heat grid",
+    },
+    "map.overlay.heatGrid.row.transport": {
+        nl: "Transportnet",
+        en: "Transport network",
+    },
+    "map.overlay.heatGrid.row.distribution": {
+        nl: "Distributienet",
+        en: "Distribution network",
+    },
+    "map.overlay.heatGrid.many.root": {
+        nl: "warmtenetten",
+        en: "heat grids",
+    },
+    "map.overlay.heatGrid.many.transport": {
+        nl: "transportnetten",
+        en: "transport networks",
+    },
+    "map.overlay.heatGrid.many.distribution": {
+        nl: "distributienetten",
+        en: "distribution networks",
+    },
+    "map.overlay.heatStrategy": {
+        nl: "Warmtestrategie",
+        en: "Heat strategy",
+    },
+    "map.overlay.heatStrategy.note": {
+        nl: "De warmtestrategie van de buurt uit de scenariogegevens van het project.",
+        en: "The neighbourhood's heat strategy from the project's scenario data.",
+    },
+    "map.overlay.heatingType": {
+        nl: "Warmte voorziening",
+        en: "Heating type",
+    },
+    "map.overlay.heatingType.note": {
+        nl: "Hoe het pand of de buurt verwarmd wordt, zoals het nu in het model staat. Een buurt krijgt de kleur van een type dat meer dan 90% van haar warmte levert, anders gemengd.",
+        en: "How the building or neighbourhood is heated, as the model holds it now. A neighbourhood takes the colour of a type that delivers over 90% of its heat, otherwise mixed.",
+    },
     /** remake — OL_MapOverlayTypes.GRID_NEIGHBOURS */
     "map.overlay.gridNeighbours": {
         nl: "Netburen",
         en: "Grid neighbours",
     },
     "map.overlay.gridNeighbours.note": {
-        nl: "Eén kleur + één nummer per MS-ring: het pand, zijn trafo en alles wat verder aan die ring hangt krijgen dezelfde kleur. Panden en transformatoren die onder geen enkele ring vallen zijn onbekend.",
-        en: "One colour + one number per MV ring: the building, its transformer and everything else on that ring share one colour. Buildings and transformers that sit under no ring are unknown.",
+        nl: "Eén kleur + één nummer per MS-lus: het pand, zijn trafo en alles wat verder aan die lus hangt krijgen dezelfde kleur. Panden en transformatoren die onder geen enkele lus vallen zijn onbekend.",
+        en: "One colour + one number per MV loop: the building, its transformer and everything else on that loop share one colour. Buildings and transformers that sit under no loop are unknown.",
     },
     "map.overlay.supplyAreas": {
         nl: "Voedingsgebieden",
@@ -308,10 +404,6 @@ export const LABELS = {
         nl: "onbekend",
         en: "unknown",
     },
-    "map.overlay.loopPrefix": {
-        nl: "Lus ",
-        en: "Loop ",
-    },
     /** remake — rb_mapOverlayLegend_congestion header + its three options, verbatim */
     "map.overlay.congestion.direction": {
         nl: "Type belasting:",
@@ -359,6 +451,18 @@ export const LABELS = {
     "map.building.close": {
         nl: "Sluiten",
         en: "Close",
+    },
+    "map.station.heading": {
+        nl: "MS-lussen onder station {id}",
+        en: "MV loops under station {id}",
+    },
+    "map.station.whole": {
+        nl: "Hele station",
+        en: "Whole station",
+    },
+    "map.station.pickerHint": {
+        nl: "Kies een MS-lus, of bekijk het hele station.",
+        en: "Pick an MV loop, or view the whole station.",
     },
     "map.selection.clear": {
         nl: "Selectie wissen",
@@ -1837,6 +1941,23 @@ export const LABELS = {
         en: "OK",
     },
 
+    // --- The pop-up for a warning or an error -------------------------------------------------------------------
+    /** remake — the button that closes the error screen */
+    "message.confirm": {
+        nl: "Bevestig",
+        en: "OK",
+    },
+    /** lux2 — what a screen reader calls the pop-up; it is not shown on screen */
+    "message.label": {
+        nl: "Melding",
+        en: "Message",
+    },
+    /** lux2 — the first time homes are put on a heat network in a model that has no heat source */
+    "heat.network.noHeatSource": {
+        nl: "LET OP: er zijn nu adressen aangesloten op een warmtenet. Maar er is geen warmtebron aanwezig in het model. Daarom zal de benodigde warmte voor het warmtenet in de resultaten te zien zijn als warmte import.",
+        en: "NOTE: addresses are now connected to a heat network. But there is no heat source in the model. Therefore the heat needed for the heat network will show up in the results as heat import.",
+    },
+
     // --- Shared words — months, directions, units used by several screens --------------------
     "common.month.short.1": {
         nl: "Jan",
@@ -2210,8 +2331,28 @@ export const LABELS = {
 
     // --- Asset-flow labels — lm_assetFlowLabels (UI_Results/AOC.UI_Results.xml r.27-43), Dutch verbatim -----------
     "flow.fixedConsumptionElectric": {
-        nl: "Elektr. behoefte basis",
-        en: "Electr. base demand",
+        nl: "Elektr. basislast",
+        en: "Electr. base load",
+    },
+    "flow.baseloadHouseholds": {
+        nl: "Elektr. basislast huishoudens",
+        en: "Electr. base load households",
+    },
+    "flow.baseloadIndustry": {
+        nl: "Elektr. basislast industrie",
+        en: "Electr. base load industry",
+    },
+    "flow.baseloadAgriculture": {
+        nl: "Elektr. basislast landbouw",
+        en: "Electr. base load agriculture",
+    },
+    "flow.baseloadUtility": {
+        nl: "Elektr. basislast utiliteit",
+        en: "Electr. base load services",
+    },
+    "flow.baseloadICT": {
+        nl: "Elektr. basislast ICT",
+        en: "Electr. base load ICT",
     },
     "flow.batteriesCharging": {
         nl: "Opladen batterijen",
@@ -3394,6 +3535,10 @@ export const LABELS = {
         nl: "MS/LS-transformator",
         en: "MV/LV transformer",
     },
+    "scope.nodeType.SUBMV": {
+        nl: "MS-lus",
+        en: "MV loop",
+    },
     "scope.nodeType.MVMV": {
         nl: "MS-verdeelstation",
         en: "MV distribution station",
@@ -3405,10 +3550,6 @@ export const LABELS = {
     "scope.nodeType.HVHV": {
         nl: "HS-koppelstation",
         en: "HV interconnection station",
-    },
-    "scope.nodeType.HT": {
-        nl: "Warmtenet-knooppunt",
-        en: "District-heating node",
     },
     "scope.nodeType.DISTRIBUTION": {
         nl: "Warmtedistributieknooppunt",
@@ -3751,8 +3892,8 @@ export const LABELS = {
     },
     /** The legend heading of the active building layer. The layer's own name follows it. */
     "map.legend.overlayTitle": {
-        nl: "Gebouwlaag",
-        en: "Building layer",
+        nl: "Kaartlaag",
+        en: "Map layer",
     },
     "map.legend.netTitle": {
         nl: "Elektriciteitsnet",
@@ -4318,6 +4459,98 @@ export const LABELS = {
     "map.overlay.bucket.noPv": {
         nl: "geen PV",
         en: "no PV",
+    },
+    "map.overlay.bucket.noGeneration": {
+        nl: "geen opwek",
+        en: "no generation",
+    },
+    "map.overlay.bucket.heatStrategy.gasGrid": {
+        nl: "gasnet",
+        en: "gas grid",
+    },
+    "map.overlay.bucket.heatStrategy.allElectric2040": {
+        nl: "all-electric 2040",
+        en: "all-electric 2040",
+    },
+    "map.overlay.bucket.heatStrategy.allElectric2050": {
+        nl: "all-electric 2050",
+        en: "all-electric 2050",
+    },
+    "map.overlay.bucket.heatStrategy.dhShortTerm": {
+        nl: "warmtenet korte termijn",
+        en: "district heating, short term",
+    },
+    "map.overlay.bucket.heatStrategy.dhLongTerm": {
+        nl: "warmtenet lange termijn",
+        en: "district heating, long term",
+    },
+    "map.overlay.bucket.heatStrategy.savings": {
+        nl: "besparingsbuurt",
+        en: "savings neighbourhood",
+    },
+    "map.overlay.bucket.heatStrategy.newConstruction": {
+        nl: "nieuwbouw",
+        en: "new construction",
+    },
+    "map.overlay.bucket.heatStrategy.businessPark": {
+        nl: "bedrijventerrein",
+        en: "business park",
+    },
+    "map.overlay.bucket.heatStrategy.excluded": {
+        nl: "onbekend",
+        en: "unknown",
+    },
+    "map.overlay.bucket.noChange": {
+        nl: "geen verandering",
+        en: "no change",
+    },
+    "map.overlay.bucket.lower": {
+        nl: "lager",
+        en: "lower",
+    },
+    "map.overlay.bucket.higher": {
+        nl: "hoger",
+        en: "higher",
+    },
+    "map.overlay.bucket.heating.gasBurner": {
+        nl: "gasketel",
+        en: "gas boiler",
+    },
+    "map.overlay.bucket.heating.gasChp": {
+        nl: "WKK op gas",
+        en: "gas CHP",
+    },
+    "map.overlay.bucket.heating.hybridHeatpump": {
+        nl: "hybride warmtepomp",
+        en: "hybrid heat pump",
+    },
+    "map.overlay.bucket.heating.electricHeatpump": {
+        nl: "elektrische warmtepomp",
+        en: "electric heat pump",
+    },
+    "map.overlay.bucket.heating.districtHeat": {
+        nl: "warmtenet",
+        en: "district heating",
+    },
+    "map.overlay.bucket.heating.ltDistrictHeat": {
+        nl: "lage-temperatuur warmtenet",
+        en: "low-temperature district heating",
+    },
+    "map.overlay.bucket.heating.hydrogenBurner": {
+        nl: "waterstofketel",
+        en: "hydrogen boiler",
+    },
+    "map.overlay.bucket.heating.custom": {
+        nl: "custom systeem",
+        en: "custom",
+    },
+    "map.overlay.bucket.heating.none": {
+        nl: "geen verwarming",
+        en: "no heating",
+    },
+    "map.overlay.bucket.heating.mixed": {
+        nl: "gemengd",
+        en: "mixed",
     },
     "map.overlay.bucket.before1945": {
         nl: "voor 1945",

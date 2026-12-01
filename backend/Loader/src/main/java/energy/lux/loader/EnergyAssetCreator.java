@@ -22,7 +22,7 @@ import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_GridConnectionInsulationLabel;
-import energy.lux.engine.optionlists.OL_GridNodeType;
+import energy.lux.engine.optionlists.OL_HeatNodeType;
 import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
@@ -84,33 +84,18 @@ public class EnergyAssetCreator {
                     yearlyElectricityConsumption_kWh[i] = Math.max(0, estimatedConsumption_kWh);
                 }
             } else { // delivery + pvPower only, no feedin
-                // todo: DEMO TUNING (Auke-authorized 2026-07-13; weekend, no Vallum re-capture). The BUSINESSPARK survey
-                // fixture (2026-07-11) is delivery-only for its 6 PV companies (GC 1115/1120/1121/1126/1128/1133);
-                // it lacks the feed-in/production quarter-hour series the golden (2026-07-10, a DIFFERENT Vallum
-                // snapshot) ran with. The verbatim AnyLogic reconstruction (Functions.java:1921-1935, else-branch
-                // below) ADDS the full PV estimate to consumption, but the golden's companies export ~all their PV
-                // (feed-in nets it out) so consumption ~= delivery -> headless over-counts survey electricity by
-                // exactly the PV sum 224.54 MWh. Until fixture+golden share ONE Vallum snapshot we treat these
-                // delivery-only PV companies as fully-exporting (consumption = delivery), matching the golden to
-                // 0.001 MWh. NOT faithful to the PV-estimate branch -> a FIXTURE-COMPLETENESS demo workaround.
-                // Set false to restore the verbatim reconstruction after a joint fixture+golden recapture.
-                final boolean DEMO_SURVEY_PV_FULLY_EXPORTED = true;
-                if (DEMO_SURVEY_PV_FULLY_EXPORTED) {
-                    yearlyElectricityConsumption_kWh = yearlyElectricityDelivery_kWh.clone();
-                } else {
-                    Utilities.traceln("Estimating electricity consumption based on delivery profile and pv power ...");
-                    double pvPowerEstimate_kW = 0;
-                    double estimatedConsumption_kWh = 0;
-                    double addedConsumption_kWh = 0;
-                    for (int i = 0; i < yearlyElectricityDelivery_kWh.length; i++) {
-                        pvPowerEstimate_kW = pvPower_kW * energyModel.pp_PVProduction35DegSouth_fr.getValue(i * dataTimeStep_h);
-                        if (yearlyElectricityDelivery_kWh[i] != 0) {
-                            estimatedConsumption_kWh = yearlyElectricityDelivery_kWh[i] + pvPowerEstimate_kW * dataTimeStep_h;
-                        } else {
-                            estimatedConsumption_kWh = Math.min(pvPowerEstimate_kW * dataTimeStep_h, estimatedConsumption_kWh); // hold min when delivery == 0
-                        }
-                        yearlyElectricityConsumption_kWh[i] = Math.max(0, estimatedConsumption_kWh);
+                Utilities.traceln("Estimating electricity consumption based on delivery profile and pv power ...");
+                double pvPowerEstimate_kW = 0;
+                double estimatedConsumption_kWh = 0;
+                double addedConsumption_kWh = 0;
+                for (int i = 0; i < yearlyElectricityDelivery_kWh.length; i++) {
+                    pvPowerEstimate_kW = pvPower_kW * energyModel.pp_PVProduction35DegSouth_fr.getValue(i * dataTimeStep_h);
+                    if (yearlyElectricityDelivery_kWh[i] != 0) {
+                        estimatedConsumption_kWh = yearlyElectricityDelivery_kWh[i] + pvPowerEstimate_kW * dataTimeStep_h;
+                    } else {
+                        estimatedConsumption_kWh = Math.min(pvPowerEstimate_kW * dataTimeStep_h, estimatedConsumption_kWh); // hold min when delivery == 0
                     }
+                    yearlyElectricityConsumption_kWh[i] = Math.max(0, estimatedConsumption_kWh);
                 }
             }
             nettDelivery_kWh = Arrays.stream(yearlyElectricityDelivery_kWh).sum();
@@ -493,7 +478,11 @@ public class EnergyAssetCreator {
                     if (parentGC.v_scenarioMetaData.heatNodeID != null) {
                         parentGC.p_parentNodeHeatID = parentGC.v_scenarioMetaData.heatNodeID;
                     } else {
-                        GridNode heatgrid = findFirst(energyModel.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
+                        GridNode heatgrid = findFirst(
+                                energyModel.pop_gridNodes,
+                                node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT
+                                        && !SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(node.p_gridNodeID)
+                        );
                         if (heatgrid == null) {
                             heatgrid = f_createDefaultHeatGridNode(energyModel);
                         }
@@ -529,7 +518,7 @@ public class EnergyAssetCreator {
         GN_heat.p_description = "Warmtenet";
 
         //Define node type
-        GN_heat.p_nodeType = OL_GridNodeType.HT;
+        GN_heat.p_heatNodeType = OL_HeatNodeType.ROOT;
         GN_heat.p_energyCarrier = OL_EnergyCarriers.HEAT;
 
         //Define GN location

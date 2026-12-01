@@ -34,6 +34,7 @@
 
 import { t } from "./i18n/labels"
 import type { LabelKey } from "./i18n/labels"
+import type { BuildingLayer } from "./buildingLayers"
 
 /** `OL_MapOverlayTypes` — the enum, in the remake's literal order (REMAKE_DELTA - interface.md §1). */
 export const MAP_OVERLAY_TYPES = [
@@ -46,12 +47,16 @@ export const MAP_OVERLAY_TYPES = [
     "PARKING_TYPE",
     "CUSTOM",
     "SUPPLY_AREAS",
+    "SELF_CONSUMPTION",
+    "HEATING_TYPE",
+    "GRID_IMPACT",
+    "HEAT_STRATEGY",
+    "HEAT_GRID",
 ] as const
 
 export type MapOverlay = (typeof MAP_OVERLAY_TYPES)[number]
 
-/** The strip has exactly this many physical slots, in every project. Hard rule from the remake (§0). */
-export const MAP_OVERLAY_SLOTS = 8
+export const MAP_OVERLAY_SLOTS = 12
 
 export interface OverlayDef {
     readonly id: MapOverlay
@@ -70,6 +75,11 @@ export interface OverlayDef {
         | "parking"
         | "custom"
         | "supplyAreas"
+        | "selfConsumption"
+        | "heatingType"
+        | "gridImpact"
+        | "heatStrategy"
+        | "heatGrid"
     /** Does the engine already serialize the numbers this overlay paints with? */
     readonly served: boolean
     /** Needs a completed year run (`v_rapidRunData != null && b_resultsUpToDate`, §3.4). */
@@ -110,6 +120,51 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         served: true,
         requiresResults: false,
         sourceNoteKey: "map.overlay.pvProduction.note",
+    },
+    {
+        id: "SELF_CONSUMPTION",
+        labelKey: "map.overlay.selfConsumption",
+        imageIndex: 9,
+        icon: "selfConsumption",
+        served: true,
+        requiresResults: true,
+        sourceNoteKey: "map.overlay.selfConsumption.note",
+    },
+    {
+        id: "HEATING_TYPE",
+        labelKey: "map.overlay.heatingType",
+        imageIndex: 10,
+        icon: "heatingType",
+        served: true,
+        requiresResults: false,
+        sourceNoteKey: "map.overlay.heatingType.note",
+    },
+    {
+        id: "GRID_IMPACT",
+        labelKey: "map.overlay.gridImpact",
+        imageIndex: 11,
+        icon: "gridImpact",
+        served: true,
+        requiresResults: true,
+        sourceNoteKey: "map.overlay.gridImpact.note",
+    },
+    {
+        id: "HEAT_STRATEGY",
+        labelKey: "map.overlay.heatStrategy",
+        imageIndex: 12,
+        icon: "heatStrategy",
+        served: true,
+        requiresResults: false,
+        sourceNoteKey: "map.overlay.heatStrategy.note",
+    },
+    {
+        id: "HEAT_GRID",
+        labelKey: "map.overlay.heatGrid",
+        imageIndex: 13,
+        icon: "heatGrid",
+        served: true,
+        requiresResults: false,
+        sourceNoteKey: "map.overlay.heatGrid.note",
     },
     {
         id: "GRID_NEIGHBOURS",
@@ -185,35 +240,85 @@ export function overlayDef(id: MapOverlay): OverlayDef {
     return def
 }
 
+/** What the app knows about one building, for a project's colouring to read. */
+export interface OverlayBuilding {
+    readonly id: string
+    /** For example `HOUSE` or `OFFICE`. */
+    readonly buildingType: string | null
+    /** `A` to `G`, or null when the building has no known label. */
+    readonly energyLabel: string | null
+    readonly buildYear: number | null
+    /** For example `PRIVATE` for a house with its own driveway, or `PUBLIC`. */
+    readonly parkingType: string | null
+    readonly installedPvPower_kW: number
+    /** The yearly electricity use. Null until a year run has finished. */
+    readonly consumed_MWh: number | null
+}
+
+/** One item in a project's `buildingOverlays` list: a library colouring, or the project's own. */
+export type BuildingOverlayEntry = MapOverlay | BuildingLayer
+
+export function isBuildingLayer(
+    entry: BuildingOverlayEntry,
+): entry is BuildingLayer {
+    return (
+        typeof entry === "object"
+        && typeof (entry as Partial<BuildingLayer>).visualize === "function"
+    )
+}
+
 /**
  * `f_initializeMapOverlayButtons` (§3.2), verbatim rules:
  *  1. the project settings list, IN ITS OWN ORDER, with DEFAULT force-inserted at index 0 if absent;
- *  2. never more than the 8 physical slots;
  *  3. what the project did not list is not offered — no slot, no greyed-out row (see the header note).
  *
  * `enabled` is the CustomButton `setEnabled` of §1.2: a LISTED overlay whose data the engine does not serve
  * renders disabled with its reason, rather than vanishing from a list the project did write.
  */
-export interface OverlaySlot {
-    readonly def: OverlayDef
+interface OverlaySlotBase {
+    readonly id: string
     /** true = its data is served; a listed-but-unserved overlay renders disabled, with the reason */
     readonly enabled: boolean
+    readonly requiresResults: boolean
 }
 
+export type OverlaySlot =
+    | (OverlaySlotBase & { readonly def: OverlayDef })
+    | (OverlaySlotBase & { readonly custom: BuildingLayer })
+
 export function loadedOverlays(
-    buildingOverlays: readonly MapOverlay[] | null = null,
+    buildingOverlays: readonly BuildingOverlayEntry[] | null = null,
 ): readonly OverlaySlot[] {
-    let ordered = (buildingOverlays ?? []).filter((id) => byId.has(id))
+    let ordered = [...(buildingOverlays ?? [])]
     if (!ordered.includes("DEFAULT")) {
         ordered.unshift("DEFAULT")
     }
     if (ordered.length > MAP_OVERLAY_SLOTS) {
+        const droppedIds = ordered
+            .slice(MAP_OVERLAY_SLOTS)
+            .map((entry) => (isBuildingLayer(entry) ? entry.id : entry))
+        console.warn(
+            `buildingOverlays: the strip holds ${MAP_OVERLAY_SLOTS} colourings, so ${droppedIds.join(", ")} is not offered.`,
+        )
         ordered = ordered.slice(0, MAP_OVERLAY_SLOTS)
     }
 
-    return ordered.map((id) => {
-        const def = overlayDef(id)
-        return { def, enabled: def.served }
+    return ordered.map((entry): OverlaySlot => {
+        if (isBuildingLayer(entry)) {
+            return {
+                id: entry.id,
+                enabled: true,
+                requiresResults: entry.needsYearRun ?? false,
+                custom: entry,
+            }
+        }
+        const def = overlayDef(entry)
+        return {
+            id: def.id,
+            enabled: def.served,
+            requiresResults: def.requiresResults,
+            def,
+        }
     })
 }
 
@@ -225,13 +330,14 @@ export const defaultBuildingOverlays: readonly MapOverlay[] = [
     "DEFAULT",
     "ELECTRICITY_CONSUMPTION",
     "PV_PRODUCTION",
+    "HEATING_TYPE",
     "GRID_NEIGHBOURS",
     "CONGESTION",
     "SUPPLY_AREAS",
 ] as const
 
 /**
- * The colourings a project asked for, as the enum values this frontend knows.
+ * The colourings a project asked for: the library colourings this frontend knows, and the project's own.
  *
  * The list crosses a package boundary from a project that may not be typed, so a typo or a value from a
  * newer engine arrives as an ordinary string. Unknown and duplicate entries are dropped here rather than at
@@ -242,14 +348,41 @@ export const defaultBuildingOverlays: readonly MapOverlay[] = [
  * `loadedOverlays()` reads as "no project list", which leaves DEFAULT only.
  */
 export function resolveBuildingOverlays(
-    raw: readonly string[] | null | undefined,
-): MapOverlay[] | null {
+    raw: readonly (string | BuildingLayer)[] | null | undefined,
+): BuildingOverlayEntry[] | null {
     if (!raw) {
         return null
     }
-    const seen = new Set<MapOverlay>()
-    const out: MapOverlay[] = []
+    const seen = new Set<string>()
+    const out: BuildingOverlayEntry[] = []
     for (const value of raw) {
+        if (
+            value
+            && typeof value === "object"
+            && isBuildingLayer(value)
+        ) {
+            // The list may come from untyped code, so check the fields the strip and the map read.
+            if (
+                typeof value.id !== "string"
+                || !value.id
+                || typeof value.legendItems !== "function"
+            ) {
+                console.error(
+                    `buildingOverlays: "${String(value.id)}" is not a valid colouring`,
+                )
+                continue
+            }
+            // Refuse a project id that clashes, so a project colouring can't hide a library one.
+            if (seen.has(value.id) || byId.has(value.id as MapOverlay)) {
+                console.error(
+                    `buildingOverlays: id "${value.id}" is already in use`,
+                )
+                continue
+            }
+            seen.add(value.id)
+            out.push(value)
+            continue
+        }
         const id = String(value) as MapOverlay
         if (!byId.has(id) || seen.has(id)) {
             continue
@@ -319,6 +452,39 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                 },
                 ...ramp(PV_CUTS_KWP, "kWp", { from: NO_PV_KWP, firstRank: 2 }),
             ]
+        case "SELF_CONSUMPTION":
+            return [
+                {
+                    rank: 1,
+                    min: Number.NEGATIVE_INFINITY,
+                    max: 0,
+                    label: t("map.overlay.bucket.noGeneration"),
+                },
+                {
+                    rank: 2,
+                    min: 0,
+                    max: 0.25,
+                    label: "0–25 %",
+                },
+                {
+                    rank: 3,
+                    min: 0.25,
+                    max: 0.5,
+                    label: "25–50 %",
+                },
+                {
+                    rank: 4,
+                    min: 0.5,
+                    max: 0.75,
+                    label: "50–75 %",
+                },
+                {
+                    rank: 5,
+                    min: 0.75,
+                    max: null,
+                    label: "75–100 %",
+                },
+            ]
         case "CONGESTION":
             return [
                 {
@@ -359,6 +525,27 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
                 min: index,
                 max: index + 1,
                 label,
+            }))
+        case "GRID_IMPACT":
+            return GRID_IMPACT_BUCKETS.map(({ min, max, range, direction }, index) => ({
+                rank: index + 1,
+                min,
+                max,
+                label: range == null || direction == null ? t("map.overlay.bucket.noChange") : `${range} ${t(direction === "lower" ? "map.overlay.bucket.lower" : "map.overlay.bucket.higher")}`,
+            }))
+        case "HEAT_STRATEGY":
+            return HEAT_STRATEGIES.map((strategy, index) => ({
+                rank: index + 1,
+                min: index,
+                max: index + 1,
+                label: t(HEAT_STRATEGY_LABEL_KEYS[strategy]),
+            }))
+        case "HEATING_TYPE":
+            return HEATING_TYPES.map((type, index) => ({
+                rank: index + 1,
+                min: index,
+                max: index + 1,
+                label: t(HEATING_TYPE_LABEL_KEYS[type]),
             }))
         case "PARKING_TYPE":
             // The five `OL_ParkingSpaceType` classes of the PARKING SPACES — see PARKING_SPACE_TYPES below.
@@ -457,6 +644,89 @@ const PARKING_SPACE_LABEL_KEYS: Readonly<Record<ParkingSpaceType, LabelKey>> = {
     KISS_AND_RIDE: "map.overlay.bucket.parking.kissAndRide",
 }
 
+export const GRID_IMPACT_DIRECTIONS = ["delivery", "feedin"] as const
+
+export type GridImpactDirection = (typeof GRID_IMPACT_DIRECTIONS)[number]
+
+const NO_CHANGE_FR = 0.01
+
+const GRID_IMPACT_BUCKETS: ReadonlyArray<{ min: number; max: number | null; range: string | null; direction: "lower" | "higher" | null }> = [
+    { min: Number.NEGATIVE_INFINITY, max: -0.5, range: "> 50 %", direction: "lower" },
+    { min: -0.5, max: -0.25, range: "25–50 %", direction: "lower" },
+    { min: -0.25, max: -0.1, range: "10–25 %", direction: "lower" },
+    { min: -0.1, max: -NO_CHANGE_FR, range: "1–10 %", direction: "lower" },
+    { min: -NO_CHANGE_FR, max: NO_CHANGE_FR, range: null, direction: null },
+    { min: NO_CHANGE_FR, max: 0.1, range: "1–10 %", direction: "higher" },
+    { min: 0.1, max: 0.25, range: "10–25 %", direction: "higher" },
+    { min: 0.25, max: 0.5, range: "25–50 %", direction: "higher" },
+    { min: 0.5, max: null, range: "> 50 %", direction: "higher" },
+]
+
+export function gridImpactBucket(current: number | null | undefined, original: number | null | undefined): OverlayBucket | null {
+    if (current == null || original == null || !Number.isFinite(current) || !Number.isFinite(original)) {
+        return null
+    }
+    const buckets = bucketsFor("GRID_IMPACT")
+    if (original <= 0) {
+        return current <= 0 ? bucketOf(0, buckets) : buckets[buckets.length - 1]
+    }
+    return bucketOf((current - original) / original, buckets)
+}
+
+export const HEAT_STRATEGIES = [
+    "GAS_GRID",
+    "DH_SHORT_TERM",
+    "DH_LONG_TERM",
+    "ALL_ELECTRIC_2040",
+    "ALL_ELECTRIC_2050",
+    "SAVINGS",
+    "NEW_CONSTRUCTION",
+    "BUSINESS_PARK",
+    "UNKNOWN",
+] as const
+
+export type HeatStrategyClass = (typeof HEAT_STRATEGIES)[number]
+
+const HEAT_STRATEGY_LABEL_KEYS: Readonly<Record<HeatStrategyClass, LabelKey>> = {
+    GAS_GRID: "map.overlay.bucket.heatStrategy.gasGrid",
+    DH_SHORT_TERM: "map.overlay.bucket.heatStrategy.dhShortTerm",
+    DH_LONG_TERM: "map.overlay.bucket.heatStrategy.dhLongTerm",
+    ALL_ELECTRIC_2040: "map.overlay.bucket.heatStrategy.allElectric2040",
+    ALL_ELECTRIC_2050: "map.overlay.bucket.heatStrategy.allElectric2050",
+    SAVINGS: "map.overlay.bucket.heatStrategy.savings",
+    NEW_CONSTRUCTION: "map.overlay.bucket.heatStrategy.newConstruction",
+    BUSINESS_PARK: "map.overlay.bucket.heatStrategy.businessPark",
+    UNKNOWN: "map.overlay.bucket.heatStrategy.excluded",
+}
+
+export const HEATING_TYPES = [
+    "GAS_BURNER",
+    "GAS_CHP",
+    "HYBRID_HEATPUMP",
+    "ELECTRIC_HEATPUMP",
+    "DISTRICTHEAT",
+    "LT_DISTRICTHEAT",
+    "HYDROGENBURNER",
+    "MIXED",
+    "CUSTOM",
+    "NONE",
+] as const
+
+export type HeatingTypeClass = (typeof HEATING_TYPES)[number]
+
+const HEATING_TYPE_LABEL_KEYS: Readonly<Record<HeatingTypeClass, LabelKey>> = {
+    GAS_BURNER: "map.overlay.bucket.heating.gasBurner",
+    GAS_CHP: "map.overlay.bucket.heating.gasChp",
+    HYBRID_HEATPUMP: "map.overlay.bucket.heating.hybridHeatpump",
+    ELECTRIC_HEATPUMP: "map.overlay.bucket.heating.electricHeatpump",
+    DISTRICTHEAT: "map.overlay.bucket.heating.districtHeat",
+    LT_DISTRICTHEAT: "map.overlay.bucket.heating.ltDistrictHeat",
+    HYDROGENBURNER: "map.overlay.bucket.heating.hydrogenBurner",
+    MIXED: "map.overlay.bucket.heating.mixed",
+    CUSTOM: "map.overlay.bucket.heating.custom",
+    NONE: "map.overlay.bucket.heating.none",
+}
+
 /** Which construction era a building year falls in - the CUSTOM example fill's five classes. */
 const BUILD_YEAR_CUTS = [1945, 1975, 1992, 2005] as const
 
@@ -480,6 +750,18 @@ export function ordinalOf(overlay: MapOverlay, value: unknown): number | null {
             )
             return index < 0 ? null : index
         }
+        case "HEAT_STRATEGY": {
+            const index = HEAT_STRATEGIES.indexOf(
+                String(value ?? "") as HeatStrategyClass,
+            )
+            return index < 0 ? HEAT_STRATEGIES.indexOf("UNKNOWN") : index
+        }
+        case "HEATING_TYPE": {
+            const index = HEATING_TYPES.indexOf(
+                String(value ?? "") as HeatingTypeClass,
+            )
+            return index < 0 ? null : index
+        }
         case "CUSTOM": {
             const year = typeof value === "number" ? value : Number(value)
             if (!Number.isFinite(year) || year <= 0) {
@@ -499,27 +781,8 @@ export function ordinalOf(overlay: MapOverlay, value: unknown): number | null {
     }
 }
 
-/** Is this overlay painted from categories rather than from a measured quantity? */
-export function isCategorical(overlay: MapOverlay): boolean {
-    return (
-        overlay === "ENERGY_LABEL"
-        || overlay === "PARKING_TYPE"
-        || overlay === "CUSTOM"
-    )
-}
-
-/**
- * Does this layer also colour the loose assets: charging areas, solar farms, wind farms and batteries?
- * These four layers say something about every grid connection, so an asset takes a class there just like
- * a building. The other layers are about buildings only, and an asset keeps its own colour under them.
- */
 export function coloursAssets(overlay: MapOverlay | string): boolean {
-    return (
-        overlay === "ELECTRICITY_CONSUMPTION"
-        || overlay === "PV_PRODUCTION"
-        || overlay === "GRID_NEIGHBOURS"
-        || overlay === "CONGESTION"
-    )
+    return overlay !== "DEFAULT"
 }
 
 export const SUPPLY_AREA_LEVELS = [
@@ -531,6 +794,10 @@ export const SUPPLY_AREA_LEVELS = [
 ] as const
 
 export type SupplyAreaLevel = (typeof SUPPLY_AREA_LEVELS)[number]
+
+export const HEAT_GRID_LEVELS = ["ROOT", "TRANSPORT", "DISTRIBUTION"] as const
+
+export type HeatGridLevel = (typeof HEAT_GRID_LEVELS)[number]
 
 /** Which bucket a value falls in — returns null when there is no value (painted as "onbekend", never bucket 1). */
 export function bucketOf(
@@ -549,7 +816,7 @@ export function bucketOf(
 }
 
 // `loopColor(k)` used to live here and hand out an OKABE_ITO hex per grid loop. Deleted with the rest of the
-// literals: GRID_NEIGHBOURS gets its colour from overlayPalette.ts' QUAL_CYCLE, keyed on the same rank, in both
+// literals: GRID_NEIGHBOURS gets its colour from overlayPalette.ts' QUAL_CYCLE (no grey), keyed on the same rank, in both
 // readers (the map and the legend). The rank IS the identity of a loop; the colour is a rendering decision.
 
 /** Honest counter for the session report: how many of the 8 enum values this frontend actually paints. */

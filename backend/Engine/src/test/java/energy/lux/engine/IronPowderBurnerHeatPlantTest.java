@@ -10,7 +10,6 @@ import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeating;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
-import energy.lux.engine.optionlists.OL_GridNodeType;
 import energy.lux.engine.optionlists.OL_HeatNodeType;
 import org.junit.jupiter.api.Test;
 
@@ -83,7 +82,6 @@ public class IronPowderBurnerHeatPlantTest {
         gn.onCreate();
         gn.p_gridNodeID = id;
         gn.p_energyCarrier = OL_EnergyCarriers.HEAT;
-        gn.p_nodeType = OL_GridNodeType.MT;
         gn.p_heatNodeType = heatNodeType;
         if (parent != null) {
             gn.p_parentNodeID = parent.p_gridNodeID;

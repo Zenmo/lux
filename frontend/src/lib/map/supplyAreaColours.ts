@@ -1,4 +1,7 @@
-const COLOUR_SLOTS = 8
+import { CATEGORICAL_COLOUR_COUNT } from "./overlayPalette"
+
+/** One slot per categorical colour; overlayPalette.ts leaves grey out, since grey means "unknown". */
+export const COLOUR_SLOTS = CATEGORICAL_COLOUR_COUNT
 const METRES_PER_DEGREE = 111320
 const OUTLINE_STEP_M = 25
 const OUTLINE_REACH_M = 50

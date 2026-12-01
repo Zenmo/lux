@@ -16,6 +16,7 @@ import energy.lux.dto.CustomGcRequest;
 import energy.lux.dto.CustomGcResponse;
 import energy.lux.dto.CustomGcSettings;
 import energy.lux.dto.GeoConnection;
+import energy.lux.dto.GeoGisObject;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.energyassets.J_EAProduction;
@@ -550,8 +551,16 @@ public class CustomGcTest {
             if (!"Custom_Solarfarm_1".equals(connection.getId())) assertFalse(connection.getCustom(), connection.getId() + " came with the project");
         }
         assertEquals(Boolean.TRUE, served.getActive());
-        assertEquals(1, served.getPolygons().size(), "one ring, the one that was drawn");
-        assertEquals(4, served.getPolygons().get(0).size(), "a square has four corners");
+        List<GeoGisObject> shapes = new ArrayList<>();
+        for (GeoGisObject gisObject : session.getGeo().getGisObjects()) {
+            if (gisObject.getGridConnectionIds().contains("Custom_Solarfarm_1")) {
+                shapes.add(gisObject);
+            }
+        }
+        assertEquals(1, shapes.size(), "one ring, the one that was drawn");
+        assertEquals("SOLARFARM", shapes.get(0).getType());
+        assertNotNull(shapes.get(0).getPolygon());
+        assertEquals(4, shapes.get(0).getPolygon().size(), "a square has four corners");
     }
 
     @Test

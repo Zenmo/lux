@@ -6,7 +6,6 @@ import energy.lux.parity.ParityHarness;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
@@ -20,7 +19,9 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Regression anchors (2026-08-19, re-pinned when the default profiles went from hourly to
  * quarter-hourly; consumed re-pinned 2026-10-09 when trips moved onto the run's timeline and a trip arriving
- * Sunday 23:46 stopped keeping its vehicle away for good): consumed 47767.65377344163 / produced
+ * Sunday 23:46 stopped keeping its vehicle away for good; consumed re-pinned again 2026-11-20 when a year
+ * started to count 8760/168 ≈ 52.14 weeks of trips instead of 52; consumed re-pinned 2026-11-24 when survey companies
+ * with PV and only delivery data got their own use of solar power counted again): consumed 47946.131126725115 / produced
  * 37702.50027810964 MWh — against the in-repo demo db. These are the same
  * anchors {@code energy.lux.parity.AnchorTest} pins on the parity path; this test pins them on the RAW
  * loader path (no scenario apply), so the two together prove the BUSINESSPARK "Huidige situatie" scenario
@@ -38,7 +39,7 @@ import org.junit.jupiter.api.Test;
  */
 public class RunTest {
     /** Regression anchors, bit-exact (Double.doubleToLongBits comparison — JUnit's no-delta assertEquals). */
-    static final double EXPECT_CONSUMED_MWh = 47767.65377344163;
+    static final double EXPECT_CONSUMED_MWh = 47946.131126725115;
     static final double EXPECT_PRODUCED_MWh = 37702.50027810964;
     /** Plan 0.2 sentinel: 1e-9 MWh, against a measured worst case of -7.28e-11 MWh. */
     static final double BALANCE_TOLERANCE_MWh = 1e-9;
@@ -55,8 +56,7 @@ public class RunTest {
                 + " connectionOwners=" + em.pop_connectionOwners.size()
                 + " gridOperators=" + em.pop_gridOperators.size()
                 + " energyAssets=" + em.c_energyAssets.size());
-        System.out.println("execList=" + em.c_gridNodeExecutionList.size()
-                + " (reverse aliases same=" + (em.c_gridNodeExecutionList == em.c_gridNodeExecutionListReverse) + ")");
+        System.out.println("execList=" + em.c_gridNodeExecutionList.size());
 
         long t0 = System.currentTimeMillis();
         em.f_runRapidSimulation();
@@ -71,17 +71,16 @@ public class RunTest {
         System.out.println("totalDeltaStoredEnergy_MWh= " + em.v_totalDeltaStoredEnergy_MWh);
         System.out.println("rapidRunData present = " + (em.v_rapidRunData != null));
 
-        // ---- assertions (observed 2026-07-14 on the BUSINESSPARK demo db + survey fixture) ----
-        assertEquals(38, em.pop_gridNodes.size(), "gridNodes");
+        // ---- assertions (38 Excel electric nodes + 1 pre-created slider heat grid node) ----
+        assertEquals(39, em.pop_gridNodes.size(), "gridNodes");
         // By default a grid node brings only its position to the map, no shape of its own.
-        assertEquals(38, em.pop_gridNodes.stream().filter(gn -> gn.gisObject != null && gn.gisObject.p_GISRegion_coords == null).count(),
+        assertEquals(39, em.pop_gridNodes.stream().filter(gn -> gn.gisObject != null && gn.gisObject.p_GISRegion_coords == null).count(),
                 "grid nodes with a position and no shape");
         assertEquals(225, em.c_gridConnections.size(), "gridConnections (225 = with the survey fixture; 223 = fixture missing)");
         assertEquals(230, em.pop_connectionOwners.size(), "connectionOwners");
         assertEquals(1, em.pop_gridOperators.size(), "gridOperators");
         assertEquals(1491, em.c_energyAssets.size(), "energyAssets");
-        assertEquals(38, em.c_gridNodeExecutionList.size(), "execList");
-        assertSame(em.c_gridNodeExecutionListReverse, em.c_gridNodeExecutionList, "execList reverse must alias the same list");
+        assertEquals(39, em.c_gridNodeExecutionList.size(), "execList");
         // Every row of the cable file is in the model, also the cables that are stored in several pieces.
         long cables = em.pop_GIS_Objects.stream()
                 .filter(o -> o.p_GISObjectType == OL_GISObjectType.LV_CABLE || o.p_GISObjectType == OL_GISObjectType.MV_CABLE)

@@ -47,11 +47,13 @@ public class IronPowderAveragesTest {
     }
 
     private static J_AVGC_data averagesFor(int year) {
+        // The reader looks for the averages folder from the repo root, while tests run from the module folder.
         Path genericDir = Files.isDirectory(DataReader.GENERIC_DATA_DIR) ? DataReader.GENERIC_DATA_DIR : Path.of("data");
         AVGCDataReader reader = new AVGCDataReader() {
             @Override
             protected Map<String, String> readAVGCValues(String fileName) {
-                return super.readAVGCValues(genericDir, fileName);
+                // An absolute name makes the reader open exactly this file, whatever folder it starts from.
+                return super.readAVGCValues(genericDir.resolve(fileName).toAbsolutePath().toString());
             }
         };
         return reader.buildAVGCData(projectSettings(year));

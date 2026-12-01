@@ -58,6 +58,7 @@
         ASSET_TYPE_TOKENS,
         assetConnectionsOf,
         assetLineToken,
+        assetObjectsOf,
         hasOwnShape,
     } from "../../map/assetTypes"
     // Reads only from the map-layer registry: class boundaries and their labels, so the legend names exactly
@@ -67,10 +68,23 @@
         overlayDef,
         ordinalOf,
         coloursAssets,
+        type HeatGridLevel,
     } from "../../overlays"
-    import { t, tf, type LabelKey } from "../../i18n/labels"
+    import type { LegendItem } from "../../buildingLayers"
+    import { labelText, t, tf, type LabelKey } from "../../i18n/labels"
+    import { COLOUR_SLOTS } from "../../map/supplyAreaColours"
+    const HEAT_GRID_ROW_KEYS: Readonly<Record<HeatGridLevel, LabelKey>> = {
+        ROOT: "map.overlay.heatGrid.row.root",
+        TRANSPORT: "map.overlay.heatGrid.row.transport",
+        DISTRIBUTION: "map.overlay.heatGrid.row.distribution",
+    }
+    const HEAT_GRID_MANY_KEYS: Readonly<Record<HeatGridLevel, LabelKey>> = {
+        ROOT: "map.overlay.heatGrid.many.root",
+        TRANSPORT: "map.overlay.heatGrid.many.transport",
+        DISTRIBUTION: "map.overlay.heatGrid.many.distribution",
+    }
     import type { CapacityDirection, CapacitySource } from "../../mapLayers"
-    import type { GeoConnection, GeoResponse } from "lux-shared"
+    import type { GeoGisObject, GeoResponse } from "lux-shared"
 
     /** A standing hub's members: the buildings they sit in, and the connection ids themselves. */
     type HubMembers = {
@@ -131,7 +145,7 @@
               }) => void)
             | null
         onbackground?: ((point: { lng: number; lat: number }) => void) | null
-        /** App's map-layer paint state: `{id, ranks, rankList, nodeRanks?, assetRanks?, buildingTypes?}`. */
+        /** App's map-layer paint state: `{id, ranks, rankList, nodeRanks?, buildingTypes?}`. */
         overlayPaint?: any
         /** The current map selection, owned by App. */
         selection?: any
@@ -708,6 +722,7 @@
     // The rings arrive CLOSED (measured: 162/162 and 658/658), as WKT polygons are supposed to be.
     function buildingsFC(geo: GeoResponse | null): LooseFC {
         const ranks = overlayActive() ? (overlayPaint.ranks ?? {}) : null
+        const buildingColors = resolvedBuildingColors()
         const buildingTypes = overlayPaint?.buildingTypes ?? {}
         // `height` = ridge height, taken from the 3D+ response roofs.js already holds (see `roofHeights` there).
         // Only filled while the roofs are up; `houses-ext` filters on it itself with ['has','h'].
@@ -727,6 +742,10 @@
                 const rank = ranks?.[String(building.id)]
                 if (rank) {
                     props.ovl = rank
+                }
+                const color = buildingColors[String(building.id)]
+                if (color) {
+                    props.ovlColor = color
                 }
                 const buildingType = buildingTypes[String(building.id)]
                 if (buildingType) {
@@ -811,12 +830,76 @@
     // them. App sends the ranks as a plain list, so there's no colour value anywhere that nothing reads.
     const colourSlotOf = (rank: number): number =>
         Number(overlayPaint?.colourSlotByRank?.[rank] ?? rank)
+    /**
+     * Turn a project's CSS colour into one MapLibre can draw. MapLibre can't read `var(--token)`, so let the
+     * browser work out the colour on a hidden element and hand over the result.
+     */
+    function resolveCssColor(color: string): string {
+        if (!CSS.supports("color", color)) {
+            console.error(`buildingOverlays: "${color}" is not a CSS colour`)
+            return overlayUnknown()
+        }
+        const probe = document.createElement("span")
+        probe.style.display = "none"
+        probe.style.color = color
+        document.body.append(probe)
+        const resolved = getComputedStyle(probe).color
+        probe.remove()
+        return resolved || overlayUnknown()
+    }
+    /** The fill colour of one class of the chosen layer, ready for MapLibre. */
+    function overlayClassColor(rank: number): string {
+        const legendItems: readonly LegendItem[] | undefined =
+            overlayPaint?.legendItems
+        if (legendItems) {
+            const color = legendItems[rank - 1]?.color
+            return color ? resolveCssColor(color) : overlayUnknown()
+        }
+        return dv(overlayToken(overlayPaint.id, colourSlotOf(rank)))
+    }
+    /** The outline colour of one class. A building layer's classes are outlined in their fill colour. */
+    function overlayClassLineColor(rank: number): string {
+        if (overlayPaint?.legendItems) {
+            return overlayClassColor(rank)
+        }
+        return dv(overlayLineToken(overlayPaint.id, colourSlotOf(rank)))
+    }
+    /**
+     * The buildings a building layer coloured outside its legend rows, ready for MapLibre. Resolve each
+     * colour once: a smooth scale often repeats a colour, and every resolve touches the page.
+     */
+    function resolvedBuildingColors(): Record<string, string> {
+        const resolved: Record<string, string> = {}
+        if (!overlayActive()) {
+            return resolved
+        }
+        const cache = new Map<string, string>()
+        for (const [pandid, color] of Object.entries(
+            (overlayPaint.buildingColors ?? {}) as Record<string, string>,
+        )) {
+            let resolvedColor = cache.get(color)
+            if (resolvedColor === undefined) {
+                resolvedColor = resolveCssColor(color)
+                cache.set(color, resolvedColor)
+            }
+            resolved[pandid] = resolvedColor
+        }
+        return resolved
+    }
+    /** A building's own colour when it has one, else the colour of its class. */
+    const withBuildingColor = (
+        classColor: ExpressionSpecification | string,
+    ): ExpressionSpecification =>
+        [
+            "case",
+            ["has", "ovlColor"],
+            ["to-color", ["get", "ovlColor"]],
+            classColor,
+        ] as ExpressionSpecification
     const ovlColors = () => {
         const out: Record<string, string> = {}
         for (const rank of overlayPaint?.rankList ?? []) {
-            out[rank] = dv(
-                overlayToken(overlayPaint.id, colourSlotOf(Number(rank))),
-            )
+            out[rank] = overlayClassColor(Number(rank))
         }
         return out
     }
@@ -824,9 +907,7 @@
     const ovlLineColors = () => {
         const out: Record<string, string> = {}
         for (const rank of overlayPaint?.rankList ?? []) {
-            out[rank] = dv(
-                overlayLineToken(overlayPaint.id, colourSlotOf(Number(rank))),
-            )
+            out[rank] = overlayClassLineColor(Number(rank))
         }
         return out
     }
@@ -1011,9 +1092,14 @@
             if (members && !members.has(pandid)) {
                 continue
             }
-            colors[pandid] = dv(
-                overlayToken(overlayPaint.id, colourSlotOf(Number(rank))),
-            )
+            colors[pandid] = overlayClassColor(Number(rank))
+        }
+        for (const [pandid, color] of Object.entries(
+            resolvedBuildingColors(),
+        )) {
+            if (!members || members.has(pandid)) {
+                colors[pandid] = color
+            }
         }
         for (const pandid of members ?? []) {
             colors[pandid] ??= overlayUnknown()
@@ -1057,7 +1143,7 @@
                 "houses-fill",
                 "fill-color",
                 overlayIsActive
-                    ? ovlMatch(colors, overlayUnknown())
+                    ? withBuildingColor(ovlMatch(colors, overlayUnknown()))
                     : memberColor(buildingTypeColor()),
             )
             map.setPaintProperty(
@@ -1090,7 +1176,7 @@
         }
         if (map.getLayer("houses-line")) {
             const lineBase = overlayIsActive
-                ? ovlMatch(lineColors, overlayUnknown())
+                ? withBuildingColor(ovlMatch(lineColors, overlayUnknown()))
                 : dv(BUILDING_LINE_TOKEN)
             map.setPaintProperty(
                 "houses-line",
@@ -1137,7 +1223,7 @@
             )
         }
         if (map.getLayer("nbh-fill")) {
-            const nbhIsColoured = supplyAreasOn()
+            const nbhIsColoured = nbhAreasColoured()
             map.setPaintProperty(
                 "nbh-fill",
                 "fill-color",
@@ -1164,7 +1250,7 @@
         }
         if (map.getLayer("houses-ext")) {
             const extBase = overlayIsActive
-                ? ovlMatch(colors, overlayUnknown())
+                ? withBuildingColor(ovlMatch(colors, overlayUnknown()))
                 : memberColor(buildingTypeColor())
             // A building in 3D cannot be made see-through on its own, so below a selected station the
             // lighter yellow and the fade are colours of their own.
@@ -2163,11 +2249,6 @@
     // charger outline is then a couple of pixels), but both layers open the same connection.
     //
     // Which connections count as an asset, and their colours, are in lib/map/assetTypes.ts.
-    //
-    // A connection is ONE feature, even with multiple shapes: a wind farm carries four turbines that should
-    // click and light up together. Hence MultiPolygon instead of one feature per ring. /geo delivers each
-    // ring as [[lat, lon], …]; GeoJSON wants [lon, lat], so it's flipped here — same flip the building
-    // footprints get.
     const closedRing = (rawRing: number[][]) => {
         const ring = rawRing.map(([lat, lon]) => [lon, lat])
         const first = ring[0]
@@ -2178,10 +2259,10 @@
         return ring
     }
     // The shape the map gives a charging station that has none of its own: a hexagon around its position.
-    const chargerSymbolRing = (conn: GeoConnection, zoom: number) => {
+    const chargerSymbolRing = (gisObject: GeoGisObject, zoom: number) => {
         const ring = nodeSymbolRing(
-            conn.lat,
-            conn.lon,
+            gisObject.lat,
+            gisObject.lon,
             "hexagon",
             CHARGER_SYMBOL_WIDTH * zoomScaleAt(zoom),
             zoom,
@@ -2192,30 +2273,30 @@
     // Under a layer that applies to assets, an asset carries its class in `ovl`, as a building does.
     const gisAreasFC = (geo: GeoResponse | null): LooseFC => {
         const ranks = assetsTakeOverlay()
-            ? (overlayPaint.assetRanks ?? {})
+            ? (overlayPaint.ranks ?? {})
             : null
         const zoom = map?.getZoom() ?? 13
         return {
             type: "FeatureCollection",
-            features: assetConnectionsOf(geo).map((conn) => {
+            features: assetObjectsOf(geo).map((gisObject) => {
                 const props: Record<string, any> = {
-                    id: conn.id,
-                    gisType: conn.gisType,
+                    id: gisObject.gridConnectionIdsArray[0],
+                    pandid: gisObject.id,
+                    conn_ids: gisObject.gridConnectionIdsArray.map(String),
+                    gisType: gisObject.type,
                 }
-                const rank = ranks?.[String(conn.id)]
+                const rank = gisObject.id ? ranks?.[gisObject.id] : undefined
                 if (rank) {
                     props.ovl = rank
                 }
                 const geometry = {
                     type: "MultiPolygon",
                     // A shape from the model wins, at its real size on the map.
-                    coordinates: hasOwnShape(conn)
-                        ? conn.ringsArray
-                              .filter((ring) => ring.length > 2)
-                              .map((ring) => [closedRing(ring)])
-                        : [[chargerSymbolRing(conn, zoom)]],
+                    coordinates: hasOwnShape(gisObject)
+                        ? [[closedRing(gisObject.pointsArray!)]]
+                        : [[chargerSymbolRing(gisObject, zoom)]],
                 }
-                props.clickArea = hasOwnShape(conn)
+                props.clickArea = hasOwnShape(gisObject)
                     ? geometryAreaM2(geometry)
                     : 0
                 return {
@@ -2295,7 +2376,7 @@
                 return
             }
             markNetHit(e) // the background click below must not clear this selection again
-            onselect?.(String(id))
+            selectGisObject(e)
         })
         // The shapes were just added on top of everything; the transformers belong above them.
         raiseMarkers()
@@ -2319,26 +2400,28 @@
     // at the very bottom of OVERLAY_ORDER — under the parking shapes, under the panden — with a fill you can
     // see through and an outline that carries the shape. Everything on top keeps its own click.
     const nbhAreasOf = (geo: GeoResponse | null) =>
-        (geo?.connectionsArray ?? []).filter(
-            (conn) =>
-                conn.gisType === "NEIGHBOURHOOD"
-                && conn.ringsArray.some((ring) => ring.length > 2),
+        (geo?.gisObjectsArray ?? []).filter(
+            (gisObject) =>
+                gisObject.type === "NEIGHBOURHOOD"
+                && hasOwnShape(gisObject),
         )
     const nbhAreasFC = (geo: GeoResponse | null): LooseFC => {
-        const ranks = supplyAreasOn() ? (overlayPaint.nbhRanks ?? {}) : null
+        const ranks = nbhAreasColoured() ? (overlayPaint.ranks ?? {}) : null
         return {
             type: "FeatureCollection",
-            features: nbhAreasOf(geo).map((conn) => {
-                const props: Record<string, any> = { id: conn.id }
-                const rank = ranks?.[String(conn.id)]
+            features: nbhAreasOf(geo).map((gisObject) => {
+                const props: Record<string, any> = {
+                    id: gisObject.gridConnectionIdsArray[0],
+                    pandid: gisObject.id,
+                    conn_ids: gisObject.gridConnectionIdsArray.map(String),
+                }
+                const rank = gisObject.id ? ranks?.[gisObject.id] : undefined
                 if (rank) {
                     props.ovl = rank
                 }
                 const geometry = {
                     type: "MultiPolygon",
-                    coordinates: conn.ringsArray
-                        .filter((ring) => ring.length > 2)
-                        .map((ring) => [closedRing(ring)]),
+                    coordinates: [[closedRing(gisObject.pointsArray!)]],
                 }
                 props.clickArea = geometryAreaM2(geometry)
                 return {
@@ -2410,7 +2493,7 @@
                 onselectnode?.(stationId)
                 return
             }
-            onselect?.(String(id))
+            selectGisObject(e)
         })
     }
     function refreshNeighbourhoods() {
@@ -2595,6 +2678,7 @@
 
     const SUPPLY_AREAS_OVERLAY = "SUPPLY_AREAS"
     const supplyAreasOn = () => overlayPaint?.id === SUPPLY_AREAS_OVERLAY
+    const nbhAreasColoured = () => assetsTakeOverlay()
     const supplyStationOf = (props: any): string | null =>
         supplyAreasOn()
             ? (overlayPaint.areaByRank?.[Number(props?.ovl)] ?? null)
@@ -2632,22 +2716,18 @@
                 bounds.extend([lon, lat])
             }
         }
-        for (const conn of assetConnectionsOf(geo)) {
-            if (hasOwnShape(conn)) {
-                for (const ring of conn.ringsArray) {
-                    for (const [lat, lon] of ring) {
-                        bounds.extend([lon, lat])
-                    }
-                }
-            } else {
-                bounds.extend([conn.lon, conn.lat])
-            }
-        }
-        for (const conn of nbhAreasOf(geo)) {
-            for (const ring of conn.ringsArray) {
-                for (const [lat, lon] of ring) {
+        for (const gisObject of assetObjectsOf(geo)) {
+            if (hasOwnShape(gisObject)) {
+                for (const [lat, lon] of gisObject.pointsArray ?? []) {
                     bounds.extend([lon, lat])
                 }
+            } else {
+                bounds.extend([gisObject.lon, gisObject.lat])
+            }
+        }
+        for (const gisObject of nbhAreasOf(geo)) {
+            for (const [lat, lon] of gisObject.pointsArray ?? []) {
+                bounds.extend([lon, lat])
             }
         }
         for (const node of geo?.gridNodesArray ?? []) {
@@ -2665,17 +2745,55 @@
         if (bounds.isEmpty()) {
             return false
         }
-        map.fitBounds(bounds, {
-            padding: {
+        // A map without a size yet (mounted in a box that is still hidden) cannot be framed. The area then
+        // stays un-framed, and the resize observer frames it as soon as the map has a size.
+        if (container.clientWidth === 0 || container.clientHeight === 0) {
+            return false
+        }
+        const options = {
+            padding: fitPadding({
                 top: pxOf("--lux-header-offset") + RAIL_GUTTER,
                 left: pxOf("--lux-dock-left-clear") + RAIL_GUTTER,
                 right: pxOf("--lux-dock-right-clear") + RAIL_GUTTER,
                 bottom: 80,
-            },
+            }),
             duration: 0,
             maxZoom: 17,
-        })
+        }
+        if (!map.cameraForBounds(bounds, options)) {
+            return false
+        }
+        map.fitBounds(bounds, options)
         return true
+    }
+
+    /** A fit never takes more room around the area than this share of the map's width or height. */
+    const MAX_FIT_PADDING_SHARE = 0.7
+
+    /**
+     * The room a fit leaves around the area, for the header and the rails, shrunk to the map's own size.
+     *
+     * That room follows the WINDOW, but the map can be smaller than the window: a model mounted in the LUX
+     * Orchestrator sits in a viewport panel of at most ~930 px wide, less than the two rails together (892 px,
+     * 1052 px from a 1700 px window). With the full room MapLibre refuses to fit at all, and the map stays on its
+     * starting view over the demo area. So each pair of opposite sides gets at most MAX_FIT_PADDING_SHARE of the
+     * map: in a small map the area then lies partly under a rail, but it is on screen.
+     */
+    function fitPadding(padding: { top: number; left: number; right: number; bottom: number }) {
+        const horizontal = Math.min(
+            1,
+            (MAX_FIT_PADDING_SHARE * container.clientWidth) / Math.max(1, padding.left + padding.right),
+        )
+        const vertical = Math.min(
+            1,
+            (MAX_FIT_PADDING_SHARE * container.clientHeight) / Math.max(1, padding.top + padding.bottom),
+        )
+        return {
+            top: padding.top * vertical,
+            bottom: padding.bottom * vertical,
+            left: padding.left * horizontal,
+            right: padding.right * horizontal,
+        }
     }
     /** The area the camera has already been set to. See `fitIfNewArea`. */
     let fittedDataset: string | null = null
@@ -2724,10 +2842,13 @@
                 continue
             }
             bounds.extend([conn.lon, conn.lat])
-            for (const ring of conn.ringsArray ?? []) {
-                for (const [lat, lon] of ring) {
-                    bounds.extend([lon, lat])
-                }
+        }
+        for (const gisObject of geo?.gisObjectsArray ?? []) {
+            if (!gisObject.gridConnectionIdsArray.some((gcId) => gcIds.has(String(gcId)))) {
+                continue
+            }
+            for (const [lat, lon] of gisObject.pointsArray ?? []) {
+                bounds.extend([lon, lat])
             }
         }
         const pandids = new Set(members.pandids.map(String))
@@ -2742,12 +2863,12 @@
             return
         }
         map.fitBounds(bounds, {
-            padding: {
+            padding: fitPadding({
                 top: pxOf("--lux-header-offset") + HUB_BANNER_CLEAR,
                 left: pxOf("--lux-dock-left-clear") + RAIL_GUTTER,
                 right: pxOf("--lux-dock-right-clear") + RAIL_GUTTER,
                 bottom: 80,
-            },
+            }),
             maxZoom: 17,
             duration: 600,
         })
@@ -2791,6 +2912,23 @@
         return ids ?? []
     }
     const firstConnId = (props: any) => connIdsOf(props)[0] ?? null
+    const selectGisObject = (e: any) => {
+        const properties = e.features?.[0]?.properties
+        const ids = connIdsOf(properties).map(String)
+        const pandid = properties?.pandid
+        if (onbuilding && pandid) {
+            onbuilding({
+                pandid: String(pandid),
+                connIds: ids,
+                lngLat: { lng: e.lngLat.lng, lat: e.lngLat.lat },
+            })
+            return
+        }
+        const id = ids[0] ?? null
+        if (id) {
+            onselect?.(id)
+        }
+    }
 
     function addLayersOnce() {
         if (map.getSource("houses")) {
@@ -3309,7 +3447,7 @@
         // shapes are rebuilt as the zoom changes.
         map.on("zoom", () => {
             geojsonSource("grid-nodes")?.setData(nodeFC(geo))
-            if (assetConnectionsOf(geo).some((conn) => !hasOwnShape(conn))) {
+            if (assetObjectsOf(geo).some((gisObject) => !hasOwnShape(gisObject))) {
                 geojsonSource("gis-assets")?.setData(gisAreasFC(geo))
             }
         })
@@ -3348,7 +3486,13 @@
                 setViewDim(viewDim)
             }
         })
-        const resizeObserver = new ResizeObserver(() => map?.resize())
+        // A resize also frames an area that could not be framed yet, because the map had no size then.
+        const resizeObserver = new ResizeObserver(() => {
+            map?.resize()
+            if (loaded && geo) {
+                fitIfNewArea(geo)
+            }
+        })
         resizeObserver.observe(container)
         setTimeout(() => map?.resize(), 300)
         // Follow the theme toggle: re-tokenise vector colours (App handles the basemap swap via the basemap prop).
@@ -3541,12 +3685,21 @@
         }
         return counts
     })
-    /** The grid nodes, counted per type. The legend only reads the types the map draws (see nodeFC). */
+    /**
+     * The grid nodes, counted per type. The legend only reads the types the map draws (see nodeFC). A grid node
+     * with several locations is in /geo once per location, and counts once.
+     */
     const legendNodeCounts = $derived.by(() => {
-        const counts = new Map<string, number>()
+        const idsPerType = new Map<string, Set<string>>()
         for (const node of geo?.gridNodesArray ?? []) {
             const type = node.type ?? ""
-            counts.set(type, (counts.get(type) ?? 0) + 1)
+            const ids = idsPerType.get(type) ?? new Set<string>()
+            ids.add(String(node.id))
+            idsPerType.set(type, ids)
+        }
+        const counts = new Map<string, number>()
+        for (const [type, ids] of idsPerType) {
+            counts.set(type, ids.size)
         }
         return counts
     })
@@ -3566,12 +3719,19 @@
         }
         return counts
     })
-    const legendNeighbourhoodCount = $derived.by(() => {
+    const legendAssetObjects = $derived.by(() => {
+        const all = assetObjectsOf(geo)
+        return hubGcIdSet
+            ? all.filter((gisObject) => gisObject.gridConnectionIdsArray.some((gcId) => hubGcIdSet.has(String(gcId))))
+            : all
+    })
+    const legendNeighbourhoods = $derived.by(() => {
         const all = nbhAreasOf(geo)
         return hubGcIdSet
-            ? all.filter((conn) => hubGcIdSet.has(String(conn.id))).length
-            : all.length
+            ? all.filter((gisObject) => gisObject.gridConnectionIdsArray.some((gcId) => hubGcIdSet.has(String(gcId))))
+            : all
     })
+    const legendNeighbourhoodCount = $derived(legendNeighbourhoods.length)
     // How many buildings are coloured as selection (`houses-sel-fill` + `houses-sel`)? One for a building
     // click, more for a filter selection.
     const legendSelCount = $derived(
@@ -3647,44 +3807,29 @@
     const nodesColoured = $derived(
         overlayOn && Object.keys(overlayPaint?.nodeRanks ?? {}).length > 0,
     )
-    const nbhColoured = $derived(overlayId === SUPPLY_AREAS_OVERLAY)
+    const nbhColoured = $derived(assetsColoured)
+    const gisObjectIds = $derived(new Set((geo?.gisObjectsArray ?? []).map((gisObject) => gisObject.id).filter((gisObjectId): gisObjectId is string => !!gisObjectId)))
+    const shownGisObjectIds = $derived(new Set([...(assetsColoured ? legendAssetObjects : []), ...(nbhColoured ? legendNeighbourhoods : [])].map((gisObject) => gisObject.id).filter((gisObjectId): gisObjectId is string => !!gisObjectId)))
     // Counted from the same rank table the map paints with, so the legend can't quote a different
     // number than what's on screen. Under a hub, only the members are on screen.
     const overlayCounts = $derived.by(() => {
         const counts = new Map()
         const pandIds = hub ? new Set(hubPandIds()) : null
-        for (const [pandid, rank] of Object.entries(
+        for (const [mapObjectId, rank] of Object.entries(
             overlayPaint?.ranks ?? {},
         )) {
-            if (pandIds && !pandIds.has(pandid)) {
+            if (gisObjectIds.has(mapObjectId)) {
+                if (!shownGisObjectIds.has(mapObjectId)) {
+                    continue
+                }
+            } else if (pandIds && !pandIds.has(mapObjectId)) {
                 continue
             }
             counts.set(rank, (counts.get(rank) ?? 0) + 1)
         }
-        // A layer that colours the loose assets counts them in its classes, next to the buildings.
-        if (assetsColoured) {
-            for (const [id, rank] of Object.entries(
-                overlayPaint?.assetRanks ?? {},
-            )) {
-                if (hubGcIdSet && !hubGcIdSet.has(id)) {
-                    continue
-                }
-                counts.set(rank, (counts.get(rank) ?? 0) + 1)
-            }
-        }
         // PARKING_TYPE also colours parking spaces, which aren't in `ranks` (that's buildings). The legend
         // counts what the layer draws, so both — otherwise a class that only occurs on shapes would always
         // show a 0 while the map still draws it.
-        if (nbhColoured) {
-            for (const [id, rank] of Object.entries(
-                overlayPaint?.nbhRanks ?? {},
-            )) {
-                if (hubGcIdSet && !hubGcIdSet.has(id)) {
-                    continue
-                }
-                counts.set(rank, (counts.get(rank) ?? 0) + 1)
-            }
-        }
         if (overlayId === "PARKING_TYPE") {
             for (const space of geo?.parkingSpacesArray ?? []) {
                 const ordinal = ordinalOf("PARKING_TYPE", space.type)
@@ -3701,7 +3846,7 @@
             + (overlayId === "PARKING_TYPE"
                 ? (geo?.parkingSpacesArray ?? []).length
                 : 0)
-            + (assetsColoured ? legendAssets.length : 0)
+            + (assetsColoured ? legendAssetObjects.length : 0)
             + (nbhColoured ? legendNeighbourhoodCount : 0),
     )
     const overlayLegendGroup = $derived.by((): LegendGroup | null => {
@@ -3712,33 +3857,59 @@
         const rows: MapLegendRow[] = []
         if (overlayId === "GRID_NEIGHBOURS") {
             // Which rings exist comes from App (`ringByRank`), not from `nodeRanks` — that also holds the
-            // ring's transformers. Every ring gets a row, however many there are: the legend scrolls.
-            // A row is named by its number only; the id of the ring is internal to the grid data.
-            const ranks = Object.keys(overlayPaint?.ringByRank ?? {})
+            // ring's transformers.
+            const ringByRank: Record<number, string> =
+                overlayPaint?.ringByRank ?? {}
+            const ranks = Object.keys(ringByRank)
                 .map(Number)
                 .sort((a, b) => a - b)
             for (const rank of ranks) {
+                const count = counts.get(rank) ?? 0
+                if (!count) {
+                    continue
+                }
                 rows.push({
-                    label: `${t("map.overlay.loopPrefix")}${rank}`,
+                    label: ringByRank[rank],
                     shape: "square",
                     color: overlayVar(overlayId, rank),
-                    count: counts.get(rank) ?? 0,
+                    count,
                 })
             }
-        } else if (overlayId === SUPPLY_AREAS_OVERLAY) {
+        } else if (overlayPaint?.areaByRank != null) {
             const areaByRank: Record<number, string> =
                 overlayPaint?.areaByRank ?? {}
             const ranks = Object.keys(areaByRank)
                 .map(Number)
                 .sort((a, b) => a - b)
-            for (const rank of ranks) {
+            const heatGridLevel: HeatGridLevel = overlayPaint?.heatGridLevel ?? "ROOT"
+            if (overlayId === "HEAT_GRID" && ranks.length > COLOUR_SLOTS) {
+                const slots = [...new Set(ranks.map(colourSlotOf))].sort((a, b) => a - b)
                 rows.push({
-                    label: areaByRank[rank],
+                    label: `${ranks.length} ${t(HEAT_GRID_MANY_KEYS[heatGridLevel])}`,
                     shape: "square",
-                    color: overlayVar(overlayId, colourSlotOf(rank)),
-                    count: counts.get(rank) ?? 0,
+                    colors: slots.map((slot) => overlayVar(overlayId, slot)),
+                    count: ranks.reduce((sum, rank) => sum + (counts.get(rank) ?? 0), 0),
                 })
+            } else {
+                for (const rank of ranks) {
+                    rows.push({
+                        label: overlayId !== "HEAT_GRID" ? areaByRank[rank] : ranks.length === 1 ? t(HEAT_GRID_ROW_KEYS[heatGridLevel]) : `${t(HEAT_GRID_ROW_KEYS[heatGridLevel])} ${rank}`,
+                        shape: "square",
+                        color: overlayVar(overlayId, colourSlotOf(rank)),
+                        count: counts.get(rank) ?? 0,
+                    })
+                }
             }
+        } else if (overlayPaint?.legendItems) {
+            const legendItems: readonly LegendItem[] = overlayPaint.legendItems
+            legendItems.forEach((item, index) => {
+                rows.push({
+                    label: labelText(item.label),
+                    shape: "square",
+                    color: item.color,
+                    count: counts.get(index + 1) ?? 0,
+                })
+            })
         } else {
             // The classes and their text come from lib/overlays.ts bucketsFor, the definition App ranks with.
             for (const b of bucketsFor(overlayId)) {
@@ -3753,7 +3924,11 @@
         }
         // "No value" is never class 1 — only shown if buildings without a value actually exist, since a row
         // with a 0 would suggest a class the map doesn't draw.
-        let ranked = 0
+        // A building painted in a colour of its own has a value too, even though no row counts it.
+        const hubMembers = hub ? new Set(hubPandIds()) : null
+        let ranked = Object.keys(overlayPaint?.buildingColors ?? {}).filter(
+            (pandid) => !hubMembers || hubMembers.has(pandid),
+        ).length
         for (const count of counts.values()) {
             ranked += count
         }
@@ -3767,16 +3942,17 @@
         // A plain grey square, the same as the plain grey fill the map draws for these buildings.
         if (unknown) {
             rows.push({
-                label: t("map.overlay.unknown"),
+                label: t(overlayId === "HEAT_GRID" ? "map.overlay.heatGrid.none" : "map.overlay.unknown"),
                 shape: "square",
                 color: `var(${OVERLAY_UNKNOWN_TOKEN})`,
                 count: unknown,
             })
         }
-        const def = overlayDef(overlayId)
+        const overlayName = overlayPaint?.buildingLayer
+            ? labelText(overlayPaint.buildingLayer.label)
+            : t(overlayDef(overlayId).labelKey)
         return {
-            // For example "Gebouwlaag - PV opwek": the kind of layer, then its name.
-            title: `${t("map.legend.overlayTitle")} - ${t(def.labelKey)}`,
+            title: `${t("map.legend.overlayTitle")} - ${overlayName}`,
             rows,
         }
     })

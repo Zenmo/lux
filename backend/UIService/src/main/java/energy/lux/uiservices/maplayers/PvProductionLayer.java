@@ -1,6 +1,7 @@
 package energy.lux.uiservices.maplayers;
 
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.engine.gridconnections.GridConnection;
 
 /**
@@ -14,14 +15,24 @@ public final class PvProductionLayer {
     /**
      * The PV installed on the connections in the building that are switched on, in kW.
      */
-    public static double installedOf(GIS_Building building) {
-        return building.f_getInstalledPVPower_kW();
+    public static double installedOf(GIS_Object building) {
+        double installed_kW = 0.0;
+        for (GridConnection gridConnection : building.c_containedGridConnections) {
+            if (gridConnection.v_isActive) {
+                installed_kW += installedOf(gridConnection);
+            }
+        }
+        return installed_kW;
     }
 
-    /**
-     * The PV installed on a connection, in kW. A loose asset such as a solar farm is coloured by it.
-     */
-    public static double installedOf(GridConnection gridConnection) {
-        return gridConnection.f_getInstalledPVPower_kW();
+    private static double installedOf(GridConnection gridConnection) {
+        double installed_kW = gridConnection.f_getInstalledPVPower_kW();
+        if (gridConnection instanceof GCNeighborhood neighbourhood) {
+            int houseAndCompanyCount = neighbourhood.p_nbHouseholds + neighbourhood.p_nbCompaniesTotal;
+            if (houseAndCompanyCount > 0) {
+                return installed_kW / houseAndCompanyCount;
+            }
+        }
+        return installed_kW;
     }
 }

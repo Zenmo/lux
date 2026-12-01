@@ -11,7 +11,8 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
-import energy.lux.engine.optionlists.OL_GridNodeType;
+import energy.lux.engine.optionlists.OL_HeatNodeType;
+import energy.lux.loader.SliderGCBuilder;
 import java.util.ArrayList;
 import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
@@ -237,11 +238,9 @@ public class HeatingSystemsUtil {
                 } else if (changedSliderHeatingType == OL_GridConnectionHeatingType.DISTRICTHEAT) {
                     changingGC = findFirst(orderedHeatingSystemGCList, gc -> HTHeatGridGCs.contains(gc));
                     HTHeatGridGCs.remove(changingGC);
-                    newHeatingType = initialRestoreHeatingType(changingGC);
                 } else if (changedSliderHeatingType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
                     changingGC = findFirst(orderedHeatingSystemGCList, gc -> LTHeatGridGCs.contains(gc));
                     LTHeatGridGCs.remove(changingGC);
-                    newHeatingType = initialRestoreHeatingType(changingGC);
                 }
                 changingGC.f_disconnectFromHeatGridNode();
                 changingGC.f_removeAllHeatingAssets();
@@ -255,15 +254,7 @@ public class HeatingSystemsUtil {
     }
 
     /**
-     * f_addHeatAsset (tabHeating/Functions.java:1010-1096) — VERBATIM. Constructs the heat-conversion asset(s) for
-     * a GC's new heating type, sized at {@code max(minCapacity, 2 * peakHeatDemand_kW)} — the {@code ×2} at source
-     * r.1021 is UNCONDITIONAL (tabHeating variant). All five source cases are now ported: GAS_BURNER (output temp
-     * literal 90 °C), HYBRID_HEATPUMP (heatpump at {@code maxHeatOutputPower/3} + a secondary gas burner;
-     * {@code c_ambientDependentAssets} registration is the engine's, see below), ELECTRIC_HEATPUMP, GAS_CHP, and DISTRICTHEAT (a
-     * delivery set attached to the model's HEAT grid node, created via {@link #createNewHeatGrid} if absent).
-     * Faithful to the source there is NO default case: an unmatched type (HYDROGENBURNER / LT_DISTRICTHEAT) creates
-     * no asset (bug-compat — the caller still adds heat management). Unstubbed 2026-07-14 (T2.1; was
-     * UnsupportedOperationException for HYBRID/CHP/DISTRICT).
+     * Constructs and attaches the heating conversion assets for the target heating type based on peak heat demand.
      */
     private static void addHeatAsset(
             EnergyModel em,
@@ -271,7 +262,6 @@ public class HeatingSystemsUtil {
             OL_GridConnectionHeatingType heatAssetType,
             double maxHeatOutputPower_kW
     ) {
-        // ONVOORWAARDELIJK (tabHeating-variant, bron r.1021)
         maxHeatOutputPower_kW = maxHeatOutputPower_kW * 2;
         J_AVGC_data avgc_data = em.avgc_data;
         J_TimeParameters timeParameters = em.p_timeParameters;
@@ -291,38 +281,25 @@ public class HeatingSystemsUtil {
                 }
             case HYBRID_HEATPUMP:
                 {
-                    // Primary heatpump (/3 want hybride: gasbrander springt bij) — ambient-dependent registratie
-                    // gebeurt in de engine (GridConnection.f_connectToJ_EAFlex, :1027), niet hier.
                     double inputCapacityElectric_kW =
                             max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / 3);
-                    double efficiency = avgc_data.avgEfficiencyHeatpump_fr();
-                    double baseTemperature_degC = em.pp_ambientTemperature_degC.getCurrentValue();
-                    double outputTemperature_degC = avgc_data.avgOutputTemperatureHybridHeatpump_degC();
-                    OL_AmbientTempType ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
-                    double sourceAssetHeatPower_kW = 0;
-                    double belowZeroHeatpumpEtaReductionFactor = 1;
-                    new J_EAConversionHeatPump(
+                    addHeatPump(
                             parentGC,
-                            inputCapacityElectric_kW,
-                            efficiency,
                             timeParameters,
-                            outputTemperature_degC,
-                            baseTemperature_degC,
-                            sourceAssetHeatPower_kW,
-                            belowZeroHeatpumpEtaReductionFactor,
-                            ambientTempType
+                            inputCapacityElectric_kW,
+                            avgc_data.avgEfficiencyHeatpump_fr(),
+                            avgc_data.avgOutputTemperatureHybridHeatpump_degC(),
+                            em.pp_ambientTemperature_degC.getCurrentValue(),
+                            OL_AmbientTempType.AMBIENT_AIR
                     );
-                    // Secondary gasburner
                     double heatOutputCapacityGasBurner_kW =
                             max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
-                    double gbEfficiency = avgc_data.avgEfficiencyGasBurner_fr();
-                    double gbOutputTemperature_degC = avgc_data.avgOutputTemperatureGasBurner_degC();
                     new J_EAConversionGasBurner(
                             parentGC,
                             heatOutputCapacityGasBurner_kW,
-                            gbEfficiency,
+                            avgc_data.avgEfficiencyGasBurner_fr(),
                             timeParameters,
-                            gbOutputTemperature_degC
+                            avgc_data.avgOutputTemperatureGasBurner_degC()
                     );
                     break;
                 }
@@ -330,21 +307,14 @@ public class HeatingSystemsUtil {
                 {
                     double inputCapacityElectric_kW =
                             max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW);
-                    double efficiency = avgc_data.avgEfficiencyHeatpump_fr();
-                    double baseTemperature_degC = em.pp_ambientTemperature_degC.getCurrentValue();
-                    // let op: Electric-variant
-                    double outputTemperature_degC = avgc_data.avgOutputTemperatureElectricHeatpump_degC();
-                    OL_AmbientTempType ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
-                    new J_EAConversionHeatPump(
+                    addHeatPump(
                             parentGC,
-                            inputCapacityElectric_kW,
-                            efficiency,
                             timeParameters,
-                            outputTemperature_degC,
-                            baseTemperature_degC,
-                            0,
-                            1,
-                            ambientTempType
+                            inputCapacityElectric_kW,
+                            avgc_data.avgEfficiencyHeatpump_fr(),
+                            avgc_data.avgOutputTemperatureElectricHeatpump_degC(),
+                            em.pp_ambientTemperature_degC.getCurrentValue(),
+                            OL_AmbientTempType.AMBIENT_AIR
                     );
                     break;
                 }
@@ -378,54 +348,73 @@ public class HeatingSystemsUtil {
                             timeParameters,
                             outputTemperature_degC
                     );
-                    connectToDesignatedOrDefaultHeatGrid(em, parentGC);
+                    connectToSliderHeatGrid(em, parentGC);
+                    break;
+                }
+            case LT_DISTRICTHEAT:
+                {
+                    double cop = avgc_data.avgLowTempHeatGridHPCOP();
+                    if (cop <= 0) {
+                        throw new IllegalStateException("Low-temperature heat grid COP must be positive.");
+                    }
+                    double inputCapacityElectric_kW =
+                            max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / cop);
+                    J_EAConversionHeatPump heatPump = addHeatPump(
+                            parentGC,
+                            timeParameters,
+                            inputCapacityElectric_kW,
+                            avgc_data.avgEfficiencyHeatpump_fr(),
+                            avgc_data.avgOutputTemperatureElectricHeatpump_degC(),
+                            em.pp_ambientTemperature_degC.getCurrentValue(),
+                            OL_AmbientTempType.HEAT_GRID
+                    );
+                    // Heat-grid heat pumps keep a fixed configured COP because ambient temperature updates skip them.
+                    heatPump.setCOP(cop);
+                    connectToSliderHeatGrid(em, parentGC);
                     break;
                 }
         }
     }
 
-    /**
-     * Connects {@code gc} to its designated {@code v_scenarioMetaData.heatNodeID}, or falls back to
-     * an existing HEAT {@link GridNode} (creating {@code "Heatgrid"} if none exists).
-     */
-    public static void connectToDesignatedOrDefaultHeatGrid(EnergyModel em, GridConnection gc) {
-        String heatNodeId = gc.v_scenarioMetaData != null ? gc.v_scenarioMetaData.heatNodeID : null;
-        if (heatNodeId == null) {
-            GridNode heatgrid =
-                    findFirst(em.pop_gridNodes, node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT);
-            if (heatgrid == null) {
-                heatgrid = createNewHeatGrid(em);
-            }
-            heatNodeId = heatgrid.p_gridNodeID;
-        }
-        gc.f_connectToHeatGridNode(heatNodeId);
+    private static J_EAConversionHeatPump addHeatPump(
+            GridConnection parentGC,
+            J_TimeParameters timeParameters,
+            double inputCapacityElectric_kW,
+            double efficiency,
+            double outputTemperature_degC,
+            double baseTemperature_degC,
+            OL_AmbientTempType ambientTempType
+    ) {
+        return new J_EAConversionHeatPump(
+                parentGC,
+                inputCapacityElectric_kW,
+                efficiency,
+                timeParameters,
+                outputTemperature_degC,
+                baseTemperature_degC,
+                0,
+                1,
+                ambientTempType
+        );
     }
 
     /**
-     * f_createNewHeatGrid (tabHeating/Functions.java:1098-1123) — VERBATIM. Adds a synthetic "Heatgrid" HT heat
-     * {@link GridNode} (capacity 1e6 kW, {@code realCapacityAvailable=false}) at (0,0). The source's UI-only
-     * {@code zero_Interface.f_setErrorScreen(...)} warning ("geen warmtebron -> warmte verschijnt als import") is
-     * rendered as a {@link com.anylogic.engine.Utilities#traceln} (no physics), matching the CompanyScenarioRadioButton
-     * adaptation. Introducing this HEAT GridNode touches execution order (R2) — verify against the warmte-golden
-     * once it exists; the nacht-gate is balans &lt; 1e-6 + de 3 BP/WW-ankers, niet bit-parity.
+     * Connects {@code gc} to the dedicated ROOT HEAT {@link GridNode} pre-created at startup for
+     * district-heating sliders ({@link SliderGCBuilder#SLIDER_HEAT_GRID_ID}). Never connects to Excel heat nodes.
      */
-    private static GridNode createNewHeatGrid(EnergyModel em) {
-        GridNode GN_heat = em.add_pop_gridNodes();
-        GN_heat.p_gridNodeID = "Heatgrid";
-        GN_heat.p_capacity_kW = 1000000;
-        GN_heat.p_realCapacityAvailable = false;
-        GN_heat.p_description = "Custom toegevoegde Warmtenet";
-        GN_heat.p_nodeType = OL_GridNodeType.HT;
-        GN_heat.p_energyCarrier = OL_EnergyCarriers.HEAT;
-        GN_heat.p_latitude = 0;
-        GN_heat.p_longitude = 0;
-        GN_heat.setLatLon(GN_heat.p_latitude, GN_heat.p_longitude);
-        com.anylogic.engine.Utilities.traceln(
-                "LET OP: Er is nu een 'warmtenet' gecreeerd. Maar er is geen warmtebron aanwezig in het "
-                + "model. Daarom zal de benodigde warmte voor het warmtenet in de resultaten te zien zijn "
-                + "als warmte import."
+    public static void connectToSliderHeatGrid(EnergyModel em, GridConnection gc) {
+        GridNode sliderHeatGrid = findFirst(
+                em.pop_gridNodes,
+                node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT
+                        && node.p_heatNodeType == OL_HeatNodeType.ROOT
+                        && SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(node.p_gridNodeID)
         );
-        return GN_heat;
+        if (sliderHeatGrid == null) {
+            throw new IllegalStateException(
+                    "No slider heat grid node found among grid nodes - expected " + SliderGCBuilder.SLIDER_HEAT_GRID_ID
+            );
+        }
+        gc.f_connectToHeatGridNode(sliderHeatGrid);
     }
 
     private static double calculatePeakHeatDemand_kW(GridConnection gc) {
@@ -440,18 +429,5 @@ public class HeatingSystemsUtil {
             peakHeatDemand_kW += gc.p_BuildingThermalAsset.getLossFactor_WpK() * maximalTemperatureDifference_K / 1000;
         }
         return peakHeatDemand_kW;
-    }
-
-    private static OL_GridConnectionHeatingType initialRestoreHeatingType(GridConnection gc) {
-        if (gc != null && gc.v_scenarioMetaData != null) {
-            OL_GridConnectionHeatingType initialType = gc.v_scenarioMetaData.initialHeatingType;
-            if (initialType == OL_GridConnectionHeatingType.GAS_BURNER
-                    || initialType == OL_GridConnectionHeatingType.HYBRID_HEATPUMP
-                    || initialType == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
-                    || initialType == OL_GridConnectionHeatingType.GAS_CHP) {
-                return initialType;
-            }
-        }
-        return OL_GridConnectionHeatingType.GAS_BURNER;
     }
 }

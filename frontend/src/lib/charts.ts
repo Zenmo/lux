@@ -2616,6 +2616,11 @@ export function groupContractOption(
 // The device display labels, one string-table key per enum value.
 export const ASSET_FLOW_LABEL: Readonly<Record<string, LabelKey>> = {
     fixedConsumptionElectric_kW: "flow.fixedConsumptionElectric",
+    baseloadHouseholds_kW: "flow.baseloadHouseholds",
+    baseloadIndustry_kW: "flow.baseloadIndustry",
+    baseloadAgriculture_kW: "flow.baseloadAgriculture",
+    baseloadUtility_kW: "flow.baseloadUtility",
+    baseloadICT_kW: "flow.baseloadICT",
     batteriesChargingPower_kW: "flow.batteriesCharging",
     batteriesDischargingPower_kW: "flow.batteriesDischarging",
     CHPProductionElectric_kW: "flow.chpProductionElectric",
@@ -2657,6 +2662,11 @@ export function assetFlowLabel(category: string): string {
  */
 const ASSET_FLOW_TOKEN: Readonly<Record<string, string>> = {
     fixedConsumptionElectric_kW: "--dv-flow-fixed-consumption",
+    baseloadHouseholds_kW: "--dv-flow-baseload-households",
+    baseloadIndustry_kW: "--dv-flow-baseload-industry",
+    baseloadAgriculture_kW: "--dv-flow-baseload-agriculture",
+    baseloadUtility_kW: "--dv-flow-baseload-utility",
+    baseloadICT_kW: "--dv-flow-baseload-ict",
     heatPumpElectricityConsumption_kW: "--dv-flow-heat-pump",
     evChargingPower_kW: "--dv-flow-ev-charging",
     electricHobConsumption_kW: "--dv-flow-electric-hob",

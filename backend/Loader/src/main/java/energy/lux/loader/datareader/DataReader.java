@@ -50,14 +50,14 @@ public class DataReader implements AutoCloseable {
 
     public static final Path GENERIC_DATA_DIR = resolveGenericDataDir();
 
-    //Relative to the working directory, which every runX task sets to its repo root: lux2's own root, or a
-    //project repo's root that has lux2 checked out as its lux2/ submodule.
+    //Relative to the working directory, which every runX task sets to its repo root: lux's own root, or a
+    //project repo's root that has lux checked out as its lux/ submodule.
     private static Path resolveGenericDataDir() {
-        Path inLux2 = Path.of("backend", "Loader", "data");
-        if (Files.isDirectory(inLux2)) return inLux2;
-        Path inProject = Path.of("lux2", "backend", "Loader", "data");
+        Path inLux = Path.of("backend", "Loader", "data");
+        if (Files.isDirectory(inLux)) return inLux;
+        Path inProject = Path.of("lux", "backend", "Loader", "data");
         if (Files.isDirectory(inProject)) return inProject;
-        return inLux2;
+        return inLux;
     }
 
     // Expected sheet name in the profiles Excel workbook.
@@ -682,6 +682,16 @@ public class DataReader implements AutoCloseable {
                         .latitude(r.getDouble("latitude"))
                         .longitude(r.getDouble("longitude"))
                         .polygon(r.getString("polygon"))
+
+                        //Energy totals
+                        .avg_house_elec_delivery_kwh_p_yr(r.getDoubleN("avg_house_elec_delivery_kwh_p_yr"))
+                        .avg_house_gas_delivery_m3_p_yr(r.getDoubleN("avg_house_gas_delivery_m3_p_yr"))
+                        .avg_number_of_cars_per_house(r.getDoubleN("avg_number_of_cars_per_house"))
+                        .total_comp_elec_delivery_kwh_p_yr(r.getDoubleN("total_comp_elec_delivery_kwh_p_yr"))
+                        .total_comp_gas_delivery_m3_p_yr(r.getDoubleN("total_comp_gas_delivery_m3_p_yr"))
+                        .total_nr_comp_cars(r.getIntN("total_nr_comp_cars"))
+                        .total_nr_comp_vans(r.getIntN("total_nr_comp_vans"))
+                        .total_nr_comp_trucks(r.getIntN("total_nr_comp_trucks"))
                         .build());
             }
         }

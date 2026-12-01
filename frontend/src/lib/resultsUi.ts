@@ -77,11 +77,11 @@ function totalsPeriodsOf(
 const NODE_TYPE_KEY: Readonly<Record<string, LabelKey>> = {
     LVLV: "scope.nodeType.LVLV",
     MVLV: "scope.nodeType.MVLV",
+    SUBMV: "scope.nodeType.SUBMV",
     MVMV: "scope.nodeType.MVMV",
     HVMV: "scope.nodeType.HVMV",
     // No dataset has an HVHV node today; the label exists so a future one doesn't show a bare code.
     HVHV: "scope.nodeType.HVHV",
-    HT: "scope.nodeType.HT",
     DISTRIBUTION: "scope.nodeType.DISTRIBUTION",
     TRANSPORT: "scope.nodeType.TRANSPORT",
     ROOT: "scope.nodeType.ROOT",
