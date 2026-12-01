@@ -38,6 +38,7 @@ public class ETMScenarioData {
     private static final double ETM_DEFAULT_HYBRID_COP_CUTOFF = 2.6;
     private static final double BUILDINGS_PRESENT_DEMAND_CALIBRATION_FR = 0.541;
     private static final List<String> PRESENT_DEMAND_NODES = List.of("industry_final_demand_for_chemical_fertilizers_electricity", "industry_final_demand_for_chemical_other_electricity", "industry_final_demand_for_other_food_electricity", "industry_final_demand_for_other_paper_electricity", "industry_final_demand_for_other_non_specified_electricity", "industry_useful_demand_for_chemical_fertilizers_useable_heat", "industry_useful_demand_for_chemical_other_useable_heat", "industry_useful_demand_for_other_food_useable_heat", "industry_useful_demand_for_other_paper_useable_heat", "industry_useful_demand_for_other_non_specified_useable_heat", "households_final_demand_for_space_heating_network_gas", "households_final_demand_for_hot_water_network_gas", "households_final_demand_for_cooking_network_gas", "households_final_demand_for_appliances_electricity", "households_final_demand_for_lighting_electricity", "households_final_demand_for_cooling_electricity", "households_final_demand_for_cooking_electricity");
+    private static final String HOUSEHOLD_BATTERY_NODE = "households_flexibility_p2p_electricity";
     private static final String[] GQUERY_KEYS = {"households_final_demand_for_electricity_excluding_space_heating_and_hot_water", "buildings_final_demand_for_electricity_excluding_space_heating", "buildings_useful_demand_for_space_heating", "electricity_used_for_cooling_in_households", "electricity_used_for_cooling_in_buildings"};
 
     //General
@@ -195,6 +196,8 @@ public class ETMScenarioData {
     double transport_car_using_electricity_availability;
     double transport_car_using_electricity_custom_profile_charging_share;
     double households_flexibility_p2p_electricity_market_penetration;
+    double volume_of_households_flexibility_p2p_electricity_h;
+    @lombok.Builder.Default double households_flexibility_p2p_electricity_output_capacity_MW = Double.NaN;
     double capacity_of_energy_flexibility_mv_batteries_electricity;
     double flexibility_heat_pump_space_heating_cop_cutoff_gas;
 
@@ -248,7 +251,8 @@ public class ETMScenarioData {
         if (scenario.areaCode == null) {
             return scenario;
         }
-        return scenario.toBuilder().areaData(fetchArea(scenario.areaCode)).presentDemand_MJ(fetchPresentDemand(scenarioId)).build();
+        JsonNode nodeStats = fetchNodeStats(scenarioId);
+        return scenario.toBuilder().areaData(fetchArea(scenario.areaCode)).presentDemand_MJ(presentDemand(nodeStats)).households_flexibility_p2p_electricity_output_capacity_MW(nodeStats.path(HOUSEHOLD_BATTERY_NODE).path("electricity_output_capacity").path("future").asDouble(Double.NaN)).build();
     }
 
     //ETM user values
@@ -385,6 +389,7 @@ public class ETMScenarioData {
         b.transport_car_using_electricity_availability(v.applyAsDouble("transport_car_using_electricity_availability"));
         b.transport_car_using_electricity_custom_profile_charging_share(v.applyAsDouble("transport_car_using_electricity_custom_profile_charging_share"));
         b.households_flexibility_p2p_electricity_market_penetration(v.applyAsDouble("households_flexibility_p2p_electricity_market_penetration"));
+        b.volume_of_households_flexibility_p2p_electricity_h(v.applyAsDouble("volume_of_households_flexibility_p2p_electricity"));
         b.capacity_of_energy_flexibility_mv_batteries_electricity(v.applyAsDouble("capacity_of_energy_flexibility_mv_batteries_electricity"));
         b.flexibility_heat_pump_space_heating_cop_cutoff_gas(v.applyAsDouble("flexibility_heat_pump_space_heating_cop_cutoff_gas"));
 
@@ -560,7 +565,8 @@ public class ETMScenarioData {
         }
     }
 
-    private static Map<String, Double> fetchPresentDemand(int scenarioId) {
+    /** Present demand of PRESENT_DEMAND_NODES and the power per home battery, in one request. */
+    private static JsonNode fetchNodeStats(int scenarioId) {
         try {
             HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "scenarios/" + scenarioId + "/nodes/stats").toURL().openConnection();
             connection.setRequestMethod("POST");
@@ -573,24 +579,28 @@ public class ETMScenarioData {
             for (String node : PRESENT_DEMAND_NODES) {
                 keys.putArray(node).add("demand");
             }
+            keys.putArray(HOUSEHOLD_BATTERY_NODE).add("electricity_output_capacity");
             try (OutputStream os = connection.getOutputStream()) {
                 os.write(body.toString().getBytes(StandardCharsets.UTF_8));
             }
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                throw new IllegalStateException("Present demand of ETM scenario " + scenarioId + " returned response code " + connection.getResponseCode());
+                throw new IllegalStateException("Node stats of ETM scenario " + scenarioId + " returned response code " + connection.getResponseCode());
             }
-            JsonNode nodes = JSON.readTree(readBody(connection)).get("nodes");
-            Map<String, Double> presentDemand = new HashMap<>();
-            for (String node : PRESENT_DEMAND_NODES) {
-                JsonNode present = nodes.path(node).path("demand").path("present");
-                if (!present.isMissingNode() && !present.isNull()) {
-                    presentDemand.put(node, present.asDouble());
-                }
-            }
-            return presentDemand;
+            return JSON.readTree(readBody(connection)).get("nodes");
         } catch (IOException e) {
-            throw new IllegalStateException("Present demand of ETM scenario " + scenarioId + " could not be fetched", e);
+            throw new IllegalStateException("Node stats of ETM scenario " + scenarioId + " could not be fetched", e);
         }
+    }
+
+    private static Map<String, Double> presentDemand(JsonNode nodes) {
+        Map<String, Double> presentDemand = new HashMap<>();
+        for (String node : PRESENT_DEMAND_NODES) {
+            JsonNode present = nodes.path(node).path("demand").path("present");
+            if (!present.isMissingNode() && !present.isNull()) {
+                presentDemand.put(node, present.asDouble());
+            }
+        }
+        return presentDemand;
     }
 
     private static String readBody(HttpURLConnection connection) throws IOException {
@@ -611,6 +621,22 @@ public class ETMScenarioData {
             throw new IllegalStateException("Node " + node + " has no present demand in ETM scenario " + scenarioId);
         }
         return demand_MJ / 1e6;
+    }
+
+    /** Power of one home battery: the ETM gives it per unit as the node's electricity output capacity. */
+    public double getHouseholdBatteryPower_kW() {
+        if (!(households_flexibility_p2p_electricity_output_capacity_MW > 0)) {
+            throw new IllegalStateException("ETM scenario " + scenarioId + " has no power per home battery (" + HOUSEHOLD_BATTERY_NODE + " electricity_output_capacity)");
+        }
+        return households_flexibility_p2p_electricity_output_capacity_MW * 1000;
+    }
+
+    /** Storage of one home battery: its power times the volume in hours, as the ETM defines it. */
+    public double getHouseholdBatteryStorage_kWh() {
+        if (!(volume_of_households_flexibility_p2p_electricity_h > 0)) {
+            throw new IllegalStateException("ETM scenario " + scenarioId + " has no volume for home batteries (volume_of_" + HOUSEHOLD_BATTERY_NODE + ")");
+        }
+        return getHouseholdBatteryPower_kW() * volume_of_households_flexibility_p2p_electricity_h;
     }
 
     public double getAreaTotal(String key) {

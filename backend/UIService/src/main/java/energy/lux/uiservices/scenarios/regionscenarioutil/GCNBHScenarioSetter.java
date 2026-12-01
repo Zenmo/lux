@@ -285,8 +285,8 @@ public class GCNBHScenarioSetter {
         double storageCapacity_kWh = scenarioSettings.gridBatteryCapacity_kWh() + scenarioSettings.totalHouseholdBatteryCapacity_kWh();
         GridBattery.setStorageCapacity_kWh(storageCapacity_kWh, NBH);
 
-        //Calculate capacity electric based on storage capacity and avg ratio
-        double capacityElectric_kW = storageCapacity_kWh / energyModel.avgc_data.avgRatioBatteryCapacity_v_Power();
+        //Power: grid battery by the avg ratio, home batteries as the scenario gives them
+        double capacityElectric_kW = scenarioSettings.gridBatteryCapacity_kWh() / energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() + scenarioSettings.totalHouseholdBatteryPower_kW();
         GridBattery.setCapacityElectric_kW(capacityElectric_kW);
 
         //Set households with battery
