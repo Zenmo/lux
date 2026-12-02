@@ -103,7 +103,7 @@ public class WindFarmBuilder {
         }
     }
 
-    /** The turbine's shape from its data, or a default one when the data has none. Null for a slider wind farm, which gets no shape. */
+    /** The turbine's shape from its data, or a default one when the data has none. Null for the wind farm the sliders control, which the loader makes itself without a location. */
     private String f_getPolygonString(WindfarmData dataWindfarm) {
         if (dataWindfarm.polygon() != null && !dataWindfarm.polygon().isBlank()) {
             return dataWindfarm.polygon();
