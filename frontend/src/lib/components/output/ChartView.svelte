@@ -109,7 +109,7 @@
         fmtEurPrice,
         fmtPct,
     } from "../../format.js"
-    import { monthsShort } from "../../charts.js"
+    import { calAt, monthsShort } from "../../charts.js"
     import { connectionCostInfo, groupContractInfo } from "../../connectionCostInfo"
     import { chartById, chartsNotApplicable } from "../../results"
     import { icon } from "../../resultsIcons"
@@ -236,6 +236,7 @@
     const chartDef = $derived(chartById(sel.chart))
     const k = $derived(data.kpis)
     const timeStep = $derived(data.timeParameters?.timeStep_h ?? 0.25)
+    const startYear = $derived(data.timeParameters?.startYear)
     const isFullYear = $derived(
         (data.timeParameters?.steps ?? 0)
             * (data.timeParameters?.timeStep_h ?? 0)
@@ -320,6 +321,7 @@
         hours: profWindow?.hours ?? 8760,
         resolution_h: profStack?.resolution_h ?? timeStep,
         year: profIsYear,
+        startYear,
     })
     // Live draws the last week or day of the server's live simulation, from its own stream.
     const liveProfile = $derived(
@@ -485,15 +487,9 @@
     const MONTHS_NL = $derived(monthsShort())
     // An hour of the year as a moment, so the sentence can name the stretch the time bar is showing.
     function stampAt(hour: number): string {
-        let d = Math.floor(hour / 24)
-        const LEN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-        let m = 0
-        while (m < 11 && d >= LEN[m]) {
-            d -= LEN[m]
-            m++
-        }
-        const hh = String(Math.floor(hour % 24)).padStart(2, "0")
-        return `${d + 1} ${MONTHS_NL[m]} ${hh}:00`
+        const cal = calAt(hour, startYear)
+        const hh = String(cal.hour).padStart(2, "0")
+        return `${cal.day} ${MONTHS_NL[cal.month]} ${hh}:00`
     }
     const rangeWords = $derived(
         chartRange
@@ -2438,6 +2434,7 @@
                                                 timeStep,
                                                 data.netLoad,
                                                 xWindow,
+                                                startYear,
                                             )}
                                         height={chartH("net")}
                                         label={`${t("results.prof.carrier.net")} ${windowWord}`}
