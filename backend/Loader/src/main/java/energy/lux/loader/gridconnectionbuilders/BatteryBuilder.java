@@ -47,7 +47,6 @@ public class BatteryBuilder {
                 gridbattery.p_ownerID = dataBattery.owner_id();
                 gridbattery.p_address = new J_Address(dataBattery.streetname(), dataBattery.house_number(),
                         dataBattery.house_letter(), dataBattery.house_addition(), dataBattery.postalcode(), dataBattery.city());
-                gridbattery.p_isSliderGC = dataBattery.isSliderGC();
                 double physicalCapacity_kW = dataBattery.connection_capacity_kw();
                 double contractedFeedinCapacity_kW = dataBattery.contracted_feed_in_capacity_kw() != null ? dataBattery.contracted_feed_in_capacity_kw() : physicalCapacity_kW;
                 double contractedDeliveryCapacity_kW = dataBattery.contracted_delivery_capacity_kw() != null ? dataBattery.contracted_delivery_capacity_kw() : 0;

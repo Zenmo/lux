@@ -1112,9 +1112,7 @@ open class SimulationSession @JvmOverloads constructor(
         }
         val conns = ArrayList<GeoConnection>()
         for (gc: GridConnection in em.c_gridConnections) {
-            // The sliders' own connections have no place of their own, so the map leaves them out. They are
-            // known by their mark, not by their place: a connection from the data may sit at 0, 0 on purpose.
-            if (gc.p_isSliderGC) continue
+            if (!isOnMap(gc)) continue
             val shapes = assetShapes(gc)
             conns.add(
                 GeoConnection(
@@ -1196,7 +1194,7 @@ open class SimulationSession @JvmOverloads constructor(
                 val gcIds: MutableList<String?> = java.util.ArrayList<String?>()
                 if (points != null) {
                     for (gc in em.c_gridConnections) {
-                        if (gc.p_isSliderGC) continue
+                        if (!isOnMap(gc)) continue
                         if (regionOfGc.containsKey(gc.p_gridConnectionID)) continue  // first region wins, stable order
 
                         if (GISUtil.isPointInPolygon(points, gc.p_latitude, gc.p_longitude)) {
@@ -1274,6 +1272,12 @@ open class SimulationSession @JvmOverloads constructor(
         }
         return out
     }
+
+    /**
+     * Whether the loader gave a connection anything for the map: a building, a shape or another map object. One
+     * without, such as a slider's own connection, stays off the map but still counts in the results.
+     */
+    private fun isOnMap(gc: GridConnection): Boolean = gc.c_connectedGISObjects.isNotEmpty()
 
     /**
      * The map objects that make a connection a loose asset on the map. One without a shape counts too: the

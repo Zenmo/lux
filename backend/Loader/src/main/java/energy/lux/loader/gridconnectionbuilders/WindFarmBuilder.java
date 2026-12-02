@@ -42,9 +42,6 @@ public class WindFarmBuilder {
                                                    dataWindfarm.postalcode(),
                                                    dataWindfarm.city());
 
-                //Check wether it can be changed using sliders
-                windfarm.p_isSliderGC = dataWindfarm.isSliderGC();
-
                 //Grid capacity
                 double physicalCapacity_kW = dataWindfarm.connection_capacity_kw();
                 double contractedFeedinCapacity_kW = dataWindfarm.contracted_feed_in_capacity_kw() != null ? dataWindfarm.contracted_feed_in_capacity_kw() : physicalCapacity_kW;

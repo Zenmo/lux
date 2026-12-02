@@ -36,6 +36,8 @@ class ConnectionNameTest {
             p_latitude = 51.7953
             p_longitude = 4.6781
         }
+        // The map lists a connection through its map object, here its building.
+        company.c_connectedGISObjects.add(energyModel.add_pop_GIS_Buildings())
         energyModel.c_gridConnections.add(company)
 
         val onTheMap = testSession(energyModel).getGeo().connections.single()

@@ -279,8 +279,8 @@ export interface GcFacts {
  * Can this connection be part of an energy hub?
  *
  * A hub is about businesses, so a house can never join one. Everything else can, as long as it is drawn on
- * the map. The map check keeps out the area's own slider connections: `/geo` leaves them out by their
- * slider mark and they have no building, so a user can never point at them.
+ * the map. The map check keeps out the area's own slider connections: they have no GIS object, so `/geo`
+ * leaves them out and a user can never point at them.
  *
  * A hub also needs at least two of these and at least one company, but that is a rule about the whole
  * selection rather than about one connection. The server checks it as well, because a request can arrive
@@ -317,7 +317,7 @@ export interface FactsInput {
     readonly buildingOf: ReadonlyMap<string, string>
     /** gcId → id of its MS ring (App.svelte's `ringOfConn`) */
     readonly loopOf: (gcId: string) => string | null
-    /** ids `/geo.connections[]` carries: every connection except the area's slider connections */
+    /** ids `/geo.connections[]` carries: the active connections that have a GIS object */
     readonly geoIds: ReadonlySet<string>
     /** gcId → neighbourhood id */
     readonly regionOf?: ReadonlyMap<string, string>
@@ -529,7 +529,7 @@ function matches(fact: GcFacts, activeFilter: ActiveFilter): boolean {
         case "COMPANIES":
             return fact.type === GC_TYPE_UTILITY
         // Installed PV > 0 (from /assets), so wind farms and batteries don't match. The GIS-object check
-        // also keeps the area's slider solar farms out: `/geo` leaves slider connections out.
+        // also keeps the area's slider solar farms out: they have no GIS object.
         case "HAS_PV":
             return fact.installedPV_kW > 0 && fact.hasGisObject
         case "DETAILED":
