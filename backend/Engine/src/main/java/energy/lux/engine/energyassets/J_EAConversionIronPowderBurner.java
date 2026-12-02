@@ -14,7 +14,7 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers;
  */
 public class J_EAConversionIronPowderBurner extends J_EAConversion implements I_HeatingAsset {
     protected double outputTemperature_degC;
-    double minimumPowerIronPowderBurner_fr = 0.0;
+    private double minimumPowerIronPowderBurner_fr = 0.0;
 
     /**
      * Empty constructor for serialization
@@ -58,5 +58,13 @@ public class J_EAConversionIronPowderBurner extends J_EAConversion implements I_
         this.activeProductionEnergyCarriers.add(this.energyCarrierProduced);
         this.activeConsumptionEnergyCarriers.add(this.energyCarrierConsumed);
         registerEnergyAsset(timeParameters);
+    }
+
+    public double getMinimumPowerIronPowderBurner_fr() {
+        return this.minimumPowerIronPowderBurner_fr;
+    }
+
+    public void setMinimumPowerIronPowderBurner_fr(double minimumPowerIronPowderBurner_fr) {
+        this.minimumPowerIronPowderBurner_fr = minimumPowerIronPowderBurner_fr;
     }
 }

@@ -66,12 +66,20 @@ public class J_EAConversionIronPowderBurnerTest {
 
     @Test
     void hasNoLowestShareUnlessItIsGivenOne() {
-        assertEquals(0.0, burner().minimumPowerIronPowderBurner_fr, TOL);
+        assertEquals(0.0, burner().getMinimumPowerIronPowderBurner_fr(), TOL);
     }
 
     @Test
     void keepsTheLowestShareItIsGiven() {
-        assertEquals(200.0 / 1500.0, burnerWithALowestShare().minimumPowerIronPowderBurner_fr, TOL);
+        assertEquals(200.0 / 1500.0, burnerWithALowestShare().getMinimumPowerIronPowderBurner_fr(), TOL);
+    }
+
+    @Test
+    void canBeGivenALowestShareLater() {
+        J_EAConversionIronPowderBurner burner = burner();
+        burner.setMinimumPowerIronPowderBurner_fr(200.0 / 1500.0);
+
+        assertEquals(200.0 / 1500.0, burner.getMinimumPowerIronPowderBurner_fr(), TOL);
     }
 
     @Test
