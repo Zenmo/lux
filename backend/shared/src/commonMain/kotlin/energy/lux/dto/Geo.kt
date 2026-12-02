@@ -51,11 +51,6 @@ data class GeoGridNode(
     val lon: Double,
     val parentId: String?,
     val polygon: List<List<Double>>? = null,
-    /**
-     * May the figures of this station be shown? Not when it feeds fewer than ten switched-on connections and
-     * one of them belongs to a company whose data is hidden from the user, as some are in a public version.
-     * The screen then never selects it on its own.
-     */
     val dataAccessible: Boolean = true,
 ) {
     /** JS interop */
@@ -75,7 +70,6 @@ data class GeoConnection(
     val active: Boolean? = null,
     val name: String? = null,
     val custom: Boolean = false,
-    /** May the figures of this connection be shown? Not when its owner's data is hidden from the user. */
     val dataAccessible: Boolean = true,
 )
 
@@ -89,7 +83,6 @@ data class GeoGisObject(
     val lon: Double,
     val polygon: List<List<Double>>? = null,
     val gridConnectionIds: List<String> = emptyList(),
-    /** May the figures of this object's connections be shown? The same rule as [GeoGridNode.dataAccessible]. */
     val dataAccessible: Boolean = true,
 ) {
     /** JS interop */
@@ -108,10 +101,8 @@ data class GeoBuilding(
     val lat: Double,
     val lon: Double,
     val roofSurfaceArea_m2: Double,
-    /** Ring as `[lat, lon]` pairs. */
     val polygon: List<List<Double>>? = null,
     val gridConnectionIds: List<String> = emptyList(),
-    /** May the figures of this building be shown? The same rule as [GeoGridNode.dataAccessible]. */
     val dataAccessible: Boolean = true,
 ) {
     /** JS interop */
@@ -129,9 +120,7 @@ data class GeoParkingSpace(
     val annotation: String?,
     val lat: Double,
     val lon: Double,
-    /** Ring as `[lat, lon]` pairs — same wire shape as the other geo objects. */
     val polygon: List<List<Double>>? = null,
-    /** The carport energy-production connection this space feeds into, if the loader made one. */
     val gridConnectionIds: List<String> = emptyList(),
 ) {
     /** JS interop */
@@ -149,7 +138,6 @@ data class GeoRegion(
     val type: String?,
     val lat: Double,
     val lon: Double,
-    /** Ring as `[lat, lon]` pairs. */
     val polygon: List<List<Double>>? = null,
     val membership: String,
     val gridConnectionIds: List<String> = emptyList(),
