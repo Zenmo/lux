@@ -4186,6 +4186,18 @@ export const LABELS = {
         nl: "Ondergrond",
         en: "Base map",
     },
+    "app.exitFullscreen": {
+        nl: "Volledig scherm uit",
+        en: "Exit full screen",
+    },
+    "app.endSession": {
+        nl: "Stoppen",
+        en: "Stop",
+    },
+    "app.endSessionHint": {
+        nl: "Model stoppen",
+        en: "Stop the model",
+    },
     "app.layers.netLines": {
         nl: "Kabels & lijnen",
         en: "Cables & lines",
