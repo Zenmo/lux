@@ -3853,6 +3853,12 @@ export const LABELS = {
         nl: "Buurt",
         en: "Neighbourhood",
     },
+    /** lux2 — the legend's row for a building or asset whose data is hidden from the user, as some are in a
+        public version: the map draws it see-through with a dashed outline, and a click on it selects the whole area */
+    "map.legend.hiddenData": {
+        nl: "Afgeschermd, niet apart te selecteren",
+        en: "Hidden, cannot be selected on its own",
+    },
     "map.legend.gcNoBuilding": {
         nl: "Aansluiting zonder pand",
         en: "Grid connection without a building",

@@ -79,6 +79,17 @@ open class SimulationSession @JvmOverloads constructor(
     private val lock = ReentrantLock(true)
     private var regionScenarioExport: RegionScenarioExport? = null
 
+    /**
+     * The connections whose owner's data is hidden from the user, as the model was loaded. Who may see a
+     * company's data depends on who is looking and on whether the model is public, which the loader settles.
+     * A scenario saved at another time still carries the marks of that time, so they are read once, here.
+     */
+    private val hiddenDataConnectionIds: Set<String> =
+        em.f_getAllGridConnections()
+            .filter { it.p_owner?.b_dataIsAccessible == false }
+            .mapNotNull { it.p_gridConnectionID }
+            .toSet()
+
     private val liveSimulationHolder = lazy { LiveSimulation(createLiveModel(), lock) }
 
     /**
@@ -1022,6 +1033,7 @@ open class SimulationSession @JvmOverloads constructor(
                 lon = gisObject.p_longitude,
                 polygon = polygonRing(gisObject.p_GISRegion_coords, gisObject.p_GISObjectType),
                 gridConnectionIds = connections.map { it.p_gridConnectionID },
+                dataAccessible = dataAccessible(connections),
             )
         }
 
@@ -1107,6 +1119,7 @@ open class SimulationSession @JvmOverloads constructor(
                         lon = obj.p_longitude,
                         parentId = n.p_parentNodeID,
                         polygon = ring,
+                        dataAccessible = dataAccessible(activeConnectionsBelow(n)),
                     ),
                 )
             }
@@ -1127,6 +1140,7 @@ open class SimulationSession @JvmOverloads constructor(
                     active = if (shapes.isEmpty()) null else gc.v_isActive,
                     name = gc.displayName,
                     custom = CustomGcUtil.kindOf(gc) != null,
+                    dataAccessible = dataAccessible(listOf(gc)),
                 ),
             )
         }
@@ -1144,6 +1158,21 @@ open class SimulationSession @JvmOverloads constructor(
     private fun hasConnectedGridConnections(node: GridNode): Boolean =
         node.c_connectedGridConnections.isNotEmpty()
             || node.c_connectedGridNodes.any { hasConnectedGridConnections(it) }
+
+    /** The switched-on connections a grid node feeds, at every level below it. */
+    private fun activeConnectionsBelow(node: GridNode): List<GridConnection> =
+        node.c_connectedGridConnections.filter { it.v_isActive } +
+            node.c_connectedGridNodes.flatMap { activeConnectionsBelow(it) }
+
+    /**
+     * May the figures of these switched-on connections be shown, on their own or as one total? A company
+     * whose data is hidden from the user only ever counts in a total of at least [MIN_GROUP_WITH_HIDDEN_DATA]
+     * connections, so that nobody can read its own figures from it. Connections that are switched off add
+     * nothing to a total, so the callers leave them out.
+     */
+    private fun dataAccessible(connections: Collection<GridConnection>): Boolean =
+        connections.size >= MIN_GROUP_WITH_HIDDEN_DATA
+            || connections.none { it.p_gridConnectionID in hiddenDataConnectionIds }
 
     /**
      * The `OL_GISObjectType.PARKING` GIS objects, with the type the loader read from the project's
@@ -1268,6 +1297,7 @@ open class SimulationSession @JvmOverloads constructor(
                     roofSurfaceArea_m2 = b.p_roofSurfaceArea_m2,
                     polygon = ring,
                     gridConnectionIds = gcIds,
+                    dataAccessible = dataAccessible(b.c_containedGridConnections.filter { it.v_isActive }),
                 ),
             )
         }
@@ -1335,6 +1365,9 @@ open class SimulationSession @JvmOverloads constructor(
 
         /** The engine build that every results answer reports. */
         const val ENGINE_VERSION = "zero-headless-phase2"
+
+        /** The smallest group of connections whose total may include a company whose data is hidden. */
+        const val MIN_GROUP_WITH_HIDDEN_DATA = 10
 
         private val ASSET_SHAPES = setOf(
             OL_GISObjectType.CHARGER,

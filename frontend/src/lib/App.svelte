@@ -36,6 +36,7 @@
         type RankedPoint,
         type RankedRing,
     } from "./map/supplyAreaColours"
+    import { hiddenDataOf } from "./map/hiddenData"
     import {
         type AssetDataResponse,
         type BuildingSummary,
@@ -370,7 +371,12 @@
                         || id,
                 ),
             }))
-            .filter((entry) => selectableConnIds.has(entry.id))
+            // A company whose data is hidden counts in the building's total, but cannot be picked on its own.
+            .filter(
+                (entry) =>
+                    selectableConnIds.has(entry.id)
+                    && !hiddenData.connections.has(entry.id),
+            )
         // Two connections with the same name are told apart by their id.
         const nameCount = new Map<string, number>()
         for (const entry of entries) {
@@ -401,7 +407,17 @@
         topState.scope.clearMapSelection(ehubState.phase === "IDLE")
     }
 
+    // A building, asset, station or connection whose figures may not be shown is never selected on its own: a
+    // click on it selects the whole area, like a click on an empty spot.
     registerMapClickHandler("DEFAULT", (click) => {
+        if (
+            (click.nodeId && hiddenData.nodes.has(String(click.nodeId)))
+            || (click.building && hiddenData.shapes.has(String(click.building.pandid)))
+            || (click.gcId && hiddenData.connections.has(String(click.gcId)))
+        ) {
+            clearMapSelection()
+            return
+        }
         if (click.nodeId) {
             topState.scope.selectMapNode(click.nodeId)
             return
@@ -589,6 +605,8 @@
     const selectableConnIds = $derived(
         new Set<string>([...topState.results.gcIds, ...mapConns.keys()]),
     )
+    /** What the map marks as holding data that is hidden from the user: see lib/map/hiddenData.ts. */
+    const hiddenData = $derived(hiddenDataOf(geo))
     const isCustomAsset = (gcId: string | null | undefined) =>
         !!gcId && mapConns.get(gcId)?.custom === true
     const hasCustomGcs = $derived(
@@ -613,7 +631,9 @@
         return (topState.results.areaData?.gridNodes ?? [])
             .filter(
                 (node) =>
-                    node.type === MV_RING_TYPE && node.parentId === stationId,
+                    node.type === MV_RING_TYPE
+                    && node.parentId === stationId
+                    && !hiddenData.nodes.has(String(node.id)),
             )
             .map((node) => node.id)
             .sort((idA, idB) =>

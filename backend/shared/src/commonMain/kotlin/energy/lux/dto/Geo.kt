@@ -51,6 +51,12 @@ data class GeoGridNode(
     val lon: Double,
     val parentId: String?,
     val polygon: List<List<Double>>? = null,
+    /**
+     * May the figures of this station be shown? Not when it feeds fewer than ten switched-on connections and
+     * one of them belongs to a company whose data is hidden from the user, as some are in a public version.
+     * The screen then never selects it on its own.
+     */
+    val dataAccessible: Boolean = true,
 ) {
     /** JS interop */
     val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
@@ -69,6 +75,8 @@ data class GeoConnection(
     val active: Boolean? = null,
     val name: String? = null,
     val custom: Boolean = false,
+    /** May the figures of this connection be shown? Not when its owner's data is hidden from the user. */
+    val dataAccessible: Boolean = true,
 )
 
 @JsExport
@@ -81,6 +89,8 @@ data class GeoGisObject(
     val lon: Double,
     val polygon: List<List<Double>>? = null,
     val gridConnectionIds: List<String> = emptyList(),
+    /** May the figures of this object's connections be shown? The same rule as [GeoGridNode.dataAccessible]. */
+    val dataAccessible: Boolean = true,
 ) {
     /** JS interop */
     val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
@@ -101,6 +111,8 @@ data class GeoBuilding(
     /** Ring as `[lat, lon]` pairs. */
     val polygon: List<List<Double>>? = null,
     val gridConnectionIds: List<String> = emptyList(),
+    /** May the figures of this building be shown? The same rule as [GeoGridNode.dataAccessible]. */
+    val dataAccessible: Boolean = true,
 ) {
     /** JS interop */
     val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()

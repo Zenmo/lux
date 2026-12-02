@@ -64,6 +64,8 @@
                             class:mlg__sw--diamond={row.shape === "diamond"}
                             class:mlg__sw--dashed={row.dashed}
                             class:mlg__sw--outlined={!!row.outline}
+                            class:mlg__sw--outline-dashed={!!row.outline
+                                && row.outlineDashed}
                             style="--sw:{row.color || 'var(--lux-text-muted)'}"
                             style:--sw-outline={row.outline}
                             style:opacity={row.opacity}
@@ -231,5 +233,8 @@
     .mlg__sw--outlined {
         box-sizing: border-box;
         border: 1.5px solid var(--sw-outline);
+    }
+    .mlg__sw--outline-dashed {
+        border-style: dashed;
     }
 </style>
