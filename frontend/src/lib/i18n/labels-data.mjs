@@ -2320,6 +2320,10 @@ export const LABELS = {
         nl: "Waterstofbrander",
         en: "Hydrogen burner",
     },
+    "asset.ironPowderBurner": {
+        nl: "IJzerpoederbrander",
+        en: "Iron powder burner",
+    },
     "asset.heatDeliverySet": {
         nl: "Warmte-afleverset",
         en: "Heat delivery set",
@@ -2503,6 +2507,10 @@ export const LABELS = {
     "chart.sankey.importHydrogen": {
         nl: "import waterstof",
         en: "import hydrogen",
+    },
+    "chart.sankey.importIronPowder": {
+        nl: "import ijzerpoeder",
+        en: "import iron powder",
     },
     "chart.sankey.exportElectricity": {
         nl: "export stroom",
@@ -4365,6 +4373,10 @@ export const LABELS = {
     "capex.asset.hydrogenBurner": {
         nl: "Waterstofbranders",
         en: "Hydrogen burners",
+    },
+    "capex.asset.ironPowderBurner": {
+        nl: "IJzerpoederbranders",
+        en: "Iron powder burners",
     },
     "capex.asset.heatDeliverySet": {
         nl: "Warmte-afleversets",
