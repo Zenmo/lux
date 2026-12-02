@@ -1367,7 +1367,7 @@ open class SimulationSession @JvmOverloads constructor(
         const val ENGINE_VERSION = "zero-headless-phase2"
 
         /** The smallest group of connections whose total may include a company whose data is hidden. */
-        const val MIN_GROUP_WITH_HIDDEN_DATA = 10
+        const val MIN_GROUP_WITH_HIDDEN_DATA = 1000
 
         private val ASSET_SHAPES = setOf(
             OL_GISObjectType.CHARGER,
