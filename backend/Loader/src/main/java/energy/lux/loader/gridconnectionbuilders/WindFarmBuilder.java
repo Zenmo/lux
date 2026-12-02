@@ -11,8 +11,10 @@ import energy.lux.engine.dataclasses.J_Address;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.utils.GISUtil;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
+import energy.lux.loader.SliderGCBuilder;
 import energy.lux.loader.datarecords.WindfarmData;
 
 public class WindFarmBuilder {
@@ -88,13 +90,31 @@ public class WindFarmBuilder {
             }
 
             //Create GIS object for the windfarm
-            if (dataWindfarm.polygon() != null) {
-                GIS_Object area = gisBuilder.f_createGISObject( dataWindfarm.gc_name(), dataWindfarm.latitude(), dataWindfarm.longitude(), dataWindfarm.polygon(), OL_GISObjectType.WINDFARM, energyModel );
+            String polygon = f_getPolygonString(dataWindfarm);
+            if (polygon != null) {
+                GIS_Object area = gisBuilder.f_createGISObject( dataWindfarm.gc_name(), dataWindfarm.latitude(), dataWindfarm.longitude(), polygon, OL_GISObjectType.WINDFARM, energyModel );
 
                 //Add to collections
                 area.c_containedGridConnections.add(windfarm);
                 windfarm.c_connectedGISObjects.add(area);
             }
         }
+    }
+
+    /** The turbine's shape from its data, or a default one when the data has none. Null for the wind farm the sliders control, which the loader makes itself without a location. */
+    private String f_getPolygonString(WindfarmData dataWindfarm) {
+        if (dataWindfarm.polygon() != null && !dataWindfarm.polygon().isBlank()) {
+            return dataWindfarm.polygon();
+        }
+        if (SliderGCBuilder.isSliderGC(dataWindfarm.gc_id())) {
+            return null;
+        }
+        return f_createDefaultPolygonString(dataWindfarm);
+    }
+
+    /** Default shape of a turbine whose data has none: a circle the size of a wind park drawn in the model, centred on the turbine. Override for another shape. */
+    protected String f_createDefaultPolygonString(WindfarmData dataWindfarm) {
+        double[] circle = GISUtil.calculateCircleCoordinates(dataWindfarm.latitude(), dataWindfarm.longitude(), GISUtil.WIND_TURBINE_AREA_M2);
+        return GISUtil.toPolygonString(circle);
     }
 }
