@@ -3861,6 +3861,12 @@ export const LABELS = {
         nl: "Buurt",
         en: "Neighbourhood",
     },
+    /** lux2 — the legend's row for a building or asset whose data is hidden from the user, as some are in a
+        public version: the map draws it see-through with a dashed outline, and a click on it selects the whole area */
+    "map.legend.hiddenData": {
+        nl: "Afgeschermd, niet apart te selecteren",
+        en: "Hidden, cannot be selected on its own",
+    },
     "map.legend.gcNoBuilding": {
         nl: "Aansluiting zonder pand",
         en: "Grid connection without a building",
@@ -4179,6 +4185,21 @@ export const LABELS = {
     "app.error.engine": {
         nl: "Geen verbinding met de Engine.",
         en: "No connection to the Engine.",
+    },
+    /** remake — next to the logo when the model is a public version */
+    "app.publicVersion.warning": {
+        nl: "Dit is een publieke versie met beperkte functionaliteiten",
+        en: "This is a public version with limited features",
+    },
+    /** remake — the explanation behind the ⓘ next to that warning */
+    "app.publicVersion.info": {
+        nl: "In de publieke variant zijn een aantal functionaliteiten uitgezet en zijn bepaalde bedrijven en hun data afgeschermd.",
+        en: "In the public version some features are switched off, and certain companies and their data are hidden.",
+    },
+    /** lux2 — the title of that explanation, and the warning itself where the full sentence does not fit */
+    "app.publicVersion.title": {
+        nl: "Publieke versie",
+        en: "Public version",
     },
     "app.aria.dataset": {
         nl: "Kies dataset",

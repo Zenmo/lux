@@ -409,7 +409,7 @@ class ApiServerTest {
 
         assertTrue(position.p_showOnMap, "GIS_Object.p_showOnMap defaults to true")
         assertTrue(
-            body.contains("""{"id":"GN-PLACED","type":null,"lat":52.5,"lon":4.5,"parentId":null,"polygon":null}"""),
+            body.contains("""{"id":"GN-PLACED","type":null,"lat":52.5,"lon":4.5,"parentId":null,"polygon":null,"dataAccessible":true}"""),
             "a position without a shape",
         )
         assertTrue(body.contains("GN-SHOWN"))

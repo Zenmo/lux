@@ -28,6 +28,8 @@ export type MapLegendRow = {
     /** The colour of the outline the map draws around this shape, when that is not its fill colour. It also
      *  keeps a white swatch visible on a white panel. */
     outline?: string
+    /** That outline is dashed, as the map draws it around a shape whose data is hidden. */
+    outlineDashed?: boolean
     count?: number
     /** Outline width in px — the non-colour cue that grows with the rank. Null/absent = no width bar on this row. */
     lineWidth?: number | null

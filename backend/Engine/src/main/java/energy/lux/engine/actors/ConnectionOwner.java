@@ -42,8 +42,8 @@ public class ConnectionOwner extends Actor {
     public boolean p_detailedCompany;
     public String p_energySupplierID;
     public String p_energyCoopID;
-    public boolean b_dataSharingAgreed;
-    public boolean b_dataIsAccessible;
+    public boolean b_dataSharingAgreed = true;
+    public boolean b_dataIsAccessible = true;
     public ArrayList<J_Contract> c_actorContracts = new ArrayList<>();
     public ArrayList<GridConnection> c_ownedGridConnections = new ArrayList<>();
     public ArrayList<GIS_Building> c_ownedBuildings = new ArrayList<>();
