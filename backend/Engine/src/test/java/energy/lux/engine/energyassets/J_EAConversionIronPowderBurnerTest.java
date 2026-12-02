@@ -23,6 +23,11 @@ public class J_EAConversionIronPowderBurnerTest {
         return new J_EAConversionIronPowderBurner(new StubOwner(), 1500.0, 0.9, timeParameters, 90.0);
     }
 
+    private J_EAConversionIronPowderBurner burnerWithALowestShare() {
+        // The same burner, which can't burn below 200 of its 1500 kW.
+        return new J_EAConversionIronPowderBurner(new StubOwner(), 1500.0, 0.9, timeParameters, 90.0, 200.0 / 1500.0);
+    }
+
     @Test
     void burnsIronPowderForHeat() {
         J_EAConversionIronPowderBurner burner = burner();
@@ -57,6 +62,24 @@ public class J_EAConversionIronPowderBurnerTest {
         assertEquals(0.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOL);
         assertEquals(0.0, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOL);
         assertEquals(0.0, flows.energyUse_kW, TOL);
+    }
+
+    @Test
+    void hasNoLowestShareUnlessItIsGivenOne() {
+        assertEquals(0.0, burner().minimumPowerIronPowderBurner_fr, TOL);
+    }
+
+    @Test
+    void keepsTheLowestShareItIsGiven() {
+        assertEquals(200.0 / 1500.0, burnerWithALowestShare().minimumPowerIronPowderBurner_fr, TOL);
+    }
+
+    @Test
+    void givenALowestShareItStillBurnsOnlyWhatIsAskedFor() {
+        J_FlowPacket flows = burnerWithALowestShare().f_updateAllFlows(0.05, timeVariables);
+        // 75 kW of heat, below its lowest share: keeping to that share is up to its management.
+        assertEquals(-75.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOL);
+        assertEquals(75.0 / 0.9, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOL);
     }
 
     @Test
