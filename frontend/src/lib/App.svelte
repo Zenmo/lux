@@ -2658,13 +2658,25 @@
         }
     })
 
-    // A public version of a model has some features switched off, and the header says so. The catalog tells,
-    // and only the catalog of the model on screen counts: while another model loads, or after a failed
-    // load, the header shows no warning.
+    // A public version of a model switches off the filter and the energy hub, since either could single out a
+    // company whose data is hidden, and the header says so. The catalog tells, and only the catalog of the
+    // model on screen counts: while another model loads, or after a failed load, there is no public version.
     const isPublicModel = $derived(
         topState.inputTabs.catalogDataset === dataset
             && topState.inputTabs.catalog?.settings.isPublicModel === true,
     )
+    // The filter or the energy hub may still be open from the model before. A public version closes them.
+    $effect(() => {
+        if (!isPublicModel) {
+            return
+        }
+        untrack(() => {
+            if (filterOpen) {
+                toggleFilterPanel()
+            }
+            setEHubOpen(false)
+        })
+    })
 
     // The bar is always the full width of the window, so the observer above only ever fires on a RESIZE.
     // What it cannot see is the CONTENT of the row getting wider or narrower on its own: the NL->EN switch
@@ -2934,7 +2946,7 @@
         <MapFilterButton
             open={filterOpen}
             count={selectionIds.length}
-            blocked={customGcModeActive}
+            blocked={customGcModeActive || isPublicModel}
             onclick={toggleFilterPanel}
         />
     {/if}
@@ -3317,7 +3329,7 @@
                         ondismisssaveerror={topState.clearSaveScenarioError}
                         busy={topState.busy}
                         stagedScenario={topState.scenario.stagedScenario}
-                        onehub={setEHubOpen}
+                        onehub={isPublicModel ? undefined : setEHubOpen}
                         ehubOpen={ehubState.open}
                         ehubConfigured={ehubState.phase !== "IDLE"}
                         ehubActive={ehubState.phase === "ACTIVE"}
