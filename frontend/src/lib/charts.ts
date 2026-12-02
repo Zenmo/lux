@@ -36,7 +36,7 @@ import { EnergyCostVat } from "lux-shared"
 interface YearBalanceData {
     yearBalance_kW?: number[] | null
     yearBalanceDaily_kW?: number[] | null
-    timeParameters?: { timeStep_h?: number | null }
+    timeParameters?: { timeStep_h?: number | null; startYear?: number | null }
 }
 export interface SankeyData {
     flows?: readonly SankeyFlow[] | null
@@ -542,7 +542,7 @@ export function monthsShort(): string[] {
         t(`common.month.short.${i + 1}` as LabelKey),
     )
 }
-/** The 7 short weekday names from the string table (ma … zo), Monday first — see JAN1_DOW. */
+/** The 7 short weekday names from the string table (ma … zo), Monday first — see calAt. */
 export function dowShort(): string[] {
     return Array.from({ length: 7 }, (_, i) =>
         t(`common.dow.short.${i + 1}` as LabelKey),
@@ -570,46 +570,42 @@ export const AXIS_STEPS_H: readonly number[] = [
  */
 const AXIS_TICKS = 7
 const AXIS_TICKS_FINE = 4
-const MONTH_LEN_D: readonly number[] = [
-    31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31,
-]
-/** The last minute the flat year has. Past it there is no date to name, and a tick may land exactly on 8760. */
-const YEAR_MIN = 365 * 24 * 60
+/** The year the dates are written in when the results do not name one. */
+const DEFAULT_YEAR = 2025
 
 /**
- * An hour of the year as the calendar moment it is, on the same flat non-leap year the rest of this file
- * counts in (dayStamp below, and the engine's own 8760 h run).
+ * An hour of the model's year as the calendar moment it is. Hour 0 is 1 January 00:00 of `startYear`, so the
+ * weekdays, and 29 February in a leap year, come from the real calendar of that year. `dow` counts from
+ * Monday (0), like dowShort.
  *
  * Minutes first, then days: `hour` arrives as a float off the axis, and taking the remainder of it directly
  * turns 14.999999 into 14:59 instead of 15:00.
  */
-function calAt(hour: number): {
+export function calAt(
+    hour: number,
+    startYear?: number | null,
+): {
     day: number
     month: number
     hour: number
     minute: number
     dow: number
 } {
-    const min = Math.min(Math.max(0, Math.round(hour * 60)), YEAR_MIN - 1)
-    const minOfDay = min % 1440
-    const doy = Math.floor(min / 1440)
-    let day = doy,
-        month = 0
-    while (month < 11 && day >= MONTH_LEN_D[month]) {
-        day -= MONTH_LEN_D[month]
-        month++
-    }
+    const year = startYear ?? DEFAULT_YEAR
+    const yearStart = Date.UTC(year, 0, 1)
+    // Past the last minute of the year there is no date to name, and a tick may land exactly on its end.
+    const lastMin = (Date.UTC(year + 1, 0, 1) - yearStart) / 60_000 - 1
+    const min = Math.min(Math.max(0, Math.round(hour * 60)), lastMin)
+    const at = new Date(yearStart + min * 60_000)
     return {
-        day: day + 1,
-        month,
-        hour: Math.floor(minOfDay / 60),
-        minute: minOfDay % 60,
-        dow: (doy + JAN1_DOW) % 7,
+        day: at.getUTCDate(),
+        month: at.getUTCMonth(),
+        hour: at.getUTCHours(),
+        minute: at.getUTCMinutes(),
+        dow: (at.getUTCDay() + 6) % 7,
     }
 }
 const pad2 = (num: number): string => String(num).padStart(2, "0")
-// The weekday of 1 January in the calendar the dates on the axes are written in (0 = Monday).
-const JAN1_DOW = 2
 
 /**
  * THE X AXIS OF A TIME CHART, AT THE PRECISION THE WINDOW IN FRONT OF THE READER DESERVES.
@@ -633,7 +629,8 @@ const JAN1_DOW = 2
  *
  * `startHour` is where this chart's x = 0 sits in the year. The year charts count from the year's own start
  * and leave it at 0; a peak week or peak day re-bases its x to zero and passes the window's absolute start,
- * which is the only reason those axes can name a date at all.
+ * which is the only reason those axes can name a date at all. `startYear` is the model's own year, which sets
+ * the weekdays and the leap day.
  *
  * The month band keeps the ORIGINAL h / 730 reading instead of the tick's true calendar month. Over the full
  * year the two differ once — 730 h is 31 January, not February — and the old arithmetic is the one that
@@ -644,6 +641,7 @@ export function timeAxis(
     span: number,
     full = 8760,
     startHour = 0,
+    startYear?: number | null,
 ): { interval: number; formatter: (hour: number) => string } {
     const width = span > 0 && isFinite(span) ? span : full
     const pick = (want: number): number =>
@@ -671,7 +669,7 @@ export function timeAxis(
         return {
             interval,
             formatter: (hour: number) => {
-                const cal = calAt(hour + startHour)
+                const cal = calAt(hour + startHour, startYear)
                 return `${cal.day} ${months[cal.month]}`
             },
         }
@@ -680,7 +678,7 @@ export function timeAxis(
     return {
         interval,
         formatter: (hour: number) => {
-            const cal = calAt(hour + startHour)
+            const cal = calAt(hour + startHour, startYear)
             return `${dows[cal.dow]} ${cal.day} ${months[cal.month]} ${pad2(cal.hour)}:${pad2(cal.minute)}`
         },
     }
@@ -719,10 +717,13 @@ export function timeXAxis(
     min: number,
     max: number,
     range?: { min: number; max: number } | null,
+    startYear?: number | null,
 ) {
     const axisSpec = timeAxis(
         range ? range.max - range.min : max - min,
         max - min,
+        0,
+        startYear,
     )
     const from = range ? Math.max(min, range.min) : min
     const to = range ? Math.min(max, range.max) : max
@@ -749,13 +750,13 @@ export function timeXAxis(
 }
 
 /** A moment as words, for a tooltip head: the same reading as the finest axis band. */
-export function timeStamp(hour: number): string {
-    const cal = calAt(hour)
+export function timeStamp(hour: number, startYear?: number | null): string {
+    const cal = calAt(hour, startYear)
     return `${dowShort()[cal.dow]} ${cal.day} ${MONTHS()[cal.month]} ${pad2(cal.hour)}:${pad2(cal.minute)}`
 }
 /** A day as words, for a tooltip head over daily averages. */
-function dayStamp(hour: number): string {
-    const cal = calAt(hour)
+function dayStamp(hour: number, startYear?: number | null): string {
+    const cal = calAt(hour, startYear)
     return `${dowShort()[cal.dow]} ${cal.day} ${MONTHS()[cal.month]}`
 }
 
@@ -1012,6 +1013,7 @@ export function yearBalanceOption(
     const resolution = daily
         ? HOURS_PER_DAY
         : data.timeParameters?.timeStep_h || 0.25
+    const startYear = data.timeParameters?.startYear
     const source =
         (daily ? data.yearBalanceDaily_kW : data.yearBalance_kW) || []
     const points = source.map(
@@ -1095,14 +1097,14 @@ export function yearBalanceOption(
                 const direction = t(kW < 0 ? "common.feedin" : "common.offtake")
                 return tf("chart.balans.tooltip", {
                     when: daily
-                        ? `${dayStamp(hour)} (${t("chart.dailyAverage")})`
-                        : timeStamp(hour),
+                        ? `${dayStamp(hour, startYear)} (${t("chart.dailyAverage")})`
+                        : timeStamp(hour, startYear),
                     kW: Math.round(kW),
                     dir: direction,
                 })
             },
         },
-        xAxis: timeXAxis(range?.min ?? 0, range?.max ?? 8760, range),
+        xAxis: timeXAxis(range?.min ?? 0, range?.max ?? 8760, range, startYear),
         yAxis: { type: "value", ...yUnit("kW", 60), ...axisBase() },
         // Meaning is carried by position (above/below zero) + tooltip text + caption, not colour alone
         // (DESIGN.md §0.3).
@@ -1143,6 +1145,10 @@ export const SANKEY_NODE: Readonly<
     IMPORT_HYDROGEN: {
         labelKey: "chart.sankey.importHydrogen",
         colorVar: "--dv-cat-3",
+    },
+    IMPORT_IRON_POWDER: {
+        labelKey: "chart.sankey.importIronPowder",
+        colorVar: "--dv-cat-6",
     },
     EXPORT_ELECTRICITY: {
         labelKey: "chart.sankey.exportElectricity",
@@ -1473,7 +1479,6 @@ export function ecName(carrier: string): string {
 }
 
 // Carrier colours: the same token assignment as the sankey import nodes, for consistency within the panel.
-// IRON_POWDER has no sankey counterpart, so it gets its own token.
 const CO2_CARRIER_COLOR: Readonly<Record<string, string>> = {
     ELECTRICITY: "--dv-cat-2",
     METHANE: "--dv-cat-4",
@@ -1676,6 +1681,7 @@ export const ASSET_NAME: Readonly<Record<string, LabelKey>> = {
     PETROLEUM_FUEL_TRUCK: "asset.petroleumFuelTruck",
     STORAGE_GAS: "asset.storageGas",
     HYDROGEN_BURNER: "asset.hydrogenBurner",
+    IRON_POWDER_BURNER: "asset.ironPowderBurner",
     HEAT_DELIVERY_SET: "asset.heatDeliverySet",
     HEAT_PUMP_GROUND: "asset.heatPumpGround",
     HEAT_PUMP_WATER: "asset.heatPumpWater",
@@ -2707,6 +2713,7 @@ const CARRIER_TOKEN: Readonly<Record<string, string>> = {
     PETROLEUM_FUEL: "--lux-total-fuel",
     HEAT: "--lux-series-gas",
     HYDROGEN: "--lux-series-electrolyser",
+    IRON_POWDER: "--dv-cat-6",
 }
 export function carrierColorVar(carrier: string): string {
     return CARRIER_TOKEN[carrier] ?? "--dv-unknown"
@@ -2747,12 +2754,13 @@ export function profileSeriesColorVar(series: ProfilesSeries): string {
         : carrierColorVar(series.key)
 }
 
-/** Where a profile window sits in the year, and how its series are spaced. */
+/** Where a profile window sits in the year, which year that is, and how its series are spaced. */
 export interface ProfileAxis {
     readonly start_h: number
     readonly hours: number
     readonly resolution_h: number
     readonly year: boolean
+    readonly startYear?: number | null
 }
 
 /**
@@ -2764,8 +2772,9 @@ function windowAxis(
     startHour: number,
     hours: number,
     range?: { min: number; max: number } | null,
+    startYear?: number | null,
 ) {
-    return timeXAxis(startHour, startHour + hours, range)
+    return timeXAxis(startHour, startHour + hours, range, startYear)
 }
 
 function profileXAxis(
@@ -2773,11 +2782,16 @@ function profileXAxis(
     range?: { min: number; max: number } | null,
 ) {
     if (axis.year) {
-        return timeXAxis(range?.min ?? 0, range?.max ?? axis.hours, range)
+        return timeXAxis(
+            range?.min ?? 0,
+            range?.max ?? axis.hours,
+            range,
+            axis.startYear,
+        )
     }
     return axis.hours <= 24.01
-        ? dayAxis(axis.start_h, range)
-        : windowAxis(axis.start_h, axis.hours, range)
+        ? dayAxis(axis.start_h, range, axis.startYear)
+        : windowAxis(axis.start_h, axis.hours, range, axis.startYear)
 }
 
 function profileGrid(axis: ProfileAxis) {
@@ -2806,8 +2820,8 @@ export function profileStackOption(
     const total = (daily ? side?.totalDaily_kW : side?.total_kW) ?? []
     const stamp = (hour: number): string =>
         daily
-            ? `${dayStamp(hour)} (${t("chart.dailyAverage")})`
-            : timeStamp(hour)
+            ? `${dayStamp(hour, axis.startYear)} (${t("chart.dailyAverage")})`
+            : timeStamp(hour, axis.startYear)
     return {
         animation: false,
         textStyle: chartTextStyle(),
@@ -2967,6 +2981,7 @@ export function profileMembersOption(
 function dayAxis(
     startHour: number | null = null,
     range?: { min: number; max: number } | null,
+    startYear?: number | null,
 ) {
     if (startHour == null) {
         return {
@@ -2982,12 +2997,12 @@ function dayAxis(
             },
         }
     }
-    return windowAxis(startHour, 24, range)
+    return windowAxis(startHour, 24, range, startYear)
 }
 
 /**
  * The net line of a window as the server cuts it out of the year: `start_h` is where the window starts in the
- * year, so the axis can name real dates.
+ * year and `startYear` which year that is, so the axis can name real dates.
  */
 export function windowBalanceOption(
     balance_kW: readonly number[] | null | undefined,
@@ -2995,6 +3010,7 @@ export function windowBalanceOption(
     resolution_h: number,
     caps?: NetLoadData,
     range?: { min: number; max: number } | null,
+    startYear?: number | null,
 ) {
     const values = balance_kW || []
     const resolution = resolution_h > 0 ? resolution_h : 0.25
@@ -3005,9 +3021,14 @@ export function windowBalanceOption(
     )
     const isDay = hours <= 24.01
     const xAxis = isDay
-        ? dayAxis(startHour, range)
-        : windowAxis(startHour, hours, range)
-    return balanceOption(points, xAxis, timeStamp, caps)
+        ? dayAxis(startHour, range, startYear)
+        : windowAxis(startHour, hours, range, startYear)
+    return balanceOption(
+        points,
+        xAxis,
+        (hour) => timeStamp(hour, startYear),
+        caps,
+    )
 }
 
 export function balanceOption(

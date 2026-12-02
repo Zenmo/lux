@@ -57,6 +57,7 @@ export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
     },
     { key: "GAS_BURNER", labelKey: "capex.asset.gasBurner", column: 2 },
     { key: "HYDROGEN_BURNER", labelKey: "capex.asset.hydrogenBurner", column: 2 },
+    { key: "IRON_POWDER_BURNER", labelKey: "capex.asset.ironPowderBurner", column: 2 },
     { key: "HEAT_DELIVERY_SET", labelKey: "capex.asset.heatDeliverySet", column: 2 },
     { key: "METHANE_CHP", labelKey: "capex.asset.methaneChp", column: 2 },
     { key: "AIR_CONDITIONER", labelKey: "capex.asset.airConditioner", column: 2 },

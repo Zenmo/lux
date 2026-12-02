@@ -32,6 +32,7 @@ public final class SankeyChart {
         double importPetroleum_MWh = imported_MWh(rapidRunData, OL_EnergyCarriers.PETROLEUM_FUEL);
         double importHeat_MWh = imported_MWh(rapidRunData, OL_EnergyCarriers.HEAT);
         double importHydrogen_MWh = imported_MWh(rapidRunData, OL_EnergyCarriers.HYDROGEN);
+        double importIronPowder_MWh = imported_MWh(rapidRunData, OL_EnergyCarriers.IRON_POWDER);
         double exportElectricity_MWh = exported_MWh(rapidRunData, OL_EnergyCarriers.ELECTRICITY);
         double exportHydrogen_MWh = exported_MWh(rapidRunData, OL_EnergyCarriers.HYDROGEN);
 
@@ -44,6 +45,7 @@ public final class SankeyChart {
         addFlow(flows, SankeyNodeId.IMPORT_PETROLEUM_FUEL, SankeyNodeId.CONSUMPTION, importPetroleum_MWh);
         addFlow(flows, SankeyNodeId.IMPORT_HEAT, SankeyNodeId.CONSUMPTION, importHeat_MWh);
         addFlow(flows, SankeyNodeId.IMPORT_HYDROGEN, SankeyNodeId.CONSUMPTION, importHydrogen_MWh);
+        addFlow(flows, SankeyNodeId.IMPORT_IRON_POWDER, SankeyNodeId.CONSUMPTION, importIronPowder_MWh);
         addFlow(flows, SankeyNodeId.OWN_GENERATION, SankeyNodeId.EXPORT_ELECTRICITY, exportElectricity_MWh);
         addFlow(flows, SankeyNodeId.OWN_GENERATION, SankeyNodeId.EXPORT_HYDROGEN, exportHydrogen_MWh);
 

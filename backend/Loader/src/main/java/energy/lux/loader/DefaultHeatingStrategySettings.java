@@ -58,5 +58,12 @@ public class DefaultHeatingStrategySettings {
         energyModel.c_defaultHeatingStrategies.put( triple, J_HeatingManagementSimple.class );
         triple = Triple.of(OL_GridConnectionHeatingType.HYDROGENBURNER, true, true);
         energyModel.c_defaultHeatingStrategies.put( triple, J_HeatingManagementSimple.class );
+
+        triple = Triple.of(OL_GridConnectionHeatingType.IRON_POWDER_BURNER, false, false);
+        energyModel.c_defaultHeatingStrategies.put( triple, J_HeatingManagementSimple.class );
+        triple = Triple.of(OL_GridConnectionHeatingType.IRON_POWDER_BURNER, true, false);
+        energyModel.c_defaultHeatingStrategies.put( triple, J_HeatingManagementSimple.class );
+        triple = Triple.of(OL_GridConnectionHeatingType.IRON_POWDER_BURNER, true, true);
+        energyModel.c_defaultHeatingStrategies.put( triple, J_HeatingManagementSimple.class );
     }
 }
