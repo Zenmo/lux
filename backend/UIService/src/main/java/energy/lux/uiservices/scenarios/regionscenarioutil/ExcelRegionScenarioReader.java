@@ -6,6 +6,7 @@ import energy.lux.loader.datareader.ColumnReader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
@@ -26,8 +27,11 @@ import java.util.function.Function;
  * values, a municipality value is for the municipality as a whole: ExcelScenarioOverrides spreads kW and kWh values
  * over its neighbourhoods.
  *
- * <p>Read with the Loader's ColumnReader, so a formula cell is read as the value it shows. Every cell must be filled
- * in, with a value or with ETM: a blank cell is an error, not a default.
+ * <p>A row with a name in column A and every other cell blank is a heading (Houses, Flex, ...) and is skipped, as is
+ * a row that is blank throughout. So the settings can be grouped and put in any order: they are found by name.
+ *
+ * <p>Read with the Loader's ColumnReader, so a formula cell is read as the value it shows. Every cell of a setting row
+ * must be filled in, with a value or with ETM: a blank cell is an error, not a default.
  */
 public class ExcelRegionScenarioReader {
 
@@ -62,24 +66,24 @@ public class ExcelRegionScenarioReader {
             if (!r.hasColumn(MUNICIPALITY_NAME)) {
                 throw new RuntimeException("Cell A1 of " + where + " must be '" + MUNICIPALITY_NAME + "'");
             }
-            List<String> rowNames = r.readStringColumn(MUNICIPALITY_NAME);
+            List<String> rowNames = r.readStringColumnWithBlanks(MUNICIPALITY_NAME);
             if (rowNames.isEmpty() || !rowNames.get(0).equals(MUNICIPALITY_CODE)) {
                 throw new RuntimeException("Cell A2 of " + where + " must be '" + MUNICIPALITY_CODE + "'");
             }
 
-            Map<String, MunicipalityColumn> byCode = new LinkedHashMap<>();
+            Map<String, List<String>> valuesByMunicipality = new LinkedHashMap<>();
             for (String municipalityName : r.columnNames()) {
-                if (municipalityName.equals(MUNICIPALITY_NAME)) {
-                    continue;
+                if (!municipalityName.equals(MUNICIPALITY_NAME)) {
+                    valuesByMunicipality.put(municipalityName, r.readStringColumnWithBlanks(municipalityName));
                 }
-                List<String> values = r.readStringColumn(municipalityName);
-                if (values.size() < rowNames.size()) {
-                    throw new RuntimeException("Blank cell for '" + rowNames.get(values.size()) + "' of " + municipalityName
-                            + " in " + where + ". Fill in a value or " + ETM + ".");
-                }
+            }
+            List<Integer> settingRows = settingRows(rowNames, valuesByMunicipality, where);
+
+            Map<String, MunicipalityColumn> byCode = new LinkedHashMap<>();
+            for (List<String> values : valuesByMunicipality.values()) {
                 String municipalityCode = values.get(0);
                 Map<String, String> valueByRowName = new HashMap<>();
-                for (int i = 0; i < rowNames.size(); i++) {
+                for (int i : settingRows) {
                     valueByRowName.put(rowNames.get(i), values.get(i));
                 }
                 if (byCode.put(municipalityCode, new MunicipalityColumn(municipalityCode, where, valueByRowName, null)) != null) {
@@ -88,6 +92,25 @@ public class ExcelRegionScenarioReader {
             }
             return List.copyOf(byCode.values());
         }
+    }
+
+    /** The indexes of the rows that hold a setting, skipping headings and blank rows. A partly blank row is an error. */
+    private static List<Integer> settingRows(List<String> rowNames, Map<String, List<String>> valuesByMunicipality, String where) {
+        List<Integer> settingRows = new ArrayList<>();
+        for (int i = 0; i < rowNames.size(); i++) {
+            int row = i;
+            List<String> blankIn = valuesByMunicipality.entrySet().stream()
+                    .filter(e -> e.getValue().get(row).isEmpty()).map(Map.Entry::getKey).toList();
+            if (blankIn.size() == valuesByMunicipality.size()) {
+                continue; // a heading, or a blank row
+            }
+            if (!blankIn.isEmpty()) {
+                throw new RuntimeException("Blank cell for '" + rowNames.get(i) + "' of " + blankIn.get(0) + " in " + where
+                        + ". Fill in a value or " + ETM + ".");
+            }
+            settingRows.add(i);
+        }
+        return settingRows;
     }
 
     /**
@@ -135,7 +158,7 @@ public class ExcelRegionScenarioReader {
         private <T> T get(String rowName, String expected, Function<String, T> parse) {
             String raw = valueByRowName.get(rowName);
             if (raw == null) {
-                throw new RuntimeException("No row '" + rowName + "' in " + where);
+                throw new RuntimeException("No row '" + rowName + "' with values in " + where);
             }
             if (raw.equalsIgnoreCase(ETM)) {
                 return fallback == null ? null : fallback.get(rowName, expected, parse);
