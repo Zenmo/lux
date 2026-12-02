@@ -1004,7 +1004,6 @@ open class SimulationSession @JvmOverloads constructor(
     private fun drawnGisObjects(): Map<GIS_Object, List<GridConnection>> {
         val connectionsOf = LinkedHashMap<GIS_Object, ArrayList<GridConnection>>()
         for (gc: GridConnection in em.c_gridConnections) {
-            if (gc.p_latitude == 0.0 && gc.p_longitude == 0.0) continue
             for (gisObject in assetShapes(gc)) {
                 connectionsOf.getOrPut(gisObject) { ArrayList() }.add(gc)
             }
