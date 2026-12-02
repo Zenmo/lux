@@ -4,7 +4,6 @@ import energy.lux.engine.I_AssetOwner;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
-import java.io.Serializable;
 
 /**
  * A burner that makes heat from iron powder.
@@ -13,7 +12,7 @@ import java.io.Serializable;
  * installation its figures come from can't burn below a share of its full power. The burner itself
  * doesn't keep to that: a management that runs it can, with that share from the averages.
  */
-public class J_EAConversionIronPowderBurner extends J_EAConversion implements Serializable, I_HeatingAsset {
+public class J_EAConversionIronPowderBurner extends J_EAConversion implements I_HeatingAsset {
     protected double outputTemperature_degC;
 
     /**
