@@ -14,6 +14,7 @@ import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
+import energy.lux.loader.SliderGCBuilder;
 import energy.lux.loader.datarecords.WindfarmData;
 
 public class WindFarmBuilder {
@@ -105,7 +106,7 @@ public class WindFarmBuilder {
         if (dataWindfarm.polygon() != null && !dataWindfarm.polygon().isBlank()) {
             return dataWindfarm.polygon();
         }
-        if (dataWindfarm.isSliderGC()) {
+        if (SliderGCBuilder.isSliderGC(dataWindfarm.gc_id())) {
             return null;
         }
         return f_createDefaultPolygonString(dataWindfarm);
