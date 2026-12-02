@@ -99,6 +99,7 @@ public class J_AssetsMetaData {
                                 break;
                             case GAS_BURNER:
                             case HYDROGEN_BURNER:
+                            case IRON_POWDER_BURNER:
                             case HEAT_PUMP_AIR:
                             case HEAT_PUMP_GROUND:
                             case HEAT_PUMP_WATER:

@@ -2,6 +2,7 @@ package energy.lux.loader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -13,8 +14,10 @@ import energy.lux.engine.GridNode;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.energyassets.J_EAConversionIronPowderBurner;
 import energy.lux.engine.energyassets.J_EAStorageHeat;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeating;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
@@ -314,7 +317,8 @@ public class DistrictHeatingStationStorageTest {
         for (OL_GridConnectionHeatingType type : new OL_GridConnectionHeatingType[]{
                 OL_GridConnectionHeatingType.GAS_BURNER,
                 OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
-                OL_GridConnectionHeatingType.HYDROGENBURNER
+                OL_GridConnectionHeatingType.HYDROGENBURNER,
+                OL_GridConnectionHeatingType.IRON_POWDER_BURNER
         }) {
             EnergyModel em = createModel();
             GCDistrictHeating gc = createStation(em);
@@ -330,6 +334,23 @@ public class DistrictHeatingStationStorageTest {
                 gc, baseStation(OL_GridConnectionHeatingType.GAS_BURNER, null, null), avgcData(), em);
         assertNull(gc.p_heatBuffer);
         assertEquals(1, gc.c_heatingAssets.size());
+    }
+
+    @Test
+    void ironPowderBurnerStationGetsTheBurnerAndTheStationManagement() {
+        EnergyModel em = createModel();
+        GCDistrictHeating gc = createStation(em);
+
+        new TestStationBuilder().addAssetAndManagement(
+                gc, baseStation(OL_GridConnectionHeatingType.IRON_POWDER_BURNER, null, null), avgcData(), em);
+
+        assertEquals(1, gc.c_heatingAssets.size());
+        J_EAConversionIronPowderBurner burner =
+                assertInstanceOf(J_EAConversionIronPowderBurner.class, gc.c_heatingAssets.get(0));
+        assertEquals(5000.0, burner.getOutputCapacity_kW(), TOL);
+        assertEquals(0.9, burner.getEta_r(), TOL);
+        assertInstanceOf(J_HeatingManagementDistrictHeating.class, gc.f_getHeatingManagement());
+        assertNull(gc.p_heatBuffer);
     }
 
     @Test
@@ -432,6 +453,8 @@ public class DistrictHeatingStationStorageTest {
                 .avgOutputTemperatureElectricHeatpump_degC(70.0)
                 .avgEfficiencyHydrogenBurner_fr(0.95)
                 .avgOutputTemperatureHydrogenBurner_degC(80.0)
+                .avgEfficiencyIronPowderBurner_fr(0.9)
+                .avgOutputTemperatureIronPowderBurner_degC(90.0)
                 .avgMinHeatBufferTemperature_degC(40.0)
                 .avgMaxHeatBufferTemperature_degC(80.0)
                 .build();

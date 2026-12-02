@@ -51,6 +51,7 @@ data class GeoGridNode(
     val lon: Double,
     val parentId: String?,
     val polygon: List<List<Double>>? = null,
+    val dataAccessible: Boolean = true,
 ) {
     /** JS interop */
     val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
@@ -69,6 +70,7 @@ data class GeoConnection(
     val active: Boolean? = null,
     val name: String? = null,
     val custom: Boolean = false,
+    val dataAccessible: Boolean = true,
 )
 
 @JsExport
@@ -81,6 +83,7 @@ data class GeoGisObject(
     val lon: Double,
     val polygon: List<List<Double>>? = null,
     val gridConnectionIds: List<String> = emptyList(),
+    val dataAccessible: Boolean = true,
 ) {
     /** JS interop */
     val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
@@ -98,9 +101,9 @@ data class GeoBuilding(
     val lat: Double,
     val lon: Double,
     val roofSurfaceArea_m2: Double,
-    /** Ring as `[lat, lon]` pairs. */
     val polygon: List<List<Double>>? = null,
     val gridConnectionIds: List<String> = emptyList(),
+    val dataAccessible: Boolean = true,
 ) {
     /** JS interop */
     val pointsArray get() = polygon?.map { it.toTypedArray() }?.toTypedArray()
@@ -117,9 +120,7 @@ data class GeoParkingSpace(
     val annotation: String?,
     val lat: Double,
     val lon: Double,
-    /** Ring as `[lat, lon]` pairs — same wire shape as the other geo objects. */
     val polygon: List<List<Double>>? = null,
-    /** The carport energy-production connection this space feeds into, if the loader made one. */
     val gridConnectionIds: List<String> = emptyList(),
 ) {
     /** JS interop */
@@ -137,7 +138,6 @@ data class GeoRegion(
     val type: String?,
     val lat: Double,
     val lon: Double,
-    /** Ring as `[lat, lon]` pairs. */
     val polygon: List<List<Double>>? = null,
     val membership: String,
     val gridConnectionIds: List<String> = emptyList(),

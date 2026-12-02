@@ -58,6 +58,9 @@ public class J_AVGC_data {
     double avgEfficiencyHydrogenBurner_fr;
     double avgOutputTemperatureHydrogenBurner_degC;
     double minHydrogenBurnerOutputCapacity_kW;
+    double avgEfficiencyIronPowderBurner_fr;
+    double avgOutputTemperatureIronPowderBurner_degC;
+    double avgMinimumPowerIronPowderBurner_fr;
     double avgEfficiencyDistrictHeatingDeliverySet_fr;
     double avgOutputTemperatureDistrictHeatingDeliverySet_degC;
     double minDistrictHeatingDeliverySetOutputCapacity_kW;

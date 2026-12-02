@@ -10,7 +10,7 @@ import energy.lux.engine.*;
 public class GCEnergyProduction extends GridConnection {
     // PHASE2 port-gap fix (systemic extractor bug): the extractor re-emitted the container-link
     // fields
-    // `energyModel` and `connections` (and `p_isSliderGC`) on this subclass, SHADOWING
+    // `energyModel` and `connections` on this subclass, SHADOWING
     // GridConnection's.
     // That broke the loader's `gc.energyModel = em` wiring — the subclass field was set while
     // GridConnection.onCreate read the (null) inherited field -> NPE. AnyLogic subagents inherit base
