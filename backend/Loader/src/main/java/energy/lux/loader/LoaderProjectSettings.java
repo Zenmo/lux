@@ -61,9 +61,5 @@ public abstract class LoaderProjectSettings {
 										//electricity total or profile, to prevent wrong energy totals.
 		boolean run_headless_at_startup;// Runs year simulation on starting of the model
 		List<String> subscopesToSimulate;	// Selected subscopes to simulate (used for larger models that have memory/speed problems).
-
-		// Runs the model as a public version. The screen says so and switches off the filter and the energy hub.
-		// A survey company that did not agree to share its data cannot be selected on the map: its figures
-		// only count in a total of at least ten connections.
-		boolean is_public_model;
+		boolean is_public_model; // Boolean used to control if the model should be ran in a public version mode.
 }
