@@ -1194,7 +1194,6 @@ open class SimulationSession @JvmOverloads constructor(
                 val gcIds: MutableList<String?> = java.util.ArrayList<String?>()
                 if (points != null) {
                     for (gc in em.c_gridConnections) {
-                        if (!isOnMap(gc)) continue
                         if (regionOfGc.containsKey(gc.p_gridConnectionID)) continue  // first region wins, stable order
 
                         if (GISUtil.isPointInPolygon(points, gc.p_latitude, gc.p_longitude)) {
