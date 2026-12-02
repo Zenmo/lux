@@ -1,8 +1,9 @@
 // Some companies keep their data to themselves: a public version, for one, only shows a company from the
 // survey if it agreed to share its data. `/geo` says per building, asset, station and connection whether its
 // figures may be shown, and the server applies the rule: a company like that only ever counts in a total of
-// at least ten connections. What may not be shown is never selected on its own. A click on it selects the
-// whole area, as a click on an empty spot does, and the map draws it see-through with a dashed outline.
+// enough connections, and the server sets how many. What may not be shown is never selected on its own. A
+// click on it selects the whole area, as a click on an empty spot does, and the map draws it see-through with
+// a dashed outline.
 //
 // This module reads those marks once, for the clicks (App) and for the map (MapView).
 
