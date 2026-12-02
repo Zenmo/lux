@@ -9,7 +9,7 @@ import energy.lux.engine.*;
 
 public class GCGridBattery extends GridConnection {
     // PHASE2B port-gap fix: removed the extractor's shadow of
-    // GridConnection.energyModel/connections/p_isSliderGC.
+    // GridConnection.energyModel/connections.
     // ---- AdditionalClassCode ----
     // ---- Functions ----
 }

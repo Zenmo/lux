@@ -12,6 +12,8 @@ import energy.lux.loader.datarecords.SolarfarmData;
 import energy.lux.loader.datarecords.WindfarmData;
 import energy.lux.loader.datareader.DataReader;
 
+import java.util.Set;
+
 public class SliderGCBuilder {
     public static final String SLIDER_HEAT_GRID_ID = "Slider Heatgrid";
 
@@ -22,13 +24,22 @@ public class SliderGCBuilder {
     private static final String SLIDER_EHUB_WIND = "EnergyHub windfarm slider";
     private static final String SLIDER_EHUB_BATTERY = "EnergyHub battery slider";
 
+    private static final Set<String> SLIDER_GC_IDS = Set.of(
+            SLIDER_MAIN_SOLAR, SLIDER_MAIN_WIND, SLIDER_MAIN_BATTERY,
+            SLIDER_EHUB_SOLAR, SLIDER_EHUB_WIND, SLIDER_EHUB_BATTERY);
+
     public SliderGCBuilder(){
     }
 
+    /** Whether a connection id is the name of one of the slider connections made here. */
+    public static boolean isSliderGC(String gcId) {
+        return gcId != null && SLIDER_GC_IDS.contains(gcId);
+    }
+
     public void initializeSpecificSliderGC(DataReader db) {
-        SolarfarmData sliderSolarfarm_data = findFirst(db.c_solarfarm_data, sf -> sf.isSliderGC());
-        WindfarmData sliderWindfarm_data = findFirst(db.c_windfarm_data, wf -> wf.isSliderGC());
-        BatteryData sliderBattery_data = findFirst(db.c_battery_data, bat -> bat.isSliderGC());
+        SolarfarmData sliderSolarfarm_data = findFirst(db.c_solarfarm_data, sf -> isSliderGC(sf.gc_id()));
+        WindfarmData sliderWindfarm_data = findFirst(db.c_windfarm_data, wf -> isSliderGC(wf.gc_id()));
+        BatteryData sliderBattery_data = findFirst(db.c_battery_data, bat -> isSliderGC(bat.gc_id()));
         DistrictHeatingNodeData sliderHeatGrid_data =
                 findFirst(db.c_districtHeatingNode_data, node -> SLIDER_HEAT_GRID_ID.equals(node.gridnode_id()));
 
@@ -60,7 +71,6 @@ public class SliderGCBuilder {
                 .gridnode_id(gridNodeID)
                 .initially_active(false)
                 .orientation(OL_PVOrientation.SOUTH)
-                .isSliderGC(true)
                 .capacity_electric_kw(0.0)
                 .connection_capacity_kw(0.0)
                 .contracted_delivery_capacity_kw(0.0)
@@ -78,7 +88,6 @@ public class SliderGCBuilder {
                 // address fields (streetname..city) and polygon stay null, as in the source
                 .gridnode_id(gridNodeID)
                 .initially_active(false)
-                .isSliderGC(true)
                 .capacity_electric_kw(0.0)
                 .connection_capacity_kw(0.0)
                 .contracted_delivery_capacity_kw(0.0)
@@ -96,7 +105,6 @@ public class SliderGCBuilder {
                 // address fields (streetname..city) and polygon stay null, as in the source
                 .gridnode_id(gridNodeID)
                 .initially_active(false)
-                .isSliderGC(true)
                 .storage_capacity_kwh(0.0)
                 .capacity_electric_kw(0.0)
                 .connection_capacity_kw(0.0)

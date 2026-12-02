@@ -37,10 +37,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     // matching signatures, so declaring it here is faithful and lets the loader do `new
     // J_EAProduction(gc,...)`.
     public EnergyModel energyModel;
-    // PHASE2 port-gap fix (recon: asset-helpers): loader sets
-    // solarpark/windfarm/gridbattery.p_isSliderGC;
-    // field was missing from the ported GridConnection. Added faithfully (boolean, default false).
-    public boolean p_isSliderGC;
     public ZLink connections = new ZLink();
     public double v_previousPowerElectricity_kW = 0;
     public double v_currentEnergyCurtailed_kW;
