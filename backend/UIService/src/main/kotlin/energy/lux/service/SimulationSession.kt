@@ -79,11 +79,6 @@ open class SimulationSession @JvmOverloads constructor(
     private val lock = ReentrantLock(true)
     private var regionScenarioExport: RegionScenarioExport? = null
 
-    /**
-     * The connections whose owner's data is hidden from the user, as the model was loaded. Who may see a
-     * company's data depends on who is looking and on whether the model is public, which the loader settles.
-     * A scenario saved at another time still carries the marks of that time, so they are read once, here.
-     */
     private val hiddenDataConnectionIds: Set<String> =
         em.f_getAllGridConnections()
             .filter { it.p_owner?.b_dataIsAccessible == false }
@@ -1159,17 +1154,10 @@ open class SimulationSession @JvmOverloads constructor(
         node.c_connectedGridConnections.isNotEmpty()
             || node.c_connectedGridNodes.any { hasConnectedGridConnections(it) }
 
-    /** The switched-on connections a grid node feeds, at every level below it. */
     private fun activeConnectionsBelow(node: GridNode): List<GridConnection> =
         node.c_connectedGridConnections.filter { it.v_isActive } +
             node.c_connectedGridNodes.flatMap { activeConnectionsBelow(it) }
 
-    /**
-     * May the figures of these switched-on connections be shown, on their own or as one total? A company
-     * whose data is hidden from the user only ever counts in a total of at least [MIN_GROUP_WITH_HIDDEN_DATA]
-     * connections, so that nobody can read its own figures from it. Connections that are switched off add
-     * nothing to a total, so the callers leave them out.
-     */
     private fun dataAccessible(connections: Collection<GridConnection>): Boolean =
         connections.size >= MIN_GROUP_WITH_HIDDEN_DATA
             || connections.none { it.p_gridConnectionID in hiddenDataConnectionIds }
