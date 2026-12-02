@@ -42,8 +42,10 @@ public class ConnectionOwner extends Actor {
     public boolean p_detailedCompany;
     public String p_energySupplierID;
     public String p_energyCoopID;
-    public boolean b_dataSharingAgreed;
-    public boolean b_dataIsAccessible;
+    // An owner shares its data, and its data may be shown, unless the loader says otherwise. For a company
+    // from the survey that depends on its answer, on who is looking and on whether the model is public.
+    public boolean b_dataSharingAgreed = true;
+    public boolean b_dataIsAccessible = true;
     public ArrayList<J_Contract> c_actorContracts = new ArrayList<>();
     public ArrayList<GridConnection> c_ownedGridConnections = new ArrayList<>();
     public ArrayList<GIS_Building> c_ownedBuildings = new ArrayList<>();
