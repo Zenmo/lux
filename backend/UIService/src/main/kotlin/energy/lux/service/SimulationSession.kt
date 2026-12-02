@@ -1004,7 +1004,6 @@ open class SimulationSession @JvmOverloads constructor(
     private fun drawnGisObjects(): Map<GIS_Object, List<GridConnection>> {
         val connectionsOf = LinkedHashMap<GIS_Object, ArrayList<GridConnection>>()
         for (gc: GridConnection in em.c_gridConnections) {
-            if (gc.p_latitude == 0.0 && gc.p_longitude == 0.0) continue
             for (gisObject in assetShapes(gc)) {
                 connectionsOf.getOrPut(gisObject) { ArrayList() }.add(gc)
             }
@@ -1113,7 +1112,9 @@ open class SimulationSession @JvmOverloads constructor(
         }
         val conns = ArrayList<GeoConnection>()
         for (gc: GridConnection in em.c_gridConnections) {
-            if (gc.p_latitude == 0.0 && gc.p_longitude == 0.0) continue
+            // The sliders' own connections have no place of their own, so the map leaves them out. They are
+            // known by their mark, not by their place: a connection from the data may sit at 0, 0 on purpose.
+            if (gc.p_isSliderGC) continue
             val shapes = assetShapes(gc)
             conns.add(
                 GeoConnection(
@@ -1195,7 +1196,7 @@ open class SimulationSession @JvmOverloads constructor(
                 val gcIds: MutableList<String?> = java.util.ArrayList<String?>()
                 if (points != null) {
                     for (gc in em.c_gridConnections) {
-                        if (gc.p_latitude == 0.0 && gc.p_longitude == 0.0) continue
+                        if (gc.p_isSliderGC) continue
                         if (regionOfGc.containsKey(gc.p_gridConnectionID)) continue  // first region wins, stable order
 
                         if (GISUtil.isPointInPolygon(points, gc.p_latitude, gc.p_longitude)) {
