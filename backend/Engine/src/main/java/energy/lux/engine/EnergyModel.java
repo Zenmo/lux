@@ -1209,39 +1209,18 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
     }
 
-    /**
-     * Warns about active connections without grid capacity: a physical capacity of 0, or assets while both
-     * contracted capacities are 0. Slider connections start at 0 on purpose and are skipped.
-     */
     private void f_warnAboutConnectionsWithoutCapacity() {
-        List<String> zeroPhysicalCapacity = new ArrayList<>();
-        List<String> zeroContractedCapacities = new ArrayList<>();
+        List<String> withoutCapacity = new ArrayList<>();
         for (GridConnection GC : f_getActiveGridConnections()) {
-            if (GC.p_isSliderGC) {
-                continue;
-            }
             J_ConnectionMetaData capacities = GC.v_liveConnectionMetaData;
-            if (capacities.getPhysicalCapacity_kW() == 0) {
-                zeroPhysicalCapacity.add(GC.p_gridConnectionID);
-            } else if (!GC.c_energyAssets.isEmpty()
-                    && capacities.getContractedDeliveryCapacity_kW() == 0
-                    && capacities.getContractedFeedinCapacity_kW() == 0) {
-                zeroContractedCapacities.add(GC.p_gridConnectionID);
+            boolean noContract = capacities.getContractedDeliveryCapacity_kW() == 0
+                    && capacities.getContractedFeedinCapacity_kW() == 0;
+            if (capacities.getPhysicalCapacity_kW() == 0 || (noContract && !GC.c_energyAssets.isEmpty())) {
+                withoutCapacity.add(GC.p_gridConnectionID);
             }
         }
-        f_traceCapacityWarning(zeroPhysicalCapacity, "a physical capacity of 0 kW");
-        f_traceCapacityWarning(zeroContractedCapacities, "assets but no contracted delivery or feed-in capacity");
-    }
-
-    /** One warning line per connection; above 10 connections, one summary line with the first five as examples. */
-    private void f_traceCapacityWarning(List<String> gridConnectionIDs, String problem) {
-        if (gridConnectionIDs.size() > 10) {
-            traceln("Warning: %s grid connections have %s, for example %s, ...",
-                    gridConnectionIDs.size(), problem, String.join(", ", gridConnectionIDs.subList(0, 5)));
-        } else {
-            for (String gridConnectionID : gridConnectionIDs) {
-                traceln("Warning: grid connection %s has %s.", gridConnectionID, problem);
-            }
+        if (!withoutCapacity.isEmpty()) {
+            traceln("Warning: grid connections without grid capacity: %s", String.join(", ", withoutCapacity));
         }
     }
 
