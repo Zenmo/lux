@@ -39,6 +39,9 @@ import java.util.function.ToDoubleFunction;
  * the feed-in capacity is recalculated when the rooftop PV, solar field or wind changes, and the visual delivery
  * capacity follows the delivery capacity.
  *
+ * <p>The grid battery storage (gridBatteryCapacity_kWh) brings its power along: storage divided by the hours of the
+ * ETM's MV batteries, as ETM sizes those.
+ *
  * <p>A heating mix that the sheet fills in only partly still adds up to 100%: the heating shares it leaves on ETM keep
  * ETM's own proportions, scaled to fill what the filled-in shares leave. So 0.5 for districtHeating_households_fr gives
  * half of the households district heating, and the other half ETM's mix of gas, heat pumps and hybrids.
@@ -203,6 +206,7 @@ public final class ExcelScenarioOverrides {
         if (gridCapacityDelivery_kW_visual == null) {
             gridCapacityDelivery_kW_visual = gridCapacityDelivery_kW;
         }
+        Double gridBatteryPower_kW = gridBatteryCapacity_kWh == null ? null : gridBatteryCapacity_kWh / etm.getMVBatteryVolume_h();
         if (gridCapacityFeedIn_kW == null && anyFilledIn(rooftopPV_households_kW, rooftopPV_companies_kW, solarOnLandPower_kW, windPower_kW)) {
             double baseLoad_kW = ETMScenarioSettingsBuilder.baseLoad_kW(nbh, ETMScenarioSettingsBuilder.dwellingFactor(nbh, etm));
             gridCapacityFeedIn_kW = ETMScenarioSettingsBuilder.gridCapacityFeedIn_kW(nbh, baseLoad_kW,
@@ -267,6 +271,7 @@ public final class ExcelScenarioOverrides {
         set(avgCarsAvailableForV2G_fr, b::avgCarsAvailableForV2G_fr);
         set(avgV2GBatteryCapacityAvailable_fr, b::avgV2GBatteryCapacityAvailable_fr);
         set(gridBatteryCapacity_kWh, b::gridBatteryCapacity_kWh);
+        set(gridBatteryPower_kW, b::gridBatteryPower_kW);
         set(totalHouseholdBatteryCapacity_kWh, b::totalHouseholdBatteryCapacity_kWh);
         set(gridBatteryOperationMode, b::gridBatteryOperationMode);
         set(hasLocalBalanceEMS, b::hasLocalBalanceEMS);

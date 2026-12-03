@@ -669,7 +669,12 @@ public class ETMScenarioData {
 
     /** Storage of all MV batteries in the area: power times the volume in hours, as the ETM defines it. */
     public double getMVBatteryStorage_kWh() {
-        return getMVBatteryPower_kW() * gridBatteryVolume_h(volume_of_energy_flexibility_mv_batteries_electricity_h, "volume_of_energy_flexibility_mv_batteries_electricity");
+        return getMVBatteryPower_kW() * getMVBatteryVolume_h();
+    }
+
+    /** Hours an MV battery takes to fill at full power. */
+    public double getMVBatteryVolume_h() {
+        return gridBatteryVolume_h(volume_of_energy_flexibility_mv_batteries_electricity_h, "volume_of_energy_flexibility_mv_batteries_electricity");
     }
 
     /** True if the ETM steers the MV batteries on a forecast of the residual load, false if on price (merit order). */
