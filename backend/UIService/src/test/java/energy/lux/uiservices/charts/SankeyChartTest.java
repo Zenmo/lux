@@ -123,6 +123,34 @@ public class SankeyChartTest {
         assertNodes(chart, 0.72, 2.4, 2.4, 0.72);
     }
 
+    /**
+     * Iron powder that the scope burns is taken from outside, like gas.
+     */
+    @Test
+    void ironPowderTheScopeBurnsIsTakenFromOutside() {
+        J_RapidRunData yearResults = yearResults(
+                EnumSet.of(OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.IRON_POWDER),
+                EnumSet.of(OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.IRON_POWDER),
+                EnumSet.of(OL_EnergyCarriers.ELECTRICITY)
+        );
+        addDay(balanceOf(yearResults, OL_EnergyCarriers.ELECTRICITY), 100);
+        addDay(balanceOf(yearResults, OL_EnergyCarriers.IRON_POWDER), 50);
+        addDay(yearResults.acc_dailyAverageFinalEnergyConsumption_kW, 150);
+
+        SankeyTotals chart = chartOf(yearResults);
+
+        assertEquals(
+                List.of("IMPORT_ELECTRICITY > CONSUMPTION", "IMPORT_IRON_POWDER > CONSUMPTION"),
+                flowsOf(chart)
+        );
+        assertFlows(chart, 2.4, 1.2);
+        assertEquals(
+                List.of(SankeyNodeId.IMPORT_ELECTRICITY, SankeyNodeId.IMPORT_IRON_POWDER, SankeyNodeId.CONSUMPTION),
+                barsOf(chart)
+        );
+        assertNodes(chart, 2.4, 1.2, 3.6);
+    }
+
     private static J_RapidRunData yearResults(
             EnumSet<OL_EnergyCarriers> carriers,
             EnumSet<OL_EnergyCarriers> usedCarriers,

@@ -265,7 +265,7 @@ export interface GcFacts {
     /** id of the MS ring the connection hangs under, null under no ring or without a `/geo` entry */
     readonly loopId: string | null
     /** does the engine give this connection a GIS object at all — the union of "has a building" and
-     *  "`/geo` gave it coordinates" */
+     *  "`/geo` lists it" */
     readonly hasGisObject: boolean
     /** the owner filled in a survey; null = no owner record (slider connections) */
     readonly detailed: boolean | null
@@ -279,8 +279,8 @@ export interface GcFacts {
  * Can this connection be part of an energy hub?
  *
  * A hub is about businesses, so a house can never join one. Everything else can, as long as it is drawn on
- * the map. The map check keeps out the area's own slider connections: the loader builds them at latitude
- * and longitude 0, so they have no GIS object and a user can never point at them.
+ * the map. The map check keeps out the area's own slider connections: they have no GIS object, so `/geo`
+ * leaves them out and a user can never point at them.
  *
  * A hub also needs at least two of these and at least one company, but that is a rule about the whole
  * selection rather than about one connection. The server checks it as well, because a request can arrive
@@ -317,7 +317,7 @@ export interface FactsInput {
     readonly buildingOf: ReadonlyMap<string, string>
     /** gcId → id of its MS ring (App.svelte's `ringOfConn`) */
     readonly loopOf: (gcId: string) => string | null
-    /** ids `/geo.connections[]` carries, i.e. the connections the engine gave coordinates */
+    /** ids `/geo.connections[]` carries: the active connections that have a GIS object */
     readonly geoIds: ReadonlySet<string>
     /** gcId → neighbourhood id */
     readonly regionOf?: ReadonlyMap<string, string>
@@ -529,7 +529,7 @@ function matches(fact: GcFacts, activeFilter: ActiveFilter): boolean {
         case "COMPANIES":
             return fact.type === GC_TYPE_UTILITY
         // Installed PV > 0 (from /assets), so wind farms and batteries don't match. The GIS-object check
-        // also keeps the area's slider solar farms out: they sit at 0,0, which `/geo` skips.
+        // also keeps the area's slider solar farms out: they have no GIS object.
         case "HAS_PV":
             return fact.installedPV_kW > 0 && fact.hasGisObject
         case "DETAILED":

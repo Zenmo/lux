@@ -32,6 +32,7 @@
     import { pause as livePause } from "../../map/liveClock.svelte.js"
     import MapLegend from "../../map/MapLegend.svelte"
     import { geometryAreaM2, ringAreaM2 } from "../../map/clickSize"
+    import { hiddenDataOf } from "../../map/hiddenData"
     import type {
         LegendGroup,
         MapLegendRow,
@@ -747,6 +748,9 @@
                     conn_ids: building.gridConnectionIdsArray.map(String),
                     clickArea: ringAreaM2(ring),
                 }
+                if (hidden.shapes.has(String(building.id))) {
+                    props.hidden = true
+                }
                 const rank = ranks?.[String(building.id)]
                 if (rank) {
                     props.ovl = rank
@@ -1073,6 +1077,7 @@
                 for (const pandid of hubPandIds()) {
                     colors[pandid] = dv("--lux-map-hub")
                 }
+                fadeHiddenRoofs(colors, new Set(hubPandIds()))
                 for (const pandid of selectedIds) {
                     colors[pandid] = selColor()
                 }
@@ -1088,6 +1093,7 @@
             )) {
                 colors[pandid] = dv(BUILDING_TYPE_TOKENS[type as BuildingType])
             }
+            fadeHiddenRoofs(colors)
             for (const pandid of selectedIds) {
                 colors[pandid] = selColor()
             }
@@ -1112,6 +1118,7 @@
         for (const pandid of members ?? []) {
             colors[pandid] ??= overlayUnknown()
         }
+        fadeHiddenRoofs(colors, members)
         for (const pandid of selectedIds) {
             colors[pandid] = selColor()
         }
@@ -1158,19 +1165,21 @@
                 "houses-fill",
                 "fill-opacity",
                 fadeOutside(
-                    overlayIsActive
-                        ? [
-                              "interpolate",
-                              ["linear"],
-                              ["zoom"],
-                              13,
-                              0.5,
-                              16,
-                              0.62,
-                              19,
-                              0.68,
-                          ]
-                        : buildingFillOpacity(),
+                    seeThroughIfHidden(
+                        overlayIsActive
+                            ? [
+                                  "interpolate",
+                                  ["linear"],
+                                  ["zoom"],
+                                  13,
+                                  0.5,
+                                  16,
+                                  0.62,
+                                  19,
+                                  0.68,
+                              ]
+                            : buildingFillOpacity(),
+                    ),
                     isDownPand(),
                 ),
             )
@@ -1179,7 +1188,7 @@
             map.setPaintProperty(
                 "houses-ovl-hatch",
                 "fill-opacity",
-                fadeOutside(HATCH_FILL_OPACITY, isDownPand()),
+                fadeOutside(seeThroughIfHidden(HATCH_FILL_OPACITY), isDownPand()),
             )
         }
         if (map.getLayer("houses-line")) {
@@ -1201,6 +1210,7 @@
                     isDownPand(),
                 ),
             )
+            map.setPaintProperty("houses-line", "line-dasharray", hiddenDash())
         }
         // The loose assets: the class colour under a layer that applies to them, else their own colour.
         if (map.getLayer("gis-asset-fill")) {
@@ -1222,13 +1232,14 @@
             map.setPaintProperty(
                 "gis-asset-fill",
                 "fill-opacity",
-                fadeOutside(ASSET_FILL_OPACITY, isDownAsset()),
+                fadeOutside(seeThroughIfHidden(ASSET_FILL_OPACITY), isDownAsset()),
             )
             map.setPaintProperty(
                 "gis-asset-line",
                 "line-opacity",
                 fadeOutside(1, isDownAsset()),
             )
+            map.setPaintProperty("gis-asset-line", "line-dasharray", hiddenDash())
         }
         if (map.getLayer("nbh-fill")) {
             const nbhIsColoured = nbhAreasColoured()
@@ -1274,7 +1285,13 @@
                           dv("--lux-map-downstream"),
                           dv("--lux-map-faded"),
                       ])
-                    : withSel(isSelFillPand(), selColor(), extBase),
+                    : withSel(
+                          isSelFillPand(),
+                          selColor(),
+                          anyHidden()
+                              ? expr(["case", isHidden(), dv("--lux-map-faded"), extBase])
+                              : extBase,
+                      ),
             )
         }
         // 3D+: the roofs carry the map-layer colour per building. In 2D/3D this does nothing (nothing mounted).
@@ -1436,14 +1453,22 @@
             ["to-string", ["get", "id"]],
             ["literal", downstream()?.nodeIds ?? []],
         ])
-    /** An opacity, as a number or a zoom curve, times `share` wherever `where` holds. */
+    /**
+     * An opacity, as a number, a zoom curve or another expression, times `share` wherever `where` holds. A zoom
+     * curve keeps the zoom on the outside, as MapLibre requires, and takes the condition into each of its steps.
+     */
     function scaledWhere(
         opacity: number | any[],
         where: ExpressionSpecification,
         share: number,
     ): any {
-        const scaled = (value: number) => ["case", where, value * share, value]
-        if (typeof opacity === "number") {
+        const scaled = (value: number | any[]) => [
+            "case",
+            where,
+            typeof value === "number" ? value * share : ["*", value, share],
+            value,
+        ]
+        if (typeof opacity === "number" || opacity[0] !== "interpolate") {
             return scaled(opacity)
         }
         const [interpolate, kind, input, ...stops] = opacity
@@ -1451,7 +1476,7 @@
             interpolate,
             kind,
             input,
-            ...stops.map((value: number, index: number) =>
+            ...stops.map((value: number | any[], index: number) =>
                 index % 2 ? scaled(value) : value,
             ),
         ]
@@ -1464,6 +1489,34 @@
         downstream()
             ? scaledWhere(opacity, expr(["!", keep]), FADED_SHARE)
             : opacity
+
+    // A building or asset whose data is hidden from the user (see lib/map/hiddenData.ts) cannot be selected
+    // on its own. The map draws it see-through, at this share of its opacity, and with a dashed outline, so
+    // the look does not ride on the fill alone. In 3D, where a block cannot be see-through on its own, it
+    // takes the faded colour instead. Nothing changes while nothing is hidden.
+    const hidden = $derived(hiddenDataOf(geo))
+    const HIDDEN_SHARE = 0.35
+    const HIDDEN_DASH = [2, 1.5]
+    const anyHidden = () => hidden.shapes.size > 0
+    const isHidden = () => expr(["==", ["get", "hidden"], true])
+    const seeThroughIfHidden = (opacity: number | any[]) =>
+        anyHidden() ? scaledWhere(opacity, isHidden(), HIDDEN_SHARE) : opacity
+    /** The dashes of an outline: dashed where the data is hidden, solid elsewhere. Null is MapLibre's own solid line. */
+    const hiddenDash = () =>
+        anyHidden()
+            ? expr(["case", isHidden(), ["literal", HIDDEN_DASH], ["literal", [1, 0]]])
+            : null
+    /** The 3D+ roofs whose data is hidden take the faded colour; `only`, when given, limits that to those. */
+    function fadeHiddenRoofs(
+        colors: Record<string, string>,
+        only: ReadonlySet<string> | null = null,
+    ) {
+        for (const pandid of hidden.shapes) {
+            if (!only || only.has(pandid)) {
+                colors[pandid] = dv("--lux-map-faded")
+            }
+        }
+    }
 
     const hubPandIds = () => (hub?.pandids ?? []).map(String)
     /** With no map layer on, a hub's members all wear the hub teal; otherwise their own colour. */
@@ -2292,6 +2345,9 @@
                     pandid: gisObject.id,
                     conn_ids: gisObject.gridConnectionIdsArray.map(String),
                     gisType: gisObject.type,
+                }
+                if (gisObject.id && hidden.shapes.has(String(gisObject.id))) {
+                    props.hidden = true
                 }
                 const rank = gisObject.id ? ranks?.[gisObject.id] : undefined
                 if (rank) {
@@ -3543,6 +3599,8 @@
         refreshData()
         refreshNet()
         refreshGisAssets() // /geo is opnieuw gelezen: welke assets AAN staan kan veranderd zijn
+        // What is hidden comes with /geo too, and the see-through look and the dashes only paint while there is any.
+        untrack(applyOverlayPaint)
         // ...and that applies just as much to the BUILDINGS. A scenario can pause a connection; the server only
         // draws a building while one is active, so if 3D+ is on the geometry has to be fetched again. App reads
         // /geo after every edit, so this effect is exactly the moment. `force` bypasses the "already mounted"
@@ -3740,6 +3798,15 @@
             : all
     })
     const legendNeighbourhoodCount = $derived(legendNeighbourhoods.length)
+    /** The drawn buildings and assets whose data is hidden, each counted once. */
+    const legendHiddenCount = $derived(
+        new Set(
+            [
+                ...legendBuildings.map((building) => building.id),
+                ...legendAssetObjects.map((gisObject) => gisObject.id),
+            ].filter((id) => !!id && hidden.shapes.has(String(id))),
+        ).size,
+    )
     // How many buildings are coloured as selection (`houses-sel-fill` + `houses-sel`)? One for a building
     // click, more for a filter selection.
     const legendSelCount = $derived(
@@ -4073,6 +4140,25 @@
                     count,
                 })
             }
+        }
+        // What cannot be selected on its own because its data is hidden: see-through with a dashed outline in
+        // 2D, the faded colour in 3D, as the map draws it.
+        if (legendHiddenCount) {
+            base.push({
+                label: t("map.legend.hiddenData"),
+                shape: "square",
+                ...(viewDim === "2d"
+                    ? {
+                          color: "color-mix(in srgb, var(--lux-text-muted) 25%, transparent)",
+                          outline: `var(${BUILDING_LINE_TOKEN})`,
+                          outlineDashed: true,
+                      }
+                    : {
+                          color: "var(--lux-map-faded)",
+                          outline: `var(${BUILDING_LINE_TOKEN})`,
+                      }),
+                count: legendHiddenCount,
+            })
         }
         out.push({
             title: t("map.legend.buildingsTitle"),

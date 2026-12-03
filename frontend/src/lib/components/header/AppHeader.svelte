@@ -3,9 +3,11 @@
     import Logo from "./Logo.svelte"
     import LanguageSwitch from "./LanguageSwitch.svelte"
     import ThemeToggle from "./ThemeToggle.svelte"
+    import ExitFullscreenButton from "./ExitFullscreenButton.svelte"
     import SegmentedControl, {type SegOption,} from "../common/SegmentedControl.svelte"
     import LiveClock from "../../map/LiveClock.svelte"
     import { t } from "../../i18n/labels"
+    import InfoPopover from "../common/InfoPopover.svelte"
 
     // The map's own controls live on the map now: the building selection top-left (MapFilterButton), and the
     // layers and the legend in the drawer at the bottom centre (MapDrawer). What stays up here is what is not
@@ -23,6 +25,7 @@
         viewDim = $bindable(),
         basemap = $bindable(),
         blocked = false,
+        publicModel = false,
         onendsession = undefined,
     }: {
         logoHeight: number
@@ -38,6 +41,8 @@
         viewDim?: string
         basemap?: string
         blocked?: boolean
+        /** The model on screen is a public version, with some features switched off. */
+        publicModel?: boolean
         onendsession?: () => void | Promise<void>
     } = $props()
 </script>
@@ -54,6 +59,19 @@
     <h1 class="flex">
         <Logo height={logoHeight} />
     </h1>
+    <!-- A public version of a model has some features switched off, and says so next to the logo. The full
+         sentence only fits on a wide window; a narrower one shows the short form. The ⓘ explains it either
+         way. Like the buttons, it is never dropped from the row, so the logos make room for it. -->
+    {#if publicModel}
+        <div class="flex items-center gap-1.5 font-heading text-sm font-semibold text-danger-fg">
+            <span class="hidden 2xl:inline">{t("app.publicVersion.warning")}</span>
+            <span class="2xl:hidden">{t("app.publicVersion.title")}</span>
+            <InfoPopover
+                title={t("app.publicVersion.title")}
+                info={{ what: t("app.publicVersion.info") }}
+            />
+        </div>
+    {/if}
     <!-- TWO SPACERS, one on each side of the button block: both grow from zero, so the leftover space is
          split in two equal halves and the buttons sit in the middle of whatever is left — centred in the
          remaining space, however many logos on the right (LUX on the left is fixed either way). They are
@@ -91,6 +109,7 @@
     <!-- Language and sun/moon are the same size box, so the gap between them matches
          LanguageSwitch's own internal spacing. -->
     <div class="flex items-center gap-2">
+        <ExitFullscreenButton />
         <LanguageSwitch />
         <ThemeToggle />
         {#if onendsession}
@@ -98,9 +117,22 @@
                 type="button"
                 data-testid="end-session-button"
                 onclick={() => onendsession()}
-                class="rounded border border-border bg-surface-2 px-2.5 py-1 text-xs font-semibold text-text hover:bg-danger-bg hover:text-danger-fg"
+                title={t("app.endSessionHint")}
+                aria-label={t("app.endSessionHint")}
+                class="flex h-[29px] cursor-pointer items-center gap-1.5 rounded-sm border border-danger-fg/40 bg-danger-bg px-2.5 font-heading text-sm font-semibold text-danger-fg transition hover:border-danger-fg"
             >
-                ✕
+                <!-- power -->
+                <svg
+                    class="h-[15px] w-[15px]"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    aria-hidden="true"
+                >
+                    <path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0" />
+                </svg>
+                {t("app.endSession")}
             </button>
         {/if}
     </div>

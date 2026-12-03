@@ -158,9 +158,14 @@ public class ZormCompanyBuilder {
                         totalNewFloorSurfaceAreaGC_m2 += buildingData.address_floor_surface_m2();
                         totalNewRoofSurfaceAreaGC_m2 += gisBuilding.p_roofSurfaceArea_m2;
 
-                        //Set trafo ID
-                        companyGC.p_parentNodeElectricID = buildingData.gridnode_id();
-                        companyGC.v_scenarioMetaData.heatNodeID = buildingData.heatnode_id();
+                        //Grid point and heat point: the first building that has one decides.
+                        //A building without them, like one from the building service, changes nothing.
+                        if (companyGC.p_parentNodeElectricID == null) {
+                            companyGC.p_parentNodeElectricID = buildingData.gridnode_id();
+                        }
+                        if (companyGC.v_scenarioMetaData.heatNodeID == null) {
+                            companyGC.v_scenarioMetaData.heatNodeID = buildingData.heatnode_id();
+                        }
 
                         //Energylabel and InsulationLabel
                         companyGC.p_energyLabel = PBLUtil.getWorstEnergyLabel(companyGC.p_energyLabel, buildingData.energy_label());
@@ -300,9 +305,6 @@ public class ZormCompanyBuilder {
                     // Remove from company building data and add to survey
                     db.c_companyBuilding_data.remove(connectedBuildingData);
                     db.c_surveyCompanyBuilding_data.add(connectedBuildingData);
-                    // Set trafo ID
-                    companyGC.p_parentNodeElectricID = connectedBuildingData.gridnode_id();
-                    companyGC.v_scenarioMetaData.heatNodeID = connectedBuildingData.heatnode_id();
                 } else if (db.map_buildingData_Vallum != null && !db.map_buildingData_Vallum.isEmpty()) {
                     // Create new building package
                     connectedBuildingData = f_createBuildingData_Vallum(companyGC, PID.getValue(), db);

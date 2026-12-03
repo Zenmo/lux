@@ -6,7 +6,7 @@ dependencies {
     api(project(":Engine"))
 
     api("com.zenmo:vallum:no-shadowjar-944-4e04e47")
-    implementation("com.zenmo:bag:0.0.2")
+    api("com.zenmo:bag:0.0.2")
     implementation("org.locationtech.jts:jts-core:1.20.0")
     implementation("tools.jackson.core:jackson-databind:${libs.versions.jackson.databind.get()}")
     implementation("org.apache.poi:poi:5.2.5")

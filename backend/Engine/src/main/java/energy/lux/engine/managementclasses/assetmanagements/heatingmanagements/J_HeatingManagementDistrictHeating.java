@@ -22,7 +22,8 @@ public class J_HeatingManagementDistrictHeating implements I_HeatingManagement {
     private List<OL_GridConnectionHeatingType> validHeatingTypes = Arrays.asList(
             OL_GridConnectionHeatingType.GAS_BURNER,
             OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
-            OL_GridConnectionHeatingType.HYDROGENBURNER
+            OL_GridConnectionHeatingType.HYDROGENBURNER,
+            OL_GridConnectionHeatingType.IRON_POWDER_BURNER
     );
     private OL_GridConnectionHeatingType currentHeatingType;
     private J_EAConversion heatingAsset;

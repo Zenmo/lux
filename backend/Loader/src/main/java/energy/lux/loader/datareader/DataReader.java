@@ -67,8 +67,8 @@ public class DataReader implements AutoCloseable {
     public DefaultProfilesData defaultProfiles_data;
     public final List<ChargerProfileData> c_chargerProfiles_data = new ArrayList<>();
     public final java.util.Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data = new java.util.HashMap<>();
-    public final List<PBLSpaceHeatingAndResidentsData> spaceHeatingAndResidentsLookupTablePBL = new ArrayList<>();
-    public final List<PBLDHWAndCookingData> DHWAndCookingLookupTablePBL = new ArrayList<>();
+    public final energy.lux.loader.dataclasses.PBLSpaceHeatingAndResidentsLookupTable spaceHeatingAndResidentsLookupTablePBL = new energy.lux.loader.dataclasses.PBLSpaceHeatingAndResidentsLookupTable();
+    public final energy.lux.loader.dataclasses.PBLDHWAndCookingLookupTable DHWAndCookingLookupTablePBL = new energy.lux.loader.dataclasses.PBLDHWAndCookingLookupTable();
     public final List<NeighbourhoodData> c_neighbourhood_data = new ArrayList<>();
     public final List<GCNeighbourhoodData> c_GCNeighbourhood_data = new ArrayList<>();
     public final List<GridNodeData> c_gridNode_data = new ArrayList<>();
