@@ -1078,8 +1078,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
         // Loop over populations to check v_ispaused
         f_initializePause();
 
-        f_warnAboutConnectionsWithoutCapacity();
-
         //Needs to happen after f_initializePause!
         pop_energyCoops.forEach(EC -> EC.f_initialize(
                 // Not yet robust when there is no supplier initialized!
@@ -1163,21 +1161,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
             if (!GC.v_isActive) {
                 GC.f_setActive(false, p_timeParameters, p_timeVariables);
             }
-        }
-    }
-
-    private void f_warnAboutConnectionsWithoutCapacity() {
-        List<String> withoutCapacity = new ArrayList<>();
-        for (GridConnection GC : f_getActiveGridConnections()) {
-            J_ConnectionMetaData capacities = GC.v_liveConnectionMetaData;
-            boolean noContract = capacities.getContractedDeliveryCapacity_kW() == 0
-                    && capacities.getContractedFeedinCapacity_kW() == 0;
-            if (capacities.getPhysicalCapacity_kW() == 0 || (noContract && !GC.c_energyAssets.isEmpty())) {
-                withoutCapacity.add(GC.p_gridConnectionID);
-            }
-        }
-        if (!withoutCapacity.isEmpty()) {
-            traceln("Warning: grid connections without grid capacity: %s", String.join(", ", withoutCapacity));
         }
     }
 
