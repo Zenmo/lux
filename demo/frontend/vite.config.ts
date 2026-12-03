@@ -3,6 +3,8 @@ import path from "node:path"
 import { defineConfig, type Plugin } from "vite"
 import { svelte } from "@sveltejs/vite-plugin-svelte"
 import tailwindcss from "@tailwindcss/vite"
+import legacy from "@vitejs/plugin-legacy"
+import browserslist from "browserslist"
 
 /**
  * Emit a standalone `index.html` alongside the library entrypoint `index.js` and `style.css`
@@ -12,14 +14,30 @@ import tailwindcss from "@tailwindcss/vite"
 function standaloneIndexHtmlPlugin(): Plugin {
     return {
         name: "standalone-index-html",
+        enforce: "post",
+        generateBundle(_outputOptions, bundle) {
+            if ("polyfills.js" in bundle && "index.js" in bundle) {
+                const indexChunk = bundle["index.js"]
+                if (indexChunk.type === "chunk") {
+                    indexChunk.code = `import "./polyfills.js";\n${indexChunk.code}`
+                }
+            }
+        },
         writeBundle(outputOptions) {
             const outputDirectory = outputOptions.dir ?? "dist"
-            const sourceHtml = fs.readFileSync(path.resolve("index.html"), "utf-8")
+            const sourceHtml = fs.readFileSync(
+                path.resolve("index.html"),
+                "utf-8",
+            )
             const builtHtml = sourceHtml.replace(
                 '<script type="module" src="/src/main.ts"></script>',
                 '<link rel="stylesheet" href="./style.css" />\n        <script type="module" src="./index.js"></script>',
             )
-            fs.writeFileSync(path.join(outputDirectory, "index.html"), builtHtml, "utf-8")
+            fs.writeFileSync(
+                path.join(outputDirectory, "index.html"),
+                builtHtml,
+                "utf-8",
+            )
         },
     }
 }
@@ -28,7 +46,19 @@ function standaloneIndexHtmlPlugin(): Plugin {
 export default defineConfig({
     base: "./",
     envDir: "../../frontend",
-    plugins: [tailwindcss(), svelte(), standaloneIndexHtmlPlugin()],
+    plugins: [
+        tailwindcss(),
+        svelte(),
+        legacy({
+            modernTargets: browserslist.loadConfig({
+                path: import.meta.dirname,
+            }),
+            modernPolyfills: true,
+            additionalModernPolyfills: ["temporal-polyfill/global"],
+            renderLegacyChunks: false,
+        }),
+        standaloneIndexHtmlPlugin(),
+    ],
     experimental: {
         renderBuiltUrl(filename, { hostType }) {
             if (hostType === "js") {

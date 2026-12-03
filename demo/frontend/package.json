@@ -18,11 +18,18 @@
         "@tailwindcss/vite": "^4.3.2",
         "@tsconfig/svelte": "^5.0.8",
         "@types/node": "^24.13.3",
+        "@vitejs/plugin-legacy": "^8.2.4",
+        "browserslist": "^4.29.6",
         "prettier": "^3.9.6",
         "prettier-plugin-svelte": "^4.1.1",
         "svelte": "^5.56.8",
         "svelte-check": "^4.7.3",
+        "temporal-polyfill": "^1.0.9",
         "typescript": "~6.0.2",
         "vite": "^8.2.0"
-    }
+    },
+    "browserslist": [
+        "baseline 2023",
+        "not dead"
+    ]
 }

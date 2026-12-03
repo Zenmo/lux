@@ -37,10 +37,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     // matching signatures, so declaring it here is faithful and lets the loader do `new
     // J_EAProduction(gc,...)`.
     public EnergyModel energyModel;
-    // PHASE2 port-gap fix (recon: asset-helpers): loader sets
-    // solarpark/windfarm/gridbattery.p_isSliderGC;
-    // field was missing from the ported GridConnection. Added faithfully (boolean, default false).
-    public boolean p_isSliderGC;
     public ZLink connections = new ZLink();
     public double v_previousPowerElectricity_kW = 0;
     public double v_currentEnergyCurtailed_kW;
@@ -220,18 +216,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         if (p_owner != null) {
             p_owner.f_connectToChild(this);
         }
-        /*EnergySupplier myParentEnergySupplier = findFirst(main.pop_energySuppliers, p->p.p_actorID.equals(p_ownerID)) ;
-    if( myParentEnergySupplier instanceof EnergySupplier) {
-    	//p_ownerActor = myParentEnergySupplier;
-    	l_ownerActor.connectTo(myParentEnergySupplier);
-    	myParentEnergySupplier.f_connectToChild(this);
-    }
-    EnergyCoop myParentEnergyCoop = findFirst(main.pop_energyCoops, p->p.p_actorID.equals(p_ownerID)) ;
-    if( myParentEnergyCoop instanceof EnergyCoop) {
-    	//p_ownerActor = myParentEnergyCoop;
-    	l_ownerActor.connectTo(myParentEnergyCoop);
-    	myParentEnergyCoop.f_connectToChild(this);
-    }*/
     }
 
     void f_connectionMetering(J_TimeVariables timeVariables, boolean isRapidRun) {

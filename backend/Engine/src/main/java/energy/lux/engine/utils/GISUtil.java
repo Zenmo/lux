@@ -12,6 +12,9 @@ public class GISUtil {
 	// Earth conversion factors (approximate for localized areas)
 	private static final double METERS_PER_DEG_LAT = 111320.0;
 	
+	// Size on the map of one wind turbine: a wind park drawn in the model, or a turbine whose data has no shape
+	public static final double WIND_TURBINE_AREA_M2 = 1000;
+	
 	private static double metersPerDegLonAt(double lat) {
 		return METERS_PER_DEG_LAT * Math.cos(Math.toRadians(lat));
 	}
@@ -116,6 +119,18 @@ public class GISUtil {
 		return polyCoords;
 	}
 	
+	public static String toPolygonString(double[] latLonPairs) {
+		/**
+		 * Writes a flat [lat1, lon1, lat2, lon2, ...] array as the polygon text a map shape is stored in, longitude first.
+		 */
+		
+		StringBuilder polygon = new StringBuilder("POLYGON ((");
+		for (int i = 0; i < latLonPairs.length; i += 2) {
+		    if (i > 0) polygon.append(',');
+		    polygon.append(latLonPairs[i + 1]).append(',').append(latLonPairs[i]);
+		}
+		return polygon.append("))").toString();
+	}
 
 	public static double polygonArea_m2(double[] latLonPairs) {
 		if (latLonPairs == null || latLonPairs.length < 6) {

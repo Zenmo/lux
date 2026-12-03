@@ -7,7 +7,6 @@ import static java.lang.Math.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import energy.lux.engine.*;
-import energy.lux.engine.dataclasses.J_ActorData;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.*;
 
@@ -20,7 +19,6 @@ public class GridOperator extends Actor {
     public boolean b_applyCongestionPriceWithConsumption = false;
     public boolean b_applyCongestionPriceWithProduction = false;
     public double v_congestionPriceProduction_eurpkWh;
-    public J_ActorData j_ActorData;
     public double v_congestionPrice_eurpkWh = 0.2;
     public boolean p_hasCongestionPricing = false;
     public String p_actorID;

@@ -17,9 +17,6 @@ import java.util.*;
 public class ConnectionOwner extends Actor {
     public EnergyModel energyModel;
     public ZLink connections = new ZLink();
-    public ZLink energySupplier = new ZLink();
-    public Agent v_energySupplierDistrictHeat;
-    public J_ActorData j_ActorData;
     public double v_electricityVariablePrice_eurpkWh;
     public TreeMap<Double, Double> v_priceBandsDelivery;
     public double v_currentNodalPrice_eurpkWh = 0;
@@ -40,10 +37,9 @@ public class ConnectionOwner extends Actor {
     public Actor p_hydrogenSupplier;
     public Actor p_heatSupplier;
     public boolean p_detailedCompany;
-    public String p_energySupplierID;
     public String p_energyCoopID;
-    public boolean b_dataSharingAgreed;
-    public boolean b_dataIsAccessible;
+    public boolean b_dataSharingAgreed = true;
+    public boolean b_dataIsAccessible = true;
     public ArrayList<J_Contract> c_actorContracts = new ArrayList<>();
     public ArrayList<GridConnection> c_ownedGridConnections = new ArrayList<>();
     public ArrayList<GIS_Building> c_ownedBuildings = new ArrayList<>();
@@ -88,29 +84,18 @@ public class ConnectionOwner extends Actor {
     void f_connectToParentActor() {
         // f_setContractValues();
         // f_setInitPriceBands();
-        // Connect to energy supplier (can be a Coop!)
+        // Connect to the coop that supplies this owner, if there is one
         // traceln(p_actorID + " is looking for its supplier");
         if (v_contractDelivery == null) {
             throw new RuntimeException(String.format("Actor %s has no delivery contract", p_actorID));
         }
-        Actor mySupplier =
-                findFirst(energyModel.pop_energySuppliers, p -> p.p_actorID.equals(v_contractDelivery.contractScope));
+        EnergyCoop mySupplier = findFirst(energyModel.pop_energyCoops, p -> p.p_actorID.equals(
+                v_contractDelivery.contractScope
+        ));
         if (mySupplier != null) {
-            ((EnergySupplier) mySupplier).f_connectToChild(this);
-        } else {
-            mySupplier = findFirst(energyModel.pop_energyCoops, p -> p.p_actorID.equals(
-                    v_contractDelivery.contractScope
-            ));
-            if (mySupplier != null) {
-                ((EnergyCoop) mySupplier).f_connectToChild(this, OL_EnergyCarriers.ELECTRICITY);
-                p_coopParent = (EnergyCoop) mySupplier;
-            }
-        }
-
-        if (mySupplier != null) {
-            // energySupplier.connectTo(mySupplier);
+            mySupplier.f_connectToChild(this, OL_EnergyCarriers.ELECTRICITY);
+            p_coopParent = mySupplier;
             p_electricitySupplier = mySupplier;
-            // energySupplier.f_connectToChild(this);
         } else {
             /*traceln(
       	"Connection owner %s --> f_connectToParentActor --> no parent actor found, this should not be happening. contract holder: %s, parent: %s",
@@ -145,10 +130,7 @@ public class ConnectionOwner extends Actor {
 
     public void f_updateIncentives() {
         if (v_contractDelivery.deliveryContractType == OL_DeliveryContractType.ELECTRICITY_VARIABLE) {
-            if (p_electricitySupplier instanceof EnergySupplier) {
-                v_electricityVariablePrice_eurpkWh = ((EnergySupplier) p_electricitySupplier)
-                    .f_getVariableEnergyPrice();
-            } else if (p_electricitySupplier instanceof EnergyCoop) {
+            if (p_electricitySupplier instanceof EnergyCoop) {
                 v_electricityVariablePrice_eurpkWh = ((EnergyCoop) p_electricitySupplier).f_getVariableEnergyPrice();
             }
         }
@@ -174,9 +156,6 @@ public class ConnectionOwner extends Actor {
         double heatDeliveryPrice_eurpkWh = 0.0;
         double heatDeliveryTax_eurpkWh = 0.0;
         double heatVAT_pct = 0.0;
-        // if( p_actorContractList == null) {
-        // traceln( "No contract data for connectionOwner " + p_actorID );
-        // traceln( "Creating default contracts!");
         String defaultSupplier = "defaultSupplier";
         if (p_energyCoopID != null) {
             defaultSupplier = p_energyCoopID;
@@ -240,205 +219,11 @@ public class ConnectionOwner extends Actor {
         c_actorContracts.add(v_contractTransport);
         c_actorContracts.add(v_contractConnection);
         c_actorContracts.add(v_contractTax);
-        /*
-    } else {
-    	for( JsonNode contractJson : p_actorContractList) {
-    	//traceln("Contract hashmap l: " + l);
-    	OL_ContractType contractService = OL_ContractType.valueOf(contractJson.required("contractType").textValue());
-    	String contractScope = contractJson.required( "contractScope" ).textValue();
-    	OL_EnergyCarriers energyCarrier = OL_EnergyCarriers.valueOf(contractJson.required("energyCarrier").textValue());
-    	double annualFee_eur = contractJson.required("annualFee_eur").doubleValue();
-    	Actor mySupplier = null;
-    	if (energyCarrier.equals(OL_EnergyCarriers.ELECTRICITY)){
-    		switch( contractService ) {
-    			case DELIVERY:
-    				//String contractScope = (String)l.get( "contract_scope" );
-    				OL_DeliveryContractType deliveryContractType = OL_DeliveryContractType.valueOf(contractJson.get("deliveryContractType").textValue());
-    				double deliveryPrice_eurpkWh = contractJson.required("deliveryPrice_eurpkWh").doubleValue();
-    				double feedinPrice_eurpkWh = contractJson.required("feedinPrice_eurpkWh").doubleValue();
-    				v_contractDelivery = new J_DeliveryContract(contractScope, deliveryContractType, OL_EnergyCarriers.ELECTRICITY, deliveryPrice_eurpkWh, feedinPrice_eurpkWh, annualFee_eur);
-    				//traceln("Delivery contract: " + v_contractDelivery);
-    				c_actorContracts.add(v_contractDelivery);
-    			break;
-    			case TRANSPORT:
-    				OL_TransportContractType transportContractType = OL_TransportContractType.valueOf(contractJson.get("transportContractType").textValue());
-    				double bandwidthTreshold_kW = contractJson.path("bandwidthTreshold_kW").doubleValue();
-    				double bandwidthTariff_eurpkWh = contractJson.path("bandwidthTariff_eurpkWh").doubleValue();
-    				v_contractTransport = new J_TransportContract(contractScope, transportContractType, energyCarrier, bandwidthTreshold_kW, bandwidthTariff_eurpkWh, annualFee_eur);
-    				c_actorContracts.add(v_contractTransport);
-    			break;
-    			case CONNECTION:
-    				OL_ConnectionContractType connectionContractType = OL_ConnectionContractType.valueOf(contractJson.required("connectionContractType").textValue());
-    				//traceln("Initializing connection contract with ConnectionContractType: " + connectionContractType);
-    				double nfATOstart_h = contractJson.path("nfATO_starttime_h").doubleValue();
-    				double nfATOend_h = contractJson.path("nfATO_endtime_h").doubleValue();
-    				double nfATOcapacity_kW = contractJson.path("nfATO_capacity_kW").doubleValue();
-    				v_contractConnection = new J_ConnectionContract(contractScope, connectionContractType, energyCarrier, nfATOstart_h, nfATOend_h, nfATOcapacity_kW, annualFee_eur);
-    				c_actorContracts.add(v_contractConnection);
-    			break;
-    			case TAX:
-    				double taxDelivery_eurpkWh = contractJson.required("taxDelivery_eurpkWh").doubleValue();
-    				double taxFeedin_eurpkWh = contractJson.required("taxFeedin_eurpkWh").doubleValue();
-    				double proportionalTax_pct = contractJson.required("proportionalTax_pct").doubleValue();
-    				v_contractTax = new J_TaxContract(contractScope, OL_EnergyCarriers.ELECTRICITY, taxDelivery_eurpkWh, taxFeedin_eurpkWh, proportionalTax_pct, annualFee_eur);
-    				c_actorContracts.add(v_contractTax);
-    			break;
-    			default:
-
-    			break;
-    		}
-    	//} else if (energyCarrier.equals(OL_EnergyCarriers.METHANE)){
-    	} else {
-    		switch( contractService ) {
-    			case DELIVERY:
-    				OL_DeliveryContractType deliveryContractType = OL_DeliveryContractType.valueOf(contractJson.required("deliveryContractType").textValue());
-    				double deliveryPrice_eurpkWh = contractJson.required("deliveryPrice_eurpkWh").doubleValue();
-    				double feedinPrice_eurpkWh = contractJson.required("feedinPrice_eurpkWh").doubleValue();
-    				J_DeliveryContract contractDelivery = new J_DeliveryContract(contractScope, deliveryContractType, energyCarrier, deliveryPrice_eurpkWh, feedinPrice_eurpkWh, annualFee_eur);
-    				//traceln("Delivery contract: " + v_contractDelivery);
-    				c_actorContracts.add(contractDelivery);
-    				//String contractScope = (String)l.get( "contractScope" );
-    				mySupplier = findFirst(energyModel.pop_energySuppliers, p->p.p_actorID.equals(contractScope)) ;
-    				if (mySupplier != null) {
-    					((EnergySupplier)mySupplier).f_connectToChild(this);
-    				} else {
-    					mySupplier = findFirst(energyModel.pop_energyCoops, p->p.p_actorID.equals(contractScope)) ;
-    					if (mySupplier != null) {
-    						((EnergyCoop)mySupplier).f_connectToChild(this,energyCarrier);
-    						//p_CoopParent = (EnergyCoop)mySupplier;
-    					}
-    				}
-    				//traceln("Methane supplier: " + contractScope + " for actor " + p_actorID );
-    				if (mySupplier != null) {
-    					//energySupplier.connectTo(mySupplier);
-    					if (energyCarrier==OL_EnergyCarriers.METHANE) {
-    						p_methaneSupplier = mySupplier;
-    						methaneDeliveryPrice_eurpkWh=deliveryPrice_eurpkWh;
-    					} else if(energyCarrier==OL_EnergyCarriers.HYDROGEN) {
-    						p_hydrogenSupplier = mySupplier;
-    						hydrogenDeliveryPrice_eurpkWh=deliveryPrice_eurpkWh;
-    					} else if(energyCarrier==OL_EnergyCarriers.HEAT) {
-    						p_heatSupplier = mySupplier;
-    						heatDeliveryPrice_eurpkWh=deliveryPrice_eurpkWh;
-    					}
-    					//traceln("MethaneSupplier " + mySupplier);
-    					//energySupplier.f_connectToChild(this);
-    				} else {
-    					traceln("Connection owner --> f_connectToParentActor --> " + energyCarrier + " supplier not found, this should not be happening");
-    				}
-    			break;
-    			case TAX:
-    				double DeliveryTax_eurpkWh = contractJson.required("taxDelivery_eurpkWh").doubleValue();
-    				double taxFeedin_eurpkWh = contractJson.required("taxFeedin_eurpkWh").doubleValue();
-    				double VAT_pct = contractJson.required("proportionalTax_pct").doubleValue();
-    				J_TaxContract contractTax = new J_TaxContract(contractScope, energyCarrier, DeliveryTax_eurpkWh, taxFeedin_eurpkWh, VAT_pct, annualFee_eur);
-    				c_actorContracts.add(contractTax);
-    				if (energyCarrier==OL_EnergyCarriers.METHANE) {
-    						methaneDeliveryTax_eurpkWh=DeliveryTax_eurpkWh;
-    						methaneVAT_pct=VAT_pct;
-    					} else if(energyCarrier==OL_EnergyCarriers.HYDROGEN) {
-    						hydrogenDeliveryTax_eurpkWh=DeliveryTax_eurpkWh;
-    						hydrogenVAT_pct=VAT_pct;
-    					} else if(energyCarrier==OL_EnergyCarriers.HEAT) {
-    						heatVAT_pct=VAT_pct;
-    					}
-    			break;
-    			case CONNECTION:
-    				OL_ConnectionContractType connectionContractType = OL_ConnectionContractType.valueOf(contractJson.required("connectionContractType").textValue());
-    				J_ConnectionContract contractConnection = new J_ConnectionContract(contractScope, connectionContractType, energyCarrier, 0.0, 0.0, 0.0, annualFee_eur);
-    				c_actorContracts.add(contractConnection);
-
-    			break;
-    			case TRANSPORT:
-    				OL_TransportContractType transportContractType = OL_TransportContractType.valueOf(contractJson.required("transportContractType").textValue());
-    				double bandwidthTreshold_kW = contractJson.path("bandwidthTreshold_kW").doubleValue();
-    				double bandwidthTariff_eurpkWh = contractJson.path("bandwidthTariff_eurpkWh").doubleValue();
-    				J_TransportContract contractTransport = new J_TransportContract(contractScope, transportContractType, energyCarrier, bandwidthTreshold_kW, bandwidthTariff_eurpkWh, annualFee_eur);
-    				c_actorContracts.add(contractTransport);
-    			break;
-    			default:
-    				traceln("Unrecognized contract type!");
-    			break;
-    			}
-    		}
-    	}
-    }
-    */
         // Calculate nett gas and hydrogen price
         v_methanePrice_eurpkWh = (methaneDeliveryPrice_eurpkWh + methaneDeliveryTax_eurpkWh) * (1 + methaneVAT_pct);
         v_hydrogenPrice_eurpkWh = (hydrogenDeliveryPrice_eurpkWh + hydrogenDeliveryTax_eurpkWh) * (1
                 + hydrogenVAT_pct);
         v_heatPrice_eurpkWh = (heatDeliveryPrice_eurpkWh + heatDeliveryTax_eurpkWh) * (1 + heatVAT_pct);
-        /*} else if (energyCarrier.equals(OL_EnergyCarriers.HYDROGEN)){
-    	switch( contractService ) {
-    		case DELIVERY:
-    			OL_DeliveryContractType deliveryContractType = OL_DeliveryContractType.valueOf((String)l.get("deliveryContractType"));
-    			double deliveryPrice_eurpkWh = (double)l.get("deliveryPrice_eurpkWh");
-    			double feedinPrice_eurpkWh = (double)l.get("feedinPrice_eurpkWh");
-    			v_contractDelivery = new J_DeliveryContract(contractScope, deliveryContractType, OL_EnergyCarriers.HYDROGEN, deliveryPrice_eurpkWh, feedinPrice_eurpkWh);
-    			//traceln("Delivery contract: " + v_contractDelivery);
-    			c_actorContracts.add(v_contractDelivery);
-    			mySupplier = findFirst(main.pop_energySuppliers, p->p.p_actorID.equals(contractScope)) ;
-    			if (mySupplier != null) {
-    				((EnergySupplier)mySupplier).f_connectToChild(this);
-    			} else {
-    				mySupplier = findFirst(main.pop_energyCoops, p->p.p_actorID.equals(contractScope)) ;
-    				if (mySupplier != null) {
-    					((EnergyCoop)mySupplier).f_connectToChild(this,OL_EnergyCarriers.HYDROGEN);
-    					//p_CoopParent = (EnergyCoop)mySupplier;
-    				}
-    			}
-    			if (mySupplier != null) {
-    				//energySupplier.connectTo(mySupplier);
-    				p_hydrogenSupplier = mySupplier;
-    				//energySupplier.f_connectToChild(this);
-    			} else {
-    				traceln("Connection owner --> f_connectToParentActor --> hydrogen supplier not found, this should not be happening");
-    			}
-    		break;
-    		case TAX:
-    			hydrogenDeliveryTax_eurpkWh = (double)l.get("taxDelivery_eurpkWh");
-    			//double taxFeedin_eurpkWh = (double)l.get("taxFeedin_eurpkWh");
-    			hydrogenVAT_pct = (double)l.get("proportionalTax_pct");
-    			v_contractTax = new J_TaxContract(contractScope, OL_EnergyCarriers.HYDROGEN, hydrogenDeliveryTax_eurpkWh, 0, hydrogenVAT_pct);
-    			c_actorContracts.add(v_contractTax);
-    		break;
-    		default:
-
-    		break;
-    	}
-    } else if (energyCarrier.equals(OL_EnergyCarriers.HEAT)){
-    	switch( contractService ) {
-    		case DELIVERY:
-    			heatDeliveryPrice_eurpkWh = (double)l.get("deliveryPrice_eurpkWh");
-    			mySupplier = findFirst(main.pop_energySuppliers, p->p.p_actorID.equals(contractScope)) ;
-    			if (mySupplier != null) {
-    				((EnergySupplier)mySupplier).f_connectToChild(this);
-    			} else {
-    				mySupplier = findFirst(main.pop_energyCoops, p->p.p_actorID.equals(contractScope)) ;
-    				if (mySupplier != null) {
-    					((EnergyCoop)mySupplier).f_connectToChild(this,OL_EnergyCarriers.HYDROGEN);
-    					//p_CoopParent = (EnergyCoop)mySupplier;
-    				}
-    			}
-    			if (mySupplier != null) {
-    				//energySupplier.connectTo(mySupplier);
-    				p_hydrogenSupplier = mySupplier;
-    				//energySupplier.f_connectToChild(this);
-    			} else {
-    				traceln("Connection owner --> f_connectToParentActor --> heat supplier not found, this should not be happening");
-    			}
-    		break;
-    		case TAX:
-    			hydrogenDeliveryTax_eurpkWh = (double)l.get("taxDelivery_eurpkWh");
-    			//double taxFeedin_eurpkWh = (double)l.get("taxFeedin_eurpkWh");
-    			hydrogenVAT_pct = (double)l.get("proportionalTax_pct");
-    		break;
-    		default:
-
-    		break;
-    	}
-    }*/
     }
 
     double f_getElectricityPrice(double currentPowerDrawn_kW) {

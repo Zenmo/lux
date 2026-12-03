@@ -28,6 +28,15 @@ public interface ColumnReader extends AutoCloseable {
     /** Read a column whose values are strings rather than numbers (e.g. charger profile entries). */
     List<String> readStringColumn(String header);
 
+    /**
+     * readStringColumn(), but down to the last row instead of stopping at the first blank cell: a blank cell reads
+     * as "". For sheets where a blank cell means something, such as a heading row. A CSV column already keeps its
+     * blank cells, so only the Excel reader overrides this.
+     */
+    default List<String> readStringColumnWithBlanks(String header) {
+        return readStringColumn(header);
+    }
+
     /** readColumn() with an assertion that exactly 8760 values were read. */
     default List<Double> readHourlyYearColumn(String header) {
         List<Double> v = readColumn(header);

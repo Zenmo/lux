@@ -41,8 +41,6 @@ public class BackupGeneratorGCBuilder {
 
                 backupGeneratorGC.p_address = new J_Address(dataBackupGenerator.streetname(), dataBackupGenerator.house_number(), dataBackupGenerator.house_letter(), dataBackupGenerator.house_addition(), dataBackupGenerator.postalcode(), dataBackupGenerator.city());
 
-                backupGeneratorGC.p_isSliderGC = dataBackupGenerator.isSliderGC();
-
                 double physicalCapacity_kW = dataBackupGenerator.connection_capacity_kw();
                 double contractedFeedinCapacity_kW = dataBackupGenerator.contracted_feedin_capacity_kw() != null ? dataBackupGenerator.contracted_feedin_capacity_kw() : physicalCapacity_kW;
                 double contractedDeliveryCapacity_kW = dataBackupGenerator.contracted_delivery_capacity_kw() != null ? dataBackupGenerator.contracted_delivery_capacity_kw() : 0;
