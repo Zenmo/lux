@@ -97,15 +97,15 @@ public class RemainingTotals {
 		if(this.isFinalized) {
 			throw new RuntimeException("Trying to adjustRemainingECDeliveryCompanies_kWh while class is finalized");
 		}
-		remainingECDeliveryCompanies_kWh.put(EC, this.remainingECDeliveryCompanies_kWh.get(EC) + adjustment_kWh);
+		this.remainingECDeliveryCompanies_kWh.merge(EC, adjustment_kWh, Double::sum);
 	}
 
 	public void adjustRemainingNumberOfVehiclesCompanies(OL_VehicleType vehicleType, int deltaNumberOfVehicles) {
-		this.remainingNumberOfVehiclesCompanies.put(vehicleType, this.remainingNumberOfVehiclesCompanies.get(vehicleType) + deltaNumberOfVehicles);
+		this.remainingNumberOfVehiclesCompanies.merge(vehicleType, deltaNumberOfVehicles, Integer::sum);
     }
 
 	public void adjustRemainingNumberOfAnonymousCompaniesForVehicleType(OL_VehicleType vehicleType, int deltaNumberOfAnonymousCompanies) {
-		this.remainingNumberOfAnonymousCompaniesPerVehicleType.put(vehicleType, this.remainingNumberOfAnonymousCompaniesPerVehicleType.get(vehicleType) + deltaNumberOfAnonymousCompanies);
+		this.remainingNumberOfAnonymousCompaniesPerVehicleType.merge(vehicleType, deltaNumberOfAnonymousCompanies, Integer::sum);
     }
 
 	////Getters
