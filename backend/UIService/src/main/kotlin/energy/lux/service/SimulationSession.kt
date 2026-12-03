@@ -58,11 +58,16 @@ import kotlinx.coroutines.flow.flow
  * All calls of the API for a specific [EnergyModel] should go through this class
  * or a subclass of [SimulationSession].
  */
-open class SimulationSession(
+open class SimulationSession @JvmOverloads constructor(
     @JvmField var em: EnergyModel,
     @JvmField var catalog: InputCatalog,
     @JvmField val dataset: String,
     @JvmField val label: String,
+    /**
+     * Problems the engine ran into while loading this model, which it loaded anyway: codes from
+     * [energy.lux.dto.LoadWarnings]. The catalog carries them, so the screen can tell the user.
+     */
+    @JvmField val loadWarnings: List<String> = emptyList(),
 ) : AutoCloseable {
     @JvmField var scenarioUUID: String? = ScenarioCurrent.SCENARIO_CURRENT_UUID.toString()
 
@@ -73,6 +78,12 @@ open class SimulationSession(
      */
     private val lock = ReentrantLock(true)
     private var regionScenarioExport: RegionScenarioExport? = null
+
+    private val hiddenDataConnectionIds: Set<String> =
+        em.f_getAllGridConnections()
+            .filter { it.p_owner?.b_dataIsAccessible == false }
+            .mapNotNull { it.p_gridConnectionID }
+            .toSet()
 
     private val liveSimulationHolder = lazy { LiveSimulation(createLiveModel(), lock) }
 
@@ -529,7 +540,14 @@ open class SimulationSession(
             val check = CapacitySharingEffects.checkCapacitySharingContract(
                 receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
             )
-            if (!check.ok()) throw CapacityCheckFailedException(check.message() ?: "contract does not fit")
+            if (!check.ok()) {
+                throw CapacityCheckFailedException(
+                    check.message() ?: "contract does not fit",
+                    check.reason(),
+                    check.sender(),
+                    check.requested_kW(),
+                )
+            }
             CapacitySharingEffects.setCapacitySharingContract(
                 em, receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
             )
@@ -742,6 +760,7 @@ open class SimulationSession(
         val coop = customCoop()
         val isEnergyHub = coopId != null && coop != null && coop.p_uid == coopId && CustomCoop.isEnergyHub(coop)
         CatalogMapper.toResponse(catalog, em, coopId, scenarioUUID, isEnergyHub)
+            .copy(loadWarnings = loadWarnings)
     }
 
     // ------------------------------------------------------------------ the energy hub
@@ -991,7 +1010,6 @@ open class SimulationSession(
     private fun drawnGisObjects(): Map<GIS_Object, List<GridConnection>> {
         val connectionsOf = LinkedHashMap<GIS_Object, ArrayList<GridConnection>>()
         for (gc: GridConnection in em.c_gridConnections) {
-            if (gc.p_latitude == 0.0 && gc.p_longitude == 0.0) continue
             for (gisObject in assetShapes(gc)) {
                 connectionsOf.getOrPut(gisObject) { ArrayList() }.add(gc)
             }
@@ -1009,6 +1027,7 @@ open class SimulationSession(
                 lon = gisObject.p_longitude,
                 polygon = polygonRing(gisObject.p_GISRegion_coords, gisObject.p_GISObjectType),
                 gridConnectionIds = connections.map { it.p_gridConnectionID },
+                dataAccessible = dataAccessible(connections),
             )
         }
 
@@ -1094,13 +1113,14 @@ open class SimulationSession(
                         lon = obj.p_longitude,
                         parentId = n.p_parentNodeID,
                         polygon = ring,
+                        dataAccessible = dataAccessible(activeConnectionsBelow(n)),
                     ),
                 )
             }
         }
         val conns = ArrayList<GeoConnection>()
         for (gc: GridConnection in em.c_gridConnections) {
-            if (gc.p_latitude == 0.0 && gc.p_longitude == 0.0) continue
+            if (!isOnMap(gc)) continue
             val shapes = assetShapes(gc)
             conns.add(
                 GeoConnection(
@@ -1114,6 +1134,7 @@ open class SimulationSession(
                     active = if (shapes.isEmpty()) null else gc.v_isActive,
                     name = gc.displayName,
                     custom = CustomGcUtil.kindOf(gc) != null,
+                    dataAccessible = dataAccessible(listOf(gc)),
                 ),
             )
         }
@@ -1131,6 +1152,14 @@ open class SimulationSession(
     private fun hasConnectedGridConnections(node: GridNode): Boolean =
         node.c_connectedGridConnections.isNotEmpty()
             || node.c_connectedGridNodes.any { hasConnectedGridConnections(it) }
+
+    private fun activeConnectionsBelow(node: GridNode): List<GridConnection> =
+        node.c_connectedGridConnections.filter { it.v_isActive } +
+            node.c_connectedGridNodes.flatMap { activeConnectionsBelow(it) }
+
+    private fun dataAccessible(connections: Collection<GridConnection>): Boolean =
+        connections.size >= MIN_GROUP_WITH_HIDDEN_DATA
+            || connections.none { it.p_gridConnectionID in hiddenDataConnectionIds }
 
     /**
      * The `OL_GISObjectType.PARKING` GIS objects, with the type the loader read from the project's
@@ -1182,7 +1211,6 @@ open class SimulationSession(
                 val gcIds: MutableList<String?> = java.util.ArrayList<String?>()
                 if (points != null) {
                     for (gc in em.c_gridConnections) {
-                        if (gc.p_latitude == 0.0 && gc.p_longitude == 0.0) continue
                         if (regionOfGc.containsKey(gc.p_gridConnectionID)) continue  // first region wins, stable order
 
                         if (GISUtil.isPointInPolygon(points, gc.p_latitude, gc.p_longitude)) {
@@ -1255,11 +1283,18 @@ open class SimulationSession(
                     roofSurfaceArea_m2 = b.p_roofSurfaceArea_m2,
                     polygon = ring,
                     gridConnectionIds = gcIds,
+                    dataAccessible = dataAccessible(b.c_containedGridConnections.filter { it.v_isActive }),
                 ),
             )
         }
         return out
     }
+
+    /**
+     * Whether the loader gave a connection anything for the map: a building, a shape or another map object. One
+     * without, such as a slider's own connection, stays off the map but still counts in the results.
+     */
+    private fun isOnMap(gc: GridConnection): Boolean = gc.c_connectedGISObjects.isNotEmpty()
 
     /**
      * The map objects that make a connection a loose asset on the map. One without a shape counts too: the
@@ -1322,6 +1357,9 @@ open class SimulationSession(
 
         /** The engine build that every results answer reports. */
         const val ENGINE_VERSION = "zero-headless-phase2"
+
+        /** The smallest group of connections whose total may include a company whose data is hidden. */
+        const val MIN_GROUP_WITH_HIDDEN_DATA = 1000
 
         private val ASSET_SHAPES = setOf(
             OL_GISObjectType.CHARGER,

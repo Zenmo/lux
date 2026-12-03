@@ -261,7 +261,7 @@
                     data-filter-key={activeKey(filter)}
                     data-source={def.dataSource}
                 >
-                    <span class="fp__chip-label" title={t(def.noteKey)}>
+                    <span class="fp__chip-label" title={chipLabel(filter)}>
                         {chipLabel(filter)}
                     </span>
                     {#if def.threshold}
@@ -288,9 +288,9 @@
                     {/if}
                     {#if def.dataSource === "derived"}<span
                             class="fp__tag"
-                            title={t(def.noteKey)}
+                            title={t("filter.tag.derived")}
                         >
-                            afgeleid
+                            {t("filter.tag.derived")}
                         </span>{/if}
                     <button
                         type="button"

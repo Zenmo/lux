@@ -1,10 +1,10 @@
 <script lang="ts">
-    // Icon only, no visible word: the tooltip and aria-label carry the word instead, since a header
-    // carrying three choice lists, four buttons and two logos has no room to spare for it. Mouse users
-    // and screen readers still hear exactly the same thing as before.
+    // Icon only, no visible word: the hover text and aria-label carry the words instead, since a header
+    // carrying three choice lists, four buttons and two logos has no room to spare for it. The hover
+    // shows the button's name; the aria-label says where a click goes.
     //
     // Colour carries nothing here (colourblind-safe): which theme is active reads from the icon's
-    // SHAPE — a sun (light theme active) or a moon (dark theme active) — and from the tooltip/aria text.
+    // SHAPE — a sun (light theme active) or a moon (dark theme active) — and from the aria text.
     // There is no colour difference between the two states.
     import { themeState, toggleTheme } from "../../theme.svelte.js"
     import { t } from "../../i18n/labels"
@@ -19,7 +19,7 @@
 <button
     class="nd-theme-toggle nd-theme-toggle--icon cursor-pointer transition hover:bg-border/40 rounded-sm"
     onclick={toggleTheme}
-    title={hint}
+    title={t("theme.title")}
     aria-label={hint}
     data-testid="theme-toggle"
     data-theme-state={themeState.current}

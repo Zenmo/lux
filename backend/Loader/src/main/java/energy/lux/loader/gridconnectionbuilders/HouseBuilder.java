@@ -14,6 +14,8 @@ import energy.lux.loader.GISBuilder;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.loader.utils.PBLUtil;
 import energy.lux.loader.datarecords.*;
+import energy.lux.loader.dataclasses.PBLDHWAndCookingLookupTable;
+import energy.lux.loader.dataclasses.PBLSpaceHeatingAndResidentsLookupTable;
 import java.util.*;
 
 /**
@@ -28,12 +30,10 @@ import java.util.*;
  * cooking assets, the heat-asset and vehicle creators) is handed in by the loader as arguments and threaded
  * down to the helpers, so the ported bodies keep their original semantics and their AnyLogic line references.
  *
- * <p><b>NOT PORTED (PBL residential demand):</b> {@code f_getPBLObject_spaceHeatingAndResidents},
- * {@code f_getSpaceHeatingDemand_PBL_kWh}, {@code f_getNumberOfResidents_PBL} and
- * {@code f_getPBLObject_DHWAndCooking} have no headless implementation — Woonwijk hardcodes
- * {@code use_pbl_data=false}, so {@code house.p_PBLParameters} is always null and the PBL branch in
- * {@link #f_addHeatAssetsToHouses} throws instead of computing. They are deferred with the PBL run; the throw
- * in that branch is where they would be called.
+ * <p><b>PBL residential demand:</b> unless its data switches PBL off, a house whose dwelling type, ownership type
+ * and local and climate factors are known takes its space heating demand, number of residents and hot water and
+ * cooking demand from the PBL tables. Other houses split their gas use by average shares and get a random number
+ * of residents.
  *
  * <p><i>PORT-DOC (bucket B) — written for the lux2 port, not AnyLogic-era text.</i>
  */
@@ -63,8 +63,8 @@ public class HouseBuilder {
     public void f_createHouses(List<BuildingData> buildingDataHouses, EnergyModel energyModel,
                                EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder,
                                J_AVGC_data avgc_data, LoaderRandom random,
-                               List<PBLSpaceHeatingAndResidentsData> spaceHeatingAndResidentsLookupTablePBL,
-                               List<PBLDHWAndCookingData> DHWAndCookingLookupTablePBL, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
+                               PBLSpaceHeatingAndResidentsLookupTable spaceHeatingAndResidentsLookupTablePBL,
+                               PBLDHWAndCookingLookupTable DHWAndCookingLookupTablePBL, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
         int i = 0;
 
         if (buildingDataHouses.size() > 0) {
@@ -89,8 +89,7 @@ public class HouseBuilder {
             GCH.p_buildYear = houseBuildingData.build_year();
             GCH.p_eigenOprit = houseBuildingData.has_private_parking() != null ? houseBuildingData.has_private_parking() : false;
 
-            // PBL heating: use_pbl_data is hardcoded false in the Woonwijk builder, so this never fires; kept
-            // for structure fidelity. It feeds ONLY the (skipped) heat path — no electricity impact.
+            // PBL heating: only when the data allows it and the PBL inputs are known.
             boolean dataAvailablePBL = houseBuildingData.dwelling_type() != OL_PBL_DwellingType.UNKNOWN
                     && houseBuildingData.ownership_type() != OL_PBL_OwnershipType.UNKNOWN
                     && houseBuildingData.local_factor() != null
@@ -101,10 +100,8 @@ public class HouseBuilder {
                         houseBuildingData.local_factor(), houseBuildingData.regional_climate_correction_factor());
             }
 
-            // Energy/insulation label. For Woonwijk energy_label + insulation_label are left null in the ingest
-            // (heat-only fields; the PBLUtil enum-map is deferred with the heat run), so the else-branch fires:
-            // f_estimateEnergyLabel(buildYear). Labels feed ONLY the skipped heat assets -> zero electricity
-            // impact (a faithful-for-electricity reconstruction).
+            // Energy and insulation label: when only one is given, the other follows from it; when neither is,
+            // both are estimated from the build year.
             if (houseBuildingData.energy_label() != null) {
                 GCH.p_energyLabel = houseBuildingData.energy_label();
                 GCH.p_insulationLabel = houseBuildingData.insulation_label() != null
@@ -192,8 +189,8 @@ public class HouseBuilder {
                                           OL_GridConnectionHeatingType heatingType, OL_HouseholdCookingMethod cookingType,
                                           EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
                                           J_AVGC_data avgc_data, LoaderRandom random,
-                                          List<PBLSpaceHeatingAndResidentsData> spaceHeatingAndResidentsLookupTablePBL,
-                                          List<PBLDHWAndCookingData> DHWAndCookingLookupTablePBL, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
+                                          PBLSpaceHeatingAndResidentsLookupTable spaceHeatingAndResidentsLookupTablePBL,
+                                          PBLDHWAndCookingLookupTable DHWAndCookingLookupTablePBL, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
         GridNode gn = findFirst(energyModel.pop_gridNodes, x -> x.p_gridNodeID.equals(house.p_parentNodeElectricID));
         if (gn.p_profileType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
             if (electricityDemand_kwhpa == null) {
@@ -302,7 +299,7 @@ public class HouseBuilder {
 
     protected void f_addHeatAssetsToHouses(GCHouse house, Double gasDemand_m3pa, OL_GridConnectionHeatingType heatingType,
                                          OL_HouseholdCookingMethod cookingType, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
-                                         J_AVGC_data avgc_data, LoaderRandom random, List<PBLSpaceHeatingAndResidentsData> spaceHeatingAndResidentsLookupTablePBL,  List<PBLDHWAndCookingData> DHWAndCookingLookupTablePBL, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
+                                         J_AVGC_data avgc_data, LoaderRandom random, PBLSpaceHeatingAndResidentsLookupTable spaceHeatingAndResidentsLookupTablePBL,  PBLDHWAndCookingLookupTable DHWAndCookingLookupTablePBL, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
         // Add building heat model and asset
         double annualNaturalGasConsumption_kwhpa;
         if (gasDemand_m3pa != null) {
@@ -381,29 +378,13 @@ public class HouseBuilder {
 
 
     //PBL functions
-    protected PBLSpaceHeatingAndResidentsData f_getPBLObject_spaceHeatingAndResidents(OL_PBL_DwellingType dwellingType, int buildYear, OL_PBL_OwnershipType ownershipType, OL_GridConnectionInsulationLabel insulationLabel, List<PBLSpaceHeatingAndResidentsData> spaceHeatingAndResidentsLookupTablePBL){
+    protected PBLSpaceHeatingAndResidentsData f_getPBLObject_spaceHeatingAndResidents(OL_PBL_DwellingType dwellingType, int buildYear, OL_PBL_OwnershipType ownershipType, OL_GridConnectionInsulationLabel insulationLabel, PBLSpaceHeatingAndResidentsLookupTable spaceHeatingAndResidentsLookupTablePBL){
         int constructionPeriod = PBLUtil.getConstructionPeriodOption_spaceHeatingAndResidents(buildYear);
         int regressionPopulation = PBLUtil.getPBLRegressionPopulation(insulationLabel, dwellingType);
+        // Population 3 holds the houses without a known label; the table has its rows only under the label UNKNOWN.
+        OL_GridConnectionInsulationLabel labelInTable = regressionPopulation == 3 ? OL_GridConnectionInsulationLabel.UNKNOWN : insulationLabel;
 
-        PBLSpaceHeatingAndResidentsData PBLObject_spaceHeatingAndResidents = findFirst(spaceHeatingAndResidentsLookupTablePBL, pbl -> pbl.dwelling_type() == dwellingType &&
-                                                                                                    pbl.construction_period() == constructionPeriod &&
-                                                                                                    pbl.ownership_type() == ownershipType &&
-                                                                                                    pbl.insulation_label() == insulationLabel &&
-                                                                                                    pbl.regression_population() == regressionPopulation
-                                                                                                    );
-
-        // Check for no matching pbl object found
-        if (PBLObject_spaceHeatingAndResidents == null) {
-            System.out.println("Error: no matching pbl object found for spaceheating with conditions:");
-            System.out.println(" dwellingType = " + dwellingType);
-            System.out.println(" constructionPeriod = " + constructionPeriod);
-            System.out.println(" ownershipType = " + ownershipType);
-            System.out.println(" insulationLabel = " + insulationLabel);
-            System.out.println(" regressionPopulation = " + regressionPopulation);
-            throw new RuntimeException("No matching PBL object found!");
-        }
-
-        return PBLObject_spaceHeatingAndResidents;
+        return spaceHeatingAndResidentsLookupTablePBL.get(dwellingType, constructionPeriod, ownershipType, labelInTable, regressionPopulation);
     }
 
     protected double f_getSpaceHeatingDemand_PBL_kWh(double floorSurfaceArea_m2, PBLSpaceHeatingAndResidentsData spaceHeatingObjectPBL, double localFactor, double regionalClimateCorrectionFactor, J_AVGC_data avgc_data){
@@ -432,26 +413,11 @@ public class HouseBuilder {
         return numberOfResidents;
     }
 
-    protected PBLDHWAndCookingData f_getPBLObject_DHWAndCooking(int buildYear, double floorSurfaceArea_m2, int householdSize, List<PBLDHWAndCookingData> DHWAndCookingLookupTablePBL){
+    protected PBLDHWAndCookingData f_getPBLObject_DHWAndCooking(int buildYear, double floorSurfaceArea_m2, int householdSize, PBLDHWAndCookingLookupTable DHWAndCookingLookupTablePBL){
         int constructionPeriod = PBLUtil.getConstructionPeriodOption_DHWAndCooking(buildYear);
         int surfaceCode = PBLUtil.getTNOFloorSurfaceCode(floorSurfaceArea_m2);
 
-        PBLDHWAndCookingData PBLObject_DHWAndCooking = findFirst(DHWAndCookingLookupTablePBL, pbl -> pbl.construction_period() == constructionPeriod &&
-                                                                                                        pbl.surface_code() == surfaceCode &&
-                                                                                                        pbl.household_size() == householdSize);
-                                                                                                        
-        // Check for no matches
-        if (PBLObject_DHWAndCooking == null) {
-            System.out.println("Error: no matching PBL object found for PBL DHW and Cooking demand with conditions:");
-            System.out.println("  constructionPeriod = " + constructionPeriod);
-            System.out.println("  floorSurfaceArea_m2 = " + floorSurfaceArea_m2);
-            System.out.println("  surfaceCode = " + surfaceCode);
-            System.out.println("  householdSize = " + householdSize);
-            throw new RuntimeException("No matching PBL object found!"); // Misschien wat een te harde error? 
-                                                                // Hij kan altijd nog terug vallen op de backup toch?
-        }
-
-        return PBLObject_DHWAndCooking;
+        return DHWAndCookingLookupTablePBL.get(constructionPeriod, surfaceCode, householdSize);
     }
 
 

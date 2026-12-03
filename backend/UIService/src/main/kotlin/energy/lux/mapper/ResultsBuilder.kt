@@ -62,7 +62,6 @@ class ResultsBuilder {
             totalEnergySelfConsumed_MWh = finiteOrNull(energyModel.v_totalEnergySelfConsumed_MWh),
             modelSelfConsumption_fr = finiteOrNull(energyModel.v_modelSelfConsumption_fr),
             modelSelfSufficiency_fr = finiteOrNull(energyModel.v_modelSelfSufficiency_fr),
-            batteryStoredEnergyDelta_MWh = finiteOrNull(energyModel.v_batteryStoredEnergyDeltaSinceStart_MWh),
             energyBalanceClosure_MWh = finiteOrNull(closure),
         )
     }
@@ -89,7 +88,6 @@ class ResultsBuilder {
             totalEnergySelfConsumed_MWh = finiteOrNull(selfConsumedEnergy),
             modelSelfConsumption_fr = if (producedElectricity > 0) finiteOrNull(selfConsumedElectricity / producedElectricity) else null,
             modelSelfSufficiency_fr = if (consumedEnergy > 0) finiteOrNull(selfConsumedEnergy / consumedEnergy) else null,
-            batteryStoredEnergyDelta_MWh = null,
             energyBalanceClosure_MWh = null,
         )
     }

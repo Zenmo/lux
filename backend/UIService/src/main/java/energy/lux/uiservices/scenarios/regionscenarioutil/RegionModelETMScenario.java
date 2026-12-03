@@ -19,7 +19,6 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
     }
 
     private List<ETMScenarioData> etmScenarios = List.of();
-
     public abstract List<Integer> getETMKeys();
 
     /** The end year of its ETM scenarios, which must all be the same. */
@@ -52,7 +51,8 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
     @Override
     public void initialize(EnergyModel energyModel) {
         try {
-            List<FetchedScenario> fetchedScenarios = getETMKeys().parallelStream().map(etmKey -> fetchAndBuild(etmKey, energyModel)).toList();
+            ExcelScenarioOverrides overrides = readExcelOverrides(energyModel);
+            List<FetchedScenario> fetchedScenarios = getETMKeys().parallelStream().map(etmKey -> fetchAndBuild(etmKey, energyModel, overrides)).toList();
             Map<String, GCNBHScenarioSettings> regionSettings = new LinkedHashMap<>();
             Map<String, GCNBHScenarioSettings> municipalitySettings = new LinkedHashMap<>();
             List<ETMScenarioData> fetchedInputs = new ArrayList<>();
@@ -85,10 +85,22 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
         }
     }
 
-    private FetchedScenario fetchAndBuild(int etmKey, EnergyModel energyModel) {
+    /**
+     * The overrides put on top of what this scenario takes from ETM. None for a plain ETM scenario;
+     * RegionModelETMScenarioExcelOverride reads them from its Excel sheet.
+     */
+    protected ExcelScenarioOverrides readExcelOverrides(EnergyModel energyModel) {
+        return ExcelScenarioOverrides.NONE;
+    }
+
+    private FetchedScenario fetchAndBuild(int etmKey, EnergyModel energyModel, ExcelScenarioOverrides overrides) {
         ETMScenarioData etm = fetch(etmKey);
         List<GCNeighborhood> scope = etm.areaCode().startsWith("GM") ? findAll(energyModel.Neighborhoods, nbh -> etm.municipalityCode().equals(nbh.p_municipalityCode)) : energyModel.Neighborhoods;
-        return new FetchedScenario(etm, ETMScenarioSettingsBuilder.build(etm, scope, energyModel.avgc_data));
+        Map<String, GCNBHScenarioSettings> settings = ETMScenarioSettingsBuilder.build(etm, scope, energyModel.avgc_data);
+        for (GCNeighborhood nbh : scope) {
+            settings.put(nbh.p_gridConnectionID, overrides.apply(nbh, settings.get(nbh.p_gridConnectionID), etm));
+        }
+        return new FetchedScenario(etm, settings);
     }
 
     private ETMScenarioData fetch(int etmKey) {

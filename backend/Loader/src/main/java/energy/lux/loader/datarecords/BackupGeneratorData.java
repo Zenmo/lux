@@ -17,7 +17,6 @@ public class BackupGeneratorData {
 		String city;
 		String gridnode_id;
 		boolean initially_active;
-		boolean isSliderGC;
 		OL_EnergyCarriers energycarrier;
 		double efficiency;
 		double capacity_electric_kw;

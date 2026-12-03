@@ -47,9 +47,7 @@
                 type={tg ? "button" : undefined}
                 role={tg ? "button" : undefined}
                 aria-pressed={tg ? !off : undefined}
-                title={tg
-                    ? t(off ? "rc.legend.show" : "rc.legend.hide")
-                    : undefined}
+                title={tg ? r.label : undefined}
                 aria-label={tg
                     ? `${r.label} — ${t(off ? "rc.legend.show" : "rc.legend.hide")}`
                     : undefined}

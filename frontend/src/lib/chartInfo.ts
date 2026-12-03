@@ -1,5 +1,6 @@
 // Register for the ⓘ info popovers: which chart (view) owns which string-table rows —
 //   what    — one sentence: WHAT the chart shows.
+//   terms   — optional: the words the chart is built on that a reader may not know, each with a short definition.
 //   purpose — which question to use it for, and which view answers the ones it does not.
 //   read    — HOW you read it (axes, signs, controls).
 // The actual texts live in `lib/i18n/labels-data.mjs` under `info.<key>.what|purpose|read`, resolved via
@@ -17,6 +18,8 @@ import type { LabelKey } from "./i18n/labels.js"
  */
 export interface InfoText {
     readonly what: string
+    /** Words the chart is built on, each shown in bold with its definition under it. */
+    readonly terms?: readonly InfoTerm[]
     /** Which question this chart answers, and which other view answers the ones it does not. */
     readonly purpose?: string
     readonly read?: string
@@ -24,12 +27,28 @@ export interface InfoText {
     readonly note?: string
 }
 
+/** A word and its definition, both a row name or text the caller already resolved (see [InfoText]). */
+export interface InfoTerm {
+    readonly term: string
+    readonly text: string
+}
+
 /** The registry's own rows: every one of them IS a row name, and that stays checked. */
 export interface ChartInfo extends InfoText {
     readonly what: LabelKey
+    readonly terms?: readonly { readonly term: LabelKey; readonly text: LabelKey }[]
     readonly purpose?: LabelKey
     readonly read?: LabelKey
 }
+
+/**
+ * The two sides of the every-carrier Consumptie/Productie stack. The words are the legend's own, so the
+ * definition sits under the name the reader sees on the chart. Year and live share them.
+ */
+const ENERGY_TOTAL_TERMS = [
+    { term: "energy.finalConsumption", text: "info.term.finalConsumption" },
+    { term: "energy.primaryProduction", text: "info.term.primaryProduction" },
+] as const
 
 /**
  * The info for what the card is showing: the most specific entry wins, so a view can have its own text and
@@ -78,8 +97,14 @@ const LIVE_CONSPROD_HEAT: ChartInfo = {
 }
 const LIVE_CONSPROD_ALL: ChartInfo = {
     what: "info.profielen.consprod.live.all.what",
+    terms: ENERGY_TOTAL_TERMS,
     purpose: "info.profielen.consprod.live.all.purpose",
     read: "info.profielen.consprod.live.all.read",
+}
+const LIVE_IMEXP_ALL: ChartInfo = {
+    what: "info.profielen.imexp.live.all.what",
+    purpose: "info.profielen.imexp.live.all.purpose",
+    read: "info.profielen.imexp.live.all.read",
 }
 const LIVE_IMEXP: ChartInfo = {
     what: "info.profielen.imexp.live.what",
@@ -93,13 +118,19 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
         purpose: "info.profielen.consprod.jaar.purpose",
         read: "info.profielen.consprod.jaar.read",
     },
-    // Heat and every carrier together have Consumptie/Productie only, with one text for all their periods.
+    // Heat and every carrier together have one text per page for all their periods.
     "profielen.HEAT.consprod": {
         what: "info.profielen.heat.what",
         purpose: "info.profielen.heat.purpose",
         read: "info.profielen.heat.read",
     },
     "profielen.ALL.consprod": {
+        what: "info.profielen.all.consprod.what",
+        terms: ENERGY_TOTAL_TERMS,
+        purpose: "info.profielen.all.consprod.purpose",
+        read: "info.profielen.all.consprod.read",
+    },
+    "profielen.ALL.imexp": {
         what: "info.profielen.all.what",
         purpose: "info.profielen.all.purpose",
         read: "info.profielen.all.read",
@@ -155,6 +186,8 @@ export const CHART_INFO: Readonly<Record<string, ChartInfo>> = {
     "profielen.consprod.liveDay.HEAT": LIVE_CONSPROD_HEAT,
     "profielen.consprod.liveWeek.ALL": LIVE_CONSPROD_ALL,
     "profielen.consprod.liveDay.ALL": LIVE_CONSPROD_ALL,
+    "profielen.imexp.liveWeek.ALL": LIVE_IMEXP_ALL,
+    "profielen.imexp.liveDay.ALL": LIVE_IMEXP_ALL,
     "profielen.imexp.liveWeek": LIVE_IMEXP,
     "profielen.imexp.liveDay": LIVE_IMEXP,
     "profielen.consprod.pwOfftake": {

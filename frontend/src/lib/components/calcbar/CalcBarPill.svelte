@@ -6,9 +6,11 @@
     // whether you should press it.
     //
     // What it gives up, deliberately: the resting sentence ("showing the last calculated result") is
-    // not drawn. It is not dropped either — it stays in `title` and in an off-screen live region, so
-    // a screen reader and a hover both still get it. That trade is the thing to judge here: is the
-    // count enough, or does the picture need the sentence in the open?
+    // not drawn. It is not dropped either — it stays in an off-screen live region, so a screen reader
+    // still gets it. A hover shows only the button's name, with "not available" while it can't be
+    // pressed. That trade is the thing to judge here: is the count enough, or does the picture need the
+    // sentence in the open?
+    import { tf } from "../../i18n/labels"
     import { icon } from "../../resultsIcons"
     import type { CalcBarViewProps } from "./types"
 
@@ -36,7 +38,7 @@
     data-testid="rc-calc"
     data-state={state}
     disabled={busy || blocked}
-    title={note}
+    title={busy || blocked ? tf("common.unavailable", { name: label }) : label}
     aria-label={ariaLabel}
     onclick={onrun}
 >
@@ -84,7 +86,7 @@
         flex: none;
     }
     /* The label may shorten to an ellipsis: on a narrow window the dock is narrower than the longest
-     "busy" sentence, and the full text stays in the tooltip and for screen readers. */
+     "busy" sentence, and the full text stays for screen readers. */
     .cb-pill__label {
         min-width: 0;
         overflow: hidden;

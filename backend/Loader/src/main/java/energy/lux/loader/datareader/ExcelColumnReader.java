@@ -102,6 +102,18 @@ class ExcelColumnReader implements ColumnReader {
         return result;
     }
 
+    @Override
+    public List<String> readStringColumnWithBlanks(String header) {
+        int colIdx = requireColumnIndex(header);
+        List<String> result = new ArrayList<>();
+        for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+            Row row = sheet.getRow(i);
+            Cell cell = row == null ? null : row.getCell(colIdx);
+            result.add(ExcelCells.isBlank(cell) ? "" : ExcelCells.shownText(cell).trim());
+        }
+        return result;
+    }
+
     private int requireColumnIndex(String header) {
         Integer idx = headerIndex.get(header);
         if (idx == null) {

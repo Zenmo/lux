@@ -93,6 +93,7 @@ class ResultsDataMapperTest {
                     stacks = arrayOf(
                         ProfilesStack(
                             carrier = CarrierSelection.ALL,
+                            resolution_h = 0.25,
                             consumption = ProfilesSide(
                                 series = arrayOf(
                                     ProfilesSeries.Device(AssetFlowCategory.fixedConsumptionElectric_kW, arrayOf(1.0, 2.0)),
@@ -100,10 +101,10 @@ class ResultsDataMapperTest {
                                 ),
                                 total_kW = arrayOf(4.0, 5.0),
                             ),
+                            members = arrayOf(ProfilesMember(id = "GC-1", label = "Demo bedrijf D", consumption_kW = arrayOf(1.0, 2.0), resolution_h = 0.25)),
                         ),
                     ),
                     balance_kW = arrayOf(1.0, -2.0),
-                    members = arrayOf(ProfilesMember(id = "GC-1", label = "Demo bedrijf D", consumption_kW = arrayOf(1.0, 2.0))),
                 ),
             ),
             carrierBalances = arrayOf(
@@ -315,7 +316,7 @@ class ResultsDataMapperTest {
         assertEquals(ProfilesPeriod.PEAK_WEEK_FEEDIN, window.period)
         assertEquals(100.0, window.start_h)
         assertEquals(listOf(1.0, -2.0), window.balance_kW.toList())
-        assertEquals("Demo bedrijf D", window.members.single().label)
+        assertEquals("Demo bedrijf D", window.stacks.single().members.single().label)
         val consumption = window.stacks.single().consumption
         assertEquals(listOf("fixedConsumptionElectric_kW", "METHANE"), consumption.series.map { it.key })
         assertEquals(listOf(4.0, 5.0), consumption.total_kW.toList())

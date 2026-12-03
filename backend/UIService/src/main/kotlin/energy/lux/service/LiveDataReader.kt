@@ -2,8 +2,10 @@ package energy.lux.service
 
 import com.anylogic.engine.analysis.DataSet
 import energy.lux.dto.AssetFlowCategory
+import energy.lux.dto.AssetFlowSide
 import energy.lux.dto.Direction
 import energy.lux.dto.EnergyCarrier
+import energy.lux.dto.EnergyTotal
 import energy.lux.dto.LiveDataEvent
 import energy.lux.dto.LiveDataRequest
 import energy.lux.dto.LiveTimeSeries
@@ -92,7 +94,26 @@ internal object LiveDataReader {
             timeSeries.addAll(buildCarrierSeries(liveData, members, it, runHours, dataSetCache, timeParameters))
         }
         request.assetFlowSeries?.let {
-            timeSeries.addAll(buildAssetFlowSeries(liveData, it, runHours, dataSetCache, timeParameters))
+            timeSeries.addAll(
+                if (it.perGridConnection) {
+                    memberAssetFlowSeries(members, it, runHours, dataSetCache, timeParameters)
+                } else {
+                    buildAssetFlowSeries(liveData, it, runHours, dataSetCache, timeParameters)
+                }
+            )
+        }
+        request.energySeries?.let {
+            timeSeries.addAll(
+                if (it.perGridConnection) {
+                    members.flatMap { member ->
+                        buildEnergySeries(member.liveData, it, runHours, dataSetCache, timeParameters) { energyTotal ->
+                            TimeSeriesMeta.GridConnectionEnergyMeta(member.gridConnectionId, member.name, energyTotal)
+                        }
+                    }
+                } else {
+                    buildEnergySeries(liveData, it, runHours, dataSetCache, timeParameters, TimeSeriesMeta::EnergyMeta)
+                }
+            )
         }
 
         return LiveDataEvent(
@@ -212,7 +233,8 @@ internal object LiveDataReader {
 
     /**
      * The selected carriers that flow in [direction]. The engine keeps a dataset on both sides for every
-     * carrier, so a carrier that is only used would otherwise also stream a production of zero.
+     * carrier, so a carrier that is only used would otherwise also stream a production of zero. What is used
+     * can be imported and what is produced can be exported, as the year results count them.
      */
     private fun selectActiveCarriers(
         liveData: J_LiveData,
@@ -220,8 +242,8 @@ internal object LiveDataReader {
         selectedCarriers: Set<EnergyCarrier>,
     ): List<Pair<OL_EnergyCarriers, EnergyCarrier>> {
         val activeCarriers = when (direction) {
-            Direction.CONSUMPTION -> liveData.activeConsumptionEnergyCarriers
-            Direction.PRODUCTION -> liveData.activeProductionEnergyCarriers
+            Direction.CONSUMPTION, Direction.IMPORT -> liveData.activeConsumptionEnergyCarriers
+            Direction.PRODUCTION, Direction.EXPORT -> liveData.activeProductionEnergyCarriers
             Direction.NET_LOAD -> liveData.activeEnergyCarriers
         }
         return selectedCarriers.mapNotNull { selectedCarrier ->
@@ -278,20 +300,79 @@ internal object LiveDataReader {
     ): Double {
         val demand_kW = lookupCarrierFlow(liveData.dsm_liveDemand_kW, carrier, runHour, dataSetCache, timeParameters)
         val supply_kW = lookupCarrierFlow(liveData.dsm_liveSupply_kW, carrier, runHour, dataSetCache, timeParameters)
+        // Only electric batteries break the demand − supply identity (their charge and discharge
+        // are neither consumption nor production), and they only affect electricity.
+        val netLoad_kW = {
+            if (carrier == OL_EnergyCarriers.ELECTRICITY) {
+                val valuesByInstant = indexByInstant(dataSetCache, liveData.data_liveElectricityBalance_kW, timeParameters)
+                valuesByInstant[instantOfRunHour(runHour, timeParameters)] ?: 0.0
+            } else {
+                demand_kW - supply_kW
+            }
+        }
         return when (direction) {
             Direction.CONSUMPTION -> demand_kW
             Direction.PRODUCTION -> supply_kW
-            // Only electric batteries break the demand − supply identity (their charge and discharge
-            // are neither consumption nor production), and they only affect electricity.
-            Direction.NET_LOAD ->
-                if (carrier == OL_EnergyCarriers.ELECTRICITY) {
-                    val valuesByInstant = indexByInstant(dataSetCache, liveData.data_liveElectricityBalance_kW, timeParameters)
-                    valuesByInstant[instantOfRunHour(runHour, timeParameters)] ?: 0.0
-                } else {
-                    demand_kW - supply_kW
-                }
+            Direction.NET_LOAD -> netLoad_kW()
+            Direction.IMPORT -> maxOf(0.0, netLoad_kW())
+            Direction.EXPORT -> maxOf(0.0, -netLoad_kW())
         }
     }
+
+    /**
+     * The energy of every carrier together, in the order of [EnergyTotal]: the final energy the assets use and the
+     * primary energy produced, as the engine keeps them live.
+     */
+    private fun buildEnergySeries(
+        liveData: J_LiveData,
+        energyRequest: LiveDataRequest.EnergySeries,
+        runHours: List<Double>,
+        dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
+        timeParameters: J_TimeParameters,
+        meta: (EnergyTotal) -> TimeSeriesMeta,
+    ): List<LiveTimeSeries> =
+        energyRequest.energyTotals.sortedBy { it.ordinal }.map { energyTotal ->
+            val dataSet = when (energyTotal) {
+                EnergyTotal.FINAL_ENERGY_CONSUMPTION -> liveData.data_totalDemand_kW
+                EnergyTotal.PRIMARY_ENERGY_PRODUCTION -> liveData.data_totalSupply_kW
+            }
+            val valuesByInstant = indexByInstant(dataSetCache, dataSet, timeParameters)
+            LiveTimeSeries(
+                runHours.map { runHour -> valuesByInstant[instantOfRunHour(runHour, timeParameters)] ?: 0.0 },
+                meta(energyTotal),
+            )
+        }
+
+    /**
+     * Each connection of a group with its own flows of the requested categories summed per side, consumption
+     * first: the group's picture cut up by connection. A side the connection has none of its categories on
+     * sends nothing.
+     */
+    private fun memberAssetFlowSeries(
+        members: List<LiveMember>,
+        assetFlowRequest: LiveDataRequest.AssetFlowSeries,
+        runHours: List<Double>,
+        dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
+        timeParameters: J_TimeParameters,
+    ): List<LiveTimeSeries> =
+        members.flatMap { member ->
+            val active = selectActiveCategories(member.liveData, assetFlowRequest.assetFlowCategories)
+            listOf(AssetFlowSide.CONSUMPTION, AssetFlowSide.PRODUCTION).mapNotNull { side ->
+                val onSide = active.filter { (_, dtoCategory) -> dtoCategory.side == side }
+                if (onSide.isEmpty()) return@mapNotNull null
+                val perCategory = onSide.map { (engineCategory, _) ->
+                    assetFlowValues(member.liveData, engineCategory, runHours, dataSetCache, timeParameters)
+                }
+                LiveTimeSeries(
+                    runHours.indices.map { i -> perCategory.sumOf { values -> values[i] } },
+                    TimeSeriesMeta.GridConnectionAssetFlowMeta(
+                        member.gridConnectionId,
+                        member.name,
+                        onSide.map { (_, dtoCategory) -> dtoCategory },
+                    ),
+                )
+            }
+        }
 
     private fun buildAssetFlowSeries(
         liveData: J_LiveData,

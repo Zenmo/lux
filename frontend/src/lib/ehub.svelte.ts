@@ -180,8 +180,19 @@ export interface EHubState {
     contracts: CapacitySharingContract[]
     flows: CapacitySharingFlowPair[]
     hasContracts: boolean
-    /** A refusal to show: {key, detail}. `detail` carries the engine's own sentence when there is one. */
-    error: { key: LabelKey; detail?: string } | null
+    /**
+     * A refusal to show: {key, detail}. `detail` carries the engine's own sentence when there is one. For a
+     * refusal the screen knows, `sentence` carries that sentence as a row of the text table instead, so it
+     * follows the chosen language.
+     */
+    error: {
+        key: LabelKey
+        detail?: string
+        sentence?: {
+            key: LabelKey
+            vars?: Readonly<Record<string, string | number>>
+        }
+    } | null
     busy: boolean
 }
 

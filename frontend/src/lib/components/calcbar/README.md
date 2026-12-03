@@ -47,9 +47,10 @@ Dutch that names them.
 Worth knowing, because it is a real trade and it is not visible from a screenshot at rest: the Pill
 does not draw the resting sentence ("Toont het laatst doorgerekende resultaat"). It compresses the
 state to the count of staged edits — the one number that decides whether you should press it — and
-keeps the sentence in `title` and in an off-screen `aria-live` region, so a hover and a screen
-reader both still get it. Three of the four states say the picture on screen is NOT the current
-inputs, so that sentence may never be dropped outright, only moved.
+keeps the sentence in an off-screen `aria-live` region, so a screen reader still gets it. A hover
+shows only the button's name, like every hover text in the app. Three of the four states say the
+picture on screen is NOT the current inputs, so that sentence may never be dropped outright, only
+moved.
 
 ## Seeing all four states
 

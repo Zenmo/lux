@@ -35,11 +35,8 @@
       ]
     },
     {
-      "reason": "Superseded — each is the old 'the backend does not serve this field' reason, replaced by a .note2 row that states what the field now does. frontend/src/lib/overlays.ts and the filter registry already point at the .note2 keys (e.g. overlays.ts:108 sourceNoteKey: 'map.overlay.parkingType.note2'); the old rows survive only because deleting them is a frontend change.",
+      "reason": "Superseded — each is the old 'the backend does not serve this field' reason, replaced by a .note2 row that states what the field now does. The filter registry already points at the .note2 keys; the old rows survive only because deleting them is a frontend change.",
       "keys": [
-        "map.overlay.energyLabel.note",
-        "map.overlay.parkingType.note",
-        "map.overlay.custom.note",
         "filter.option.detailed.note",
         "filter.option.nonDetailed.note",
         "filter.option.hasTransport.note",

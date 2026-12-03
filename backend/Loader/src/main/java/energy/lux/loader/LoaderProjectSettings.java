@@ -66,6 +66,5 @@ public abstract class LoaderProjectSettings {
 										//electricity total or profile, to prevent wrong energy totals.
 		boolean run_headless_at_startup;// Runs year simulation on starting of the model
 		List<String> subscopesToSimulate;	// Selected subscopes to simulate (used for larger models that have memory/speed problems).
-
-		boolean is_public_model; // Boolean used to control if the model should be ran in a public version mode. // Not functional yet!
+		boolean is_public_model; // Boolean used to control if the model should be ran in a public version mode.
 }

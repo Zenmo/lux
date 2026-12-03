@@ -18,7 +18,6 @@ import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUti
 public final class CustomWindfarmAddButton {
     private static final String OWNER = "Slider windfarm owner";
 
-    private static final double AREA_M2 = 1000;
     private static final double DEFAULT_CAPACITY_KW = 1000;
 
     public static GridConnection add(EnergyModel energyModel, double lat, double lon, String gridNodeId) {
@@ -53,7 +52,7 @@ public final class CustomWindfarmAddButton {
                 windpark,
                 id,
                 OL_GISObjectType.WINDFARM,
-                GISUtil.calculateCircleCoordinates(lat, lon, AREA_M2),
+                GISUtil.calculateCircleCoordinates(lat, lon, GISUtil.WIND_TURBINE_AREA_M2),
                 "Windpark " + windfarmNumber
         );
 

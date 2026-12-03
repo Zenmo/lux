@@ -1,6 +1,7 @@
 package energy.lux.uiservices.capacitysharing;
 import static com.anylogic.engine.UtilitiesArray.max;
 
+import energy.lux.dto.CapacitySharingRefusalReason;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.contracts.J_CapacitySharingContract;
 import energy.lux.engine.gridconnections.GridConnection;
@@ -79,11 +80,24 @@ public final class CapacitySharingEffects {
     /**
      * Outcome of {@link #checkCapacitySharingContract}. GERECONSTRUEERD: the source calls
      * {@code zero_Interface.f_setErrorScreen(msg, 0, 0)} and returns {@code false}; headless there is no
-     * error screen, so the verbatim message travels with the result instead.
+     * error screen, so the verbatim message travels with the result instead. Next to it travel which
+     * refusal it is and the values it names, so the screen can write the sentence in the chosen language.
      */
-    public record CheckResult(boolean ok, String message) {
-        static final CheckResult OK = new CheckResult(true, null);
-        static CheckResult fail(String message) { return new CheckResult(false, message); }
+    public record CheckResult(boolean ok, String message, String reason, String sender, double requested_kW) {
+        static final CheckResult OK = new CheckResult(true, null, null, null, 0);
+        static CheckResult fail(String message, String reason, String sender, double requested_kW) {
+            return new CheckResult(false, message, reason, sender, requested_kW);
+        }
+    }
+
+    /**
+     * The guard against a missing connection or one picked twice. It is still an {@link IllegalStateException},
+     * so it is caught as before; its own type lets the endpoint say which refusal it is.
+     */
+    public static final class PickTwoException extends IllegalStateException {
+        public PickTwoException(String message) {
+            super(message);
+        }
     }
 
     /**
@@ -167,7 +181,7 @@ public final class CapacitySharingEffects {
                                                            int deliveryOrFeedin,
                                                            double[] weekCapacities, double[] weekendCapacities) {
         if (receivingGC == null || sendingGC == null || receivingGC == sendingGC) {
-            throw new IllegalStateException("Invalid Capacity sharing contract settings, Please select two (different) gridconnections.");
+            throw new PickTwoException("Invalid Capacity sharing contract settings, Please select two (different) gridconnections.");
         }
 
         double[] weekTestDelivery = new double[24];
@@ -189,7 +203,8 @@ public final class CapacitySharingEffects {
                 // Check if sendingGC has enough capacity with the original connection capacity
                 if (maxSharedDeliveryCapacity_kW > sendingGC.v_liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW()) {
                     return CheckResult.fail("Invalid Capacity Sharing settings, " + sendingGC.p_ownerID
-                            + " does not have a delivery capacity of " + maxSharedDeliveryCapacity_kW + " kW available");
+                            + " does not have a delivery capacity of " + maxSharedDeliveryCapacity_kW + " kW available",
+                            CapacitySharingRefusalReason.CAPACITY_SHARING_DELIVERY, sendingGC.p_ownerID, maxSharedDeliveryCapacity_kW);
                 }
                 return CheckResult.OK;
             case FEED_IN:
@@ -202,7 +217,8 @@ public final class CapacitySharingEffects {
                 // Check if gc2 has enough capacity with the original connection capacity
                 if (maxSharedFeedinCapacity_kW > sendingGC.v_liveConnectionMetaData.getDefaultContractedFeedinCapacity_kW()) {
                     return CheckResult.fail("Invalid Non-Firm ATO Settings, " + sendingGC.p_ownerID
-                            + " does not have a feed in capacity of " + maxSharedFeedinCapacity_kW + " kW available");
+                            + " does not have a feed in capacity of " + maxSharedFeedinCapacity_kW + " kW available",
+                            CapacitySharingRefusalReason.NON_FIRM_ATO_FEEDIN, sendingGC.p_ownerID, maxSharedFeedinCapacity_kW);
                 }
                 return CheckResult.OK;
             case BOTH:
@@ -221,10 +237,12 @@ public final class CapacitySharingEffects {
                 // Check if sendingGC has enough capacity with the original connection capacity
                 if (maxSharedDeliveryCapacity_kW > sendingGC.v_liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW()) {
                     return CheckResult.fail("Invalid Non-Firm ATO Settings, " + sendingGC.p_ownerID
-                            + " does not have a delivery capacity of " + maxSharedDeliveryCapacity_kW + " kW available");
+                            + " does not have a delivery capacity of " + maxSharedDeliveryCapacity_kW + " kW available",
+                            CapacitySharingRefusalReason.NON_FIRM_ATO_DELIVERY, sendingGC.p_ownerID, maxSharedDeliveryCapacity_kW);
                 } else if (maxSharedFeedinCapacity_kW > sendingGC.v_liveConnectionMetaData.getDefaultContractedFeedinCapacity_kW()) {
                     return CheckResult.fail("Invalid Non-Firm ATO Settings, " + sendingGC.p_ownerID
-                            + " does not have a feed in capacity of " + maxSharedFeedinCapacity_kW + " kW available");
+                            + " does not have a feed in capacity of " + maxSharedFeedinCapacity_kW + " kW available",
+                            CapacitySharingRefusalReason.NON_FIRM_ATO_FEEDIN, sendingGC.p_ownerID, maxSharedFeedinCapacity_kW);
                 }
                 return CheckResult.OK;
             default:

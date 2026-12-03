@@ -8,6 +8,7 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.actors.GridOperator;
+import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -48,6 +49,13 @@ public class GridNodeBuilder {
             //    if no scope selected, or if node has 'all scopes' in input file or if the node specific scope is selected (exists in the arrayList)       
             if(f_isGridNodeInSubScope(GN_data, projectSettings)){ 
                 if (GN_data.status()) {
+                    // Same id as a grid node already loaded: only an extra location (GIS object) of that grid node
+                    GridNode loadedGN = findFirst(energyModel.pop_gridNodes, GN -> GN_data.gridnode_id().equals(GN.p_gridNodeID));
+                    if (loadedGN != null) {
+                        f_createGridNodeGISObject(loadedGN, GN_data.latitude(), GN_data.longitude(), f_overrideGridNodePolygonString(loadedGN, GN_data.latitude(), GN_data.longitude()), GN_data.show_on_map(), gisBuilder, energyModel);
+                        continue;
+                    }
+
                     GridNode GN = energyModel.add_pop_gridNodes();
                     GN.energyModel = energyModel;
                     GN.onCreate();
@@ -103,6 +111,13 @@ public class GridNodeBuilder {
     protected void f_createHeatGridNodes(DataReader dataReader, GISBuilder gisBuilder, EnergyModel energyModel, GridOperator Grid_Operator, Set<String> gridNodeIDsInScope) {
         for (DistrictHeatingNodeData DHN_data : dataReader.c_districtHeatingNode_data) {
             if (DHN_data.status()) {
+                // Same id as a grid node already loaded: only an extra location (GIS object) of that grid node
+                GridNode loadedGN = findFirst(energyModel.pop_gridNodes, GN -> DHN_data.gridnode_id().equals(GN.p_gridNodeID));
+                if (loadedGN != null) {
+                    f_createGridNodeGISObject(loadedGN, DHN_data.latitude(), DHN_data.longitude(), f_overrideGridNodePolygonString(loadedGN, DHN_data.latitude(), DHN_data.longitude()), DHN_data.show_on_map(), gisBuilder, energyModel);
+                    continue;
+                }
+
                 GridNode GN = energyModel.add_pop_gridNodes();
                 GN.energyModel = energyModel;
                 GN.onCreate();
@@ -162,12 +177,24 @@ public class GridNodeBuilder {
         GN.p_latitude = latitude;
         GN.p_longitude = longitude;
         GN.setLatLon(latitude, longitude);
-        GN.gisObject = gisBuilder.f_createGISObject(
-                GN.p_gridNodeID, latitude, longitude, f_overrideGridNodePolygonString(GN), OL_GISObjectType.GRIDNODE, energyModel);
+        GN.gisObject = f_createGridNodeGISObject(GN, latitude, longitude, f_overrideGridNodePolygonString(GN), showOnMap, gisBuilder, energyModel);
+    }
+
+    protected GIS_Object f_createGridNodeGISObject(
+            GridNode GN,
+            double latitude,
+            double longitude,
+            String polygonString,
+            Boolean showOnMap,
+            GISBuilder gisBuilder,
+            EnergyModel energyModel) {
+        GIS_Object gisObject = gisBuilder.f_createGISObject(
+                GN.p_gridNodeID, latitude, longitude, polygonString, OL_GISObjectType.GRIDNODE, energyModel);
         if (showOnMap != null) {
-            GN.gisObject.p_showOnMap = showOnMap;
+            gisObject.p_showOnMap = showOnMap;
         }
-        GN.gisObject.containedGridNodes.add(GN);
+        gisObject.containedGridNodes.add(GN);
+        return gisObject;
     }
 
     protected GridOperator findGridOperator(LoaderProjectSettings project, EnergyModel energyModel) {
@@ -183,27 +210,32 @@ public class GridNodeBuilder {
                 projectSettings.subscopesToSimulate().indexOf(GNdata.subscope()) > -1 ; 
     }
 
-    /**
-     * The shape a project gives a grid node on the map. By default there is none, and the map draws the grid
-     * node itself around its position. A project that wants its own shapes passes its own grid node builder
-     * to the loader and overrides this function, for example by returning f_createGridNodePolygonString(GN).
-     */
-    protected String f_overrideGridNodePolygonString(GridNode GN){
+    private String f_overrideGridNodePolygonString(GridNode GN){
+        return f_overrideGridNodePolygonString(GN, GN.p_latitude, GN.p_longitude);
+    }
+
+    /** Map shape of a grid node at this position. Default none; override for custom shapes, e.g. with f_createGridNodePolygonString. */
+    protected String f_overrideGridNodePolygonString(GridNode GN, double latitude, double longitude){
         return null;
     }
 
     protected String f_createGridNodePolygonString(GridNode GN){
+        return f_createGridNodePolygonString(GN, GN.p_latitude, GN.p_longitude);
+    }
+
+    /** The shape of grid node GN (by its type) around the given position. */
+    protected String f_createGridNodePolygonString(GridNode GN, double latitude, double longitude){
         double[] GNPolygonTokens;
         if (GN.p_heatNodeType != null) {
             switch (GN.p_heatNodeType) {
                 case DISTRIBUTION:
-                    GNPolygonTokens = GISUtil.calculateCircleCoordinates(GN.p_latitude, GN.p_longitude, 250.0);
+                    GNPolygonTokens = GISUtil.calculateCircleCoordinates(latitude, longitude, 250.0);
                     break;
                 case TRANSPORT:
-                    GNPolygonTokens = GISUtil.calculateCircleCoordinates(GN.p_latitude, GN.p_longitude, 500.0);
+                    GNPolygonTokens = GISUtil.calculateCircleCoordinates(latitude, longitude, 500.0);
                     break;
                 case ROOT:
-                    GNPolygonTokens = GISUtil.calculateCircleCoordinates(GN.p_latitude, GN.p_longitude, 1000.0);
+                    GNPolygonTokens = GISUtil.calculateCircleCoordinates(latitude, longitude, 1000.0);
                     break;
                 default:
                     throw new RuntimeException("Unnsupported heat GRIDNODE found for creating a polygon.");
@@ -211,22 +243,22 @@ public class GridNodeBuilder {
         } else {
             switch( GN.p_nodeType ) {
                 case LVLV:
-                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 150.0);
+                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(latitude, longitude, 150.0);
                     break;
                 case MVLV:
-                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 250.0);
+                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(latitude, longitude, 250.0);
                     break;
                 case SUBMV:
-                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(GN.p_latitude, GN.p_longitude, 1.0);
+                    GNPolygonTokens = GISUtil.calculateTriangleCoordinates(latitude, longitude, 1.0);
                     break;
                 case MVMV:
-                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 400.0);
+                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(latitude, longitude, 400.0);
                     break;
                 case HVMV:
-                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 900.0);
+                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(latitude, longitude, 900.0);
                     break;
                 case HVHV:
-                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(GN.p_latitude, GN.p_longitude, 1600.0);
+                    GNPolygonTokens = GISUtil.calculateDiamondCoordinates(latitude, longitude, 1600.0);
                     break;
                 default:
                     throw new RuntimeException("Unnsupported GRIDNODE found for creating a polygon.");

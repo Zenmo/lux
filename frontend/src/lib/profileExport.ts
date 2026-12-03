@@ -365,7 +365,7 @@ export function buildSheet(
 /** Which connections a group export writes sheets for, and the dataset to read them from. */
 export interface PerMemberExport {
     dataset: string
-    /** From `ResultsData.members`; the label names the sheet. */
+    /** From `Profiles.connections`; the label names the sheet. */
     members: readonly { id: string; label: string }[]
 }
 

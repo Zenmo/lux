@@ -109,6 +109,11 @@ public class Loader {
     @lombok.Builder.Default
     private final CustomGCBuilder customGCBuilder = new CustomGCBuilder();
 
+    /** Whether the building service (BAG) was offline while the model loaded, so some buildings may be missing. */
+    public boolean isBAGApiOffline() {
+        return zormCompanyBuilder.isBAGApiOffline();
+    }
+
 
     public EnergyModel loadAndBuild() {
 

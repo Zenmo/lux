@@ -25,7 +25,8 @@ public class J_HeatingManagementSimple implements I_HeatingManagement {
             OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP,
             OL_GridConnectionHeatingType.HYDROGENBURNER,
             OL_GridConnectionHeatingType.DISTRICTHEAT,
-            OL_GridConnectionHeatingType.LT_DISTRICTHEAT
+            OL_GridConnectionHeatingType.LT_DISTRICTHEAT,
+            OL_GridConnectionHeatingType.IRON_POWDER_BURNER
     );
     private OL_GridConnectionHeatingType currentHeatingType;
     private J_EABuilding building;
@@ -243,6 +244,8 @@ public class J_HeatingManagementSimple implements I_HeatingManagement {
             this.currentHeatingType = OL_GridConnectionHeatingType.DISTRICTHEAT;
         } else if (heatingAsset instanceof J_EAConversionHydrogenBurner) {
             this.currentHeatingType = OL_GridConnectionHeatingType.HYDROGENBURNER;
+        } else if (heatingAsset instanceof J_EAConversionIronPowderBurner) {
+            this.currentHeatingType = OL_GridConnectionHeatingType.IRON_POWDER_BURNER;
         } else {
             throw new RuntimeException(this.getClass() + " Unsupported heating asset!");
         }

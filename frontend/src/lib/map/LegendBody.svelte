@@ -9,6 +9,10 @@
     // whose SHAPE mirrors the shape drawn on the map — fill, dot, ring, line, triangle or diamond, (2) the label in words,
     // and (3) the count in digits where known. A row may also give a `size`: the shape is then drawn
     // smaller inside its swatch, and the labels still start on one line.
+    //
+    // A group may carry an ⓘ right after its title that explains the layer: what it shows and how to read
+    // it. It is the same ⓘ as in the input and results panels.
+    import InfoPopover from "../components/common/InfoPopover.svelte"
     import { t } from "../i18n/labels"
     import type { LegendGroup } from "./mapChrome.svelte.js"
 
@@ -23,11 +27,17 @@
 
 {#each shown as group (group.title)}
     <div class="mlg__group">
-        <p class="mlg__gtitle">
-            {group.title}{#if group.note}<span class="mlg__gnote">
-                    {group.note}
-                </span>{/if}
-        </p>
+        <div class="mlg__ghead">
+            <p class="mlg__gtitle">
+                {group.title}{#if group.note}<span class="mlg__gnote">
+                        {group.note}
+                    </span>{/if}
+            </p>
+            {#if group.info}<InfoPopover
+                    title={group.info.name}
+                    info={group.info.text}
+                />{/if}
+        </div>
         <div class="mlg__rows">
             {#each group.rows as row (row.label)}
                 <div class="mlg__item">
@@ -54,6 +64,8 @@
                             class:mlg__sw--diamond={row.shape === "diamond"}
                             class:mlg__sw--dashed={row.dashed}
                             class:mlg__sw--outlined={!!row.outline}
+                            class:mlg__sw--outline-dashed={!!row.outline
+                                && row.outlineDashed}
                             style="--sw:{row.color || 'var(--lux-text-muted)'}"
                             style:--sw-outline={row.outline}
                             style:opacity={row.opacity}
@@ -92,6 +104,16 @@
         display: flex;
         flex-direction: column;
         gap: var(--lux-space-1);
+    }
+    /* The title with its ⓘ right after it. The ⓘ is taller than a line of the legend's text, so it reaches
+     into the space around the line instead of making the line taller. */
+    .mlg__ghead {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--lux-space-1);
+    }
+    .mlg__ghead > :global(button) {
+        margin: -4px 0;
     }
     /* The lines of text sit close together, here and in the rows: the legend is kept small, and a
      heading or a label that runs onto a second line then still reads as one. */
@@ -211,5 +233,8 @@
     .mlg__sw--outlined {
         box-sizing: border-box;
         border: 1.5px solid var(--sw-outline);
+    }
+    .mlg__sw--outline-dashed {
+        border-style: dashed;
     }
 </style>

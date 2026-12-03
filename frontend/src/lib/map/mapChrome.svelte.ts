@@ -13,6 +13,8 @@
 // nothing. The tidier end state is for MapView to call `publishLegend(legendGroups)` directly and drop the
 // mount.
 
+import type { InfoText } from "../chartInfo"
+
 /** One LEGENDA row: the shape/colour cues plus the words. Absent fields are simply not drawn. */
 export type MapLegendRow = {
     label: string
@@ -26,6 +28,8 @@ export type MapLegendRow = {
     /** The colour of the outline the map draws around this shape, when that is not its fill colour. It also
      *  keeps a white swatch visible on a white panel. */
     outline?: string
+    /** That outline is dashed, as the map draws it around a shape whose data is hidden. */
+    outlineDashed?: boolean
     count?: number
     /** Outline width in px — the non-colour cue that grows with the rank. Null/absent = no width bar on this row. */
     lineWidth?: number | null
@@ -39,6 +43,8 @@ export type LegendGroup = {
     title: string
     note?: string
     demoId?: string
+    /** What the ⓘ next to the title explains: the name it is headed by, and the texts. Absent = no ⓘ. */
+    info?: { readonly name: string; readonly text: InfoText }
     rows: ReadonlyArray<MapLegendRow>
 }
 

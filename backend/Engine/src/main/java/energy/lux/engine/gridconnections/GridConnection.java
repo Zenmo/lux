@@ -37,10 +37,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     // matching signatures, so declaring it here is faithful and lets the loader do `new
     // J_EAProduction(gc,...)`.
     public EnergyModel energyModel;
-    // PHASE2 port-gap fix (recon: asset-helpers): loader sets
-    // solarpark/windfarm/gridbattery.p_isSliderGC;
-    // field was missing from the ported GridConnection. Added faithfully (boolean, default false).
-    public boolean p_isSliderGC;
     public ZLink connections = new ZLink();
     public double v_previousPowerElectricity_kW = 0;
     public double v_currentEnergyCurtailed_kW;
@@ -391,8 +387,9 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             setLatLon(p_latitude, p_longitude);
             // If GC has no assigned trafo_id --> Assign to nearest trafo
             if (p_parentNodeElectricID == null) {
-                // Set nearest agent as trafo
-                GridNode nearestLVStation = getNearestAgent(energyModel.f_getNonRootGridNodes());
+                // Set nearest agent as trafo (electricity nodes only: heat nodes with a parent are non-root too)
+                GridNode nearestLVStation = getNearestAgent(findAll(energyModel.f_getNonRootGridNodes(),
+                        GN -> GN.p_energyCarrier == OL_EnergyCarriers.ELECTRICITY));
                 if (nearestLVStation != null) {
                     p_parentNodeElectricID = nearestLVStation.p_gridNodeID;
                 }

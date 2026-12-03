@@ -209,7 +209,6 @@ data class ResultsKpis(
     val totalEnergySelfConsumed_MWh: Double? = null,
     val modelSelfConsumption_fr: Double? = null,
     val modelSelfSufficiency_fr: Double? = null,
-    val batteryStoredEnergyDelta_MWh: Double? = null,
     val energyBalanceClosure_MWh: Double? = null,
 )
 
@@ -222,12 +221,19 @@ enum class EnergyCarrier {
     PETROLEUM_FUEL,
     HEAT,
     HYDROGEN,
-    IRON_POWDER;
+    IRON_POWDER,
+}
 
-    companion object {
-        @JsStatic
-        val OTHER_CARRIERS = arrayOf(METHANE, HYDROGEN, PETROLEUM_FUEL, IRON_POWDER)
-    }
+/**
+ * The energy of every carrier together, counted so that a conversion inside the selection counts once: the final
+ * energy the assets use (a boiler's losses included), and the primary energy produced locally (sun, wind, and the
+ * ambient heat a heat pump draws in). Each has the side of a stack it stands on.
+ */
+@JsExport
+@Serializable
+enum class EnergyTotal(val side: AssetFlowSide) {
+    FINAL_ENERGY_CONSUMPTION(AssetFlowSide.CONSUMPTION),
+    PRIMARY_ENERGY_PRODUCTION(AssetFlowSide.PRODUCTION),
 }
 
 @JsExport
@@ -278,13 +284,6 @@ enum class AssetFlowCategory(val side: AssetFlowSide, val carrier: EnergyCarrier
         /** What heat is used for, and the heat the sun makes. Heat from a heat network delivers the same heat. */
         @JsStatic
         val HEAT_DEVICES = arrayOf(spaceHeating_kW, hotWaterConsumption_kW, ptProductionHeat_kW)
-
-        /**
-         * Heat that comes from outside or from the sun. Heat made inside the selection, by a heat pump or a boiler,
-         * already counts in the carrier it was made from.
-         */
-        @JsStatic
-        val OUTSIDE_HEAT_DEVICES = arrayOf(districtHeatDelivery_kW, ptProductionHeat_kW)
     }
 }
 
@@ -303,6 +302,19 @@ enum class CarrierSelection {
 data class Profiles(
     val windows: Array<ProfilesWindow> = emptyArray(),
     val carrierBalances: Array<CarrierBalance> = emptyArray(),
+    /**
+     * The connections of a group that take part in the run, in the group's order, however many there are; empty
+     * for any other scope. Only a small group also gets each connection's series ([ProfilesStack.members]).
+     */
+    val connections: Array<ProfilesConnection> = emptyArray(),
+)
+
+/** One connection of a group: its id and the name it goes by in the legends and the export. */
+@JsExport
+@Serializable
+data class ProfilesConnection(
+    val id: String = "",
+    val label: String = "",
 )
 
 @JsExport
@@ -327,16 +339,34 @@ data class ProfilesWindow(
     val hours: Double = 0.0,
     val stacks: Array<ProfilesStack> = emptyArray(),
     val balance_kW: Array<Double> = emptyArray(),
-    val members: Array<ProfilesMember> = emptyArray(),
 )
 
+/** What the two stacks of a carrier selection hold: what is used and produced, or what comes in and goes out. */
+@JsExport
+@Serializable
+enum class ProfilesReading {
+    CONSUMPTION_PRODUCTION,
+    IMPORT_EXPORT,
+}
+
+/**
+ * The two stacks of one carrier selection and [reading]: [consumption] is drawn on top, [production] below. For
+ * [ProfilesReading.IMPORT_EXPORT] they hold what the selection imports and exports per carrier instead.
+ * Electricity and heat have only [ProfilesReading.CONSUMPTION_PRODUCTION]; every carrier together has both.
+ *
+ * [members] is each connection's own part of the two sides, for a small group of connections and only on
+ * [ProfilesReading.CONSUMPTION_PRODUCTION]; empty otherwise.
+ */
 @JsExport
 @Serializable
 data class ProfilesStack(
     val carrier: CarrierSelection,
-    val resolution_h: Double = 0.25,
+    /** Hours per value: the run's time step, or 24 where the year was kept per day. No default, see [ProfilesMember.resolution_h]. */
+    val resolution_h: Double,
     val consumption: ProfilesSide = ProfilesSide(),
     val production: ProfilesSide = ProfilesSide(),
+    val reading: ProfilesReading = ProfilesReading.CONSUMPTION_PRODUCTION,
+    val members: Array<ProfilesMember> = emptyArray(),
 )
 
 @JsExport
@@ -347,7 +377,7 @@ data class ProfilesSide(
     val totalDaily_kW: Array<Double> = emptyArray(),
 )
 
-/** One series of a stack: a device, or a carrier as a whole. */
+/** One series of a stack: a device, a carrier as a whole, or the energy of every carrier together. */
 @JsExport
 @Serializable
 sealed interface ProfilesSeries {
@@ -358,6 +388,7 @@ sealed interface ProfilesSeries {
         get() = when (this) {
             is Device -> device.name
             is Carrier -> carrier.name
+            is Energy -> energy.name
         }
 
     @Serializable
@@ -375,9 +406,17 @@ sealed interface ProfilesSeries {
         override val kW: Array<Double> = emptyArray(),
         override val daily_kW: Array<Double> = emptyArray(),
     ) : ProfilesSeries
+
+    @Serializable
+    @SerialName("energy")
+    data class Energy(
+        val energy: EnergyTotal,
+        override val kW: Array<Double> = emptyArray(),
+        override val daily_kW: Array<Double> = emptyArray(),
+    ) : ProfilesSeries
 }
 
-/** One connection of a group, as its own part of the group's electricity over a window. */
+/** One connection of a group: its own part of each side of a stack, the same series summed. */
 @JsExport
 @Serializable
 data class ProfilesMember(
@@ -385,6 +424,12 @@ data class ProfilesMember(
     val label: String = "",
     val consumption_kW: Array<Double> = emptyArray(),
     val production_kW: Array<Double> = emptyArray(),
+    /**
+     * Hours per value. Over the year a connection's part is daily averages, also where its stack has finer ones:
+     * per time step it would about double the year for a small group, and the peak week and day windows already
+     * show each connection per time step. No default: the server always sets it, from the run's own step.
+     */
+    val resolution_h: Double,
 )
 
 /** One carrier's year balance (+ = offtake, − = feed-in). */
@@ -591,6 +636,7 @@ enum class SankeyNodeId {
     IMPORT_PETROLEUM_FUEL,
     IMPORT_HEAT,
     IMPORT_HYDROGEN,
+    IMPORT_IRON_POWDER,
     CONSUMPTION,
     EXPORT_ELECTRICITY,
     EXPORT_HYDROGEN,
@@ -814,6 +860,7 @@ enum class CapexMaintenanceAssetType {
     METHANE_GENERATOR,
     GAS_BURNER,
     HYDROGEN_BURNER,
+    IRON_POWDER_BURNER,
     HEAT_DELIVERY_SET,
     METHANE_CHP,
     AIR_CONDITIONER,

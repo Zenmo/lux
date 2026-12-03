@@ -24,7 +24,8 @@ data class LiveDataEvent(
 
     /**
      * The series of one side added up per point. Asset flows count on the side of their category, carrier and
-     * connection series by their direction, and net series on neither side.
+     * connection series by their direction, and net series on neither side. Import is drawn in the upper stack
+     * as consumption is, and export in the lower one as production is, so they count on those sides.
      */
     fun sideTotal_kW(side: AssetFlowSide): Array<Double> {
         val total_kW = DoubleArray(timeSeries.maxOfOrNull { it.values_kW.size } ?: 0)
@@ -50,8 +51,8 @@ data class LiveTimeSeries(
 }
 
 /**
- * What a [LiveTimeSeries] shows. Sealed so every series is an asset flow, a carrier flow or one connection's
- * part of a group — always exactly one of them.
+ * What a [LiveTimeSeries] shows. Sealed so every series is an asset flow, a carrier flow, the energy of every
+ * carrier together, or one connection's part of a group in one of those — always exactly one of them.
  */
 @JsExport
 @Serializable
@@ -94,6 +95,39 @@ sealed interface TimeSeriesMeta {
         /** JS interop */
         val energyCarriersArray: Array<EnergyCarrier> get() = energyCarriers.toTypedArray()
     }
+
+    /** The energy of every carrier together: final consumption or primary production. */
+    @Serializable
+    @SerialName("energy")
+    data class EnergyMeta(val energyTotal: EnergyTotal) : TimeSeriesMeta
+
+    /** One connection of a group: its own flows of [assetFlowCategories] summed, all on one side. */
+    @Serializable
+    @SerialName("gridConnectionAssetFlow")
+    data class GridConnectionAssetFlowMeta(
+        val gridConnectionId: String,
+        val name: String,
+        val assetFlowCategories: List<AssetFlowCategory>,
+    ) : TimeSeriesMeta {
+        init {
+            require(assetFlowCategories.isNotEmpty()) { "assetFlowCategories requires at least one category" }
+        }
+
+        /** JS interop */
+        val assetFlowCategoriesArray: Array<AssetFlowCategory> get() = assetFlowCategories.toTypedArray()
+
+        /** The side its categories stand on. */
+        val side: AssetFlowSide get() = assetFlowCategories.first().side
+    }
+
+    /** One connection of a group: its own final energy consumption or primary energy production. */
+    @Serializable
+    @SerialName("gridConnectionEnergy")
+    data class GridConnectionEnergyMeta(
+        val gridConnectionId: String,
+        val name: String,
+        val energyTotal: EnergyTotal,
+    ) : TimeSeriesMeta
 }
 
 private fun TimeSeriesMeta.side(): AssetFlowSide? =
@@ -101,11 +135,14 @@ private fun TimeSeriesMeta.side(): AssetFlowSide? =
         is TimeSeriesMeta.AssetFlowMeta -> assetFlowCategories.map { it.side }.distinct().singleOrNull()
         is TimeSeriesMeta.CarrierMeta -> direction.side()
         is TimeSeriesMeta.GridConnectionMeta -> direction.side()
+        is TimeSeriesMeta.EnergyMeta -> energyTotal.side
+        is TimeSeriesMeta.GridConnectionAssetFlowMeta -> side
+        is TimeSeriesMeta.GridConnectionEnergyMeta -> energyTotal.side
     }
 
 private fun Direction.side(): AssetFlowSide? =
     when (this) {
-        Direction.CONSUMPTION -> AssetFlowSide.CONSUMPTION
-        Direction.PRODUCTION -> AssetFlowSide.PRODUCTION
+        Direction.CONSUMPTION, Direction.IMPORT -> AssetFlowSide.CONSUMPTION
+        Direction.PRODUCTION, Direction.EXPORT -> AssetFlowSide.PRODUCTION
         Direction.NET_LOAD -> null
     }

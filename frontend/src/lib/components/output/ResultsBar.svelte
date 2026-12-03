@@ -816,7 +816,9 @@
                 aria-label={m.dead
                     ? tf("rc.mode.dead", { label: t(m.labelKey) })
                     : t(m.labelKey)}
-                title={t(m.labelKey)}
+                title={m.dead
+                    ? tf("common.unavailable", { name: t(m.labelKey) })
+                    : t(m.labelKey)}
                 tabindex={on ? 0 : -1}
                 onclick={() => {
                     if (!m.dead) {
@@ -846,7 +848,7 @@
             data-mode="search"
             aria-expanded={panel === "search"}
             aria-label={t("rc.search.tip")}
-            title={t("rc.search.tip")}
+            title={t(DIM_WORD.search)}
             tabindex={panel === "search" ? 0 : -1}
             onclick={onSearchTabClick}
         >
@@ -866,7 +868,9 @@
             aria-selected={o.on}
             aria-disabled={o.dead ? "true" : undefined}
             aria-label={o.dead ? deadLabel(dim, o.label) : o.label}
-            title={o.dead ? t("rc.opt.notAvailable") : o.label}
+            title={o.dead
+                ? tf("common.unavailable", { name: o.label })
+                : o.label}
             tabindex="-1"
             onmousemove={(e) => {
                 if (!o.dead) {

@@ -109,7 +109,7 @@
         fmtEurPrice,
         fmtPct,
     } from "../../format.js"
-    import { monthsShort } from "../../charts.js"
+    import { calAt, monthsShort } from "../../charts.js"
     import { connectionCostInfo, groupContractInfo } from "../../connectionCostInfo"
     import { chartById, chartsNotApplicable } from "../../results"
     import { icon } from "../../resultsIcons"
@@ -236,6 +236,7 @@
     const chartDef = $derived(chartById(sel.chart))
     const k = $derived(data.kpis)
     const timeStep = $derived(data.timeParameters?.timeStep_h ?? 0.25)
+    const startYear = $derived(data.timeParameters?.startYear)
     const isFullYear = $derived(
         (data.timeParameters?.steps ?? 0)
             * (data.timeParameters?.timeStep_h ?? 0)
@@ -255,6 +256,26 @@
      * every branch below asks this one question rather than picking apart a view and a page.
      */
     const profPage = $derived<string | null>(sel.page ?? sel.view)
+    /**
+     * Profielen draws one of two pictures: two stacks above each other, or the net line. Consumptie/Productie is
+     * the two stacks. So is Import/Export of every carrier together: what each carrier brings in on top and what
+     * it sends out below, because one net line over different carriers adds up nothing. Only electricity's
+     * Import/Export is the net line.
+     */
+    const profStacks = $derived(
+        profPage === "consprod" || (profPage === "imexp" && sel.carrier === "ALL"),
+    )
+    const profNet = $derived(profPage === "imexp" && !profStacks)
+    /** Which of a carrier's stacks the page draws. Only every carrier together has an Import/Export stack. */
+    const profReading = $derived(
+        profPage === "imexp" ? "IMPORT_EXPORT" : "CONSUMPTION_PRODUCTION",
+    )
+    /** What the two stacks are called: what is used and produced, or for every carrier what comes in and goes out. */
+    const stackNames = $derived(
+        profReading === "IMPORT_EXPORT"
+            ? { dem: t("common.import"), sol: t("common.export") }
+            : { dem: t("common.consumption"), sol: t("common.production") },
+    )
     const pageLabel = (id: string): string => {
         const o = pageOpt(id)
         return o ? optLabel(o) : id
@@ -288,7 +309,11 @@
         ),
     )
     const profStack = $derived(
-        profWindow?.stacks.find((stack) => stack.carrier.name === sel.carrier),
+        profWindow?.stacks.find(
+            (stack) =>
+                stack.carrier.name === sel.carrier
+                && stack.reading.name === profReading,
+        ),
     )
     const profIsYear = $derived(sel.period === "jaar")
     const profAxis = $derived<ProfileAxis>({
@@ -296,6 +321,7 @@
         hours: profWindow?.hours ?? 8760,
         resolution_h: profStack?.resolution_h ?? timeStep,
         year: profIsYear,
+        startYear,
     })
     // Live draws the last week or day of the server's live simulation, from its own stream.
     const liveProfile = $derived(
@@ -307,9 +333,7 @@
         live.setWindow(liveWindow)
     })
     /** A transformer has only its load, so it draws the net line on both pages. */
-    const liveNetOnly = $derived(
-        profPage === "imexp" || data.scope?.kind === "node",
-    )
+    const liveNetOnly = $derived(profNet || data.scope?.kind === "node")
     // The stream follows WHAT is selected, not each new results answer: a run hands over a new scope object
     // for the same selection, and that must not start the stream over.
     const liveScopeKey = $derived(
@@ -352,69 +376,23 @@
         }
     })
     /** Do the two panels draw the YEAR profile rather than a week or a day? */
-    const profYearPanels = $derived(profIsYear && profPage === "consprod")
-    /** Consumptie/Productie was asked for and the results hold nothing for this carrier and period. */
+    const profYearPanels = $derived(profIsYear && profStacks)
+    /** The two stacks were asked for and the results hold nothing for this carrier and period. */
     const profStackGap = $derived(
-        profPage === "consprod" && !liveProfile && profStack == null,
-    )
-    /** Zoom only where the year is served per time step: a year of daily averages has no finer picture. */
-    const yearZoomable = $derived((profStack?.resolution_h ?? 24) < 24)
-    let yearQuarterHours = $state(false)
-    const canSwitchYearResolution = $derived(
-        sel.chart === "profielen"
-            && profIsYear
-            && (profPage === "consprod"
-                ? yearZoomable
-                  && ((profStack?.consumption.totalDaily_kW.length ?? 0) > 0
-                      || (profStack?.production.totalDaily_kW.length ?? 0) > 0)
-                : profPage === "imexp"
-                  && (data.yearBalanceDaily_kW?.length ?? 0) > 0),
-    )
-    const yearDaily = $derived(canSwitchYearResolution && !yearQuarterHours)
-    // The title of a profile graph says which values it draws: daily averages, or the values per quarter
-    // hour. A year that was only kept in daily averages has no switch, and its graphs are daily too.
-    const drawsDaily = $derived(yearDaily || (profYearPanels && !yearZoomable))
-    const panelHeading = (label: string): string =>
-        `${label} · ${t(drawsDaily ? "rc.prof.dailyAverages" : "rc.tool.quarterHours")}`
-    $effect(() => {
-        if (!canSwitchYearResolution && yearQuarterHours) {
-            yearQuarterHours = false
-        }
-    })
-    const windowWord = $derived.by<string>(() => {
-        if (!sel.period) {
-            return t("common.year").toLowerCase()
-        }
-        const o = PERIOD_OPTS[sel.period]
-        return o ? t(o.labelKey).toLowerCase() : sel.period
-    })
-
-    const MONTHS_NL = $derived(monthsShort())
-    // An hour of the year as a moment, so the sentence can name the stretch the time bar is showing.
-    function stampAt(hour: number): string {
-        let d = Math.floor(hour / 24)
-        const LEN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-        let m = 0
-        while (m < 11 && d >= LEN[m]) {
-            d -= LEN[m]
-            m++
-        }
-        const hh = String(Math.floor(hour % 24)).padStart(2, "0")
-        return `${d + 1} ${MONTHS_NL[m]} ${hh}:00`
-    }
-    const rangeWords = $derived(
-        chartRange
-            ? `${stampAt(chartRange.min)} – ${stampAt(chartRange.max)}`
-            : "",
+        profStacks && !liveProfile && profStack == null,
     )
 
     // ---- per-connection split (multi-GC selection) --------------------------------------------------------
     // A selection of several connections is drawn as ONE stack: the engine builds an EnergyCoop over them and
     // the profile charts read its year results. The toggle swaps the same two charts for a stack of the members'
-    // own parts of the group's electricity, which the server cuts out of the same window, so the stack and the
-    // total always describe the same stretch of the year.
+    // own parts of that stack — their electricity, their heat use, or their final energy and primary production —
+    // which the server cuts out of the same window, so the stack and the total always describe the same stretch
+    // of the year. Over the year a member's part is daily averages.
     let splitByGc = $state(false)
-    /** The most connections the switch is offered for. With more, the bands get too thin to read. */
+    /**
+     * The most connections the switch is offered for. With more, the bands get too thin to read. The server
+     * sends each connection's part for groups up to the same number (ProfilesChart.MAX_CONNECTIONS_APART).
+     */
     const SPLIT_MAX_CONNECTIONS = 6
     /**
      * How many connections of the group count toward that limit: the ones that take part in the run. An energy
@@ -427,26 +405,25 @@
     const splitFits = $derived(splitCount <= SPLIT_MAX_CONNECTIONS)
     /**
      * Whether the toggle is offered at all. Two connections is the floor: a "stack" of one is the aggregate with
-     * extra words. More than the limit above and it is not offered either. NOT on the year panels: those already
-     * stack by device, and stacking a stack has no reading. Electricity only: the members' parts are their
-     * electricity.
+     * extra words. More than the limit above and it is not offered either. Consumptie/Productie only, for every
+     * carrier and every period: the server sends the members' parts with each stack of that page.
      */
     const canSplitGc = $derived(
-        (profWindow?.members.length ?? 0) > 1
+        (profStack?.members.length ?? 0) > 1
             && splitFits
-            && sel.carrier === "ELECTRICITY"
             && !profStackGap
-            && !profYearPanels
             && sel.chart === "profielen"
             && profPage === "consprod",
     )
-    const profMembers = $derived(profWindow?.members ?? [])
+    const profMembers = $derived(profStack?.members ?? [])
     const splitOn = $derived(canSplitGc && splitByGc)
-    // Live streams a group's connections apart on request, on both pages, for electricity only, under the same
-    // limit.
+    /** The year apart per connection: the members' parts are daily averages only, so there is no quarter-hour view. */
+    const splitYear = $derived(splitOn && profIsYear)
+    // Live streams a group's connections apart on request under the same limit: on Consumptie/Productie for every
+    // carrier, and on Import/Export as electricity's net line per connection.
     const liveCanSplit = $derived(
         liveProfile
-            && (sel.carrier ?? "ELECTRICITY") === "ELECTRICITY"
+            && (profPage === "consprod" || sel.carrier !== "ALL")
             && (data.scope?.memberIds?.length ?? 0) > 1
             && splitFits,
     )
@@ -471,6 +448,54 @@
             splitByGc = false
         }
     })
+
+    /** Zoom only where the year is served per time step: a year of daily averages has no finer picture. */
+    const yearZoomable = $derived((profStack?.resolution_h ?? 24) < 24)
+    let yearQuarterHours = $state(false)
+    const canSwitchYearResolution = $derived(
+        sel.chart === "profielen"
+            && profIsYear
+            && !splitYear
+            && (profStacks
+                ? yearZoomable
+                  && ((profStack?.consumption.totalDaily_kW.length ?? 0) > 0
+                      || (profStack?.production.totalDaily_kW.length ?? 0) > 0)
+                : profNet
+                  && (data.yearBalanceDaily_kW?.length ?? 0) > 0),
+    )
+    const yearDaily = $derived(canSwitchYearResolution && !yearQuarterHours)
+    // The title of a profile graph says which values it draws: daily averages, or the values per quarter
+    // hour. A year that was only kept in daily averages has no switch, and its graphs are daily too.
+    const drawsDaily = $derived(
+        yearDaily || splitYear || (profYearPanels && !yearZoomable),
+    )
+    const panelHeading = (label: string): string =>
+        `${label} · ${t(drawsDaily ? "rc.prof.dailyAverages" : "rc.tool.quarterHours")}`
+    $effect(() => {
+        if (!canSwitchYearResolution && yearQuarterHours) {
+            yearQuarterHours = false
+        }
+    })
+    const windowWord = $derived.by<string>(() => {
+        if (!sel.period) {
+            return t("common.year").toLowerCase()
+        }
+        const o = PERIOD_OPTS[sel.period]
+        return o ? t(o.labelKey).toLowerCase() : sel.period
+    })
+
+    const MONTHS_NL = $derived(monthsShort())
+    // An hour of the year as a moment, so the sentence can name the stretch the time bar is showing.
+    function stampAt(hour: number): string {
+        const cal = calAt(hour, startYear)
+        const hh = String(cal.hour).padStart(2, "0")
+        return `${cal.day} ${MONTHS_NL[cal.month]} ${hh}:00`
+    }
+    const rangeWords = $derived(
+        chartRange
+            ? `${stampAt(chartRange.min)} – ${stampAt(chartRange.max)}`
+            : "",
+    )
 
     // ---- Totals ---------------------------------------------------------------------------------------------
     // The period and split the menu stands on, as the server sends it: the two sides with their parts.
@@ -537,8 +562,7 @@
     // `storeTotalAssetFlows`: a stack of daily averages has no finer picture to zoom into, so there is no zoom.
     const profZoomable = $derived(
         sel.chart === "profielen"
-            && (profPage === "imexp"
-                || (profPage === "consprod" && !profStackGap))
+            && (profNet || (profStacks && !profStackGap))
             && (!profYearPanels || yearZoomable),
     )
     const yearWindowed = $derived(profZoomable && profIsYear)
@@ -548,6 +572,7 @@
     const yearReading = $derived(
         !yearWindowed
             || yearDaily
+            || splitYear
             || (chartRange ? chartRange.max - chartRange.min : 8760)
                 <= READ_MAX_SPAN_H,
     )
@@ -1224,7 +1249,7 @@
         const c = sel.chart
         const g: Record<string, LegRow[]> = {}
         if (c === "profielen") {
-            if (profPage === "consprod" && profStack) {
+            if (profStacks && profStack) {
                 if (splitOn) {
                     // One row per connection, in SELECTION order — the same order the stack and the palette use,
                     // so a row's swatch is the band directly above it. `lap` repeats the chart's dash cue on the
@@ -1255,7 +1280,7 @@
                     }
                 }
             }
-            if (profPage !== "consprod") {
+            if (profNet) {
                 // The row's WORDING and the series' NAME are two different things and stay that way: the reader sees
                 // "Geïmporteerd", the chart calls that series "afname". The row carries both.
                 g.net = [
@@ -1440,22 +1465,22 @@
             kind === "consumption"
                 ? profStack?.consumption
                 : profStack?.production
-        if (profYearPanels) {
-            return profileStackOption(side, profAxis, yearDaily, chartRange)
-        }
         if (splitOn) {
-            const electricity = profWindow?.stacks.find(
-                (stack) => stack.carrier.name === "ELECTRICITY",
-            )
+            // The members' parts come at their own resolution: daily over the year, where the stack itself may
+            // be finer. The tooltip's total is then the side's daily total.
+            const resolution_h =
+                profMembers[0]?.resolution_h ?? profAxis.resolution_h
+            const daily = resolution_h !== profStack?.resolution_h
             return profileMembersOption(
                 profMembers,
                 kind,
-                (kind === "consumption"
-                    ? electricity?.consumption.total_kW
-                    : electricity?.production.total_kW) ?? [],
-                profAxis,
-                xWindow,
+                (daily ? side?.totalDaily_kW : side?.total_kW) ?? [],
+                { ...profAxis, resolution_h },
+                profYearPanels ? chartRange : xWindow,
             )
+        }
+        if (profYearPanels) {
+            return profileStackOption(side, profAxis, yearDaily, chartRange)
         }
         return profileStackOption(side, profAxis, false, xWindow)
     }
@@ -1468,7 +1493,7 @@
      * graph on that side, so the pair looks the same for every selection.
      */
     const profPair = $derived.by(() => {
-        if (sel.chart !== "profielen" || profPage !== "consprod") {
+        if (sel.chart !== "profielen" || !profStacks) {
             return null
         }
         return {
@@ -1707,7 +1732,7 @@
             // Both graphs of the pair are always drawn, also when one of them is empty, so both claim height.
             // Live had a third budget of its own, for the three panels it used to stack at once. It has the same
             // two readings as Jaarsimulatie now — the pair, or the net line — so it has the same two budgets.
-            if (profPage === "imexp") {
+            if (profNet) {
                 return evenSpec(["net"], 0.425)
             }
             return evenSpec(["dem", "sol"], 0.525)
@@ -2107,9 +2132,9 @@
         {/if}
         <KeyFigures rows={kfRows} onlayout={scheduleFit} />
 
-        <!-- THE SWITCH PER CONNECTION, ABOVE THE GRAPHS. It acts on every graph below it, so it stands over all of
-           them and outside their frame. Inside the frame the body would open with it, and the reading tools would
-           lose the title line of the first graph. -->
+        <!-- THE SWITCH PER CONNECTION, ABOVE THE GRAPHS AT THE RIGHT. It acts on every graph below it, so it stands
+           over all of them and outside their frame. Inside the frame the body would open with it, and the reading
+           tools would lose the title line of the first graph. -->
         {#if splitShown}
             <label class="rc-split" data-testid="prof-split-toggle">
                 <input type="checkbox" bind:checked={splitByGc} />
@@ -2148,7 +2173,7 @@
                             class="rc-tool"
                             data-testid="prof-ylock-toggle"
                             aria-pressed={yLock}
-                            title={t("rc.tool.ylock")}
+                            title={t("rc.tool.ylock.name")}
                             aria-label={t("rc.tool.ylock")}
                             onclick={() => (yLock = !yLock)}
                         >
@@ -2249,7 +2274,7 @@
                             {:else}
                                 <div class="rc-panelblock">
                                     <p class="rc-panel__h">
-                                        {t("common.consumption")}
+                                        {stackNames.dem}
                                     </p>
                                     <ChartPanel
                                         build={() => {
@@ -2264,7 +2289,7 @@
                                             )
                                         }}
                                         height={chartH("dem")}
-                                        label={`${t("common.consumption")} ${windowWord}`}
+                                        label={`${stackNames.dem} ${windowWord}`}
                                         hidden={hiddenSeries}
                                     />
                                     <ChartLegend
@@ -2275,7 +2300,7 @@
                                 </div>
                                 <div class="rc-panelblock">
                                     <p class="rc-panel__h">
-                                        {t("common.production")}
+                                        {stackNames.sol}
                                     </p>
                                     <ChartPanel
                                         build={() => {
@@ -2290,7 +2315,7 @@
                                             )
                                         }}
                                         height={chartH("sol")}
-                                        label={`${t("common.production")} ${windowWord}`}
+                                        label={`${stackNames.sol} ${windowWord}`}
                                         hidden={hiddenSeries}
                                     />
                                     <ChartLegend
@@ -2311,7 +2336,7 @@
                             </p>
                         </div>
                     {:else}
-                        {#if profPage === "consprod"}
+                        {#if profStacks}
                             <!-- The year-resolution note stood here, between the reading tools and the first picture, and is
                  off the screen on request. What it said is not gone from the app: `yearZoomable` still
                  governs whether zoom is offered at all, so a run the engine kept no
@@ -2320,13 +2345,13 @@
                  legend, or a zoom or pan on either panel. -->
                             <div class="rc-panelblock">
                                 <p class="rc-panel__h">
-                                    {panelHeading(t("common.consumption"))}
+                                    {panelHeading(stackNames.dem)}
                                 </p>
                                 <ChartPanel
                                     build={() => profPair?.dem}
                                     yExtent={pairExtent}
                                     height={chartH("dem")}
-                                    label={`${t("common.consumption")} ${windowWord}`}
+                                    label={`${stackNames.dem} ${windowWord}`}
                                     zoomable={profZoomable}
                                     xWindow={profYearPanels
                                         ? yearRange
@@ -2347,13 +2372,13 @@
                             </div>
                             <div class="rc-panelblock">
                                 <p class="rc-panel__h">
-                                    {panelHeading(t("common.production"))}
+                                    {panelHeading(stackNames.sol)}
                                 </p>
                                 <ChartPanel
                                     build={() => profPair?.sol}
                                     yExtent={pairExtent}
                                     height={chartH("sol")}
-                                    label={`${t("common.production")} ${windowWord}`}
+                                    label={`${stackNames.sol} ${windowWord}`}
                                     zoomable={profZoomable}
                                     xWindow={profYearPanels
                                         ? yearRange
@@ -2374,7 +2399,7 @@
                                 />
                             </div>
                         {/if}
-                        {#if profPage === "imexp"}
+                        {#if profNet}
                             <div class="rc-panelblock">
                                 <p class="rc-panel__h">
                                     {panelHeading(
@@ -2409,6 +2434,7 @@
                                                 timeStep,
                                                 data.netLoad,
                                                 xWindow,
+                                                startYear,
                                             )}
                                         height={chartH("net")}
                                         label={`${t("results.prof.carrier.net")} ${windowWord}`}
@@ -2433,7 +2459,7 @@
                                 range={yearRange}
                                 shadow={data.yearBalanceDaily_kW ?? []}
                                 edges={barEdges}
-                                realtime={yearDaily}
+                                realtime={yearDaily || splitYear}
                                 onrange={(r) => (chartRange = r)}
                             />
                         {/if}
@@ -2759,7 +2785,7 @@
                                         type="button"
                                         class="rc-wf__reset"
                                         style:visibility={waterfallHorizon != null && waterfallHorizon !== totalWaterfall.longestYear ? "visible" : "hidden"}
-                                        title={tf("results.totalWaterfall.resetTitle", { years: totalWaterfall.longestYear })}
+                                        title={t("results.totalWaterfall.reset")}
                                         aria-label={tf("results.totalWaterfall.resetTitle", { years: totalWaterfall.longestYear })}
                                         onclick={() => (waterfallHorizon = null)}
                                     >
@@ -3078,12 +3104,15 @@
      gone with it. */
 
     /* ---- legends: two-up rows, marks in the colour of the thing they name ---------------------------------------- */
-    /* The switch per connection: one line above the graphs and outside their frame, so it reads as a control on
-     all of them and leaves the title line of the first graph to the reading tools. */
+    /* The switch per connection: one line above the graphs and outside their frame, at the right, so it reads as
+     a control on all of them and leaves the title line of the first graph to the reading tools. Only as wide as
+     its box and words, so the empty rest of the line does not toggle it. */
     .rc-split {
         display: flex;
         align-items: center;
         gap: 8px;
+        width: fit-content;
+        margin-left: auto;
         padding: 2px 0 8px;
         cursor: pointer;
     }

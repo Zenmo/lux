@@ -2,11 +2,11 @@
     // THE BUILDING SELECTION, as a button of its own on the map: top-left, right beside the scenario rail, with
     // the filter panel it opens hanging directly below it. What it opens is a way of picking buildings ON the
     // map, so it sits on the map. A square in the panels' own style (the head teal, their hairline, shadow and
-    // corners), carrying only the funnel; the words are in its tooltip and name.
+    // corners), carrying only the funnel; its name is in its hover text and for screen readers.
     //
     // Open is never colour alone: `aria-pressed`, the inverted fill, and — once something is picked — the count
     // badge on the corner.
-    import { t } from "../../i18n/labels"
+    import { t, tf } from "../../i18n/labels"
 
     let {
         open = false,
@@ -33,7 +33,9 @@
     aria-label={open && count
         ? `${t("filter.panel.open")} (${count})`
         : t("filter.panel.open")}
-    title={t("filter.panel.title")}
+    title={blocked
+        ? tf("common.unavailable", { name: t("filter.panel.open") })
+        : t("filter.panel.open")}
 >
     <svg
         viewBox="0 0 24 24"

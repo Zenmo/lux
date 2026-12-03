@@ -45,11 +45,7 @@ public class SolarParkBuilder {
                                                     dataSolarfarm.house_addition(), 
                                                     dataSolarfarm.postalcode(), 
                                                     dataSolarfarm.city());
-                
 
-                //Check wether it can be changed using sliders
-                solarpark.p_isSliderGC = dataSolarfarm.isSliderGC();
-                
                 //Grid Capacity
                 double physicalCapacity_kW = dataSolarfarm.connection_capacity_kw();
                 double contractedFeedinCapacity_kW = dataSolarfarm.contracted_feed_in_capacity_kw() != null ? dataSolarfarm.contracted_feed_in_capacity_kw() : physicalCapacity_kW; 

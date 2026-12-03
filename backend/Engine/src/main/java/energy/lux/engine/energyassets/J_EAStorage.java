@@ -136,6 +136,14 @@ public class J_EAStorage extends J_EAFlex {
         return this.stateOfCharge_fr * this.storageCapacity_kWh;
     }
 
+    public double getTotalChargeAmount_kWh() {
+        return this.charged_kWh;
+    }
+
+    public double getTotalDischargeAmount_kWh() {
+        return this.discharged_kWh;
+    }
+
     public double getChargingEfficiency_r() {
         return this.etaCharge_r;
     }

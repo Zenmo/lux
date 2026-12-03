@@ -19,9 +19,9 @@
 // strip offers is now exactly the list the project passed to <App>, in that list's own order.
 //
 // BLOCKED-HONEST RULE, what survives of it. `served` still says whether the engine's JSON carries the numbers
-// an overlay paints with, and a slot the project DID list that is unserved still renders DISABLED with the
-// reason on the button, instead of being hidden or filled with plausible-looking numbers. Today no overlay is
-// in that state; the moment a project lists one whose data has not landed, it is visible and explained.
+// an overlay paints with, and a slot the project DID list that is unserved still renders DISABLED and marked
+// as not available, instead of being hidden or filled with plausible-looking numbers. Today no overlay is in
+// that state; the moment a project lists one whose data has not landed, it is visible.
 //
 // THIS FILE HOLDS NO COLOURS (26 Jul). It used to declare 28 hex literals — VIRIDIS_5, VIRIDIS_3, VIRIDIS_7,
 // OKABE_ITO, CONGESTION_COLORS, OVERLAY_UNKNOWN_COLOR — plus a `color` field on every bucket. Since
@@ -58,6 +58,14 @@ export type MapOverlay = (typeof MAP_OVERLAY_TYPES)[number]
 
 export const MAP_OVERLAY_SLOTS = 12
 
+/** What the ⓘ next to a layer in the map legend says, as rows of the string table. */
+export interface LayerInfo {
+    /** One sentence: what the layer shows. */
+    readonly what: LabelKey
+    /** How to read it: the colours, the numbers and any choice the layer offers. */
+    readonly read: LabelKey
+}
+
 export interface OverlayDef {
     readonly id: MapOverlay
     /** Button text — always from the string table (remake: `map_mapOverlayTypeToName`). */
@@ -84,8 +92,11 @@ export interface OverlayDef {
     readonly served: boolean
     /** Needs a completed year run (`v_rapidRunData != null && b_resultsUpToDate`, §3.4). */
     readonly requiresResults: boolean
-    /** Where the numbers come from — or, for an unserved overlay, what is missing. DEFAULT has none. */
-    readonly sourceNoteKey: LabelKey | null
+    /**
+     * What the ⓘ next to this layer in the map legend says. DEFAULT has none: it shows no group of its own,
+     * and the legend's buildings group explains the plain map.
+     */
+    readonly info: LayerInfo | null
 }
 
 /**
@@ -100,7 +111,7 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "default",
         served: true,
         requiresResults: false,
-        sourceNoteKey: null,
+        info: null,
     },
     {
         id: "ELECTRICITY_CONSUMPTION",
@@ -109,7 +120,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "consumption",
         served: true,
         requiresResults: true,
-        sourceNoteKey: "map.overlay.electricityConsumption.note",
+        info: {
+            what: "mapLegend.info.electricityConsumption.what",
+            read: "mapLegend.info.electricityConsumption.read",
+        },
     },
     // Shows the PV that is installed, which the model knows without a year run.
     {
@@ -119,7 +133,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "pv",
         served: true,
         requiresResults: false,
-        sourceNoteKey: "map.overlay.pvProduction.note",
+        info: {
+            what: "mapLegend.info.pvProduction.what",
+            read: "mapLegend.info.pvProduction.read",
+        },
     },
     {
         id: "SELF_CONSUMPTION",
@@ -128,7 +145,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "selfConsumption",
         served: true,
         requiresResults: true,
-        sourceNoteKey: "map.overlay.selfConsumption.note",
+        info: {
+            what: "mapLegend.info.selfConsumption.what",
+            read: "mapLegend.info.selfConsumption.read",
+        },
     },
     {
         id: "HEATING_TYPE",
@@ -137,7 +157,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "heatingType",
         served: true,
         requiresResults: false,
-        sourceNoteKey: "map.overlay.heatingType.note",
+        info: {
+            what: "mapLegend.info.heatingType.what",
+            read: "mapLegend.info.heatingType.read",
+        },
     },
     {
         id: "GRID_IMPACT",
@@ -146,7 +169,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "gridImpact",
         served: true,
         requiresResults: true,
-        sourceNoteKey: "map.overlay.gridImpact.note",
+        info: {
+            what: "mapLegend.info.gridImpact.what",
+            read: "mapLegend.info.gridImpact.read",
+        },
     },
     {
         id: "HEAT_STRATEGY",
@@ -155,7 +181,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "heatStrategy",
         served: true,
         requiresResults: false,
-        sourceNoteKey: "map.overlay.heatStrategy.note",
+        info: {
+            what: "mapLegend.info.heatStrategy.what",
+            read: "mapLegend.info.heatStrategy.read",
+        },
     },
     {
         id: "HEAT_GRID",
@@ -164,7 +193,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "heatGrid",
         served: true,
         requiresResults: false,
-        sourceNoteKey: "map.overlay.heatGrid.note",
+        info: {
+            what: "mapLegend.info.heatGrid.what",
+            read: "mapLegend.info.heatGrid.read",
+        },
     },
     {
         id: "GRID_NEIGHBOURS",
@@ -173,7 +205,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "neighbours",
         served: true,
         requiresResults: false,
-        sourceNoteKey: "map.overlay.gridNeighbours.note",
+        info: {
+            what: "mapLegend.info.gridNeighbours.what",
+            read: "mapLegend.info.gridNeighbours.read",
+        },
     },
     {
         id: "CONGESTION",
@@ -182,7 +217,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "congestion",
         served: true,
         requiresResults: true,
-        sourceNoteKey: "map.overlay.congestion.note",
+        info: {
+            what: "mapLegend.info.congestion.what",
+            read: "mapLegend.info.congestion.read",
+        },
     },
     // `/asset-data` serves each building's worst label, from GridConnection.p_energyLabel, the field the loader
     // fills from the project database.
@@ -193,7 +231,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "label",
         served: true,
         requiresResults: false,
-        sourceNoteKey: "map.overlay.energyLabel.note2",
+        info: {
+            what: "mapLegend.info.energyLabel.what",
+            read: "mapLegend.info.energyLabel.read",
+        },
     },
     // `/asset-data` serves each building's parking kind, from GCHouse.p_eigenOprit - the same boolean the
     // private-parking EV slider has been load-bearing on since G3.
@@ -204,7 +245,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "parking",
         served: true,
         requiresResults: false,
-        sourceNoteKey: "map.overlay.parkingType.note2",
+        info: {
+            what: "mapLegend.info.parkingType.what",
+            read: "mapLegend.info.parkingType.read",
+        },
     },
     // CUSTOM is an override hook by design - its button text in the source is literally "OVERSCHRIJF DIT VELD"
     // and it ships with no data. It is painted here from the building year.
@@ -215,7 +259,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "custom",
         served: true,
         requiresResults: false,
-        sourceNoteKey: "map.overlay.custom.note2",
+        info: {
+            what: "mapLegend.info.custom.what",
+            read: "mapLegend.info.custom.read",
+        },
     },
     {
         id: "SUPPLY_AREAS",
@@ -224,7 +271,10 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
         icon: "supplyAreas",
         served: true,
         requiresResults: false,
-        sourceNoteKey: "map.overlay.supplyAreas.note",
+        info: {
+            what: "mapLegend.info.supplyAreas.what",
+            read: "mapLegend.info.supplyAreas.read",
+        },
     },
 ] as const
 
@@ -273,11 +323,11 @@ export function isBuildingLayer(
  *  3. what the project did not list is not offered — no slot, no greyed-out row (see the header note).
  *
  * `enabled` is the CustomButton `setEnabled` of §1.2: a LISTED overlay whose data the engine does not serve
- * renders disabled with its reason, rather than vanishing from a list the project did write.
+ * renders disabled and marked as not available, rather than vanishing from a list the project did write.
  */
 interface OverlaySlotBase {
     readonly id: string
-    /** true = its data is served; a listed-but-unserved overlay renders disabled, with the reason */
+    /** true = its data is served; a listed-but-unserved overlay renders disabled, marked as not available */
     readonly enabled: boolean
     readonly requiresResults: boolean
 }
