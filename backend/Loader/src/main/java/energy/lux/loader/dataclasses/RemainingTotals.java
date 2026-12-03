@@ -97,23 +97,14 @@ public class RemainingTotals {
 		if(this.isFinalized) {
 			throw new RuntimeException("Trying to adjustRemainingECDeliveryCompanies_kWh while class is finalized");
 		}
-		if(this.remainingECDeliveryCompanies_kWh.get(EC) == null) {
-			throw new RuntimeException("Trying to adjustRemainingECDeliveryCompanies_kWh for " + EC + ", but " + this.idNBH + " has no value for it");
-		}
 		this.remainingECDeliveryCompanies_kWh.merge(EC, adjustment_kWh, Double::sum);
 	}
 
 	public void adjustRemainingNumberOfVehiclesCompanies(OL_VehicleType vehicleType, int deltaNumberOfVehicles) {
-		if(this.remainingNumberOfVehiclesCompanies.get(vehicleType) == null) {
-			throw new RuntimeException("Trying to adjustRemainingNumberOfVehiclesCompanies for " + vehicleType + ", but " + this.idNBH + " has no value for it");
-		}
 		this.remainingNumberOfVehiclesCompanies.merge(vehicleType, deltaNumberOfVehicles, Integer::sum);
     }
 
 	public void adjustRemainingNumberOfAnonymousCompaniesForVehicleType(OL_VehicleType vehicleType, int deltaNumberOfAnonymousCompanies) {
-		if(this.remainingNumberOfAnonymousCompaniesPerVehicleType.get(vehicleType) == null) {
-			throw new RuntimeException("Trying to adjustRemainingNumberOfAnonymousCompaniesForVehicleType for " + vehicleType + ", but " + this.idNBH + " has no value for it");
-		}
 		this.remainingNumberOfAnonymousCompaniesPerVehicleType.merge(vehicleType, deltaNumberOfAnonymousCompanies, Integer::sum);
     }
 
