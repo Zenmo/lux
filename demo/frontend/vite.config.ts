@@ -44,6 +44,9 @@ function standaloneIndexHtmlPlugin(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+    // By default, Vite uses absolute paths.
+    // Set the base to a relative path so that the site works
+    // when placed under a path by the orchestrator.
     base: "./",
     envDir: "../../frontend",
     plugins: [
