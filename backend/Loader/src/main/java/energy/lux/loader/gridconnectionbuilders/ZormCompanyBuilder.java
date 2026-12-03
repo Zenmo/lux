@@ -420,7 +420,7 @@ public class ZormCompanyBuilder {
             if (!contractedFeedinCapacityKnown) {
                 contractedFeedinCapacity_kW = 0.0; // no feed-in contract, even with PV
             }
-            if (!physicalCapacityKnown || physicalCapacity_kW < contractedDeliveryCapacity_kW || physicalCapacity_kW < contractedFeedinCapacity_kW) {
+            if (!physicalCapacityKnown) {
                 physicalCapacity_kW = Math.max(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW);
             }
             companyGC.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
