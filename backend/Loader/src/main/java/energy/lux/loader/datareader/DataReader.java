@@ -209,6 +209,7 @@ public class DataReader implements AutoCloseable {
                     .defaultBuildingHeatDemandProfile_fr(r.readQuarterHourlyYearColumn("building_h_demand"))
                     .defaultIndustryOtherElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("industry_other_e_demand"))
                     .defaultIndustryOtherHeatDemandProfile_fr(r.readQuarterHourlyYearColumn("industry_other_h_demand"))
+                    .defaultIctElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("ict_e_demand"))
                     .truckTripsCSV(truckTripsCSV)
                     .householdTripsCSV(householdTripsCSV)
                     .cookingPatternCSV(cookingPatternCSV)

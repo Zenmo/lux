@@ -35,6 +35,7 @@ public class DefaultProfilesData {
 	List<Double> defaultBuildingHeatDemandProfile_fr;
 	List<Double> defaultIndustryOtherElectricityDemandProfile_fr;
 	List<Double> defaultIndustryOtherHeatDemandProfile_fr;
+	List<Double> defaultIctElectricityDemandProfile_fr;
 
 	//Default trips data
 	TextFile truckTripsCSV;

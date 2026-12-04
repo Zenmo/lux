@@ -93,7 +93,8 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	double electricityDemandSectorA_kWh;
 	double electricityDemandSectorBF_kWh;
 	double electricityDemandSectorGI_kWh;
-	double electricityDemandSectorHJ_kWh;
+	double electricityDemandSectorH_kWh;
+	double electricityDemandSectorJ_kWh;
 	double electricityDemandSectorKL_kWh;
 	double electricityDemandSectorMN_kWh;
 	double electricityDemandSectorOQ_kWh;
@@ -103,7 +104,8 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	double gasDemandSectorA_m3;
 	double gasDemandSectorBF_m3;
 	double gasDemandSectorGI_m3;
-	double gasDemandSectorHJ_m3;
+	double gasDemandSectorH_m3;
+	double gasDemandSectorJ_m3;
 	double gasDemandSectorKL_m3;
 	double gasDemandSectorMN_m3;
 	double gasDemandSectorOQ_m3;
