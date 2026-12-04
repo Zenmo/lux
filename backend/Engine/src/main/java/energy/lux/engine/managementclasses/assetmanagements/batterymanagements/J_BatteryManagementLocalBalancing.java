@@ -43,7 +43,7 @@ public class J_BatteryManagementLocalBalancing implements I_BatteryManagement {
         this.gc = gc;
         this.timeParameters = timeParameters;
         this.filterDiffGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
-        double feedbackGain_ph = 1 / 5;
+        double feedbackGain_ph = 1.0 / 5;
         this.feedbackGain_kWpSOC = gc.p_batteryAsset.getStorageCapacity_kWh() * feedbackGain_ph;
     }
 

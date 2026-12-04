@@ -24,6 +24,7 @@ public class ParkingSpaceBuilder {
         List<GCEnergyProduction> carportGCList = new ArrayList<>();
 
         for (ParkingSpaceData dataParkingSpace : c_parkingSpace_data){
+            double pvPotential_kW = dataParkingSpace.pv_potential_kwp() != null ? dataParkingSpace.pv_potential_kwp() : 0;
 
             //Create parking gis object	
             GIS_Object parkingSpace = gisBuilder.f_createGISObject(dataParkingSpace.parking_id(), dataParkingSpace.latitude(), dataParkingSpace.longitude(), dataParkingSpace.polygon(), OL_GISObjectType.PARKING, energyModel);
@@ -33,18 +34,17 @@ public class ParkingSpaceBuilder {
                     : dataParkingSpace.type().toString().substring(0, 1).toUpperCase() + dataParkingSpace.type().toString().substring(1).toLowerCase();
             parkingSpace.p_annotation = "Parkeerplek: " + parkingSpaceType + ", " + dataParkingSpace.additional_info();
             
-            //Style gis object
-            parkingSpace.f_style(null, null, null, null);	
-            
             //Get energyProduction GC	
             GCEnergyProduction carportGC = findFirst(carportGCList, gc -> gc.p_parentNodeElectricID.equals(dataParkingSpace.gridnode_id()));
             
             if(carportGC == null){ // If non existend -> Create one.
                 carportGC = energyModel.add_EnergyProductionSites();
+                carportGC.energyModel = energyModel;
+                carportGC.onCreate();
                 
                 carportGC.p_gridConnectionID = "Parking space gridconnection: " + dataParkingSpace.parking_id();
-                double physicalCapacity_kW = 1 + dataParkingSpace.pv_potential_kwp(); // 1 + is fix to prevent errors in engine for 0 capacity (= 0 pv potential for all parking spaces attached to this GC)
-                double contractedFeedinCapacity_kW = 1 + dataParkingSpace.pv_potential_kwp(); // 1 + is fix to prevent errors in engine for 0 capacity (= 0 pv potential for all parking spaces attached to this GC)
+                double physicalCapacity_kW = pvPotential_kW;
+                double contractedFeedinCapacity_kW = pvPotential_kW;
                 carportGC.v_liveConnectionMetaData.setCapacities_kW(0, contractedFeedinCapacity_kW, physicalCapacity_kW);
                 carportGC.v_liveConnectionMetaData.setCapacitiesKnown(false, false, false);
                 
@@ -59,6 +59,8 @@ public class ParkingSpaceBuilder {
                 
                 //CO
                 ConnectionOwner COC = energyModel.add_pop_connectionOwners(); // Create Connection owner company
+                COC.energyModel = energyModel;
+                COC.onCreate();
                     
                 COC.p_actorID = "Parking space connection owner: " + dataParkingSpace.parking_id();
                 COC.p_detailedCompany = false;
@@ -76,8 +78,8 @@ public class ParkingSpaceBuilder {
                 carportGC.v_scenarioMetaData.PVPotential_kW = 0.0;
             }
             else{
-                double physicalCapacity_kW = carportGC.v_liveConnectionMetaData.getPhysicalCapacity_kW() + dataParkingSpace.pv_potential_kwp();
-                double contractedFeedinCapacity_kW = carportGC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW() + dataParkingSpace.pv_potential_kwp();
+                double physicalCapacity_kW = carportGC.v_liveConnectionMetaData.getPhysicalCapacity_kW() + pvPotential_kW;
+                double contractedFeedinCapacity_kW = carportGC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW() + pvPotential_kW;
                 carportGC.v_liveConnectionMetaData.setCapacities_kW(0, contractedFeedinCapacity_kW, physicalCapacity_kW);
                 
                         
@@ -87,7 +89,7 @@ public class ParkingSpaceBuilder {
             }
             
             //Update pv potential of carport energy production site
-            carportGC.v_scenarioMetaData.PVPotential_kW += dataParkingSpace.pv_potential_kwp() != null ? dataParkingSpace.pv_potential_kwp() : 0;
+            carportGC.v_scenarioMetaData.PVPotential_kW += pvPotential_kW;
         }
     }
 }

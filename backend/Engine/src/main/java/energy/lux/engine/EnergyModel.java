@@ -47,18 +47,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
         pop_gridConnections.remove(__e);
     }
 
-    public ArrayList<EnergyDataViewer> energyDataViewer = new ArrayList<EnergyDataViewer>();
-
-    public EnergyDataViewer add_energyDataViewer() {
-        EnergyDataViewer __e = new EnergyDataViewer();
-        energyDataViewer.add(__e);
-        return __e;
-    }
-
-    public void remove_energyDataViewer(EnergyDataViewer __e) {
-        energyDataViewer.remove(__e);
-    }
-
     public ArrayList<ConnectionOwner> pop_connectionOwners = new ArrayList<ConnectionOwner>();
 
     public ConnectionOwner add_pop_connectionOwners() {
@@ -69,18 +57,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
 
     public void remove_pop_connectionOwners(ConnectionOwner __e) {
         pop_connectionOwners.remove(__e);
-    }
-
-    public ArrayList<EnergySupplier> pop_energySuppliers = new ArrayList<EnergySupplier>();
-
-    public EnergySupplier add_pop_energySuppliers() {
-        EnergySupplier __e = new EnergySupplier();
-        pop_energySuppliers.add(__e);
-        return __e;
-    }
-
-    public void remove_pop_energySuppliers(EnergySupplier __e) {
-        pop_energySuppliers.remove(__e);
     }
 
     public ArrayList<EnergyCoop> pop_energyCoops = new ArrayList<EnergyCoop>();
@@ -120,7 +96,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
     /**
      * The single national energy market. AnyLogic auto-instantiated this as an embedded agent; headless gets the
      * same thing as a field default, so it is non-null from construction — {@link #f_updatePricesForNextTimestep}
-     * and the price-driven battery/supplier managements can read it without the Loader having wired it first.
+     * and the price-driven battery management can read it without the Loader having wired it first.
      *
      * <p>(Open question carried over from the Loader: do we keep this? One battery management class uses it for
      * the EPEX price; most classes read the price straight off the profile pointer.)
@@ -134,18 +110,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
         NationalEnergyMarket market = new NationalEnergyMarket();
         market.energyModel = this;
         return market;
-    }
-
-    public ArrayList<ZeroAgent> pop_governmentLayer = new ArrayList<ZeroAgent>();
-
-    public ZeroAgent add_pop_governmentLayer() {
-        ZeroAgent __e = new ZeroAgent();
-        pop_governmentLayer.add(__e);
-        return __e;
-    }
-
-    public void remove_pop_governmentLayer(ZeroAgent __e) {
-        pop_governmentLayer.remove(__e);
     }
 
     public ArrayList<GCHouse> Houses = new ArrayList<GCHouse>();
@@ -505,10 +469,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
     void f_updatePricesForNextTimestep() {
         // Update the dayaheadprice
         nationalEnergyMarket.f_updateEnergyPrice(p_timeParameters, p_timeVariables);
-        //
-        for (EnergySupplier e : pop_energySuppliers) {
-            e.f_updateEnergyPrice();
-        }
         for (GridOperator g : pop_gridOperators) {
             if (g.p_hasCongestionPricing) {
                 g.f_updateCongestionTariff();
@@ -593,9 +553,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
         for (EnergyCoop h : pop_energyCoops) {
             h.f_calculateEnergyBalance(p_timeVariables, v_isRapidRun);
         }
-        /*for (EnergySupplier e : pop_energySuppliers) {
-    	e.f_updateFinances();
-    }*/
     }
 
     public void f_sumBatteryUse() {

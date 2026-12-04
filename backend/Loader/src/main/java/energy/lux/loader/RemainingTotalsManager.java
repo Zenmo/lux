@@ -306,7 +306,7 @@ public class RemainingTotalsManager {
     	for(RemainingTotals remainingTotalsNBH : this.remainingTotalsMap.values()) {
     		for(OL_EnergyCarriers EC : totalRemainingAnonymousCompaniesFloorSurfacePerEC_m2.keySet()) {
     			if(remainingTotalsNBH.getRemainingECDeliveryCompanies_kWh(EC) == null) {
-    				totalRemainingAnonymousCompaniesFloorSurfacePerEC_m2.put(EC, totalRemainingAnonymousCompaniesFloorSurfacePerEC_m2.get(EC) + remainingTotalsNBH.getTotalFloorSurfaceAnonymousCompanies_m2());
+    				totalRemainingAnonymousCompaniesFloorSurfacePerEC_m2.merge(EC, remainingTotalsNBH.getTotalFloorSurfaceAnonymousCompanies_m2(), Double::sum);
     			}
     		}
 		}
