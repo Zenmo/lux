@@ -19,6 +19,7 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
     }
 
     private List<ETMScenarioData> etmScenarios = List.of();
+
     public abstract List<Integer> getETMKeys();
 
     /** The end year of its ETM scenarios, which must all be the same. */
