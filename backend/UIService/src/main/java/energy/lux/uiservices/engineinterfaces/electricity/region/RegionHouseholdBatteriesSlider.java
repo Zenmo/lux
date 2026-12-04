@@ -41,13 +41,13 @@ public class RegionHouseholdBatteriesSlider implements I_InputDefImplementation 
         return 100.0 * totalHouseholdsWithBattery / totalHouseholds;
     }
 
-    // Home batteries are sized per neighbourhood: AVGC by default, or the ETM's size when the project chooses that.
+    // Home batteries are sized per neighbourhood: AVGC by default, the ETM's size in ETM scenarios.
     public static double householdBatteryCapacity_kWh(GCNeighborhood NBH) {
-        return householdsWithBattery(NBH) * NBH.householdBatteryStorage_kWh;
+        return householdsWithBattery(NBH) * NBH.batteryStoragePerHousehold_kWh;
     }
 
     public static double householdBatteryPower_kW(GCNeighborhood NBH) {
-        return householdsWithBattery(NBH) * NBH.householdBatteryPower_kW;
+        return householdsWithBattery(NBH) * NBH.batteryPowerPerHousehold_kW;
     }
 
     private static double householdsWithBattery(GCNeighborhood NBH) {
@@ -58,10 +58,10 @@ public class RegionHouseholdBatteriesSlider implements I_InputDefImplementation 
         if (NBH.p_nbHouseholds == 0) {
             return 0.0;
         }
-        if (!(NBH.householdBatteryStorage_kWh > 0)) {
+        if (!(NBH.batteryStoragePerHousehold_kWh > 0)) {
             throw new IllegalStateException("Neighbourhood " + NBH.p_gridConnectionID + " has no home battery size");
         }
-        return 100.0 * householdBatteryCapacity_kWh / (NBH.p_nbHouseholds * NBH.householdBatteryStorage_kWh);
+        return 100.0 * householdBatteryCapacity_kWh / (NBH.p_nbHouseholds * NBH.batteryStoragePerHousehold_kWh);
     }
 
     // Effect

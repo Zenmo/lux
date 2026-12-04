@@ -2,7 +2,6 @@ package energy.lux.uiservices.scenarios;
 
 import energy.lux.dto.ScenarioMetaData;
 import energy.lux.engine.EnergyModel;
-import energy.lux.uiservices.ProjectSettings;
 
 import java.util.UUID;
 
@@ -21,10 +20,6 @@ public interface I_Scenario {
 
     //Apply scenario
     public EnergyModel applyScenario(EnergyModel energyModel);
-
-    //Project-wide choices a scenario reads before initialize
-    default void configure(ProjectSettings project) {
-    }
 
     default void initialize(EnergyModel energyModel) {
     }

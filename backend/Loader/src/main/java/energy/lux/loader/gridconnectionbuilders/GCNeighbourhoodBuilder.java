@@ -543,8 +543,8 @@ public class GCNeighbourhoodBuilder {
 		double battery_initial_storage_capacity_kWh = 0;
 		double battery_initial_power_capacity_kW = 0;
 		energyAssetCreator.f_addStorage(GCNBH, battery_initial_power_capacity_kW, battery_initial_storage_capacity_kWh, OL_EnergyAssetType.STORAGE_ELECTRIC, energyModel);
-		GCNBH.householdBatteryStorage_kWh = avgcData.averageHouseholdBatteryStorageCapacity_kWh();
-		GCNBH.householdBatteryPower_kW = avgcData.averageHouseholdBatteryStorageCapacity_kWh() / avgcData.avgRatioBatteryCapacity_v_Power();
+		GCNBH.batteryStoragePerHousehold_kWh = avgcData.averageHouseholdBatteryStorageCapacity_kWh();
+		GCNBH.batteryPowerPerHousehold_kW = avgcData.averageHouseholdBatteryStorageCapacity_kWh() / avgcData.avgRatioBatteryCapacity_v_Power();
 		GCNBH.f_setBatteryManagement(new J_BatteryManagementSelfConsumption(GCNBH, energyModel.p_timeParameters));
 	}
 

@@ -86,8 +86,8 @@ public class GCNBHScenarioSettings {
     double gridBatteryCapacity_kWh;
     double gridBatteryPower_kW;
     double totalHouseholdBatteryCapacity_kWh;
-    double householdBatteryStorage_kWh; // One home battery
-    double householdBatteryPower_kW; // One home battery
+    double batteryStoragePerHousehold_kWh; // One home battery
+    double batteryPowerPerHousehold_kW; // One home battery
     @lombok.Builder.Default OL_BatteryOperationMode gridBatteryOperationMode = OL_BatteryOperationMode.PEAK_SHAVING;
     //Flow batteries: own asset with its own steering, not part of the neighbourhood battery. Not applied yet (no flow battery asset in the engine).
     double flowBatteryCapacity_kWh;

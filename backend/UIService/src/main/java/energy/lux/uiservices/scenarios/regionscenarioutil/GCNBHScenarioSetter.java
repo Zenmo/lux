@@ -282,8 +282,8 @@ public class GCNBHScenarioSetter {
         J_EAStorageElectric GridBattery = (J_EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof J_EAStorageElectric);
 
         //Home batteries: the size of one battery, and the share of households that have one
-        NBH.householdBatteryStorage_kWh = scenarioSettings.householdBatteryStorage_kWh();
-        NBH.householdBatteryPower_kW = scenarioSettings.householdBatteryPower_kW();
+        NBH.batteryStoragePerHousehold_kWh = scenarioSettings.batteryStoragePerHousehold_kWh();
+        NBH.batteryPowerPerHousehold_kW = scenarioSettings.batteryPowerPerHousehold_kW();
         NBH.householdsWithBattery_pct = RegionHouseholdBatteriesSlider.householdsWithBattery_pct(NBH, scenarioSettings.totalHouseholdBatteryCapacity_kWh());
 
         //Storage: grid battery and home batteries

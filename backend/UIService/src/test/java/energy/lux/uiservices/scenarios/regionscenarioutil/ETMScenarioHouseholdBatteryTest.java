@@ -3,12 +3,11 @@ package energy.lux.uiservices.scenarios.regionscenarioutil;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.uiservices.engineinterfaces.electricity.region.RegionHouseholdBatteriesSlider;
 import org.junit.jupiter.api.Test;
 
-/** Home batteries are sized by AVGC, or by the ETM when the project chooses that; the region slider follows that size. */
+/** In ETM scenarios home batteries take their size from the ETM; the region slider follows the size of the neighbourhood. */
 class ETMScenarioHouseholdBatteryTest {
 
     // Drechtsteden 2050 (ETM scenario 1493537): 0.005 MW per battery, volume 4 hours.
@@ -35,18 +34,11 @@ class ETMScenarioHouseholdBatteryTest {
     }
 
     @Test
-    void batterySizeFromAvgcOrEtm() {
-        J_AVGC_data avgc = J_AVGC_data.builder().averageHouseholdBatteryStorageCapacity_kWh(15).avgRatioBatteryCapacity_v_Power(2).build();
-        assertEquals(new HouseholdBatterySize(15, 7.5), HouseholdBatterySize.fromAVGC(avgc));
-        assertEquals(new HouseholdBatterySize(20, 5), HouseholdBatterySize.fromETM(ETM));
-    }
-
-    @Test
     void sliderUsesTheBatterySizeOfTheNeighbourhood() {
         GCNeighborhood nbh = new GCNeighborhood();
         nbh.p_nbHouseholds = 1000;
-        nbh.householdBatteryStorage_kWh = 20;
-        nbh.householdBatteryPower_kW = 5;
+        nbh.batteryStoragePerHousehold_kWh = 20;
+        nbh.batteryPowerPerHousehold_kW = 5;
 
         // 300 batteries of 20 kWh: 30% of the households, not 40% as with 15 kWh batteries.
         nbh.householdsWithBattery_pct = RegionHouseholdBatteriesSlider.householdsWithBattery_pct(nbh, 6000);
