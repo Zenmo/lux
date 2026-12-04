@@ -28,12 +28,18 @@ public class EngineProfileBuilder {
         energyModel.pp_windProduction_fr = f_createEngineProfile(energyModel, "wind_production_fr", args, ConversionUtil.doubleListToArray(d.windProductionProfile_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
         
         //EPEX data
-        // The price of every scenario year of this weather year; the model starts with the current scenario year, and a
+        // The price of every scenario year in the profiles; the model starts with startElectricityPriceYear, and a
         // scenario switches to its own year (EnergyModel.f_setElectricityPriceScenarioYear).
         d.electricityPricePerScenarioYear_eurpMWh().forEach((scenarioYear, values) -> energyModel.c_electricityPricePerScenarioYear_eurpMWh.put(scenarioYear,
                 f_createProfilePointer("day_ahead_price_" + scenarioYear + "_eurpMWh", args, ConversionUtil.doubleListToArray(values), OL_ProfileUnits.PRICE_EURPMWH, null, energyModel.p_timeParameters)));
-        energyModel.pp_dayAheadElectricityPricing_eurpMWh = f_createEngineProfile(energyModel, "epex_price_eurpMWh", args, ConversionUtil.doubleListToArray(d.electricityPricePerScenarioYear_eurpMWh().get(d.currentScenarioYear())), OL_ProfileUnits.PRICE_EURPMWH);
-        energyModel.v_electricityPriceScenarioYear = d.currentScenarioYear();
+        int startPriceYear = startElectricityPriceYear(energyModel);
+        List<Double> startPrice = d.electricityPricePerScenarioYear_eurpMWh().get(startPriceYear);
+        if (startPrice == null) {
+            throw new IllegalArgumentException("The profiles have no electricity price for " + startPriceYear + " (they have " + d.electricityPricePerScenarioYear_eurpMWh().keySet()
+                    + "). A project whose profiles have no price for its start year chooses the year by overriding EngineProfileBuilder.startElectricityPriceYear.");
+        }
+        energyModel.pp_dayAheadElectricityPricing_eurpMWh = f_createEngineProfile(energyModel, "epex_price_eurpMWh", args, ConversionUtil.doubleListToArray(startPrice), OL_ProfileUnits.PRICE_EURPMWH);
+        energyModel.v_electricityPriceScenarioYear = startPriceYear;
 
         //CO2 emission data
         energyModel.pp_CO2EmissionFactorElectricityImport_kgpkWh = f_createEngineProfile(energyModel, "CO2EmissionFactorElectricityImport_kgpkWh", args, ConversionUtil.doubleListToArray(d.CO2EmissionFactorElectricityImport_kgpkWh()), OL_ProfileUnits.CO2EMISSION_KGPKWH);
@@ -63,6 +69,11 @@ public class EngineProfileBuilder {
         energyModel.p_truckTripsCsv     = d.truckTripsCSV();
         energyModel.p_householdTripsCsv = d.householdTripsCSV();
         energyModel.p_cookingPatternCsv = d.cookingPatternCSV();
+    }
+
+    /** The scenario year whose electricity price the model starts with: the start year. A project overrides this when its profiles have no price for the start year. */
+    protected int startElectricityPriceYear(EnergyModel energyModel) {
+        return energyModel.p_timeParameters.getStartYear();
     }
 
     public static J_ProfilePointer f_createEngineProfile(EnergyModel energyModel, String id, double[] args,

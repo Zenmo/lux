@@ -53,10 +53,8 @@ public abstract class LoaderProjectSettings {
 		@lombok.Builder.Default
 		int winter_week_number = 49; //Week number of the year where data will be stored for to display a 'default' winterweek
 
-		//Profiles (db_profiles.xlsx). The weather year picks the sheet, profiles_<weather_year>; the scenario year of the
-		//current situation picks its electricity price in that sheet. Both default to start_year.
+		//Profiles (db_profiles.xlsx): the weather year picks the sheet, profiles_<weather_year>. Default: start_year.
 		Integer weather_year;
-		Integer current_scenario_year;
 
 		//Simulation settings (Startup)
 		boolean reload_database; // Reloads the excels into the project database

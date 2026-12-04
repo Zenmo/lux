@@ -198,20 +198,15 @@ public class DataReader implements AutoCloseable {
         TextFile cookingPatternCSV = textFileIfPresent(GENERIC_DATA_DIR.resolve("inputECookerPatterns.csv"));
 
         int weatherYear = project.weather_year() != null ? project.weather_year() : project.start_year();
-        int currentScenarioYear = project.current_scenario_year() != null ? project.current_scenario_year() : project.start_year();
         String sheet = PROFILES_DATA_SHEET_NAME_PREFIX + weatherYear;
         try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "db_profiles", sheet)) {
             Map<Integer, List<Double>> electricityPricePerScenarioYear = readElectricityPricePerScenarioYear(r, sheet, weatherYear);
-            if (!electricityPricePerScenarioYear.containsKey(currentScenarioYear)) {
-                throw new IllegalArgumentException("db_profiles sheet " + sheet + " has no electricity price for scenario year " + currentScenarioYear + "; it has " + electricityPricePerScenarioYear.keySet());
-            }
             defaultProfiles_data = DefaultProfilesData.builder()
                     .arguments_hr(r.readQuarterHourlyYearColumn("t_h"))
                     .ambientTemperatureProfile_degC(r.readQuarterHourlyYearColumn("ambientTemperature_degC"))
                     .PVProductionProfile35DegSouth_fr(r.readQuarterHourlyYearColumn("solar_e_prod_south35deg_normalized"))
                     .PVProductionProfile15DegEastWest_fr(r.readQuarterHourlyYearColumn("solar_e_prod_eastwest15deg_normalized"))
                     .windProductionProfile_fr(r.readQuarterHourlyYearColumn("wind_e_prod_normalized"))
-                    .currentScenarioYear(currentScenarioYear)
                     .electricityPricePerScenarioYear_eurpMWh(electricityPricePerScenarioYear)
                     .CO2EmissionFactorElectricityImport_kgpkWh(r.readQuarterHourlyYearColumn("co2_factor_kg_per_kwh"))
                     .defaultHouseElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("house_e_demand_other"))

@@ -22,8 +22,7 @@ public class DefaultProfilesData {
 	List<Double> PVProductionProfile15DegEastWest_fr;
 	List<Double> windProductionProfile_fr;
 
-	//Electricity price per scenario year, all for the weather year of the sheet; the model starts with currentScenarioYear
-	int currentScenarioYear;
+	//Electricity price per scenario year, all for the weather year of the sheet
 	Map<Integer, List<Double>> electricityPricePerScenarioYear_eurpMWh;
 
 	//CO2 emission factor data
