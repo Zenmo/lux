@@ -421,6 +421,10 @@ public class ZormCompanyBuilder {
                 contractedFeedinCapacity_kW = 0.0; // no feed-in contract, even with PV
             }
             if (!physicalCapacityKnown || physicalCapacity_kW < contractedDeliveryCapacity_kW || physicalCapacity_kW < contractedFeedinCapacity_kW) {
+                if (physicalCapacityKnown) {
+                    Utilities.traceln("Warning: grid connection %s has a physical capacity of %s kW, below its contracted capacity -> raised to the contracted capacity",
+                            companyGC.p_gridConnectionID, physicalCapacity_kW);
+                }
                 physicalCapacity_kW = Math.max(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW);
             }
             companyGC.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);

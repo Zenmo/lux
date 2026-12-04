@@ -360,6 +360,9 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                     "Exception: GridConnection " + p_gridConnectionID + " has negative contracted feed in capacity!"
             );
         }
+        if (v_isActive && v_liveConnectionMetaData.getPhysicalCapacity_kW() == 0) {
+            traceln("Warning: GridConnection %s has a physical connection capacity of 0 kW.", p_gridConnectionID);
+        }
 
         if (c_connectedGISObjects.size() > 0) {
             if (p_longitude == 0) {
