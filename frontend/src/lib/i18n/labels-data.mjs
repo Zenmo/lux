@@ -2370,6 +2370,14 @@ export const LABELS = {
         nl: "Elektr. basislast ICT",
         en: "Electr. base load ICT",
     },
+    "flow.coolingHouseholds": {
+        nl: "Elektr. koeling huishoudens",
+        en: "Electr. cooling households",
+    },
+    "flow.coolingUtility": {
+        nl: "Elektr. koeling utiliteit",
+        en: "Electr. cooling services",
+    },
     "flow.batteriesCharging": {
         nl: "Opladen batterijen",
         en: "Battery charging",

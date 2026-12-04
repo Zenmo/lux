@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 public abstract class RegionModelETMScenario extends RegionModelScenario {
 
@@ -19,6 +20,17 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
 
     private List<ETMScenarioData> etmScenarios = List.of();
     public abstract List<Integer> getETMKeys();
+
+    /** The end year of its ETM scenarios, which must all be the same. */
+    @Override
+    public Integer getScenarioYear() {
+        Set<Integer> endYears = new TreeSet<>();
+        etmScenarios.forEach(etm -> endYears.add(etm.endYear()));
+        if (endYears.size() > 1) {
+            throw new IllegalStateException("Scenario " + getScenarioNameEnglish() + " combines ETM scenarios with different end years " + endYears);
+        }
+        return endYears.isEmpty() ? null : endYears.iterator().next();
+    }
 
     public String getScenarioInfoDutch() {
         StringBuilder info = new StringBuilder("Scenario uit het Energietransitiemodel.");

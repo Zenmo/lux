@@ -2,6 +2,7 @@ package energy.lux.loader.datarecords;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import com.anylogic.engine.TextFile;
 
@@ -21,17 +22,19 @@ public class DefaultProfilesData {
 	List<Double> PVProductionProfile15DegEastWest_fr;
 	List<Double> windProductionProfile_fr;
 
-	//EPEX data
-	List<Double> epexProfile_eurpMWh;
+	//Electricity price per scenario year, all for the weather year of the sheet
+	Map<Integer, List<Double>> electricityPricePerScenarioYear_eurpMWh;
 
 	//CO2 emission factor data
 	List<Double> CO2EmissionFactorElectricityImport_kgpkWh;
 
 	// Various demand profiles
 	List<Double> defaultHouseElectricityDemandProfile_fr;
+	List<Double> defaultHouseCoolingDemandProfile_fr;
 	List<Double> defaultHouseHotWaterDemandProfile_fr;
 	List<Double> defaultHouseCookingDemandProfile_fr;
 	List<Double> defaultOfficeElectricityDemandProfile_fr;
+	List<Double> defaultOfficeCoolingDemandProfile_fr;
 	List<Double> defaultBuildingHeatDemandProfile_fr;
 	List<Double> defaultIndustryOtherElectricityDemandProfile_fr;
 	List<Double> defaultIndustryOtherHeatDemandProfile_fr;

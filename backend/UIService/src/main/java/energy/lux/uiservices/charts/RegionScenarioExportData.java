@@ -16,6 +16,9 @@ public class RegionScenarioExportData {
 	Double final_demand_from_households_PJ;
 	Double final_demand_from_buildings_PJ;
 	Double final_demand_of_electricity_ict_TJ;
+	// The cooling part of the households' and services' electricity (inside their totals above), as the ETM gqueries.
+	Double electricity_used_for_cooling_in_households_TJ;
+	Double electricity_used_for_cooling_in_buildings_TJ;
 	Double final_demand_from_transport_PJ;
 	Double final_demand_from_agriculture_PJ;
 	Double final_demand_from_energy_sector_PJ;
@@ -150,6 +153,8 @@ public class RegionScenarioExportData {
     	exportValuesMap.put("final_demand_from_households_PJ", valueToString(final_demand_from_households_PJ));
     	exportValuesMap.put("final_demand_from_buildings_PJ", valueToString(final_demand_from_buildings_PJ));
     	exportValuesMap.put("final_demand_of_electricity_ict_TJ", valueToString(final_demand_of_electricity_ict_TJ));
+    	exportValuesMap.put("electricity_used_for_cooling_in_households_TJ", valueToString(electricity_used_for_cooling_in_households_TJ));
+    	exportValuesMap.put("electricity_used_for_cooling_in_buildings_TJ", valueToString(electricity_used_for_cooling_in_buildings_TJ));
     	exportValuesMap.put("final_demand_from_transport_PJ", valueToString(final_demand_from_transport_PJ));
     	exportValuesMap.put("final_demand_from_agriculture_PJ", valueToString(final_demand_from_agriculture_PJ));
     	exportValuesMap.put("final_demand_from_energy_sector_PJ", valueToString(final_demand_from_energy_sector_PJ));
@@ -339,6 +344,8 @@ public class RegionScenarioExportData {
 		exportRowNumberMap.put("hybrid_heat_pump_cop_threshold", 146);
 		exportRowNumberMap.put("hybrid_heat_pump_gas_below_degC", 147);
 		exportRowNumberMap.put("heat_pump_output_temperature_degC", 148);
+		exportRowNumberMap.put("electricity_used_for_cooling_in_households_TJ", 149);
+		exportRowNumberMap.put("electricity_used_for_cooling_in_buildings_TJ", 150);
 		return exportRowNumberMap;
 	}
     
@@ -472,6 +479,8 @@ public class RegionScenarioExportData {
         exportRowLabelMap.put(146, new ExportRowLabel(null, "hybrid_heat_pump_cop_threshold", null, "COP", false));
         exportRowLabelMap.put(147, new ExportRowLabel(null, "hybrid_heat_pump_gas_below_degC", null, "degC", false));
         exportRowLabelMap.put(148, new ExportRowLabel(null, "heat_pump_output_temperature_degC", null, "degC", false));
+        exportRowLabelMap.put(149, new ExportRowLabel("electricity_used_for_cooling_in_households", "electricity_used_for_cooling_in_households", "Waarvan koeling huishoudens", "TJ", false));
+        exportRowLabelMap.put(150, new ExportRowLabel("electricity_used_for_cooling_in_buildings", "electricity_used_for_cooling_in_buildings", "Waarvan koeling gebouwen", "TJ", false));
         return exportRowLabelMap;
     }
 

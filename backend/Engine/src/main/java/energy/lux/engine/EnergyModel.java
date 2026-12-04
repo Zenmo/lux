@@ -299,6 +299,10 @@ public class EnergyModel extends Agent implements I_EnergyData {
     public J_ProfileForecaster pf_PVProduction35DegSouth_fr;
     public J_ProfileForecaster pf_dayAheadElectricityPricing_eurpMWh;
     public J_ProfilePointer pp_dayAheadElectricityPricing_eurpMWh;
+    // The electricity price per scenario year (all with the weather year of the loaded profiles).
+    // pp_dayAheadElectricityPricing_eurpMWh holds the price of v_electricityPriceScenarioYear.
+    public int v_electricityPriceScenarioYear;
+    public LinkedHashMap<Integer, J_ProfilePointer> c_electricityPricePerScenarioYear_eurpMWh = new LinkedHashMap<>();
     public J_FlowsMap fm_currentBalanceFlows_kW = new J_FlowsMap();
     public double v_totalEnergyImport_MWh = 0;
     public double v_totalEnergyExport_MWh = 0;
@@ -1180,6 +1184,21 @@ public class EnergyModel extends Agent implements I_EnergyData {
             throw new RuntimeException(String.format("Consumption or production asset without valid profile!"));
         }
         return profilePointer;
+    }
+
+    /**
+     * Lets the model use the electricity price of another scenario year (with the model's own weather year). The values
+     * go into pp_dayAheadElectricityPricing_eurpMWh, the profile every algorithm and forecaster already uses. Used per
+     * scenario; the reset to the current scenario brings the original price back.
+     */
+    public void f_setElectricityPriceScenarioYear(int scenarioYear) {
+        J_ProfilePointer price = c_electricityPricePerScenarioYear_eurpMWh.get(scenarioYear);
+        if (price == null) {
+            throw new IllegalArgumentException("No electricity price for scenario year " + scenarioYear + "; there are " + c_electricityPricePerScenarioYear_eurpMWh.keySet());
+        }
+        pp_dayAheadElectricityPricing_eurpMWh.copyValuesFrom(price);
+        pp_dayAheadElectricityPricing_eurpMWh.updateValue(p_timeVariables.getT_h());
+        v_electricityPriceScenarioYear = scenarioYear;
     }
 
     void f_updateLiveData() {

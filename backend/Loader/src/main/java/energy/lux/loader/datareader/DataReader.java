@@ -5,6 +5,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.anylogic.engine.TextFile;
 
@@ -193,19 +197,24 @@ public class DataReader implements AutoCloseable {
         TextFile householdTripsCSV = textFileIfPresent(GENERIC_DATA_DIR.resolve("AlbatrossProcessedVehicleTrips.csv"));
         TextFile cookingPatternCSV = textFileIfPresent(GENERIC_DATA_DIR.resolve("inputECookerPatterns.csv"));
 
-        try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "db_profiles", PROFILES_DATA_SHEET_NAME_PREFIX + project.start_year())) {
+        int weatherYear = project.weather_year() != null ? project.weather_year() : project.start_year();
+        String sheet = PROFILES_DATA_SHEET_NAME_PREFIX + weatherYear;
+        try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "db_profiles", sheet)) {
+            Map<Integer, List<Double>> electricityPricePerScenarioYear = readElectricityPricePerScenarioYear(r, sheet, weatherYear);
             defaultProfiles_data = DefaultProfilesData.builder()
                     .arguments_hr(r.readQuarterHourlyYearColumn("t_h"))
                     .ambientTemperatureProfile_degC(r.readQuarterHourlyYearColumn("ambientTemperature_degC"))
                     .PVProductionProfile35DegSouth_fr(r.readQuarterHourlyYearColumn("solar_e_prod_south35deg_normalized"))
                     .PVProductionProfile15DegEastWest_fr(r.readQuarterHourlyYearColumn("solar_e_prod_eastwest15deg_normalized"))
                     .windProductionProfile_fr(r.readQuarterHourlyYearColumn("wind_e_prod_normalized"))
-                    .epexProfile_eurpMWh(r.readQuarterHourlyYearColumn("day_ahead_price_eur_p_mwh"))
+                    .electricityPricePerScenarioYear_eurpMWh(electricityPricePerScenarioYear)
                     .CO2EmissionFactorElectricityImport_kgpkWh(r.readQuarterHourlyYearColumn("co2_factor_kg_per_kwh"))
                     .defaultHouseElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("house_e_demand_other"))
+                    .defaultHouseCoolingDemandProfile_fr(r.readQuarterHourlyYearColumn("house_e_demand_cooling"))
                     .defaultHouseHotWaterDemandProfile_fr(r.readQuarterHourlyYearColumn("house_h_demand_hot_water"))
                     .defaultHouseCookingDemandProfile_fr(r.readQuarterHourlyYearColumn("house_cooking_demand"))
                     .defaultOfficeElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("building_e_demand_other"))
+                    .defaultOfficeCoolingDemandProfile_fr(r.readQuarterHourlyYearColumn("building_e_demand_cooling"))
                     .defaultBuildingHeatDemandProfile_fr(r.readQuarterHourlyYearColumn("building_h_demand"))
                     .defaultIndustryOtherElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("industry_other_e_demand"))
                     .defaultIndustryOtherHeatDemandProfile_fr(r.readQuarterHourlyYearColumn("industry_other_h_demand"))
@@ -215,6 +224,35 @@ public class DataReader implements AutoCloseable {
                     .cookingPatternCSV(cookingPatternCSV)
                     .build();
         }
+    }
+
+    private static final Pattern SCENARIO_YEAR_IN_PRICE_COLUMN = Pattern.compile("_(\\d{4})_");
+
+    /**
+     * The sheet's electricity prices by scenario year. A price follows a weather year (the sheet) and a scenario year
+     * (the energy system: capacity, demand, fuel and CO2 prices). day_ahead_price_eur_p_mwh is the measured market price
+     * of the sheet's own year; a scenario price has its year in the name, e.g. day_ahead_price_nbnl_km_2050_eur_p_mwh.
+     */
+    static Map<Integer, List<Double>> readElectricityPricePerScenarioYear(ColumnReader r, String sheet, int weatherYear) {
+        Map<Integer, List<Double>> prices = new TreeMap<>();
+        for (String column : r.columnNames()) {
+            if (column == null || !column.startsWith("day_ahead_price")) {
+                continue;
+            }
+            Matcher year = SCENARIO_YEAR_IN_PRICE_COLUMN.matcher(column);
+            int scenarioYear;
+            if (column.equals("day_ahead_price_eur_p_mwh")) {
+                scenarioYear = weatherYear;
+            } else if (year.find()) {
+                scenarioYear = Integer.parseInt(year.group(1));
+            } else {
+                throw new IllegalArgumentException("db_profiles sheet " + sheet + ": price column " + column + " has no scenario year in its name");
+            }
+            if (prices.put(scenarioYear, r.readQuarterHourlyYearColumn(column)) != null) {
+                throw new IllegalArgumentException("db_profiles sheet " + sheet + " has more than one electricity price for scenario year " + scenarioYear);
+            }
+        }
+        return prices;
     }
 
     protected void readCustomProfilesData(Path dataDir, LoaderProjectSettings project) throws IOException {

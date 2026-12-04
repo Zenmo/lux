@@ -32,12 +32,21 @@ public class GCNeighbourhoodDataAssembler {
 	private static final String[] FUEL_TYPES = {"nbofelectric", "nbofhydrogen", "nbofgasoline", "nbofdiesel", "nbofhybrid"};
 	private static final String[] FLEETS = {"companycars", "personalcars", "vans", "trucks"};
 	private static final String[] HEATING_SECTORS = {"household", "services", "industry", "agriculture"};
+	// The services sectors whose base load includes cooling; A, BF (industry) and J (ICT) do not.
+	private static final String[] SERVICES_CODES = {"gi", "h", "kl", "mn", "oq", "ru"};
 
 	public static final List<String> COLUMNS = columns();
 
 	protected final String sourceFileFormat;
 	protected final String targetFileFormat;
 	protected final Map<String, Double> sdeRooftopPV_kW = new HashMap<>();
+
+	// Cooling as a share of the base-load electricity, from the ETM nl2023 present values (every municipality dataset
+	// has the same split): electricity_used_for_cooling_in_households / households_final_demand_for_electricity_excluding_
+	// space_heating_and_hot_water, and electricity_used_for_cooling_in_buildings / buildings_final_demand_for_electricity_
+	// excluding_space_heating. CBS measures no cooling, so this is the one estimate in the file.
+	protected double coolingShareOfBaseloadHouseholds_fr = 0.0224;
+	protected double coolingShareOfBaseloadServices_fr = 0.1844;
 
 	public GCNeighbourhoodDataAssembler() { this("kerncijfers_buurten_%d_met_geometrie.csv", "GCNeighbourhoods_%s.csv"); }
 
@@ -69,6 +78,7 @@ public class GCNeighbourhoodDataAssembler {
 		c.add("nbofcompanylocationstotal");
 		for (String s : COMPANY_LOCATION_CODES) c.add("nbofcompanylocations" + s);
 		for (String s : SECTOR_CODES) c.add("electricitydemandsector" + s + "_kwh");
+		c.add("electricitydemandcoolinghouseholds_kwh"); c.add("electricitydemandcoolingservices_kwh");
 		for (String s : SECTOR_CODES) c.add("gasdemandsector" + s + "_m3");
 		return List.copyOf(c);
 	}
@@ -186,6 +196,9 @@ public class GCNeighbourhoodDataAssembler {
 		row.put("nbofcompanylocationsru", CsvSource.format(r.number("ru_cultuur_recreatie_overige_diensten")));
 
 		for (String s : SECTOR_CODES) row.put("electricitydemandsector" + s + "_kwh", CsvSource.format(r.number("elec_verbruik_" + s + "_kwh")));
+		//Part of the base load above that is cooling; the loader gives it its own asset with the cooling profile.
+		row.put("electricitydemandcoolinghouseholds_kwh", CsvSource.format(share(product(r.number("gemiddelde_elektriciteitslevering"), households), coolingShareOfBaseloadHouseholds_fr)));
+		row.put("electricitydemandcoolingservices_kwh", CsvSource.format(share(sumOf(r, "elec_verbruik_", "_kwh", SERVICES_CODES), coolingShareOfBaseloadServices_fr)));
 		for (String s : SECTOR_CODES) row.put("gasdemandsector" + s + "_m3", CsvSource.format(r.number("gas_verbruik_" + s + "_m3")));
 
 		return row;
@@ -223,10 +236,18 @@ public class GCNeighbourhoodDataAssembler {
 
 	/** Unknown does not count as zero: if a sector is missing, the total across sectors is unknown. */
 	private static Double sumOfSectors(CsvSource r, String prefix, String suffix) {
+		return sumOf(r, prefix, suffix, SECTOR_CODES);
+	}
+
+	private static Double sumOf(CsvSource r, String prefix, String suffix, String[] sectorCodes) {
 		double total = 0.0;
-		for (String s : SECTOR_CODES) { Double v = r.number(prefix + s + suffix); if (v == null) return null; total += v; }
+		for (String s : sectorCodes) { Double v = r.number(prefix + s + suffix); if (v == null) return null; total += v; }
 		return total;
 	}
+
+	private static Double product(Double a, Double b) { return (a == null || b == null) ? null : a * b; }
+
+	private static Double share(Double total, double share_fr) { return total == null ? null : total * share_fr; }
 
 	private static Double perHousehold(Double value, Double households) {
 		return (value == null || households == null || households == 0.0) ? null : value / households;

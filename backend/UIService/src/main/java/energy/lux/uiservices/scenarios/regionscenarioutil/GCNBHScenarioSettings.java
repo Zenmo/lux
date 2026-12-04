@@ -21,7 +21,8 @@ public class GCNBHScenarioSettings {
     //Households
     double heatSavings_households_fr;
     @lombok.Builder.Default double heatDemandGrowth_households_fr = 1.0;
-    double electricitySavings_households_fr;
+    double electricitySavings_households_fr; // Base load without cooling
+    @lombok.Builder.Default double coolingDemandGrowth_households_fr = 1.0; // Cooling electricity relative to now
     double mobilitySavings_households_fr;
     double naturalGasBurner_households_fr;
     double electricHeatPump_households_fr;
@@ -53,7 +54,8 @@ public class GCNBHScenarioSettings {
     //Services
     double heatSavings_services_fr;
     @lombok.Builder.Default double heatDemandGrowth_services_fr = 1.0;
-    double electricitySavings_services_fr;
+    double electricitySavings_services_fr; // Base load without cooling
+    @lombok.Builder.Default double coolingDemandGrowth_services_fr = 1.0; // Cooling electricity relative to now
     double electricitySavings_ict_fr;
     double naturalGasBurner_services_fr;
     double electricHeatPump_services_fr;
