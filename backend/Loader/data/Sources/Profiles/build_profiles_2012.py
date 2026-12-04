@@ -21,6 +21,9 @@ later years (newer turbines): onshore 2483 h in 2025, 3235 h in 2030, 3304 h in 
 - electricity demand: curves/merit_order.csv; heat: household_heat, buildings_heat;
   industry heat: network_gas + hydrogen (burner / final-demand nodes per subsector).
 - prices: curves/electricity_price.csv of KM 2025 / 2030 / 2035 / 2040 / 2050 (495, 12102, 501, 504, 506).
+- CO2 factor of imported electricity: the ETM has no hourly import mix for 2012, so this is a copy of the
+  co2_factor_kg_per_kwh column of profiles_2023 / profiles_2023_h (NED, measured 2023), row by row. Both
+  years start on a Sunday, so the weekdays match; from 1 March on the dates are one day apart.
 
 Conventions (as in the other profiles_* sheets): production divided by its maximum, demand
 divided by its annual sum, temperature in degC, prices in EUR/MWh. Quarter-hour sheet:
@@ -57,6 +60,7 @@ ENGINE = "https://2025-01.engine.energytransitionmodel.com/api/v3/scenarios/{id}
 KM_PROFILES = 495
 KM_PRICES = {2025: 495, 2030: 12102, 2035: 501, 2040: 504, 2050: 506}
 SHEET, SHEET_H, DOC_SHEET = "profiles_2012", "profiles_2012_h", "Documentation_2012"
+CO2_COLUMN, CO2_SHEET, CO2_SHEET_H = "co2_factor_kg_per_kwh", "profiles_2023", "profiles_2023_h"
 THIS_FILE = "backend/Loader/data/Sources/Profiles/build_profiles_2012.py"
 WORKBOOK = Path(__file__).resolve().parents[2] / "db_profiles.xlsx"
 N = 8760
@@ -279,6 +283,19 @@ def main() -> None:
 
     hourly, doc = build()
     quarter = to_quarter(hourly)
+    # CO2 factor: a copy of the 2023 column (quarter-hour and hourly as measured), placed before the prices.
+    co2_q = pd.read_excel(path, sheet_name=CO2_SHEET, usecols=[CO2_COLUMN])[CO2_COLUMN].to_numpy(dtype=float)
+    co2_h = pd.read_excel(path, sheet_name=CO2_SHEET_H, usecols=[CO2_COLUMN])[CO2_COLUMN].to_numpy(dtype=float)
+    if len(co2_q) != len(quarter) or len(co2_h) != len(hourly):
+        sys.exit(f"{CO2_COLUMN}: {len(co2_q)}/{len(co2_h)} values in {CO2_SHEET}, expected {len(quarter)}/{len(hourly)}")
+    first_price = next(i for i, c in enumerate(hourly.columns) if c.startswith("day_ahead_price"))
+    hourly.insert(first_price, CO2_COLUMN, co2_h)
+    quarter.insert(first_price, CO2_COLUMN, co2_q)
+    doc.insert(next(i for i, d in enumerate(doc) if d[0].startswith("day_ahead_price")),
+               (CO2_COLUMN, "Grid CO2 emission factor of imported electricity (kgCO2 per kWh). There is no 2012 import mix: "
+                "this is a copy of the measured 2023 values, row by row (1 Jan is a Sunday in both years, so weekdays match; "
+                "from 1 March the dates are one day apart).", "Accumulative/interval-end",
+                f"Copy of {CO2_SHEET} / {CO2_SHEET_H} {CO2_COLUMN} (NED dataportaal, https://ned.nl/nl/dataportaal/co2)"))
     for c in hourly.columns:
         print(f"  {c:42s} hourly sum {hourly[c].sum():14.4f}  min {hourly[c].min():10.4f}  max {hourly[c].max():10.4f}")
 

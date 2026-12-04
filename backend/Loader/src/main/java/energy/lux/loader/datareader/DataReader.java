@@ -211,12 +211,9 @@ public class DataReader implements AutoCloseable {
                     .PVProductionProfile35DegSouth_fr(r.readQuarterHourlyYearColumn("solar_e_prod_south35deg_normalized"))
                     .PVProductionProfile15DegEastWest_fr(r.readQuarterHourlyYearColumn("solar_e_prod_eastwest15deg_normalized"))
                     .windProductionProfile_fr(r.readQuarterHourlyYearColumn("wind_e_prod_normalized"))
-                    .weatherYear(weatherYear)
                     .currentScenarioYear(currentScenarioYear)
                     .electricityPricePerScenarioYear_eurpMWh(electricityPricePerScenarioYear)
-                    .CO2EmissionFactorElectricityImport_kgpkWh(r.hasColumn("co2_factor_kg_per_kwh")
-                            ? r.readQuarterHourlyYearColumn("co2_factor_kg_per_kwh")
-                            : readStartYearCO2Factor(project))
+                    .CO2EmissionFactorElectricityImport_kgpkWh(r.readQuarterHourlyYearColumn("co2_factor_kg_per_kwh"))
                     .defaultHouseElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("house_e_demand_other"))
                     .defaultHouseCoolingDemandProfile_fr(r.readQuarterHourlyYearColumn("house_e_demand_cooling"))
                     .defaultHouseHotWaterDemandProfile_fr(r.readQuarterHourlyYearColumn("house_h_demand_hot_water"))
@@ -261,16 +258,6 @@ public class DataReader implements AutoCloseable {
             }
         }
         return prices;
-    }
-
-    /**
-     * The CO2 factor of imported electricity is the historical import mix of the start year, not a weather profile. A
-     * weather-year sheet without it (profiles_2012) takes it from the start year's sheet.
-     */
-    private List<Double> readStartYearCO2Factor(LoaderProjectSettings project) throws IOException {
-        try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "db_profiles", PROFILES_DATA_SHEET_NAME_PREFIX + project.start_year())) {
-            return r.readQuarterHourlyYearColumn("co2_factor_kg_per_kwh");
-        }
     }
 
     protected void readCustomProfilesData(Path dataDir, LoaderProjectSettings project) throws IOException {

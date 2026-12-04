@@ -23,7 +23,6 @@ public class DefaultProfilesData {
 	List<Double> windProductionProfile_fr;
 
 	//Electricity price per scenario year, all for the weather year of the sheet; the model starts with currentScenarioYear
-	int weatherYear;
 	int currentScenarioYear;
 	Map<Integer, List<Double>> electricityPricePerScenarioYear_eurpMWh;
 

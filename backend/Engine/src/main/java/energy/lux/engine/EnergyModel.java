@@ -335,9 +335,8 @@ public class EnergyModel extends Agent implements I_EnergyData {
     public J_ProfileForecaster pf_PVProduction35DegSouth_fr;
     public J_ProfileForecaster pf_dayAheadElectricityPricing_eurpMWh;
     public J_ProfilePointer pp_dayAheadElectricityPricing_eurpMWh;
-    // The weather year of the profiles, and the electricity price per scenario year for that weather year.
+    // The electricity price per scenario year (all with the weather year of the loaded profiles).
     // pp_dayAheadElectricityPricing_eurpMWh holds the price of v_electricityPriceScenarioYear.
-    public int p_weatherYear;
     public int v_electricityPriceScenarioYear;
     public LinkedHashMap<Integer, J_ProfilePointer> c_electricityPricePerScenarioYear_eurpMWh = new LinkedHashMap<>();
     public J_FlowsMap fm_currentBalanceFlows_kW = new J_FlowsMap();
@@ -1238,7 +1237,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
     public void f_setElectricityPriceScenarioYear(int scenarioYear) {
         J_ProfilePointer price = c_electricityPricePerScenarioYear_eurpMWh.get(scenarioYear);
         if (price == null) {
-            throw new IllegalArgumentException("No electricity price for scenario year " + scenarioYear + " with weather year " + p_weatherYear + "; there are " + c_electricityPricePerScenarioYear_eurpMWh.keySet());
+            throw new IllegalArgumentException("No electricity price for scenario year " + scenarioYear + "; there are " + c_electricityPricePerScenarioYear_eurpMWh.keySet());
         }
         pp_dayAheadElectricityPricing_eurpMWh.copyValuesFrom(price);
         pp_dayAheadElectricityPricing_eurpMWh.updateValue(p_timeVariables.getT_h());
