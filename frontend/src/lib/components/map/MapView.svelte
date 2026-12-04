@@ -223,8 +223,19 @@
         }
         let smallest: any = null
         let smallestSize = Infinity
-        for (const feature of map.queryRenderedFeatures(e.point, { layers })) {
-            const size = clickSizeOf(feature)
+        const features = map.queryRenderedFeatures(e.point, { layers })
+        // On a heat station's plot, a heat network point counts with the area it is drawn at, so the smaller of
+        // the two takes the click: the station when zoomed out, the point when zoomed in on it.
+        const onHeatStation = features.some(
+            (feature) => feature.properties?.gisType === "DISTRICTHEATING",
+        )
+        for (const feature of features) {
+            const size =
+                onHeatStation
+                && feature.layer.id === "grid-nodes"
+                && isHeatType(feature.properties?.type)
+                    ? geometryAreaM2(feature.geometry)
+                    : clickSizeOf(feature)
             if (size < smallestSize) {
                 smallest = feature
                 smallestSize = size
@@ -452,6 +463,9 @@
     const HV_NODE_TYPES = ["HVMV", "HVHV"]
     const HEAT_NODE_TYPES = ["DISTRIBUTION", "TRANSPORT"]
     const HEAT_STATION_TYPES = ["ROOT"]
+    const isHeatType = (type: unknown) =>
+        HEAT_NODE_TYPES.includes(String(type))
+        || HEAT_STATION_TYPES.includes(String(type))
     const nodeColorToken = (type: string) =>
         HV_NODE_TYPES.includes(type)
             ? "--lux-accent-strong"
@@ -3227,13 +3241,15 @@
         )
     }
 
-    /** A click on a transformer selects the transformer, whatever shape lies under it. */
+    /** A click on a transformer selects the transformer, whatever shape lies under it. A heat network point is
+     *  no transformer: on a heat station's plot it competes by size (see `clickSmallest`). */
     function transformerTakesClick(e: maplibregl.MapMouseEvent) {
         return (
             layerClickAllowed("node")
             && !!map.getLayer("grid-nodes")
-            && map.queryRenderedFeatures(e.point, { layers: ["grid-nodes"] })
-                .length > 0
+            && map
+                .queryRenderedFeatures(e.point, { layers: ["grid-nodes"] })
+                .some((feature) => !isHeatType(feature.properties?.type))
         )
     }
 
