@@ -437,9 +437,10 @@
         ["MVMV", "diamond", 16, "map.legend.mvmvStation"],
         ["HVMV", "diamond", 20, "map.legend.hvmvStation"],
         ["HVHV", "diamond", 24, "map.legend.hvhvStation"],
-        ["DISTRIBUTION", "dot", 12, "map.legend.distributionHeatStation"],
-        ["TRANSPORT", "dot", 16, "map.legend.transportHeatStation"],
-        ["ROOT", "dot", 20, "map.legend.heatStation"],
+        // A heat network has many points close together, so they are drawn small.
+        ["DISTRIBUTION", "dot", 4, "map.legend.distributionHeatStation"],
+        ["TRANSPORT", "dot", 5.3, "map.legend.transportHeatStation"],
+        ["ROOT", "dot", 6.7, "map.legend.heatStation"],
     ]
     const nodeKindOf = (type: string | null | undefined) =>
         NODE_KINDS.find((kind) => kind[0] === type)
@@ -466,6 +467,19 @@
     const isHeatType = (type: unknown) =>
         HEAT_NODE_TYPES.includes(String(type))
         || HEAT_STATION_TYPES.includes(String(type))
+    // A heat network point is small, and so is its outline: a third of the outline of the other grid nodes.
+    const nodeLineWidth = (width: unknown) =>
+        zoomScaled([
+            "*",
+            [
+                "match",
+                ["get", "type"],
+                [...HEAT_NODE_TYPES, ...HEAT_STATION_TYPES],
+                1 / 3,
+                1,
+            ],
+            width,
+        ])
     const nodeColorToken = (type: string) =>
         HV_NODE_TYPES.includes(type)
             ? "--lux-accent-strong"
@@ -1353,7 +1367,7 @@
             map.setPaintProperty(
                 "grid-nodes-line",
                 "line-width",
-                zoomScaled(
+                nodeLineWidth(
                     withSel(isSelNode(), NODE_LINE_WIDTH_SEL, NODE_LINE_WIDTH),
                 ),
             )
@@ -3140,7 +3154,7 @@
             source: "grid-nodes",
             layout: { "line-join": "round" },
             paint: {
-                "line-width": zoomScaled(NODE_LINE_WIDTH),
+                "line-width": nodeLineWidth(NODE_LINE_WIDTH),
                 "line-color": tok("--lux-surface", "#1d1d1b"),
             },
         })
