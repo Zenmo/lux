@@ -82,10 +82,11 @@
         type BuildingLayer,
         type LegendItem,
     } from "./buildingLayers"
-    import type {
-        CapacityDirection,
-        CapacitySource,
-        MapLayerId,
+    import {
+        isMapLayer,
+        resolveMapLayers,
+        type CapacityDirection,
+        type CapacitySource,
     } from "./mapLayers"
     import { setCoopSelector, setLuxContext } from "./luxContext"
     import {
@@ -262,8 +263,8 @@
     let storingen = $state<any>(null) // grid outages (Liander iStoringen, PC4, rolling 12mo)
     let feeders = $state<any>(null) // feeder areas LV/MV/HV (derived bottom-up from building→transformer links)
     // Which map layers are switched on, by id. One record rather than a flag each, so the strip can toggle a
-    // layer it only knows by id.
-    let layerOn = $state<Record<MapLayerId, boolean>>({
+    // layer it only knows by id. Project layers start switched off.
+    let layerOn = $state<Record<string, boolean>>({
         net: true,
         congestion: false,
         chargers: false,
@@ -345,7 +346,15 @@
             : resolvedChartSelection,
     )
     /** The layers the Kaartlagen strip offers, in the project's order. */
-    const activeMapLayers = $derived(resolveOption(mapLayers, optionContext))
+    const offeredMapLayers = $derived(
+        resolveMapLayers(resolveOption(mapLayers, optionContext)),
+    )
+    /** The switched-on layers the map draws through the MapLayer interface. */
+    const shownMapLayers = $derived(
+        offeredMapLayers
+            .filter(isMapLayer)
+            .filter((layer) => layerOn[layer.id]),
+    )
     /** The control tabs the project offers, for the dataset and selection on screen. */
     const activeInputTabs = $derived(resolveOption(inputTabs, optionContext))
 
@@ -2871,7 +2880,6 @@
             {congestie}
             {storingen}
             {feeders}
-            showNet={layerOn.net}
             showChargers={layerOn.chargers}
             showCongestie={layerOn.congestion}
             {congMode}
@@ -2887,6 +2895,7 @@
             onbuilding={onMapBuilding}
             onbackground={onMapBackground}
             {overlayPaint}
+            {shownMapLayers}
             selection={mapSelection}
             hub={mapHub}
             drawing={customGcDrawing}
@@ -2920,9 +2929,9 @@
             <MapLayersControl
                 overlay={mapOverlay}
                 {overlaySlots}
-                mapLayers={activeMapLayers}
+                layers={offeredMapLayers}
                 {layerOn}
-                ontoggle={(id: MapLayerId) => (layerOn[id] = !layerOn[id])}
+                ontoggle={(id: string) => (layerOn[id] = !layerOn[id])}
                 bind:congMode
                 bind:congSource
                 {congestionDirection}

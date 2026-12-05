@@ -20,7 +20,13 @@ export { labelText } from "./i18n/labels"
 export type { ProjectLabel } from "./i18n/labels"
 export { defaultBuildingOverlays } from "./overlays"
 export { defaultMapLayers } from "./mapLayers"
-export type { MapLayerId } from "./mapLayers"
+export type {
+    MapLayer,
+    MapLayerContext,
+    MapLayerEntry,
+    MapLayerId,
+    MapLayerLegendRow,
+} from "./mapLayers"
 export type {
     BuildingOverlayEntry,
     MapOverlay,
