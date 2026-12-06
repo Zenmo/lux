@@ -51,7 +51,7 @@ public class GridNodeProfileTest {
             .builder()
             .gridnode_id(NODE_ID)
             .profile_data_kWh(netLoad_kWh)
-            .gridNodeProfileLoaderType(OL_GridNodeProfileLoaderType.NET_LOAD)
+            .gridNodeProfileLoaderType(OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC)
             .gridnode_profile_timestep_hr(0.25)
             .build();
     }
@@ -81,6 +81,6 @@ public class GridNodeProfileTest {
         assertEquals(2, profileConnection.c_energyAssets.size());
         assertEquals(1, profileConnection.c_productionAssets.size());
         assertTrue(em.c_energyAssets.containsAll(profileConnection.c_energyAssets));
-        assertEquals(OL_GridNodeProfileLoaderType.NET_LOAD, node.p_profileType);
+        assertEquals(OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC, node.p_profileType);
     }
 }

@@ -100,7 +100,7 @@ class AssetDataEndpointTest {
         val connection = em.addConnection("GC-1", 0.0)
         connection.v_scenarioMetaData.initialPV_kW = 4.0
         connection.p_parentNodeElectric = em.add_pop_gridNodes().also {
-            it.p_profileType = OL_GridNodeProfileLoaderType.NET_LOAD
+            it.p_profileType = OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC
         }
         em.addBuilding("PAND-1", connection)
 

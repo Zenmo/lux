@@ -153,7 +153,7 @@ public class GenericCompanyBuilder {
 
         // Production asset (PV): initialPV_kW is 0 for demo companies, so no PV is attached.
         Double pv_installed_kwp = companyGC.v_scenarioMetaData.initialPV_kW;
-        if (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.INCLUDE_PV || gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NET_LOAD) {
+        if (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC || gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC) {
             pv_installed_kwp = 0.0;
         }
         if (pv_installed_kwp != null && pv_installed_kwp > 0) {
