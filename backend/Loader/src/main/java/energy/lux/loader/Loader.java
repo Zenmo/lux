@@ -173,6 +173,9 @@ public class Loader {
         houseBuilder.f_createHouses(SubScope.f_getBuildingsInSubScope(db.c_houseBuilding_data, GNIDsInScope, project), energyModel, energyAssetCreator, gisBuilder,
                                     avgc_data, random, db.spaceHeatingAndResidentsLookupTablePBL, db.DHWAndCookingLookupTablePBL, db.map_nrOfResidentsToDHWProfiles_data);
 
+        //Spread measured grid node loads over the houses and companies below them (needs all of them built)
+        gridNodeBuilder.f_distributeGridNodeProfiles(energyModel);
+
         //Create GCNeighbourhoods
         gcNeighbourhoodBuilder.f_createGCNeighbourhoods(db.c_GCNeighbourhood_data, energyAssetCreator, gisBuilder, avgc_data, energyModel);
 
