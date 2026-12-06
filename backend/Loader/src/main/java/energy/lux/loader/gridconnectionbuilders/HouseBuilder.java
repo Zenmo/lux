@@ -178,14 +178,6 @@ public class HouseBuilder {
         }
     }
 
-    /**
-     * f_addEnergyAssetsToHouses (Functions.java:3504), full source order elec -&gt; heat -&gt; PV -&gt; cars.
-     * Adds the base electricity demand profile (when the parent grid node has NO_PROFILE — true for all Woonwijk
-     * nodes, HAS_PROFILE=false — or a measured load that is spread over its connections), then the heat/DHW/cooking
-     * attach (f_addHeatAssetsToHouses — Phase 2b), then PV (KEEP), then cars (KEEP, gated on the household-trips CSV).
-     * For Woonwijk electricityDemand_kwhpa is populated per-house from the DB, so the uniform(2479±1000) fallback is
-     * not hit (but is ported faithfully).
-     */
     protected void f_addEnergyAssetsToHouses(GCHouse house, Double electricityDemand_kwhpa, Double gasDemand_m3pa,
                                           OL_GridConnectionHeatingType heatingType, OL_HouseholdCookingMethod cookingType,
                                           EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
