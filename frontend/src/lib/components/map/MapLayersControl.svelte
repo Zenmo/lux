@@ -32,11 +32,10 @@
         type SupplyAreaLevel,
     } from "../../overlays"
     import {
-        resolveMapLayers,
+        isMapLayer,
         type CapacityDirection,
         type CapacitySource,
-        type MapLayerDef,
-        type MapLayerId,
+        type OfferedMapLayer,
     } from "../../mapLayers"
     import {
         CATEGORICAL_COLOUR_COUNT,
@@ -57,7 +56,7 @@
         gridImpactDirection = "delivery" as GridImpactDirection,
         heatGridLevel = "ROOT" as HeatGridLevel,
         heatGridLevels = [] as readonly HeatGridLevel[],
-        mapLayers = undefined,
+        layers,
         layerOn,
         ontoggle,
         congMode = $bindable("afname"),
@@ -78,11 +77,11 @@
         gridImpactDirection?: GridImpactDirection
         heatGridLevel?: HeatGridLevel
         heatGridLevels?: readonly HeatGridLevel[]
-        /** Which layers this project offers, in order. Unset means the default two. */
-        mapLayers?: readonly MapLayerId[]
+        /** The layers this project offers, in order. */
+        layers: readonly OfferedMapLayer[]
         /** Which layers are switched on, by id. */
-        layerOn: Record<MapLayerId, boolean>
-        ontoggle: (id: MapLayerId) => void
+        layerOn: Record<string, boolean>
+        ontoggle: (id: string) => void
         congMode?: CapacityDirection
         congSource?: CapacitySource
         onselect?: (id: string) => void
@@ -92,8 +91,10 @@
         onheatgridlevel?: (level: HeatGridLevel) => void
     } = $props()
 
-    /** The layers the strip draws, in the project's own order. */
-    const layers = $derived(resolveMapLayers(mapLayers))
+    const layerShortName = (layer: OfferedMapLayer) =>
+        isMapLayer(layer)
+            ? labelText(layer.shortLabel ?? layer.label)
+            : t(layer.shortLabelKey ?? layer.labelKey)
 
     // A sub-choice slides out; honour the OS setting the rest of the app honours.
     const motion =
@@ -119,8 +120,8 @@
             : tf("common.unavailable", { name: nameOf(s) })
     }
     /** A map layer's name on hover: the one under its picture, without the hyphenation hint. */
-    function layerNameOf(layer: MapLayerDef): string {
-        return t(layer.shortLabelKey ?? layer.labelKey).replace(/\u00AD/g, "")
+    function layerNameOf(layer: OfferedMapLayer): string {
+        return layerShortName(layer).replace(/\u00AD/g, "")
     }
     function pick(s: OverlaySlot): void {
         if (enabledOf(s)) {
@@ -271,9 +272,8 @@
     </svg>
 {/snippet}
 
-{#snippet layerPreview(id: MapLayerId)}
-    {@const net = id === "net"}
-    {@const congestion = id === "congestion"}
+<!-- Congestion: four areas, one per class. -->
+{#snippet congestionPreview()}
     <svg
         class="lyr__svg"
         viewBox="0 0 56 56"
@@ -281,42 +281,35 @@
         aria-hidden="true"
     >
         <rect width="56" height="56" class="lyr__ground" />
-        {#if congestion}
-            <path d="M0 0 H30 L24 26 L0 30 Z" fill="var(--dv-load-low)" />
-            <path d="M30 0 H56 V24 L24 26 Z" fill="var(--dv-load-mid)" />
-            <path d="M0 30 L24 26 L32 56 H0 Z" fill="var(--dv-load-high)" />
-            <path d="M24 26 L56 24 V56 H32 Z" fill="var(--dv-load-over)" />
-            <path
-                d="M30 0 L24 26 L32 56 M0 30 L24 26 L56 24"
-                fill="none"
-                class="lyr__edge"
-            />
-        {:else}
-            {#each BLOCKS as [x, y, w, h], i (i)}<rect
-                    {x}
-                    {y}
-                    width={w}
-                    height={h}
-                    rx="1"
-                    class="lyr__muted"
-                />{/each}
-        {/if}
-        {#if net}
-            <path
-                d="M28 -2 L28 58"
-                fill="none"
-                class="lyr__cable-lv"
-                stroke-width="2"
-            />
-            <path
-                d="M-2 40 L20 29 L36 31 L58 12"
-                fill="none"
-                class="lyr__cable-mv"
-                stroke-width="3"
-            />
-            <circle cx="20" cy="29" r="3.5" fill="var(--dv-station-net)" />
-            <circle cx="36" cy="31" r="3.5" fill="var(--dv-station-net)" />
-        {/if}
+        <path d="M0 0 H30 L24 26 L0 30 Z" fill="var(--dv-load-low)" />
+        <path d="M30 0 H56 V24 L24 26 Z" fill="var(--dv-load-mid)" />
+        <path d="M0 30 L24 26 L32 56 H0 Z" fill="var(--dv-load-high)" />
+        <path d="M24 26 L56 24 V56 H32 Z" fill="var(--dv-load-over)" />
+        <path
+            d="M30 0 L24 26 L32 56 M0 30 L24 26 L56 24"
+            fill="none"
+            class="lyr__edge"
+        />
+    </svg>
+{/snippet}
+
+<!-- For a layer without its own picture. -->
+{#snippet emptyPreview()}
+    <svg
+        class="lyr__svg"
+        viewBox="0 0 56 56"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+    >
+        <rect width="56" height="56" class="lyr__ground" />
+        {#each BLOCKS as [x, y, w, h], i (i)}<rect
+                {x}
+                {y}
+                width={w}
+                height={h}
+                rx="1"
+                class="lyr__muted"
+            />{/each}
     </svg>
 {/snippet}
 
@@ -487,21 +480,25 @@
                     type="button"
                     class="lyr__tile"
                     role="switch"
-                    aria-checked={layerOn[layer.id]}
+                    aria-checked={layerOn[layer.id] ?? false}
                     data-testid="map-layers-{layer.id}"
                     title={layerNameOf(layer)}
                     onclick={() => ontoggle(layer.id)}
                 >
                     <span class="lyr__pic">
-                        {@render layerPreview(
-                            layer.id,
-                        )}{#if layerOn[layer.id]}{@render check()}{/if}
+                        {#if isMapLayer(layer) && layer.tile}
+                            <layer.tile />
+                        {:else if layer.id === "congestion"}
+                            {@render congestionPreview()}
+                        {:else}
+                            {@render emptyPreview()}
+                        {/if}{#if layerOn[layer.id]}{@render check()}{/if}
                     </span>
                     <span class="lyr__name">
-                        {t(layer.shortLabelKey ?? layer.labelKey)}
+                        {layerShortName(layer)}
                     </span>
                 </button>
-                {#if layer.choice === "congestionDirection" && layerOn[layer.id]}
+                {#if !isMapLayer(layer) && layer.choice === "congestionDirection" && layerOn[layer.id]}
                     <div
                         class="lyr__opts lyr__opts--pair"
                         transition:slide={{ axis: "x", duration: motion }}
@@ -598,21 +595,6 @@
         stroke: var(--lux-surface);
         stroke-width: 1.5;
     }
-    /* The two kinds of cable, in the colours the map draws them in. The picture has a pale ground on the
-     light theme, like a pale map, so it takes the deeper pair there. */
-    .lyr__cable-mv {
-        stroke: var(--dv-cable-mv);
-    }
-    .lyr__cable-lv {
-        stroke: var(--dv-cable-lv);
-    }
-    :global([data-theme="light"]) .lyr__cable-mv {
-        stroke: var(--dv-cable-mv-pale-map);
-    }
-    :global([data-theme="light"]) .lyr__cable-lv {
-        stroke: var(--dv-cable-lv-pale-map);
-    }
-
     /* The two kinds of layer, side by side, each a row of pictures, with a line between the two: the line
      says where the building layers end and the map layers begin. The line is the left edge of the map
      layers, pulled its own width to the left: beside the building layers it shows, and at the start of a

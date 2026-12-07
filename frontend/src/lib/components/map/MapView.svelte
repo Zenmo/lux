@@ -31,6 +31,7 @@
     import SegmentedControl from "../common/SegmentedControl.svelte"
     import { pause as livePause } from "../../map/liveClock.svelte.js"
     import MapLegend from "../../map/MapLegend.svelte"
+    import { zoomScaleAt, zoomScaled } from "../../map/zoomScale"
     import { geometryAreaM2, ringAreaM2 } from "../../map/clickSize"
     import { hiddenDataOf } from "../../map/hiddenData"
     import type {
@@ -92,7 +93,11 @@
         mapLayerInfo,
         type CapacityDirection,
         type CapacitySource,
+        type MapLayer,
+        type MapLayerContext,
+        type MapLayerLegendRow,
     } from "../../mapLayers"
+    import { getLuxContextReader, type LuxContext } from "../../luxContext"
     import type { GeoGisObject, GeoResponse } from "lux-shared"
 
     /** A standing hub's members: the buildings they sit in, and the connection ids themselves. */
@@ -107,7 +112,6 @@
         congestie = null,
         storingen = null,
         feeders = null,
-        showNet = true,
         showChargers = false,
         showCongestie = false,
         congMode = "afname",
@@ -123,6 +127,7 @@
         onbuilding = null,
         onbackground = null,
         overlayPaint = null,
+        shownMapLayers = [],
         selection = null,
         drawing = null,
         hub = null,
@@ -133,7 +138,6 @@
         congestie?: any
         storingen?: any
         feeders?: any
-        showNet?: boolean
         showChargers?: boolean
         showCongestie?: boolean
         congMode?: CapacityDirection
@@ -156,6 +160,8 @@
         onbackground?: ((point: { lng: number; lat: number }) => void) | null
         /** App's map-layer paint state: `{id, ranks, rankList, nodeRanks?, buildingTypes?}`. */
         overlayPaint?: any
+        /** Switched on, in strip order. */
+        shownMapLayers?: readonly MapLayer[]
         /** The current map selection, owned by App. */
         selection?: any
         /** What App derives while a custom GC is being drawn. */
@@ -273,44 +279,12 @@
     // wind farm, battery). One width, so all these shapes have the same outline in every building layer.
     const SHAPE_LINE_WIDTH = 1.5
 
-    // How line widths and symbol sizes grow with zoom: [zoom, factor]. One table for the cables and the grid
-    // nodes, so the two keep the same proportion at every zoom level.
-    const ZOOM_SCALE: [number, number][] = [
-        [10, 0.5],
-        [14, 0.9],
-        [17, 1.5],
-    ]
-    /** The factor at a zoom level: a straight line between two rows and flat outside them, as MapLibre does. */
-    function zoomScaleAt(zoom: number) {
-        if (zoom <= ZOOM_SCALE[0][0]) {
-            return ZOOM_SCALE[0][1]
-        }
-        for (let i = 1; i < ZOOM_SCALE.length; i++) {
-            const [zoomBelow, factorBelow] = ZOOM_SCALE[i - 1]
-            const [zoomAbove, factorAbove] = ZOOM_SCALE[i]
-            if (zoom <= zoomAbove) {
-                const share = (zoom - zoomBelow) / (zoomAbove - zoomBelow)
-                return factorBelow + share * (factorAbove - factorBelow)
-            }
-        }
-        return ZOOM_SCALE[ZOOM_SCALE.length - 1][1]
-    }
-    /** The same curve as a MapLibre expression: `value` times the factor of the zoom level. */
-    const zoomScaled = (value: unknown) => {
-        const expr: any[] = ["interpolate", ["linear"], ["zoom"]]
-        for (const [zoom, factor] of ZOOM_SCALE) {
-            expr.push(zoom, ["*", factor, value])
-        }
-        return expr as unknown as ExpressionSpecification
-    }
-
     // Basemaps (raster). Dark/light = CARTO no-labels (theme-driven); luchtfoto = PDOK ortho25.
     // The `bg:` literals below stay literal — do not tokenise them. They're matched to the third-party tile
     // imagery, not the LUX palette; a token would flash the wrong colour under luchtfoto while its tiles load.
     // Brightness (raster-brightness-max), saturation and contrast tune each raster so the panels on top keep
     // a clear step against the ground in both themes. Dim a map with brightness alone: opacity stays 1 so the
-    // two never stack. `pale` marks the maps with a light background: a thin line needs a deeper colour there
-    // (CABLE_KINDS).
+    // two never stack. `pale` marks the maps with a light background: a thin line needs a deeper colour there.
     const CARTO_KEY = import.meta.env?.VITE_CARTO_KEY
     const cartoTiles = (style: string) =>
         ["a", "b"].map(
@@ -353,57 +327,6 @@
     const base = (basemapKey: string) =>
         BASES[basemapKey as keyof typeof BASES] || BASES.dark
 
-    // The cables come from the engine, which knows two kinds: medium voltage and low voltage. Colour and
-    // width together tell them apart; the values live in dataviz-tokens.css palette 2. Each kind has a
-    // pastel colour for the dark map and the aerial photo, and a deeper one for the pale maps, where a
-    // pastel line vanishes. The widths are hairlines on purpose — cables cross every building, so they
-    // read as a network over the map and not as a layer of their own.
-    /** [engine type, label key, colour token, colour token on a pale map, width] */
-    type CableKind = [string, LabelKey, string, string, number]
-    const CABLE_KINDS: CableKind[] = [
-        [
-            "MV_CABLE",
-            "map.legend.mvCable",
-            "--dv-cable-mv",
-            "--dv-cable-mv-pale-map",
-            1.5,
-        ],
-        [
-            "LV_CABLE",
-            "map.legend.lvCable",
-            "--dv-cable-lv",
-            "--dv-cable-lv-pale-map",
-            1.0,
-        ],
-    ]
-    const cableToken = ([, , token, paleToken]: CableKind) =>
-        base(basemap).pale ? paleToken : token
-    // Grid stations no longer have their own layer: the "Kabels & lijnen" checkbox that used to draw them
-    // now only shows lines, so `net-stations` is never built, and the station-only colour/radius/stroke
-    // expressions went with it. `LOAD_TOKENS` stayed — the transport-scarcity layer still uses the same ramp.
-    //
-    // Match expressions on the feature property 'type' (the kind of cable); the last kind in the table is
-    // the fallback. The colour expression is a FUNCTION: dv() reads the stylesheet, so it may only be built
-    // at draw time. MapLibre types an expression as a union of literal tuples, which a table assembled at
-    // runtime cannot be written as; the builders below therefore cast their finished array once, at the
-    // end, and the paint values stay plain.
-    const cableMatch = (valueOf: (kind: CableKind) => string | number) => {
-        const expr: any[] = ["match", ["get", "type"]]
-        CABLE_KINDS.slice(0, -1).forEach((kind) => {
-            expr.push(kind[0], valueOf(kind))
-        })
-        expr.push(valueOf(CABLE_KINDS[CABLE_KINDS.length - 1]))
-        return expr
-    }
-    const cableColor = (): ExpressionSpecification =>
-        cableMatch((kind) => dv(cableToken(kind))) as ExpressionSpecification
-    const cableWidthMatch = cableMatch((kind) => kind[4])
-    // Width tells the kinds apart on the map itself too (not just the legend), scaled with zoom.
-    const cableWidth = zoomScaled(cableWidthMatch)
-    // The first kind in the table is drawn on top: the thin lines are the many.
-    const cableSortKey = cableMatch(
-        (kind) => CABLE_KINDS.length - CABLE_KINDS.indexOf(kind),
-    ) as ExpressionSpecification
     // Unknown load = grey (never invent "0 = low load"). One ramp for the whole app (dataviz-tokens.css palette 4).
     const LOAD_TOKENS = {
         onbekend: "--dv-load-unknown",
@@ -474,10 +397,9 @@
             tok("--lux-accent-fill", "#007e84"),
         ] as ExpressionSpecification
 
-    // The "Kabels & lijnen" kaartlaag, at the BOTTOM of the overlay stack: a cable crosses every shape the
-    // map draws, and on top it cut through all of them. `addNetLayers` inserts it before `GROUND_ORDER`.
-    const NET_LAYERS = ["net-line"]
-    // Everything above the cables, bottom to top. The choropleth kaartlagen insert themselves before
+    // Added with `addLayer(layer, "bottom")`, like the cables.
+    let bottomLayerIds: string[] = []
+    // Everything above the bottom layers, bottom to top. The choropleth kaartlagen insert themselves before
     // 'houses-fill' rather than being added here; their fills are listed so this still names the lowest
     // shape whichever ground layers a project draws.
     const GROUND_ORDER = [
@@ -498,10 +420,12 @@
         "grid-nodes-line",
     ]
     // Overlay layers bottom to top; the basemap is inserted BELOW the first of these (swap only the 'base'
-    // raster, never map.setStyle — that would wipe every GeoJSON layer). The cables lead the list, so a
-    // basemap swap re-inserts the raster under them, not over them.
-    const OVERLAY_ORDER = [...NET_LAYERS, ...GROUND_ORDER]
-    const firstOverlayId = () => OVERLAY_ORDER.find((id) => map.getLayer(id))
+    // raster, never map.setStyle — that would wipe every GeoJSON layer). The bottom layers lead the list, so
+    // a basemap swap re-inserts the raster under them, not over them.
+    const firstOverlayId = () =>
+        [...bottomLayerIds, ...GROUND_ORDER].find((id) => map.getLayer(id))
+    // A MapLayer's "top" layer goes below these.
+    const TOP_LAYER_CEILING = ["houses-sel", "houses-ext", "grid-nodes"]
     // The transformers must always stay on top — see `raiseMarkers()`, since other layers are added after
     // them and would otherwise cover them.
     const MARKER_LAYERS = ["grid-nodes", "grid-nodes-line"]
@@ -557,7 +481,7 @@
         if (map.getLayer("bg")) {
             map.setPaintProperty("bg", "background-color", spec.bg)
         }
-        applyNetColors()
+        notifyBasemapListeners()
         // The building fill follows the map's ground. Untracked, so the basemap effect does not also rerun on
         // every state the overlay paint reads: rerunning it rebuilds the raster.
         untrack(applyOverlayPaint)
@@ -675,22 +599,6 @@
     // a building is that building on the map, and this layer draws nothing else. The GIS assets (charger,
     // solar farm, wind farm, battery) keep their own fill layers (`gis-assets`, below) and were never part
     // of this fallback.
-    // The cables of the engine. A cable can be stored in several pieces, so each one is a multi-line.
-    const cableFC = (geo: GeoResponse | null): LooseFC => ({
-        type: "FeatureCollection",
-        features: (geo?.cablesArray ?? []).map((cable) => ({
-            type: "Feature",
-            geometry: {
-                type: "MultiLineString",
-                // /geo delivers each line as [[lat, lon], …]; GeoJSON wants [lon, lat] — same flip as elsewhere.
-                coordinates: cable.linesArray.map((line) =>
-                    line.map(([lat, lon]) => [lon, lat]),
-                ),
-            },
-            properties: { id: cable.id, type: cable.type ?? "" },
-        })),
-    })
-
     // Map layers: App supplies `overlayPaint` = { id, ranks:{pandid->rank}, rankList:[rank…],
     // nodeRanks?:{nodeId->rank} }, plus buildingTypes:{pandid->type} under DEFAULT
     // (lib/map/buildingTypes.ts). Rank is 1..n from lib/overlays.ts; a missing
@@ -1671,64 +1579,6 @@
         applyOverlayPaint()
     }
 
-    // Cable layer: one line layer, coloured and sized by the kind of cable. No stations — the "Kabels &
-    // lijnen" checkbox that turns this layer on doesn't show any. `NET_LAYERS` is at the top of this file,
-    // with the stack order it belongs to.
-    function addNetLayers() {
-        if (!geo || map.getSource("net")) {
-            return
-        }
-        map.addSource("net", { type: "geojson", data: cableFC(geo) })
-        // The lowest ground layer that exists; with none, the cables are the bottom layer anyway. 'base' is
-        // not in GROUND_ORDER, so this can never put them under the basemap.
-        const before = GROUND_ORDER.find((id) => map.getLayer(id))
-        map.addLayer(
-            {
-                id: "net-line",
-                type: "line",
-                source: "net",
-                layout: {
-                    "line-cap": "round",
-                    "line-join": "round",
-                    "line-sort-key": cableSortKey,
-                    visibility: showNet ? "visible" : "none",
-                },
-                paint: {
-                    "line-color": cableColor(),
-                    "line-width": cableWidth,
-                    "line-opacity": 0.9,
-                },
-            },
-            before,
-        )
-    }
-    function refreshNet() {
-        if (!map.getSource("net")) {
-            addNetLayers()
-            return
-        }
-        geojsonSource("net")!.setData(cableFC(geo))
-    }
-    // The cable colours depend on the basemap: pastel on a dark one, deeper on a pale one.
-    function applyNetColors() {
-        if (map?.getLayer("net-line")) {
-            map.setPaintProperty("net-line", "line-color", cableColor())
-        }
-    }
-    function applyNetVisibility() {
-        if (!map) {
-            return
-        }
-        for (const id of NET_LAYERS) {
-            if (map.getLayer(id)) {
-                map.setLayoutProperty(
-                    id,
-                    "visibility",
-                    showNet ? "visible" : "none",
-                )
-            }
-        }
-    }
     // Click a transformer -> show its load detail (congestion). No feeder-area computation here — that's a
     // data/engine concern (a sum over building->transformer links), not something the UI invents.
     /** What the read-out dock shows: a transformer, charger, feeder area or outage — shapes differ per kind. */
@@ -2461,7 +2311,7 @@
     // Its own layers, not the `gis-assets` ones, for one reason: ORDER. The four assets are drawn over the
     // buildings because they are small objects standing on the map. A buurt is the ground the buildings stand
     // on, so at 0.82 fill it would hide a whole town and swallow every building click. These three layers go
-    // at the very bottom of OVERLAY_ORDER — under the parking shapes, under the panden — with a fill you can
+    // at the very bottom of GROUND_ORDER — under the parking shapes, under the panden — with a fill you can
     // see through and an outline that carries the shape. Everything on top keeps its own click.
     const nbhAreasOf = (geo: GeoResponse | null) =>
         (geo?.gisObjectsArray ?? []).filter(
@@ -2749,7 +2599,7 @@
             : null
 
     function wireBackgroundClick() {
-        // The station circles are gone (see NET_LAYERS), and with them their hover/click handling. What's
+        // The station circles are gone, and with them their hover/click handling. What's
         // left is the background click, which clears this map's own read-out. What it does to the
         // SELECTION is not this map's call: `onbackground` goes through the same mode router as any other
         // click, and only the DEFAULT mode falls back to clearing it — FILTER/EHUBSELECTION never reach that
@@ -3348,6 +3198,213 @@
             }
         }
     }
+
+    // Layers drawn through the `MapLayer` interface: the cables and a project's own. Remove them when the
+    // dataset changes, because their data belongs to one area.
+    const readLuxContext = getLuxContextReader()
+    interface DrawnMapLayer {
+        readonly dataset: string | undefined
+        /** Once set, late calls from the layer's async code do nothing. */
+        removed: boolean
+        removeFromMap: () => void
+        readonly addedLayerIds: string[]
+        /** So the basemap goes in below them. */
+        readonly bottomLayerIds: string[]
+        /** Layers with an `onFeatureClick` handler. */
+        readonly clickableLayerIds: string[]
+        readonly resultsListeners: Set<(context: LuxContext) => void>
+        readonly geoListeners: Set<(geo: GeoResponse | null) => void>
+        readonly basemapListeners: Set<(pale: boolean) => void>
+    }
+    const drawnMapLayers = new Map<string, DrawnMapLayer>()
+    /** Set with `setLegend`, by layer id. */
+    let mapLayerLegends = $state<
+        Record<string, readonly MapLayerLegendRow[]>
+    >({})
+    const showOverlayHoverCursor = () => showHoverCursor("overlay")
+    const paleBasemap = () => base(basemap).pale
+
+    function addMapLayer(layer: MapLayer) {
+        const drawnLayer: DrawnMapLayer = {
+            dataset,
+            removed: false,
+            removeFromMap: () => {},
+            addedLayerIds: [],
+            bottomLayerIds: [],
+            clickableLayerIds: [],
+            resultsListeners: new Set(),
+            geoListeners: new Set(),
+            basemapListeners: new Set(),
+        }
+        const listenTo = <T,>(listeners: Set<T>, listener: T) => {
+            if (drawnLayer.removed) {
+                return () => {}
+            }
+            listeners.add(listener)
+            return () => listeners.delete(listener)
+        }
+        const context: MapLayerContext = {
+            current: readLuxContext,
+            addLayer: (layerSpecification, position = "top") => {
+                if (drawnLayer.removed) {
+                    return
+                }
+                drawnLayer.addedLayerIds.push(layerSpecification.id)
+                if (position === "bottom") {
+                    map.addLayer(
+                        layerSpecification,
+                        GROUND_ORDER.find((id) => map.getLayer(id)),
+                    )
+                    drawnLayer.bottomLayerIds.push(layerSpecification.id)
+                    bottomLayerIds.push(layerSpecification.id)
+                } else {
+                    map.addLayer(
+                        layerSpecification,
+                        TOP_LAYER_CEILING.find((id) => map.getLayer(id)),
+                    )
+                }
+                raiseMarkers()
+            },
+            setLegend: (rows) => {
+                if (!drawnLayer.removed) {
+                    mapLayerLegends[layer.id] = rows
+                }
+            },
+            geo: () => geo,
+            onGeoChange: (listener) =>
+                listenTo(drawnLayer.geoListeners, listener),
+            paleBasemap,
+            onBasemapChange: (listener) =>
+                listenTo(drawnLayer.basemapListeners, listener),
+            onResultsChange: (listener) =>
+                listenTo(drawnLayer.resultsListeners, listener),
+            onFeatureClick: (layerId, handler) => {
+                if (drawnLayer.removed) {
+                    return
+                }
+                // Allow one handler per layer id. Replacing another layer's handler would break its clicks.
+                if (layerClicks.has(layerId)) {
+                    console.error(
+                        `mapLayers: clicks on "${layerId}" are already handled`,
+                    )
+                    return
+                }
+                drawnLayer.clickableLayerIds.push(layerId)
+                map.on("mouseenter", layerId, showOverlayHoverCursor)
+                map.on("mouseleave", layerId, showRestCursor)
+                onLayerClick(layerId, "overlay", (event) =>
+                    handler(event.features[0]),
+                )
+            },
+        }
+        // Store the layer before adding it, so switching it off still cleans up if adding fails halfway.
+        drawnMapLayers.set(layer.id, drawnLayer)
+        const sourceIdsBefore = new Set(Object.keys(map.getStyle().sources))
+        try {
+            drawnLayer.removeFromMap = layer.addToMap(map, context)
+        } catch (error) {
+            console.error(`mapLayers: adding layer "${layer.id}" failed`, error)
+            // Clean up, or switching it on again fails on a source that already exists.
+            const addedSourceIds = Object.keys(map.getStyle().sources).filter(
+                (sourceId) => !sourceIdsBefore.has(sourceId),
+            )
+            drawnLayer.removeFromMap = () => {
+                for (const layerId of drawnLayer.addedLayerIds) {
+                    if (map.getLayer(layerId)) {
+                        map.removeLayer(layerId)
+                    }
+                }
+                for (const sourceId of addedSourceIds) {
+                    if (map.getSource(sourceId)) {
+                        map.removeSource(sourceId)
+                    }
+                }
+            }
+        }
+        raiseMarkers()
+    }
+
+    function removeMapLayer(id: string) {
+        const drawnLayer = drawnMapLayers.get(id)
+        if (!drawnLayer) {
+            return
+        }
+        drawnLayer.removed = true
+        drawnMapLayers.delete(id)
+        delete mapLayerLegends[id]
+        for (const layerId of drawnLayer.clickableLayerIds) {
+            layerClicks.delete(layerId)
+            map.off("mouseenter", layerId, showOverlayHoverCursor)
+            map.off("mouseleave", layerId, showRestCursor)
+        }
+        bottomLayerIds = bottomLayerIds.filter(
+            (layerId) => !drawnLayer.bottomLayerIds.includes(layerId),
+        )
+        try {
+            drawnLayer.removeFromMap()
+        } catch (error) {
+            console.error(`mapLayers: removing layer "${id}" failed`, error)
+        }
+    }
+
+    function syncMapLayers(
+        shownLayers: readonly MapLayer[],
+        openDataset: string | undefined,
+    ) {
+        if (!loaded) {
+            return
+        }
+        const shownIds = new Set(shownLayers.map((layer) => layer.id))
+        for (const [id, drawnLayer] of [...drawnMapLayers]) {
+            if (!shownIds.has(id) || drawnLayer.dataset !== openDataset) {
+                removeMapLayer(id)
+            }
+        }
+        for (const layer of shownLayers) {
+            if (!drawnMapLayers.has(layer.id)) {
+                addMapLayer(layer)
+            }
+        }
+    }
+    $effect(() => {
+        const shownLayers = shownMapLayers
+        const openDataset = dataset
+        untrack(() => syncMapLayers(shownLayers, openDataset))
+    })
+
+    /** A failing listener doesn't stop the others. */
+    function notifyMapLayers<T>(
+        listenersOf: (drawnLayer: DrawnMapLayer) => Set<(value: T) => void>,
+        value: T,
+    ) {
+        for (const drawnLayer of drawnMapLayers.values()) {
+            for (const listener of listenersOf(drawnLayer)) {
+                try {
+                    listener(value)
+                } catch (error) {
+                    console.error("mapLayers: a listener failed", error)
+                }
+            }
+        }
+    }
+    const notifyGeoListeners = () =>
+        notifyMapLayers((drawnLayer) => drawnLayer.geoListeners, geo)
+    const notifyBasemapListeners = () =>
+        notifyMapLayers(
+            (drawnLayer) => drawnLayer.basemapListeners,
+            paleBasemap(),
+        )
+    const shownResults = $derived(readLuxContext().results)
+    $effect(() => {
+        void shownResults
+        untrack(() =>
+            notifyMapLayers(
+                (drawnLayer) => drawnLayer.resultsListeners,
+                readLuxContext(),
+            ),
+        )
+    })
+
     /**
      * Mount the 3D+ roofs and set `roofsOn`. Returns `false` if the area changed while loading — that result
      * is then stale and the caller must do nothing further with it.
@@ -3535,9 +3592,6 @@
             if (feeders) {
                 addFeederLayers()
             }
-            if (geo) {
-                addNetLayers()
-            }
             if (chargers) {
                 addChargerLayers()
             }
@@ -3549,6 +3603,7 @@
             if (viewDim !== "2d") {
                 setViewDim(viewDim)
             }
+            syncMapLayers(shownMapLayers, dataset)
         })
         // A resize also frames an area that could not be framed yet, because the map had no size then.
         const resizeObserver = new ResizeObserver(() => {
@@ -3571,6 +3626,9 @@
             livePause()
             themeObserver.disconnect()
             resizeObserver.disconnect()
+            for (const id of [...drawnMapLayers.keys()]) {
+                removeMapLayer(id)
+            }
             map?.remove()
         }
     })
@@ -3597,7 +3655,7 @@
             return
         }
         refreshData()
-        refreshNet()
+        notifyGeoListeners()
         refreshGisAssets() // /geo is opnieuw gelezen: welke assets AAN staan kan veranderd zijn
         // What is hidden comes with /geo too, and the see-through look and the dashes only paint while there is any.
         untrack(applyOverlayPaint)
@@ -3684,12 +3742,6 @@
             feederLevelDep = feederLevel
         if (map && loaded) {
             applyFeeders()
-        }
-    }) // eslint-disable-line no-unused-vars
-    $effect(() => {
-        const showNetDep = showNet
-        if (map && loaded) {
-            applyNetVisibility()
         }
     }) // eslint-disable-line no-unused-vars
     // Map-layer choice: re-set the colours in one go.
@@ -3816,11 +3868,6 @@
               ? 1
               : 0,
     )
-    /** The kinds of cable the area has: the legend only names what the map draws. */
-    const legendCableTypes = $derived(
-        new Set((geo?.cablesArray ?? []).map((cable) => cable.type)),
-    )
-
     // "Sources": the attribution line under the zoom buttons, instead of MapLibre's own text and ⓘ toggle.
     // The list isn't written by hand — it's read from the map style's own sources
     // (`map.getStyle().sources[*].attribution`), the exact same input MapLibre's own AttributionControl
@@ -4192,19 +4239,21 @@
 
         // Symbols for the active layers, spelled out in full. One legend, reading its colours from the same
         // tokens as the map layers above.
-        // The cables are listed from low to high voltage, like the grid nodes; their table is in drawing order.
-        if (showNet && legendCableTypes.size) {
-            out.push({
-                title: t("map.legend.netTitle"),
-                info: legendInfo(t("map.legend.netTitle"), mapLayerInfo("net")),
-                rows: CABLE_KINDS.filter(([type]) => legendCableTypes.has(type))
-                    .reverse()
-                    .map((kind) => ({
-                        label: t(kind[1]),
-                        shape: "line",
-                        color: `var(${cableToken(kind)})`,
+        // The cables and a project's own layers, in strip order.
+        for (const layer of shownMapLayers) {
+            const rows = mapLayerLegends[layer.id] ?? layer.legend ?? []
+            if (rows.length) {
+                const title = labelText(layer.label)
+                out.push({
+                    title,
+                    info: legendInfo(title, mapLayerInfo(layer.id)),
+                    rows: rows.map((row) => ({
+                        label: labelText(row.label),
+                        shape: row.shape ?? "square",
+                        color: row.color,
                     })),
-            })
+                })
+            }
         }
         if (showCongestie && congestie) {
             out.push({
