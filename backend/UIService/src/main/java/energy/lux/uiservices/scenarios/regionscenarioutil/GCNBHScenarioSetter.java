@@ -80,11 +80,9 @@ public class GCNBHScenarioSetter {
             heatingManagement.setHybridHeatpumpCOPThreshold(scenarioSettings.hybridHeatPumpCOPThreshold());
         }
 
-        //Elec savings Companies
-        J_EAConsumption elecConsumptionCompanyEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals("default_office_electricity_demand_fr"));
-        if (elecConsumptionCompanyEA != null) {
-            elecConsumptionCompanyEA.setProfileScaling_fr(1 - scenarioSettings.electricitySavings_services_fr());
-        }
+        //Elec savings Companies, and their cooling
+        setConsumptionScaling(NBH, "default_office_electricity_demand_fr", 1 - scenarioSettings.electricitySavings_services_fr());
+        setConsumptionScaling(NBH, "default_office_cooling_electricity_demand_fr", scenarioSettings.coolingDemandGrowth_services_fr());
 
         //Elec savings ICT / datacenters
         J_EAConsumption elecConsumptionIctEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals("default_ict_electricity_demand_fr"));
@@ -104,11 +102,9 @@ public class GCNBHScenarioSetter {
             elecConsumptionAgricultureEA.setProfileScaling_fr(1 - scenarioSettings.electricitySavings_agriculture_fr());
         }
 
-        //Elec savings Houses
-        J_EAConsumption elecConsumptionHouseEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals("default_house_electricity_demand_fr"));
-        if (elecConsumptionHouseEA != null) {
-            elecConsumptionHouseEA.setProfileScaling_fr(1 - scenarioSettings.electricitySavings_households_fr());
-        }
+        //Elec savings Houses, and their cooling
+        setConsumptionScaling(NBH, "default_house_electricity_demand_fr", 1 - scenarioSettings.electricitySavings_households_fr());
+        setConsumptionScaling(NBH, "default_house_cooling_electricity_demand_fr", scenarioSettings.coolingDemandGrowth_households_fr());
 
         //Mobility savings all Companies
         List<I_Vehicle> all_CompanyVehicles = findAll(NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VAN || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VAN || vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_TRUCK || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_TRUCK);
@@ -285,16 +281,24 @@ public class GCNBHScenarioSetter {
         //Grid battery
         J_EAStorageElectric GridBattery = (J_EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof J_EAStorageElectric);
 
-        //Set storage capacity
-        double storageCapacity_kWh = scenarioSettings.gridBatteryCapacity_kWh() + scenarioSettings.totalHouseholdBatteryCapacity_kWh();
+        //Home batteries: the size of one battery, and the share of households that have one
+        NBH.batteryStoragePerHousehold_kWh = scenarioSettings.batteryStoragePerHousehold_kWh();
+        NBH.batteryPowerPerHousehold_kW = scenarioSettings.batteryPowerPerHousehold_kW();
+        NBH.householdsWithBattery_pct = RegionHouseholdBatteriesSlider.householdsWithBattery_pct(NBH, scenarioSettings.totalHouseholdBatteryCapacity_kWh());
+
+        //Storage: grid battery and home batteries
+        double storageCapacity_kWh = scenarioSettings.gridBatteryCapacity_kWh() + RegionHouseholdBatteriesSlider.householdBatteryCapacity_kWh(NBH);
         GridBattery.setStorageCapacity_kWh(storageCapacity_kWh, NBH);
 
-        //Calculate capacity electric based on storage capacity and avg ratio
-        double capacityElectric_kW = storageCapacity_kWh / energyModel.avgc_data.avgRatioBatteryCapacity_v_Power();
+        //Power: grid battery and home batteries as the scenario gives them
+        if (scenarioSettings.gridBatteryCapacity_kWh() > 0 && !(scenarioSettings.gridBatteryPower_kW() > 0)) {
+            throw new IllegalStateException("Scenario " + scenarioSettings.scenario() + " gives neighbourhood " + NBH.p_gridConnectionID + " grid battery storage (" + scenarioSettings.gridBatteryCapacity_kWh() + " kWh) without grid battery power");
+        }
+        double capacityElectric_kW = scenarioSettings.gridBatteryPower_kW() + RegionHouseholdBatteriesSlider.householdBatteryPower_kW(NBH);
         GridBattery.setCapacityElectric_kW(capacityElectric_kW);
 
-        //Set households with battery
-        NBH.householdsWithBattery_pct = RegionHouseholdBatteriesSlider.householdsWithBattery_pct(energyModel, NBH, scenarioSettings.totalHouseholdBatteryCapacity_kWh());
+        //Flow batteries (flowBatteryCapacity_kWh, flowBatteryPower_kW, flowBatteryOperationMode) are not applied:
+        //the engine has no flow battery asset yet, and they do not belong in the neighbourhood battery.
 
         //Set battery management mode
         switch (scenarioSettings.gridBatteryOperationMode()) {
@@ -347,6 +351,13 @@ public class GCNBHScenarioSetter {
         //Visual delivery
         //J_Neighborhood nbh = findFirst(c_neighborhoods.values(), gznbh -> gznbh.getGCNeighborhood() == NBH);
         //nbh.setGridCapacityDelivery_kW_visual(scenarioSettings.gridCapacityDelivery_kW_visual());
+    }
+
+    private static void setConsumptionScaling(GCNeighborhood NBH, String assetName, double scaling_fr) {
+        J_EAConsumption consumptionEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals(assetName));
+        if (consumptionEA != null) {
+            consumptionEA.setProfileScaling_fr(scaling_fr);
+        }
     }
 
     //V2G

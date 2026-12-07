@@ -99,6 +99,9 @@ public final class GCNeighbourhoodData extends NeighbourhoodData {
 	double electricityDemandSectorMN_kWh;
 	double electricityDemandSectorOQ_kWh;
 	double electricityDemandSectorRU_kWh;
+	// Part of the households' and services' (GI+H+KL+MN+OQ+RU) electricity that is cooling
+	double electricityDemandCoolingHouseholds_kWh;
+	double electricityDemandCoolingServices_kWh;
 
 	//Sector gas demand
 	double gasDemandSectorA_m3;

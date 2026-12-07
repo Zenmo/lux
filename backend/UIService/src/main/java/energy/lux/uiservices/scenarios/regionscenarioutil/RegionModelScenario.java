@@ -34,6 +34,19 @@ public abstract class RegionModelScenario implements I_Scenario {
             }
             GCNBHScenarioSetter.setGCNBHScenario(nbh, settings, energyModel);
         }
+        Integer scenarioYear = getScenarioYear();
+        if (scenarioYear != null) {
+            energyModel.f_setElectricityPriceScenarioYear(scenarioYear);
+        }
         return energyModel;
+    }
+
+    /**
+     * The year this scenario describes; the model takes the electricity price of that scenario year from the loaded
+     * profiles, so the price follows both the weather year of the profiles and the energy system of this year.
+     * Null (default): the year of the current situation, the price the model was loaded with.
+     */
+    public Integer getScenarioYear() {
+        return null;
     }
 }
