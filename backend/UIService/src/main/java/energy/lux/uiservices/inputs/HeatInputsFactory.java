@@ -79,6 +79,7 @@ public class HeatInputsFactory {
         sliders.add(new CompanyHeatPumpSlider().getInputDefWithDescriptions());
         sliders.add(new CompanyHybridHeatPumpSlider().getInputDefWithDescriptions());
         sliders.add(new CompanyDistrictHeatingSlider().getInputDefWithDescriptions());
+        sliders.add(new CompanyCustomHeatingSlider().getInputDefWithDescriptions());
         return sliders;
     }
 

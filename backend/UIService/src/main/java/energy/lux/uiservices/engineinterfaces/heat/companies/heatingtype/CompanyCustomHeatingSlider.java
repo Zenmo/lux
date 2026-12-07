@@ -7,6 +7,7 @@ import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveCompanies;
+import java.util.List;
 
 public class CompanyCustomHeatingSlider implements I_InputDefImplementation {
     @Override
@@ -31,6 +32,8 @@ public class CompanyCustomHeatingSlider implements I_InputDefImplementation {
 
     @Override
     public InputDef getInputDef() {
+        // Read-only: no effect, and disabled so the frontend shows it greyed out instead of letting it be dragged.
+        // No disabledReason, so the info button shows the description above, which already says why.
         return new InputDef(
                 HeatSliderIds.COMPANY_CUSTOM_HEATING_PCT,
                 "Bedrijven met overige warmte (Custom)",
@@ -46,12 +49,19 @@ public class CompanyCustomHeatingSlider implements I_InputDefImplementation {
                         getActiveCompanies(gcs),
                         OL_GridConnectionHeatingType.CUSTOM
                 ),
-                // Not sure what to do here yet. This slider is read-only
+                null,
                 null,
                 (m, gcs) -> HeatingSystemsUtil.heatingTypeRange(
                         getActiveCompanies(gcs),
                         OL_GridConnectionHeatingType.CUSTOM
-                )
+                ),
+                true,
+                null,
+                List.of(),
+                null,
+                null,
+                null,
+                null
         );
     }
 }
