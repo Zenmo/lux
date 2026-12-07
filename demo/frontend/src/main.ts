@@ -1,5 +1,9 @@
-import { mount as svelteMount, unmount as svelteUnmount } from "svelte"
-import type { MountParameters, EntrypointModule } from "@zenmo/orchestrator-entrypoint"
+import { type ComponentProps, mount as svelteMount, unmount as svelteUnmount } from "svelte"
+import type {
+    MountParameters,
+    EntrypointModule,
+    OrchestratorMountFn,
+} from "@zenmo/orchestrator-entrypoint"
 import { setBaseUrl } from "lux-frontend"
 import DemoProject from "./DemoProject.svelte"
 import "./app.css"
@@ -38,17 +42,14 @@ function ensureStylesheetLoaded(): void {
 }
 
 /**
- * Mount the LUX demo frontend into the target DOM element and connect it to the session base URL.
+ * Function exposed for the Orchestrator to mount the LUX demo frontend into the target DOM element
+ * and connect it to the session base URL.
  */
-export function mount(parameters: MountParameters) {
-    ensureStylesheetLoaded()
+export const mount: OrchestratorMountFn = (parameters: MountParameters) => {
     setBaseUrl(parameters.baseUrl)
 
-    const instance = svelteMount(DemoProject, {
-        target: parameters.element,
-        props: {
-            onEndSession: parameters.endSession,
-        },
+    const instance = startUi(parameters.element, {
+        onEndSession: parameters.endSession,
     })
 
     return {
@@ -58,14 +59,24 @@ export function mount(parameters: MountParameters) {
     }
 }
 
+/**
+ * Common logic for standalone and in-orchestrator run.
+ */
+function startUi(target: HTMLElement, props: ComponentProps<typeof DemoProject> = {}) {
+    ensureStylesheetLoaded()
+
+    return svelteMount(DemoProject, {
+        target,
+        props,
+    })
+}
+
 const standaloneTarget =
     typeof document !== "undefined"
         ? document.querySelector<HTMLElement>("#app[data-standalone-lux-demo]")
         : null
 
+
 if (standaloneTarget) {
-    mount({
-        baseUrl: import.meta.env?.VITE_ENGINE_API ?? "http://localhost:8080",
-        element: standaloneTarget,
-    })
+    startUi(standaloneTarget)
 }

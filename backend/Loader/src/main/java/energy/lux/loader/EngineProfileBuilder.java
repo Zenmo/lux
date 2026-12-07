@@ -28,13 +28,12 @@ public class EngineProfileBuilder {
         energyModel.pp_windProduction_fr = f_createEngineProfile(energyModel, "wind_production_fr", args, ConversionUtil.doubleListToArray(d.windProductionProfile_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
         
         //EPEX data
-        // The price of every scenario year of this weather year; the model starts with the current scenario year, and a
-        // scenario switches to its own year (EnergyModel.f_setElectricityPriceScenarioYear).
-        energyModel.p_weatherYear = d.weatherYear();
-        d.electricityPricePerScenarioYear_eurpMWh().forEach((scenarioYear, values) -> energyModel.c_electricityPricePerScenarioYear_eurpMWh.put(scenarioYear,
-                f_createProfilePointer("day_ahead_price_" + scenarioYear + "_eurpMWh", args, ConversionUtil.doubleListToArray(values), OL_ProfileUnits.PRICE_EURPMWH, null, energyModel.p_timeParameters)));
-        energyModel.pp_dayAheadElectricityPricing_eurpMWh = f_createEngineProfile(energyModel, "epex_price_eurpMWh", args, ConversionUtil.doubleListToArray(d.electricityPricePerScenarioYear_eurpMWh().get(d.currentScenarioYear())), OL_ProfileUnits.PRICE_EURPMWH);
-        energyModel.v_electricityPriceScenarioYear = d.currentScenarioYear();
+        // A profile pointer per scenario year; the model price starts as that of the scenario price year, and a scenario
+        // copies its own year into it (EnergyModel.f_setElectricityPriceScenarioYear).
+        d.electricityPricePerScenarioYear_eurpMWh().forEach((year, values) -> energyModel.c_electricityPricePerScenarioYear_eurpMWh.put(year,
+                f_createProfilePointer("day_ahead_price_" + year + "_eurpMWh", args, ConversionUtil.doubleListToArray(values), OL_ProfileUnits.PRICE_EURPMWH, null, energyModel.p_timeParameters)));
+        energyModel.pp_dayAheadElectricityPricing_eurpMWh = f_createEngineProfile(energyModel, "epex_price_eurpMWh", args, ConversionUtil.doubleListToArray(d.electricityPricePerScenarioYear_eurpMWh().get(d.scenarioPriceYear())), OL_ProfileUnits.PRICE_EURPMWH);
+        energyModel.v_electricityPriceScenarioYear = d.scenarioPriceYear();
 
         //CO2 emission data
         energyModel.pp_CO2EmissionFactorElectricityImport_kgpkWh = f_createEngineProfile(energyModel, "CO2EmissionFactorElectricityImport_kgpkWh", args, ConversionUtil.doubleListToArray(d.CO2EmissionFactorElectricityImport_kgpkWh()), OL_ProfileUnits.CO2EMISSION_KGPKWH);

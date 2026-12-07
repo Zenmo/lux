@@ -3,7 +3,7 @@ import StandardControl from "./components/input/StandardControl.svelte"
 import type { TypeIconId } from "./components/common/TypeIcon.svelte"
 import type { ProjectLabel } from "./i18n/labels"
 import type { LuxScope } from "./luxContext"
-import type { MapLayerId } from "./mapLayers"
+import type { MapLayerEntry } from "./mapLayers"
 import type { BuildingOverlayEntry } from "./overlays"
 import type { ChartSelection } from "./results"
 
@@ -28,8 +28,11 @@ export interface LuxRenderOptions {
     /**
      * Which layers the Kaartlagen strip offers, in the order it shows them. Start from `defaultMapLayers`.
      * A layer the strip has no tile for is skipped with a console warning.
+     *
+     * Add a layer of your own by putting a `MapLayer` in the list, for example
+     * `[...defaultMapLayers, myLayer]`.
      */
-    mapLayers?: Provider<readonly MapLayerId[]>
+    mapLayers?: Provider<readonly MapLayerEntry[]>
     /**
      * Which glyph the dataset picker draws for a dataset, keyed by dataset id. The glyph replaces the
      * dataset's name in the strip — the name stays for screen readers and in the tooltip. A dataset left

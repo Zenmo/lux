@@ -160,8 +160,10 @@ public class J_ConnectionMetaData {
         }
         // Check if contracted  capacity is never larger than physical: not allowed.
         if (contractedDeliveryCapacity_kW > physicalCapacity_kW || contractedFeedinCapacity_kW > physicalCapacity_kW) {
+            String connection = parentAgent instanceof GridConnection GC ? "GridConnection " + GC.p_gridConnectionID + ": " : "";
             throw new RuntimeException(
-                    "Set connection limits (Delivery = "
+                    connection
+                    + "Set connection limits (Delivery = "
                     + contractedDeliveryCapacity_kW
                     + "), (Feedin = "
                     + contractedFeedinCapacity_kW
