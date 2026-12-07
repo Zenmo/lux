@@ -12,12 +12,16 @@ climate year 2012", Pan European Climate Database). The 8760 hours are 1 Jan - 3
 weekday calendar the ETM demand curves use.
 
 Sources (ETM engine 2025-01, scenario 495 = KM 2025, the base year of the KM scenarios; the
-weather is the same 2012 in every KM year, but KM's wind curves get more full-load hours in
-later years (newer turbines): onshore 2483 h in 2025, 3235 h in 2030, 3304 h in 2050)
+weather is the same 2012 in every KM year, but KM's turbines get more full-load hours in later
+years; this sheet uses the 2025 full-load hours)
 ------------------------------------------------------------------------------------------
 - weather: the scenario's own uploaded curves (custom_curves/weather/*): air temperature,
   wind inland / coastal / offshore, solar PV. KM has one solar curve for every orientation, so the
   south and east-west columns the loader reads are both that curve.
+- full-load hours of solar and wind: the ETM's own (nodes/<node>, technical.full_load_hours, KM 2025).
+  The ETM weather curves are shapes (they sum to the year); the ETM multiplies them by capacity and
+  full-load hours. Dividing a curve by its peak hour instead would assume that hour reaches the
+  installed capacity, which overstated solar by about 48% and wind by about 11%.
 - electricity demand: curves/merit_order.csv; heat: household_heat, buildings_heat;
   industry heat: network_gas + hydrogen (burner / final-demand nodes per subsector).
 - prices: curves/electricity_price.csv of KM 2025 / 2030 / 2035 / 2040 / 2050 (495, 12102, 501, 504, 506).
@@ -25,8 +29,8 @@ later years (newer turbines): onshore 2483 h in 2025, 3235 h in 2030, 3304 h in 
   co2_factor_kg_per_kwh column of profiles_2023 / profiles_2023_h (NED, measured 2023), row by row. Both
   years start on a Sunday, so the weekdays match; from 1 March on the dates are one day apart.
 
-Conventions (as in the other profiles_* sheets): production divided by its maximum, demand
-divided by its annual sum, temperature in degC, prices in EUR/MWh. Quarter-hour sheet:
+Conventions: production per unit of installed capacity (the ETM shape times the ETM full-load
+hours, so it sums to those hours and peaks below 1), demand divided by its annual sum, temperature in degC, prices in EUR/MWh. Quarter-hour sheet:
 linear interpolation, the last hour held; prices held for the four quarters of the hour.
 Cooling is a column of its own and is NOT inside house_e_demand_other / building_e_demand_other.
 Industry electricity leaves out flexible load (p2h boilers, demand-side load shifting), which
@@ -91,6 +95,14 @@ def curve_csv(sid: int, name: str) -> pd.DataFrame:
     return df
 
 
+def full_load_hours(node: str) -> float:
+    """The full-load hours the ETM uses for this production node in the KM scenario (its future year, 2025)."""
+    flh = requests.get(ENGINE.format(id=KM_PROFILES) + f"/nodes/{node}", timeout=300).json()["data"]["technical"]["full_load_hours"]["future"]
+    if not flh or flh <= 0:
+        sys.exit(f"{node}: no full-load hours in the KM scenario")
+    return float(flh)
+
+
 def custom_curve(key: str) -> np.ndarray:
     text = get(ENGINE.format(id=KM_PROFILES) + f"/custom_curves/{key}.csv")
     v = np.array([float(x.split(",")[-1]) for x in text.lstrip("﻿").splitlines() if x.strip()])
@@ -132,10 +144,12 @@ def build() -> tuple[pd.DataFrame, list[tuple[str, str, str, str]]]:
     doc: list[tuple[str, str, str, str]] = []
     acc = "Accumulative/interval-end"
 
-    def add(name, values, how, definition, convention, source):
+    def add(name, values, how, definition, convention, source, hours=None):
         values = np.asarray(values, dtype=float)
-        if how == "max":
-            values = values / values.max()
+        if how == "full_load_hours":
+            values = values / values.sum() * hours
+            if values.max() > 1:
+                sys.exit(f"{name}: peak {values.max():.3f} above the installed capacity")
         elif how == "sum":
             if values.sum() <= 0:
                 sys.exit(f"{name}: zero in the KM scenario")
@@ -150,16 +164,18 @@ def build() -> tuple[pd.DataFrame, list[tuple[str, str, str, str]]]:
         "Outdoor air temperature, climate year 2012 (degC).", "Interval-start",
         f"{src}: custom curve weather/air_temperature (PECD 2012)")
     solar = custom_curve("weather/solar_pv_profile_1")
+    solar_hours = full_load_hours("energy_power_solar_pv_solar_radiation")
     for name in ("solar_e_prod_south35deg_normalized", "solar_e_prod_eastwest15deg_normalized"):
-        add(name, solar, "max",
-            "Normalized PV production, climate year 2012. KM has one solar curve for all orientations, so south and east-west are the same.", acc,
-            f"{src}: custom curve weather/solar_pv_profile_1 (PECD 2012)")
-    for name, key, where in (("wind_e_prod_normalized", "wind_inland_baseline", "onshore (inland)"),
-                             ("wind_e_prod_normalized_coastal", "wind_coastal_baseline", "coastal"),
-                             ("wind_e_prod_normalized_offshore", "wind_offshore_baseline", "offshore")):
-        add(name, custom_curve(f"weather/{key}"), "max",
-            f"Normalized wind production {where}, climate year 2012.", acc,
-            f"{src}: custom curve weather/{key} (PECD 2012)")
+        add(name, solar, "full_load_hours",
+            f"PV production per kWp, climate year 2012, {solar_hours:.0f} full-load hours. KM has one solar curve for all orientations, so south and east-west are the same.", acc,
+            f"{src}: custom curve weather/solar_pv_profile_1 (PECD 2012) x full_load_hours of energy_power_solar_pv_solar_radiation", solar_hours)
+    for name, key, node, where in (("wind_e_prod_normalized", "wind_inland_baseline", "energy_power_wind_turbine_inland", "onshore (inland)"),
+                                   ("wind_e_prod_normalized_coastal", "wind_coastal_baseline", "energy_power_wind_turbine_coastal", "coastal"),
+                                   ("wind_e_prod_normalized_offshore", "wind_offshore_baseline", "energy_power_wind_turbine_offshore", "offshore")):
+        hours = full_load_hours(node)
+        add(name, custom_curve(f"weather/{key}"), "full_load_hours",
+            f"Wind production {where} per kW, climate year 2012, {hours:.0f} full-load hours.", acc,
+            f"{src}: custom curve weather/{key} (PECD 2012) x full_load_hours of {node}", hours)
 
     house_e = starts(mo, "households_final_demand_for_appliances") + starts(mo, "households_lighting_")
     add("house_e_demand_other", cols(mo, house_e), "sum",
