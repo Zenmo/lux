@@ -1,6 +1,5 @@
 package energy.lux.uiservices.engineinterfaces.electricity.region;
 
-import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAStorageElectric;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.inputs.ElectricitySliderIds;
@@ -36,7 +35,7 @@ public class RegionGridBatteriesSlider implements I_InputDefImplementation {
                 0,
                 "MWh",
                 InputType.SLIDER,
-                (m, gcs) -> gridBatteries_MWh(m, getActiveNeighborhoods(gcs)),
+                (m, gcs) -> gridBatteries_MWh(getActiveNeighborhoods(gcs)),
                 null,
                 null,
                 null,
@@ -50,19 +49,19 @@ public class RegionGridBatteriesSlider implements I_InputDefImplementation {
         );
     }
 
-    public static double gridBatteries_MWh(EnergyModel em, List<GCNeighborhood> neighborhoods) {
+    public static double gridBatteries_MWh(List<GCNeighborhood> neighborhoods) {
         double totalGridBatteryCapacity_kWh = 0.0;
         for (GCNeighborhood NBH : neighborhoods) {
-            totalGridBatteryCapacity_kWh += gridBatteryCapacity_kWh(em, NBH);
+            totalGridBatteryCapacity_kWh += gridBatteryCapacity_kWh(NBH);
         }
         return totalGridBatteryCapacity_kWh / 1000.0;
     }
 
-    public static double gridBatteryCapacity_kWh(EnergyModel em, GCNeighborhood NBH) {
+    public static double gridBatteryCapacity_kWh(GCNeighborhood NBH) {
         J_EAStorageElectric GridBattery = (J_EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof J_EAStorageElectric);
         if (GridBattery == null) {
             return 0.0;
         }
-        return Math.max(0.0, GridBattery.getStorageCapacity_kWh() - RegionHouseholdBatteriesSlider.householdBatteryCapacity_kWh(em, NBH));
+        return Math.max(0.0, GridBattery.getStorageCapacity_kWh() - RegionHouseholdBatteriesSlider.householdBatteryCapacity_kWh(NBH));
     }
 }
