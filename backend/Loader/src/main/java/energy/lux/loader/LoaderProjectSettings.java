@@ -55,6 +55,9 @@ public abstract class LoaderProjectSettings {
 
 		//Profiles (db_profiles.xlsx): the weather year picks the sheet, profiles_<weather_year>. Default: start_year.
 		Integer weather_year;
+		//The scenario year whose electricity price the current situation starts with. Default: start_year. Set it when
+		//the sheet has no price for the start year (profiles_2012 has the KM years 2025-2050, no 2023).
+		Integer scenario_price_year;
 
 		//Simulation settings (Startup)
 		boolean reload_database; // Reloads the excels into the project database

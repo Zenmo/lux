@@ -198,9 +198,14 @@ public class DataReader implements AutoCloseable {
         TextFile cookingPatternCSV = textFileIfPresent(GENERIC_DATA_DIR.resolve("inputECookerPatterns.csv"));
 
         int weatherYear = project.weather_year() != null ? project.weather_year() : project.start_year();
+        int scenarioPriceYear = project.scenario_price_year() != null ? project.scenario_price_year() : project.start_year();
         String sheet = PROFILES_DATA_SHEET_NAME_PREFIX + weatherYear;
         try (ColumnReader r = openColumnFile(GENERIC_DATA_DIR, "db_profiles", sheet)) {
             Map<Integer, List<Double>> electricityPricePerScenarioYear = readElectricityPricePerScenarioYear(r, sheet, weatherYear);
+            if (!electricityPricePerScenarioYear.containsKey(scenarioPriceYear)) {
+                throw new IllegalArgumentException("db_profiles sheet " + sheet + " has no electricity price for " + scenarioPriceYear + " (it has " + electricityPricePerScenarioYear.keySet()
+                        + "); choose one with scenario_price_year in the project settings.");
+            }
             defaultProfiles_data = DefaultProfilesData.builder()
                     .arguments_hr(r.readQuarterHourlyYearColumn("t_h"))
                     .ambientTemperatureProfile_degC(r.readQuarterHourlyYearColumn("ambientTemperature_degC"))
@@ -208,6 +213,7 @@ public class DataReader implements AutoCloseable {
                     .PVProductionProfile15DegEastWest_fr(r.readQuarterHourlyYearColumn("solar_e_prod_eastwest15deg_normalized"))
                     .windProductionProfile_fr(r.readQuarterHourlyYearColumn("wind_e_prod_normalized"))
                     .electricityPricePerScenarioYear_eurpMWh(electricityPricePerScenarioYear)
+                    .scenarioPriceYear(scenarioPriceYear)
                     .CO2EmissionFactorElectricityImport_kgpkWh(r.readQuarterHourlyYearColumn("co2_factor_kg_per_kwh"))
                     .defaultHouseElectricityDemandProfile_fr(r.readQuarterHourlyYearColumn("house_e_demand_other"))
                     .defaultHouseCoolingDemandProfile_fr(r.readQuarterHourlyYearColumn("house_e_demand_cooling"))
