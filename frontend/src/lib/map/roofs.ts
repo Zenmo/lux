@@ -146,6 +146,11 @@ export async function showRoofs(
             transparent: true,
             opacity: 0.92,
             depthWrite: true,
+            // A face sits a hair further back than the edge lines lying on it. Without this the face
+            // paints over about every other pixel of its own edges, and the lines come out dashed.
+            polygonOffset: true,
+            polygonOffsetFactor: 1,
+            polygonOffsetUnits: 1,
         })
         const edgeMat = new THREE.LineBasicMaterial({ color: 0x0b0f15 })
         if (shells) {
@@ -168,6 +173,10 @@ export async function showRoofs(
                 transparent: true,
                 opacity: 0.5,
                 depthWrite: false,
+                // Behind its own edges, as with the shells.
+                polygonOffset: true,
+                polygonOffsetFactor: 1,
+                polygonOffsetUnits: 1,
             })
             blocks.mesh.renderOrder = 1
             blocks.mesh.add(
@@ -777,10 +786,11 @@ function makeLayer(anchorLngLat: number[], group: any): any {
             this.scene.add(ambientLight)
             this.scene.add(directionalLight)
             this.scene.add(group)
+            // Drawing into the map's own canvas, three.js cannot smooth anything itself: the map's canvas
+            // does that (see `canvasContextAttributes` in MapView).
             this.renderer = new THREE.WebGLRenderer({
                 canvas: map.getCanvas(),
                 context: gl,
-                antialias: true,
             })
             this.renderer.autoClear = false
             this.map = map
