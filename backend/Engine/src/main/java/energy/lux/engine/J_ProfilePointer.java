@@ -79,6 +79,17 @@ public class J_ProfilePointer {
         return this.a_profile.clone();
     }
 
+    /**
+     * Takes over the values of another profile with the same resolution and start. Everything that holds this profile
+     * (forecasters, management classes) then sees the new values, e.g. a scenario's electricity price.
+     */
+    public void copyValuesFrom(J_ProfilePointer other) {
+        if (other.a_profile.length != this.a_profile.length || other.dataTimeStep_h != this.dataTimeStep_h || other.dataStartTime_h != this.dataStartTime_h) {
+            throw new IllegalArgumentException("Profile " + other.name + " does not have the same resolution as " + this.name);
+        }
+        this.a_profile = other.a_profile.clone();
+    }
+
     public double getDataTimeStep_h() {
         return dataTimeStep_h;
     }

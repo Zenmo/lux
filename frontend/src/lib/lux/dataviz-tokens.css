@@ -345,6 +345,8 @@
     --dv-flow-baseload-agriculture: #5fe3e7; /* basisvraag agriculture — AnyLogic: base brighter */
     --dv-flow-baseload-utility: #2e6f71; /* basisvraag utility — AnyLogic: base darker */
     --dv-flow-baseload-ict: #87ffff; /* basisvraag ict — AnyLogic: base brighter x2 */
+    --dv-flow-cooling-households: #c4334e; /* koeling huishoudens — the air-conditioning pink */
+    --dv-flow-cooling-utility: #e8728a; /* koeling utiliteit   — same pink, brighter */
     --dv-flow-batteries-charging: #65e06e; /* opslag in         — licht groen */
     --dv-flow-electric-hob: #d08439; /* elektrisch koken  — oranje        (was peachPuff) */
     --dv-flow-electrolyser: #afcdf5; /* elektrolyser      — licht azuur   (was dodgerBlue) */
@@ -452,6 +454,8 @@
     --dv-flow-baseload-agriculture: #399194; /* basisvraag agriculture — AnyLogic: base brighter */
     --dv-flow-baseload-utility: #1c4748; /* basisvraag utility — AnyLogic: base darker */
     --dv-flow-baseload-ict: #51cfd3; /* basisvraag ict — AnyLogic: base brighter x2 */
+    --dv-flow-cooling-households: #7b1b2e; /* koeling huishoudens — the air-conditioning pink */
+    --dv-flow-cooling-utility: #b03a55; /* koeling utiliteit   — same pink, brighter */
     --dv-flow-batteries-charging: #429949;
     --dv-flow-electric-hob: #895522;
     --dv-flow-electrolyser: #3f89e8;

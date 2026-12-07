@@ -38,7 +38,7 @@ public class ETMScenarioData {
     private static final double ETM_DEFAULT_HYBRID_COP_CUTOFF = 2.6;
     private static final double BUILDINGS_PRESENT_DEMAND_CALIBRATION_FR = 0.541;
     private static final List<String> PRESENT_DEMAND_NODES = List.of("industry_final_demand_for_chemical_fertilizers_electricity", "industry_final_demand_for_chemical_other_electricity", "industry_final_demand_for_other_food_electricity", "industry_final_demand_for_other_paper_electricity", "industry_final_demand_for_other_non_specified_electricity", "industry_useful_demand_for_chemical_fertilizers_useable_heat", "industry_useful_demand_for_chemical_other_useable_heat", "industry_useful_demand_for_other_food_useable_heat", "industry_useful_demand_for_other_paper_useable_heat", "industry_useful_demand_for_other_non_specified_useable_heat", "households_final_demand_for_space_heating_network_gas", "households_final_demand_for_hot_water_network_gas", "households_final_demand_for_cooking_network_gas", "households_final_demand_for_appliances_electricity", "households_final_demand_for_lighting_electricity", "households_final_demand_for_cooling_electricity", "households_final_demand_for_cooking_electricity");
-    private static final String[] GQUERY_KEYS = {"households_final_demand_for_electricity_excluding_space_heating_and_hot_water", "buildings_final_demand_for_electricity_excluding_space_heating", "buildings_useful_demand_for_space_heating"};
+    private static final String[] GQUERY_KEYS = {"households_final_demand_for_electricity_excluding_space_heating_and_hot_water", "buildings_final_demand_for_electricity_excluding_space_heating", "buildings_useful_demand_for_space_heating", "electricity_used_for_cooling_in_households", "electricity_used_for_cooling_in_buildings"};
 
     //General
     int startYear;
@@ -526,12 +526,23 @@ public class ETMScenarioData {
                     continue;
                 }
                 JsonNode g = gqueries.get(key);
-                results.put(key, new double[] {g.path("present").asDouble(Double.NaN), g.path("future").asDouble(Double.NaN)});
+                double toMJ = toMJ(g.path("unit").asText(""));
+                results.put(key, new double[] {g.path("present").asDouble(Double.NaN) * toMJ, g.path("future").asDouble(Double.NaN) * toMJ});
             }
         } catch (Exception e) {
             System.out.println("ETMScenarioData: gqueries for scenario " + scenarioId + " could not be fetched: " + e.getMessage());
         }
         return results;
+    }
+
+    /** Gqueries come in different energy units (cooling in MJ, sector totals in PJ); stored in MJ. */
+    static double toMJ(String unit) {
+        return switch (unit) {
+            case "PJ" -> 1e9;
+            case "TJ" -> 1e6;
+            case "GJ" -> 1e3;
+            default -> 1.0;
+        };
     }
 
     private static JsonNode fetchArea(String areaCode) {
@@ -741,6 +752,18 @@ public class ETMScenarioData {
     public double getGqueryRatio(String key) {
         double[] v = gqueryResults.get(key);
         return (v == null || !(v[0] > 0) || Double.isNaN(v[1])) ? Double.NaN : v[1] / v[0];
+    }
+
+    /** Future/present of a total without one of its parts, e.g. a sector's electricity without its cooling. */
+    public double getGqueryRatioWithout(String totalKey, String partKey) {
+        double[] total = gqueryResults.get(totalKey);
+        double[] part = gqueryResults.get(partKey);
+        if (total == null || part == null) {
+            return Double.NaN;
+        }
+        double present = total[0] - part[0];
+        double future = total[1] - part[1];
+        return (!(present > 0) || Double.isNaN(future)) ? Double.NaN : future / present;
     }
 
     public double getGqueryPresent(String key) {

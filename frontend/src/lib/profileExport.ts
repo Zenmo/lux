@@ -44,6 +44,8 @@ const FLOW_ORDER: readonly string[] = [
     "baseloadAgriculture_kW",
     "baseloadUtility_kW",
     "baseloadICT_kW",
+    "coolingHouseholds_kW",
+    "coolingUtility_kW",
     "batteriesChargingPower_kW",
     "batteriesDischargingPower_kW",
     "CHPProductionElectric_kW",

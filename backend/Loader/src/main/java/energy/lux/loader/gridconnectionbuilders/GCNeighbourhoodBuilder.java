@@ -100,7 +100,8 @@ public class GCNeighbourhoodBuilder {
 
 	protected void f_addEnergyAssetsToGCNBH(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		//ELECTRICITY BASE LOAD
-		createElectricityProfiles(GCNBH, nbhData, energyAssetCreator, avgcData, energyModel);
+		createBaseloadElectricityProfiles(GCNBH, nbhData, energyModel);
+		createCoolingElectricityProfiles(GCNBH, nbhData, energyModel);
 
 		//VEHICLES
 		createVehicles(GCNBH, nbhData, energyAssetCreator, avgcData, energyModel);
@@ -125,28 +126,37 @@ public class GCNeighbourhoodBuilder {
 	}
 
 	// Each sector's base load gets its own asset-flow category (baseloadHouseholds_kW etc.), so the results show
-	// the base load per sector.
-	protected void createElectricityProfiles(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
+	// the base load per sector. The measured electricity of households and services includes their cooling, which
+	// createCoolingElectricityProfiles gives its own asset; the base load is the measured total minus that cooling.
+	protected void createBaseloadElectricityProfiles(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyModel energyModel){
 		//HOUSEHOLDS
 		double yearlyDemandElectricity_houses_kWh = nbhData.avg_house_elec_delivery_kwh_p_yr() * nbhData.nbOfHouseholds(); // ?? Delivery or consumption (was delivery, what is the actual source data ?)
-		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, "default_house_electricity_demand_fr", yearlyDemandElectricity_houses_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile("default_house_electricity_demand_fr"), OL_AssetFlowCategories.baseloadHouseholds_kW);
+		createConsumption(GCNBH, "default_house_electricity_demand_fr", yearlyDemandElectricity_houses_kWh - nbhData.electricityDemandCoolingHouseholds_kWh(), OL_AssetFlowCategories.baseloadHouseholds_kW, energyModel);
 
 		//SERVICES
 		double yearlyDemandElectricity_services_kWh = nbhData.electricityDemandSectorGI_kWh() + nbhData.electricityDemandSectorH_kWh() + nbhData.electricityDemandSectorKL_kWh()
 													 + nbhData.electricityDemandSectorMN_kWh() + nbhData.electricityDemandSectorOQ_kWh() + nbhData.electricityDemandSectorRU_kWh();
-		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, "default_office_electricity_demand_fr", yearlyDemandElectricity_services_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile("default_office_electricity_demand_fr"), OL_AssetFlowCategories.baseloadUtility_kW);
+		createConsumption(GCNBH, "default_office_electricity_demand_fr", yearlyDemandElectricity_services_kWh - nbhData.electricityDemandCoolingServices_kWh(), OL_AssetFlowCategories.baseloadUtility_kW, energyModel);
 
 		//INDUSTRY
-		double yearlyDemandElectricity_industry_kWh = nbhData.electricityDemandSectorBF_kWh();
-		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, "default_industry_other_electricity_demand_fr", yearlyDemandElectricity_industry_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile("default_industry_other_electricity_demand_fr"), OL_AssetFlowCategories.baseloadIndustry_kW);
+		createConsumption(GCNBH, "default_industry_other_electricity_demand_fr", nbhData.electricityDemandSectorBF_kWh(), OL_AssetFlowCategories.baseloadIndustry_kW, energyModel);
 
 		//ICT
-		double yearlyDemandElectricity_ict_kWh = nbhData.electricityDemandSectorJ_kWh();
-		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, "default_ict_electricity_demand_fr", yearlyDemandElectricity_ict_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile("default_ict_electricity_demand_fr"), OL_AssetFlowCategories.baseloadICT_kW);
+		createConsumption(GCNBH, "default_ict_electricity_demand_fr", nbhData.electricityDemandSectorJ_kWh(), OL_AssetFlowCategories.baseloadICT_kW, energyModel);
 
 		//AGRICULTURE
-		double yearlyDemandElectricity_agriculture_kWh = nbhData.electricityDemandSectorA_kWh();
-		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, "default_agriculture_electricity_demand_fr", yearlyDemandElectricity_agriculture_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile("default_agriculture_electricity_demand_fr"), OL_AssetFlowCategories.baseloadAgriculture_kW);
+		createConsumption(GCNBH, "default_agriculture_electricity_demand_fr", nbhData.electricityDemandSectorA_kWh(), OL_AssetFlowCategories.baseloadAgriculture_kW, energyModel);
+	}
+
+	// Electricity for cooling of households and services, from the neighbourhood data, with the cooling profiles and
+	// flow categories of their own.
+	protected void createCoolingElectricityProfiles(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyModel energyModel){
+		createConsumption(GCNBH, "default_house_cooling_electricity_demand_fr", nbhData.electricityDemandCoolingHouseholds_kWh(), OL_AssetFlowCategories.coolingHouseholds_kW, energyModel);
+		createConsumption(GCNBH, "default_office_cooling_electricity_demand_fr", nbhData.electricityDemandCoolingServices_kWh(), OL_AssetFlowCategories.coolingUtility_kW, energyModel);
+	}
+
+	private void createConsumption(GCNeighborhood GCNBH, String profileName, double yearlyDemand_kWh, OL_AssetFlowCategories category, EnergyModel energyModel) {
+		new J_EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, profileName, yearlyDemand_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile(profileName), category);
 	}
 
 	protected void createVehicles(GCNeighborhood GC_NBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
