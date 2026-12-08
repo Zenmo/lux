@@ -283,9 +283,18 @@ enum class AssetFlowCategory(val side: AssetFlowSide, val carrier: EnergyCarrier
     heatOutOfWKO_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.HEAT);
 
     companion object {
-        /** What heat is used for, and the heat the sun makes. Heat from a heat network delivers the same heat. */
+        /**
+         * What heat is used for, the heat the sun makes, and the heat a WKO takes in and gives out. Heat from a
+         * heat network delivers the same heat.
+         */
         @JsStatic
-        val HEAT_DEVICES = arrayOf(spaceHeating_kW, hotWaterConsumption_kW, ptProductionHeat_kW)
+        val HEAT_DEVICES = arrayOf(
+            spaceHeating_kW,
+            hotWaterConsumption_kW,
+            ptProductionHeat_kW,
+            heatIntoWKO_kW,
+            heatOutOfWKO_kW,
+        )
     }
 }
 

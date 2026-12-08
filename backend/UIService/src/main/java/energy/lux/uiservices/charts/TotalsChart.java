@@ -139,7 +139,8 @@ public final class TotalsChart {
             .device(
                     AssetFlowCategory.hotWaterConsumption_kW,
                     numbers.flow_MWh(OL_AssetFlowCategories.hotWaterConsumption_kW)
-            );
+            )
+            .device(AssetFlowCategory.heatIntoWKO_kW, numbers.flow_MWh(OL_AssetFlowCategories.heatIntoWKO_kW));
         Parts source = new Parts();
         for (EnergyCarrier carrier : EnergyCarrier.values()) {
             OL_EnergyCarriers engineCarrier = ResultsEnums.engineCarrierOf(carrier);
@@ -174,6 +175,7 @@ public final class TotalsChart {
                 AssetFlowCategory.ptProductionHeat_kW,
                 numbers.flow_MWh(OL_AssetFlowCategories.ptProductionHeat_kW)
         );
+        source.device(AssetFlowCategory.heatOutOfWKO_kW, numbers.flow_MWh(OL_AssetFlowCategories.heatOutOfWKO_kW));
         return periodTotal(period, TotalsSplit.HEAT, TotalsSide.USE, use, TotalsSide.SOURCE, source);
     }
 
