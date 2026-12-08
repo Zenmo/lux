@@ -68,7 +68,6 @@
         bucketsFor,
         bucketOf,
         loadedOverlays,
-        ordinalOf,
         resolveBuildingOverlays,
         type SupplyAreaLevel,
         SUPPLY_AREA_LEVELS,
@@ -929,23 +928,6 @@
             }
         }
 
-        // PV_PRODUCTION shows how much PV is installed. The engine adds that up per building and serves it
-        // next to the map, so the layer follows the model as it is now and needs no year run.
-        if (id === "PV_PRODUCTION") {
-            for (const building of assetData?.buildingsArray ?? []) {
-                const bucket = bucketOf(building.installedPVPower_kW, buckets)
-                if (bucket) {
-                    ranks[String(building.id)] = bucket.rank
-                }
-            }
-            return {
-                id,
-                ranks,
-                rankList: [...ranksInUse],
-                nodeRanks,
-            }
-        }
-
         if (id === "GRID_IMPACT") {
             const delivery = gridImpactDirection === "delivery"
             for (const building of topState.results.areaData?.buildings ?? []) {
@@ -989,45 +971,9 @@
             return { id, ranks, rankList: [...ranksInUse], nodeRanks, areaByRank, colourSlotByRank, heatGridLevel: level }
         }
 
-        if (id === "HEAT_STRATEGY") {
-            for (const building of assetData?.buildingsArray ?? []) {
-                const bucket = bucketOf(ordinalOf("HEAT_STRATEGY", building.heatStrategy?.name), buckets)
-                if (bucket) {
-                    ranks[String(building.id)] = bucket.rank
-                }
-            }
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
-        }
-
-        if (id === "HEATING_TYPE") {
-            for (const building of assetData?.buildingsArray ?? []) {
-                const bucket = bucketOf(ordinalOf("HEATING_TYPE", building.heatingType?.name), buckets)
-                if (bucket) {
-                    ranks[String(building.id)] = bucket.rank
-                }
-            }
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
-        }
-
-        if (id === "SELF_CONSUMPTION") {
-            for (const building of topState.results.areaData?.buildings ?? []) {
-                const share = building.selfConsumption_fr
-                const bucket = share == null ? buckets[0] : bucketOf(share, buckets)
-                if (bucket) {
-                    ranks[String(building.id)] = bucket.rank
-                }
-            }
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
-        }
-
-        // ELECTRICITY_CONSUMPTION: a building's yearly use, in MWh for every project type.
-        for (const building of topState.results.areaData?.buildings ?? []) {
-            const bucket = bucketOf(building.consumed_MWh, buckets)
-            if (bucket) {
-                ranks[String(building.id)] = bucket.rank
-            }
-        }
-        return { id, ranks, rankList: [...ranksInUse], nodeRanks }
+        // Every other colouring is a building layer, handled at the top.
+        console.error(`buildingOverlays: no paint for "${id}"`)
+        return { id, ranks, rankList: [], nodeRanks }
     })
 
     /**
@@ -1036,10 +982,12 @@
      * and counts it. Any other colour is passed on as it is, in `buildingColors`.
      */
     function paintBuildingLayer(layer: BuildingLayer) {
-        const consumptionOf = new Map<string, number | null | undefined>()
-        for (const building of topState.results.areaData?.buildings ?? []) {
-            consumptionOf.set(String(building.id), building.consumed_MWh)
-        }
+        const yearFiguresOf = new Map(
+            (topState.results.areaData?.buildings ?? []).map((building) => [
+                String(building.id),
+                building,
+            ]),
+        )
         const buildings: OverlayBuilding[] = (
             assetData?.buildingsArray ?? []
         ).map((building) => ({
@@ -1049,7 +997,13 @@
             buildYear: building.buildYear ?? null,
             parkingType: building.parkingSpaceType?.name ?? null,
             installedPvPower_kW: building.installedPVPower_kW,
-            consumed_MWh: consumptionOf.get(String(building.id)) ?? null,
+            consumed_MWh:
+                yearFiguresOf.get(String(building.id))?.consumed_MWh ?? null,
+            selfConsumption_fr:
+                yearFiguresOf.get(String(building.id))?.selfConsumption_fr
+                ?? null,
+            heatingType: building.heatingType?.name ?? null,
+            heatStrategy: building.heatStrategy?.name ?? null,
         }))
         // Compare colours without case or spaces, so "#009E73" in a row matches "#009e73" from visualize.
         const colorKey = (color: string) => color.trim().toLowerCase()
