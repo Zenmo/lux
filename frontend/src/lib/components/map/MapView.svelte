@@ -3550,6 +3550,7 @@
             center: [4.705, 52.514],
             zoom: 13,
             maxPitch: 75,
+            canvasContextAttributes: { antialias: true },
             // No MapLibre attribution control of its own: the source text plus the ⓘ toggle became one plain
             // attribution line in the map's bottom-right corner, below in this file. The attribution itself
             // doesn't disappear — `refreshSources()` reads the same `sources[*].attribution` that control

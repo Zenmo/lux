@@ -146,6 +146,9 @@ export async function showRoofs(
             transparent: true,
             opacity: 0.92,
             depthWrite: true,
+            polygonOffset: true,
+            polygonOffsetFactor: 1,
+            polygonOffsetUnits: 1,
         })
         const edgeMat = new THREE.LineBasicMaterial({ color: 0x0b0f15 })
         if (shells) {
@@ -168,6 +171,9 @@ export async function showRoofs(
                 transparent: true,
                 opacity: 0.5,
                 depthWrite: false,
+                polygonOffset: true,
+                polygonOffsetFactor: 1,
+                polygonOffsetUnits: 1,
             })
             blocks.mesh.renderOrder = 1
             blocks.mesh.add(
@@ -780,7 +786,6 @@ function makeLayer(anchorLngLat: number[], group: any): any {
             this.renderer = new THREE.WebGLRenderer({
                 canvas: map.getCanvas(),
                 context: gl,
-                antialias: true,
             })
             this.renderer.autoClear = false
             this.map = map
