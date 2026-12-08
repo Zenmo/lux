@@ -139,8 +139,8 @@ public final class TotalsChart {
             .device(
                     AssetFlowCategory.hotWaterConsumption_kW,
                     numbers.flow_MWh(OL_AssetFlowCategories.hotWaterConsumption_kW)
-            )
-            .device(AssetFlowCategory.heatIntoWKO_kW, numbers.flow_MWh(OL_AssetFlowCategories.heatIntoWKO_kW));
+            );
+            // .device(AssetFlowCategory.heatIntoWKO_kW, numbers.flow_MWh(OL_AssetFlowCategories.heatIntoWKO_kW)); // is for now always zero. Enable when fixed.
         Parts source = new Parts();
         for (EnergyCarrier carrier : EnergyCarrier.values()) {
             OL_EnergyCarriers engineCarrier = ResultsEnums.engineCarrierOf(carrier);

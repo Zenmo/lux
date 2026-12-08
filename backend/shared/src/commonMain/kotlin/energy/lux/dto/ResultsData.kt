@@ -292,7 +292,7 @@ enum class AssetFlowCategory(val side: AssetFlowSide, val carrier: EnergyCarrier
             spaceHeating_kW,
             hotWaterConsumption_kW,
             ptProductionHeat_kW,
-            heatIntoWKO_kW,
+            // heatIntoWKO_kW, // is for now always zero. Enable when fixed.
             heatOutOfWKO_kW,
         )
     }

@@ -2387,8 +2387,8 @@ export const LABELS = {
         en: "Heat into ATES",
     },
     "flow.heatOutOfWKO": {
-        nl: "Warmte uit WKO (bodemwarmte)",
-        en: "Heat from ATES (ground heat)",
+        nl: "Warmte uit WKO",
+        en: "Heat from ATES",
     },
     "flow.batteriesDischarging": {
         nl: "Ontladen batterijen",

@@ -877,7 +877,7 @@ public final class ProfilesChart {
     private static boolean isInHeatStack(AssetFlowCategory device) {
         return device == AssetFlowCategory.spaceHeating_kW
                 || device == AssetFlowCategory.hotWaterConsumption_kW
-                || device == AssetFlowCategory.heatIntoWKO_kW
+                // || device == AssetFlowCategory.heatIntoWKO_kW // is for now always zero. Enable when fixed.
                 || device == AssetFlowCategory.heatOutOfWKO_kW;
     }
 
