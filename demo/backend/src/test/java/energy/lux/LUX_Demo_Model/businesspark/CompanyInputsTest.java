@@ -8,6 +8,7 @@ import energy.lux.mapper.CompanyMapper;
 import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVUtil;
 import energy.lux.uiservices.engineinterfaces.grid.CapacityUtil;
 import energy.lux.uiservices.engineinterfaces.heat.HeatReductionIncreaseUtil;
+import energy.lux.uiservices.engineinterfaces.heat.companyDashboard.CompanyHeatingSystemsRadioButton;
 import energy.lux.uiservices.inputs.CompanyInputs;
 import energy.lux.uiservices.inputs.CompanyInputsFactory;
 import energy.lux.uiservices.inputs.InputDef;
@@ -340,6 +341,45 @@ public class CompanyInputsTest {
     }
 
     @Test
+    void aCompanyOnCustomHeatingShowsItsHeatingButCannotLeaveIt() {
+        // "Custom" is refused as a choice because the engine can not build it. A company that is on "Custom" can
+        // not leave it either, because it could never come back: the radio is shown, but disabled with the
+        // reason, and every other option is refused. A hydrogen burner is shown as "Custom", and unlike a
+        // loaded custom system it can be built here, so it stands in for one.
+        GridConnection gasHeated = null;
+        for (GCUtility gc : em.UtilityConnections) {
+            if (gc != company && gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.GAS_BURNER
+                    && HeatReductionIncreaseUtil.hasHeatDemand(gc)) {
+                gasHeated = gc;
+                break;
+            }
+        }
+        assertNotNull(gasHeated, "businesspark must hold a gas-heated company with heat demand");
+        GridConnection subject = gasHeated;
+        assertFalse(heatingRadio(subject).getDisabled(), "a company on a buildable option can change it");
+
+        CompanyHeatingSystemsRadioButton.setCompanyHeatingType(em, subject, OL_GridConnectionHeatingType.HYDROGENBURNER);
+        try {
+            CompanyControl radio = heatingRadio(subject);
+            assertEquals(4.0, radio.getValue(), "a hydrogen burner is shown as Custom");
+            assertTrue(radio.getServed(), "the radio is still shown");
+            assertTrue(radio.getDisabled(), "a company on Custom can not change its heating");
+            assertNotNull(radio.getDisabledReason(), "the disabled radio must say why on screen");
+
+            for (int option = 0; option < 4; option++) {
+                double value = option;
+                IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                        () -> INPUTS.applyValue(em, "rb_heatingTypePrivateUI", value, subject));
+                assertTrue(refused.getMessage().contains("can not be changed"), refused.getMessage());
+            }
+            assertEquals(OL_GridConnectionHeatingType.HYDROGENBURNER, subject.f_getCurrentHeatingType(),
+                    "a refused choice must change nothing");
+        } finally {
+            CompanyHeatingSystemsRadioButton.setCompanyHeatingType(em, subject, OL_GridConnectionHeatingType.GAS_BURNER);
+        }
+    }
+
+    @Test
     void aCompanyControlActsOnExactlyOneConnection() {
         InputDef pv = INPUTS.getInputObjects().stream()
                 .filter(d -> "sl_rooftopPVCompany".equals(d.id())).findFirst().orElseThrow();
@@ -393,6 +433,12 @@ public class CompanyInputsTest {
      */
     private static CompanyResponse document() {
         return CompanyMapper.INSTANCE.toResponse(INPUTS, em, company);
+    }
+
+    /** The heating radio on the screen of one connection. */
+    private static CompanyControl heatingRadio(GridConnection gc) {
+        return flatten(CompanyMapper.INSTANCE.toResponse(INPUTS, em, gc)).stream()
+                .filter(c -> "rb_heatingTypePrivateUI".equals(c.getId())).findFirst().orElseThrow();
     }
 
     /** Every control row of the document, flattened out of its groups. */

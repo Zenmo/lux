@@ -74,6 +74,7 @@ public class CompanyInputs {
             }
             rejectImpossibleCapacity(gc, inputId, value);
             rejectRefusedOption(def, value);
+            rejectLeavingRefusedOption(em, def, gc);
             def.effect().apply(em, value, List.of(gc));
         }
         em.f_updateActiveAssetsMetaData();
@@ -118,6 +119,31 @@ public class CompanyInputs {
         if (option < 0 || option >= def.options().size() || def.disabledOptions().contains(option)) {
             String reason = def.optionReason() != null ? " — " + def.optionReason() : "";
             throw new IllegalArgumentException(def.id() + " = " + option + " is not an option this engine can apply" + reason);
+        }
+    }
+
+    /**
+     * Whether the connection is on an option of this control that the engine can not apply, such as a company
+     * loaded with "Custom" heating. The engine can not build that option again, so the connection can not leave
+     * it either: the screen shows the control disabled, and {@link #applyValue} refuses any other value.
+     */
+    public static boolean isOnRefusedOption(EnergyModel em, InputDef def, List<GridConnection> gcs) {
+        if (def.kind() != InputType.ENUM || def.reader() == null || def.disabledOptions().isEmpty()) {
+            return false;
+        }
+        // A control that is not on the screen of this connection (a company without heating) is on no option.
+        if (def.shown() != null && !def.shown().read(em, gcs)) {
+            return false;
+        }
+        double current = def.reader().read(em, gcs);
+        return Double.isFinite(current) && def.disabledOptions().contains((int) Math.round(current));
+    }
+
+    private static void rejectLeavingRefusedOption(EnergyModel em, InputDef def, GridConnection gc) {
+        if (isOnRefusedOption(em, def, List.of(gc))) {
+            String reason = def.optionReason() != null ? " — " + def.optionReason() : "";
+            throw new IllegalArgumentException(def.id() + " can not be changed for " + gc.p_gridConnectionID
+                    + ": it is on an option this engine can not build again" + reason);
         }
     }
 }
