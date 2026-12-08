@@ -9,6 +9,7 @@
     // (issue #197).
     //
     // WHICH OPTIONS EXIST is `resultsBar.ts`; WHAT THEY ARE CALLED is `resultsCells.ts`.
+    import { eventOrigin } from "../../uiRoot"
     import { tick } from "svelte"
     import { slide } from "svelte/transition"
     import { servedAssetKeys } from "../../capexAssets"
@@ -675,7 +676,8 @@
             if (!panel) {
                 return
             }
-            if (barEl && e.target instanceof Node && barEl.contains(e.target)) {
+            const origin = eventOrigin(e)
+            if (barEl && origin instanceof Node && barEl.contains(origin)) {
                 return
             }
             closePanel()
@@ -693,7 +695,7 @@
                 && !e.ctrlKey
                 && !e.metaKey
                 && !e.altKey
-                && !isTyping(e.target)
+                && !isTyping(eventOrigin(e))
             if (!ctrlK && !slash) {
                 return
             }

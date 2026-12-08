@@ -48,7 +48,7 @@
     /* Clear of the docked rails, exactly as the panels themselves do from `lg` up. Narrower than the
      560px the prompt box used on its own: a column two panels deep reads better at one card width,
      and the box's own body wraps to a single column at this size. */
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .fs {
             left: var(--lux-dock-left-clear);
             right: auto;

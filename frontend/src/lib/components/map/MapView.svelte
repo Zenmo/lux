@@ -14,6 +14,7 @@
     //               because `3dplus` uses the same extrusion: no longer as a fallback (WP1 left that empty)
     //               but as the CLICK TARGET under the roofs — see `houses-ext` in addLayersOnce
     //   basemap   = 'dark' | 'light' | 'luchtfoto'   (dark/light follow the app theme)
+    import { uiRoot } from "../../uiRoot"
     import { onMount, untrack } from "svelte"
     import maplibregl from "maplibre-gl"
     import type {
@@ -21,7 +22,6 @@
         FilterSpecification,
         GeoJSONSource,
     } from "maplibre-gl"
-    import "maplibre-gl/dist/maplibre-gl.css"
     import {
         showRoofs as roofsShow,
         hideRoofs as roofsHide,
@@ -257,10 +257,10 @@
         value as ExpressionSpecification
 
     const currentTheme = () =>
-        document.documentElement.getAttribute("data-theme") || "dark"
+        uiRoot().getAttribute("data-theme") || "dark"
 
     function tok(name: string, fallback: string) {
-        const value = getComputedStyle(document.documentElement)
+        const value = getComputedStyle(uiRoot())
             .getPropertyValue(name)
             .trim()
         return value || fallback
@@ -762,7 +762,7 @@
         const probe = document.createElement("span")
         probe.style.display = "none"
         probe.style.color = color
-        document.body.append(probe)
+        uiRoot().append(probe)
         const resolved = getComputedStyle(probe).color
         probe.remove()
         return resolved || overlayUnknown()
@@ -3616,7 +3616,7 @@
         setTimeout(() => map?.resize(), 300)
         // Follow the theme toggle: re-tokenise vector colours (App handles the basemap swap via the basemap prop).
         const themeObserver = new MutationObserver(() => retokenize())
-        themeObserver.observe(document.documentElement, {
+        themeObserver.observe(uiRoot(), {
             attributes: true,
             attributeFilter: ["data-theme"],
         })
@@ -4424,7 +4424,7 @@
 {#if selected}
     <!-- `readout-dock` sets the header offset via --lux-header-offset — one number, one place. -->
     <div
-        class="readout-dock absolute left-1/2 z-10 w-[min(92vw,22rem)] -translate-x-1/2"
+        class="readout-dock absolute left-1/2 z-10 w-[min(calc(0.92*var(--lux-window-w)),22rem)] -translate-x-1/2"
     >
         <div class="lux-panel flex flex-col gap-1.5 px-3 py-2 text-xs">
             {#if selected.charger}
@@ -4833,14 +4833,14 @@
         white-space: nowrap;
         text-overflow: ellipsis;
     }
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .mapattr {
             --mapattr-left: var(--lux-dock-left-clear);
         }
     }
     /* From 1280px up the tabs of the drawer stand in the middle of this row, and the line ends one gap
      before them: it gets half of what the tabs leave of the visible map. MapDrawer publishes their width. */
-    @media (min-width: 1280px) {
+    @container lux-window (min-width: 1280px) {
         .mapattr {
             max-width: calc(
                 (

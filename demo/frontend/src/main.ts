@@ -4,42 +4,13 @@ import type {
     EntrypointModule,
     OrchestratorMountFn,
 } from "@zenmo/orchestrator-entrypoint"
-import { setBaseUrl } from "lux-frontend"
+import { createUiRoot, removeUiRoot, setBaseUrl, setFavicon } from "lux-frontend"
 import DemoProject from "./DemoProject.svelte"
-import "./app.css"
+import css from "./app.css?inline"
 
 // Check that this module can be used from the LUX Orchestrator
 import * as entrypoint from "./main";
 entrypoint satisfies EntrypointModule;
-
-/**
- * Inject the model's compiled stylesheet into `document.head` when dynamically imported.
- *
- * Note: Because `style.css` includes Tailwind's global reset (`@layer base` rules on `html`, `body`,
- * `*`) and utility classes, appending it to `document.head` affects the host page's styles as well
- * (and `initTheme()` sets `data-theme` on `document.documentElement`).
- *
- * Mounting inside a ShadowRoot would isolate the CSS reset and selectors from the host document,
- * although `@font-face` declarations still need to be registered on the outer document and
- * document-level lookups (`document.documentElement`, `document.querySelector("header")`) in the
- * model frontend would need to be adapted to query the shadow root instead.
- */
-function ensureStylesheetLoaded(): void {
-    if (typeof document === "undefined") {
-        return
-    }
-    const stylesheetUrl = new URL("./style.css", import.meta.url).href
-    const existingLink = Array.from(
-        document.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
-    ).find((linkElement) => linkElement.href === stylesheetUrl)
-
-    if (!existingLink) {
-        const linkElement = document.createElement("link")
-        linkElement.rel = "stylesheet"
-        linkElement.href = stylesheetUrl
-        document.head.appendChild(linkElement)
-    }
-}
 
 /**
  * Function exposed for the Orchestrator to mount the LUX demo frontend into the target DOM element
@@ -55,18 +26,18 @@ export const mount: OrchestratorMountFn = (parameters: MountParameters) => {
     return {
         unmount: () => {
             void svelteUnmount(instance)
+            removeUiRoot()
         },
     }
 }
 
 /**
  * Common logic for standalone and in-orchestrator run.
+ * The model fills the element and keeps its styles inside it.
  */
 function startUi(target: HTMLElement, props: ComponentProps<typeof DemoProject> = {}) {
-    ensureStylesheetLoaded()
-
     return svelteMount(DemoProject, {
-        target,
+        target: createUiRoot(target, css),
         props,
     })
 }
@@ -76,7 +47,7 @@ const standaloneTarget =
         ? document.querySelector<HTMLElement>("#app[data-standalone-lux-demo]")
         : null
 
-
 if (standaloneTarget) {
+    setFavicon()
     startUi(standaloneTarget)
 }
