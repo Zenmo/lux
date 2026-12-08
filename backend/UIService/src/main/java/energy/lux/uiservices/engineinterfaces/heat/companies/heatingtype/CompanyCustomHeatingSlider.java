@@ -36,8 +36,8 @@ public class CompanyCustomHeatingSlider implements I_InputDefImplementation {
         // No disabledReason, so the info button shows the description above, which already says why.
         return new InputDef(
                 HeatSliderIds.COMPANY_CUSTOM_HEATING_PCT,
-                "Bedrijven met overige warmte (Custom)",
-                "Companies with other heating (Custom)",
+                "Bedrijven met custom verwarmingssysteem",
+                "Companies with custom heating system",
                 "wm_companies",
                 0,
                 100,

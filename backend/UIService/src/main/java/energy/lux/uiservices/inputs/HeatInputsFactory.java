@@ -2,6 +2,7 @@ package energy.lux.uiservices.inputs;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.uiservices.engineinterfaces.heat.households.*;
 import energy.lux.uiservices.engineinterfaces.heat.households.heatingtype.*;
@@ -33,7 +34,7 @@ public class HeatInputsFactory {
             inputObjects.addAll(createHouseholdInputObjects(em, aircoRng));
         }
         if (!getCompanies(all).isEmpty()) {
-            inputObjects.addAll(createCompanyInputObjects());
+            inputObjects.addAll(createCompanyInputObjects(em));
         }
         if (!getNeighborhoods(all).isEmpty()) {
             inputObjects.addAll(createRegionInputObjects());
@@ -66,21 +67,33 @@ public class HeatInputsFactory {
         return sliders;
     }
 
-    protected List<InputDef> createCompanyInputObjects() {
+    protected List<InputDef> createCompanyInputObjects(EnergyModel em) {
         List<InputDef> inputObjects = new ArrayList<>();
-        inputObjects.addAll(createCompanyHeatingTypeSliders());
+        inputObjects.addAll(createCompanyHeatingTypeSliders(em));
         inputObjects.add(new CompanyHeatReductionSlider().getInputDefWithDescriptions());
         return inputObjects;
     }
 
-    protected List<InputDef> createCompanyHeatingTypeSliders() {
+    protected List<InputDef> createCompanyHeatingTypeSliders(EnergyModel em) {
         List<InputDef> sliders = new ArrayList<>();
         sliders.add(new CompanyGasBurnerSlider().getInputDefWithDescriptions());
         sliders.add(new CompanyHeatPumpSlider().getInputDefWithDescriptions());
         sliders.add(new CompanyHybridHeatPumpSlider().getInputDefWithDescriptions());
         sliders.add(new CompanyDistrictHeatingSlider().getInputDefWithDescriptions());
-        sliders.add(new CompanyCustomHeatingSlider().getInputDefWithDescriptions());
+        // Only show the custom heating type slider if there are custom heating types loaded in at start of model.
+        if (hasHeatingType(getCompanies(em.f_getAllGridConnections()), OL_GridConnectionHeatingType.CUSTOM)) {
+            sliders.add(new CompanyCustomHeatingSlider().getInputDefWithDescriptions());
+        }
         return sliders;
+    }
+
+    private static boolean hasHeatingType(List<? extends GridConnection> gcs, OL_GridConnectionHeatingType type) {
+        for (GridConnection gc : gcs) {
+            if (gc.f_getCurrentHeatingType() == type) {
+                return true;
+            }
+        }
+        return false;
     }
 
     protected List<InputDef> createRegionInputObjects() {
