@@ -278,7 +278,9 @@ enum class AssetFlowCategory(val side: AssetFlowSide, val carrier: EnergyCarrier
     baseloadUtility_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
     baseloadICT_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
     coolingHouseholds_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
-    coolingUtility_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY);
+    coolingUtility_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    heatIntoWKO_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.HEAT),
+    heatOutOfWKO_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.HEAT);
 
     companion object {
         /** What heat is used for, and the heat the sun makes. Heat from a heat network delivers the same heat. */

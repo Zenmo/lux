@@ -2382,6 +2382,14 @@ export const LABELS = {
         nl: "Opladen batterijen",
         en: "Battery charging",
     },
+    "flow.heatIntoWKO": {
+        nl: "Warmte naar WKO",
+        en: "Heat into ATES",
+    },
+    "flow.heatOutOfWKO": {
+        nl: "Warmte uit WKO (bodemwarmte)",
+        en: "Heat from ATES (ground heat)",
+    },
     "flow.batteriesDischarging": {
         nl: "Ontladen batterijen",
         en: "Battery discharging",

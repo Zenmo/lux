@@ -14,5 +14,6 @@ public enum OL_GridConnectionHeatingType {
     LT_DISTRICTHEAT,
     CUSTOM,
     UNKNOWN,
-    IRON_POWDER_BURNER
+    IRON_POWDER_BURNER,
+    WKO
 }
