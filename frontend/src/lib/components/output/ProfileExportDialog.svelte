@@ -9,6 +9,7 @@
      * Colour carries nothing: a ticked row is the tick plus a bold label, a disabled one an empty box and a
      * faint label.
      */
+    import { portal, uiDocument } from "../../uiRoot"
     import { tick, untrack } from "svelte"
     import SegmentedControl from "../common/SegmentedControl.svelte"
     import { t, tf } from "../../i18n/labels"
@@ -122,15 +123,6 @@
         }
     }
 
-    /**
-     * Move the dialog to `document.body`. Inside `<main>` — a stacking context at z-20 — the scrim's z-index
-     * is scored within it, so the header (z-30) and the map buttons (z-26) draw over the card and keep taking
-     * clicks. At body level the z-index means what it says. Same trap `App.svelte` notes for the portal.
-     */
-    function portal(node: HTMLElement): { destroy: () => void } {
-        document.body.appendChild(node)
-        return { destroy: () => node.remove() }
-    }
 
     let card = $state<HTMLDivElement | undefined>(undefined)
     let closeButton = $state<HTMLButtonElement | undefined>(undefined)
@@ -160,10 +152,10 @@
         }
         const first = focusable[0]
         const last = focusable[focusable.length - 1]
-        if (!event.shiftKey && document.activeElement === last) {
+        if (!event.shiftKey && uiDocument().activeElement === last) {
             event.preventDefault()
             first?.focus()
-        } else if (event.shiftKey && document.activeElement === first) {
+        } else if (event.shiftKey && uiDocument().activeElement === first) {
             event.preventDefault()
             last?.focus()
         }
@@ -362,7 +354,7 @@
         grid-template-columns: 1fr 1fr;
         gap: 0 var(--lux-space-5);
     }
-    @media (max-width: 460px) {
+    @container lux-window (max-width: 460px) {
         .pe__cols {
             grid-template-columns: 1fr;
         }

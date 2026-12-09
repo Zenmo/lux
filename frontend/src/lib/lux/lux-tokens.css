@@ -351,7 +351,7 @@
 
 /* The map's top row of controls: level with the rails, except where the centred Calculate bar can reach a
    corner (a docked layout narrower than 1280px) — there the row steps below the bar while it is on screen. */
-@media (min-width: 1024px) and (max-width: 1279px) {
+@container lux-window (min-width: 1024px) and (max-width: 1279px) {
     .lux-root,
     [data-theme] {
         --lux-map-controls-top: var(--lux-header-offset);
@@ -359,13 +359,13 @@
 }
 
 /* The right edge of the visible map follows the results rail, which is wider from 1700px up. */
-@media (min-width: 1024px) {
+@container lux-window (min-width: 1024px) {
     .lux-root,
     [data-theme] {
         --lux-map-edge-right: var(--lux-dock-right-clear);
     }
 }
-@media (min-width: 1700px) {
+@container lux-window (min-width: 1700px) {
     .lux-root,
     [data-theme] {
         --lux-dock-right-clear: calc(
@@ -377,7 +377,7 @@
 
 /* The left panel is wider where the window has room for it. A narrower window keeps 340px, so the strip
    of map between the two panels does not get smaller there. */
-@media (min-width: 1280px) {
+@container lux-window (min-width: 1280px) {
     .lux-root,
     [data-theme] {
         --lux-rail-left-w: 380px;

@@ -52,6 +52,7 @@
      *       'ghost'            — header's dataset picker: no track, each option is its own button.
      */
 
+    import { uiDocument } from "../../uiRoot"
     import type { Snippet } from "svelte"
     import { t } from "../../i18n/labels"
 
@@ -144,7 +145,7 @@
         }
         function onKeydown(e: KeyboardEvent) {
             const list = items()
-            const i = list.indexOf(document.activeElement as HTMLElement)
+            const i = list.indexOf(uiDocument().activeElement as HTMLElement)
             if (i < 0) {
                 return
             }

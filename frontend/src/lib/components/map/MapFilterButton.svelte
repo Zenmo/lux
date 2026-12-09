@@ -80,7 +80,7 @@
             box-shadow var(--lux-transition),
             transform var(--lux-transition);
     }
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .mfb {
             left: var(--lux-dock-left-clear);
         }

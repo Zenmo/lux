@@ -1,12 +1,21 @@
 <script lang="ts">
     // ⓘ button + a popover (what / when to use it / how to read it). Position: fixed, with
     // JS-computed coordinates, so the popover is never clipped by the results panel's overflow-scroll.
+    // The popover moves to the top of the app: inside a container query box (the key figures) `fixed`
+    // would place it relative to that box instead of the model's window.
     // Accessible: button carries aria-expanded, popover is role="dialog"; closes on Escape, outside
     // click, and scroll/resize.
     //
     // Focus ring: relies on lux-tokens.css's default focus ring (2px, meets WCAG 1.4.11's 3:1 non-text
     // contrast minimum) rather than a per-component override — a prior `ring-accent/50` override
     // measured below that minimum.
+    import {
+        eventOrigin,
+        portal,
+        uiDocument,
+        uiWindowRect,
+        watchUiWindowSize,
+    } from "../../uiRoot"
     import { tick } from "svelte"
     import { uiZoom } from "../../uiZoom.js"
     import type { InfoText } from "../../chartInfo.js"
@@ -45,16 +54,17 @@
         if (!button || !popover) {
             return
         }
-        // Screen px to CSS px.
+        // Screen px to CSS px, from the corner of the model's window: the popover is fixed inside it.
         const zoom = uiZoom()
         const screen = button.getBoundingClientRect()
+        const frame = uiWindowRect()
         const rect = {
-            top: screen.top / zoom,
-            right: screen.right / zoom,
-            bottom: screen.bottom / zoom,
+            top: (screen.top - frame.top) / zoom,
+            right: (screen.right - frame.left) / zoom,
+            bottom: (screen.bottom - frame.top) / zoom,
         }
-        const viewW = window.innerWidth / zoom,
-            viewH = window.innerHeight / zoom
+        const viewW = frame.width / zoom,
+            viewH = frame.height / zoom
         const width = popover.offsetWidth,
             height = popover.offsetHeight
         const margin = 8
@@ -89,19 +99,23 @@
             }
         }
         const onPointer = (e: PointerEvent) => {
-            const target = e.target as Node
+            const target = eventOrigin(e) as Node
             if (button?.contains(target) || popover?.contains(target)) {
                 return
             }
             close(false)
         }
+        // Scrolls inside the model stop at its shadow root, so listen there as well as on the page.
+        const modelDocument = uiDocument()
+        modelDocument.addEventListener("scroll", reposition, true)
         window.addEventListener("scroll", reposition, true)
-        window.addEventListener("resize", reposition)
+        const stopWatchingWindow = watchUiWindowSize(reposition)
         window.addEventListener("keydown", onKey, true)
         document.addEventListener("pointerdown", onPointer, true)
         return () => {
+            modelDocument.removeEventListener("scroll", reposition, true)
             window.removeEventListener("scroll", reposition, true)
-            window.removeEventListener("resize", reposition)
+            stopWatchingWindow()
             window.removeEventListener("keydown", onKey, true)
             document.removeEventListener("pointerdown", onPointer, true)
         }
@@ -134,6 +148,7 @@
 {#if open}
     <div
         bind:this={popover}
+        use:portal
         role="dialog"
         aria-label={tf("info.dialog.explain", { title })}
         tabindex="-1"

@@ -9,6 +9,7 @@
     // Colour is never the only cue: the selected scenario has a filled dot AND a bold label; the active
     // type button has a fill AND a border AND bold text AND its own icon shape. Everything must still
     // read in greyscale.
+    import { portal } from "../../uiRoot"
     import type { Snippet } from "svelte"
     import Slider from "./Slider.svelte"
     import Checkbox from "../common/Checkbox.svelte"
@@ -605,11 +606,6 @@
             closeNaming()
         }
     })
-
-    function portal(node: HTMLElement) {
-        document.body.appendChild(node)
-        return { destroy: () => node.remove() }
-    }
 
     function focusOnMount(node: HTMLElement) {
         node.focus()
@@ -1208,7 +1204,7 @@
         gap: var(--lux-space-2);
     }
 
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .z1 {
             height: 100%;
             min-height: 0;
