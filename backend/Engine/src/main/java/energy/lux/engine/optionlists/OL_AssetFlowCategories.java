@@ -35,7 +35,9 @@ public enum OL_AssetFlowCategories {
     baseloadICT_kW,
     // Electricity for cooling of households and services (utility), split off their base load in region models.
     coolingHouseholds_kW,
-    coolingUtility_kW;
+    coolingUtility_kW,
+    heatIntoWKO_kW,
+    heatOutOfWKO_kW;
 
     /**
      * Every category that is electricity base load: the general one plus the sector ones. Code that means

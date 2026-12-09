@@ -3,6 +3,7 @@
     import Checkbox from "../common/Checkbox.svelte"
     import SegmentedControl from "../common/SegmentedControl.svelte"
     import InfoPopover from "../common/InfoPopover.svelte"
+    import type { InfoText } from "../../chartInfo.js"
     import type { CompanyControl } from "lux-shared"
 
     // The annotations this row used to carry — the refused option's reason, a checkbox's bounds source and
@@ -28,10 +29,25 @@
         oninput: (id: string, value: number) => void
         oncommit: (id: string, value: number) => void
     } = $props()
+
+    // A control this connection can not change (a company loaded with "Custom" heating can not leave it) is
+    // still shown, but disabled. Its ⓘ then starts with the server's reason, the question a disabled control
+    // raises, and keeps the control's own help text under it.
+    const inert = $derived(disabled || control.disabled)
+    const lockedReason = $derived(control.disabled ? (control.disabledReason ?? undefined) : undefined)
+    const info = $derived<InfoText | undefined>(
+        lockedReason
+            ? infoText
+                ? { what: lockedReason, note: infoText }
+                : { what: lockedReason }
+            : infoText
+              ? { what: infoText }
+              : undefined,
+    )
 </script>
 
 {#snippet infoButton()}
-    <InfoPopover title={label} info={{ what: infoText ?? "" }} />
+    {#if info}<InfoPopover title={label} {info} />{/if}
 {/snippet}
 
 {#if control.kind === "slider"}
@@ -46,10 +62,10 @@
                 step: control.step ?? 1,
             }}
             {value}
-            {disabled}
+            disabled={inert}
             {oninput}
             {oncommit}
-            info={infoText ? infoButton : undefined}
+            info={info ? infoButton : undefined}
         />
     </div>
 {:else if control.kind === "radio"}
@@ -59,7 +75,7 @@
     <div>
         <div class="flex items-center gap-1.5">
             <div class="text-xs font-semibold text-text">{label}</div>
-            {#if infoText}{@render infoButton()}{/if}
+            {#if info}{@render infoButton()}{/if}
         </div>
         <div class="mt-1">
             <SegmentedControl
@@ -69,7 +85,7 @@
                 ariaLabel={label}
                 testid="company-radio"
                 {value}
-                {disabled}
+                disabled={inert}
                 onselect={(selectedValue) => {
                     if (selectedValue !== value) {
                         oncommit(control.id, selectedValue)
@@ -90,10 +106,10 @@
             <Checkbox
                 def={{ id: control.id, label }}
                 {value}
-                {disabled}
+                disabled={inert}
                 oninput={oncommit}
             />
         </div>
-        {#if infoText}<div class="flex-none pt-0.5">{@render infoButton()}</div>{/if}
+        {#if info}<div class="flex-none pt-0.5">{@render infoButton()}</div>{/if}
     </div>
 {/if}

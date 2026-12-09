@@ -66,6 +66,8 @@ public final class ResultsEnums {
             case baseloadICT_kW -> AssetFlowCategory.baseloadICT_kW;
             case coolingHouseholds_kW -> AssetFlowCategory.coolingHouseholds_kW;
             case coolingUtility_kW -> AssetFlowCategory.coolingUtility_kW;
+            case heatIntoWKO_kW -> AssetFlowCategory.heatIntoWKO_kW;
+            case heatOutOfWKO_kW -> AssetFlowCategory.heatOutOfWKO_kW;
         };
     }
 }

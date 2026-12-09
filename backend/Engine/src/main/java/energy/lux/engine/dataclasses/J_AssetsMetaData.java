@@ -51,6 +51,9 @@ public class J_AssetsMetaData {
         if (activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
             activeAssetFlows.add(OL_AssetFlowCategories.batteriesDischargingPower_kW);
         }
+        if (activeAssetFlows.contains(OL_AssetFlowCategories.heatIntoWKO_kW)) {
+            activeAssetFlows.add(OL_AssetFlowCategories.heatOutOfWKO_kW);
+        }
         if (activeAssetFlows.contains(OL_AssetFlowCategories.V2GPower_kW)) {
             activeAssetFlows.add(OL_AssetFlowCategories.evChargingPower_kW);
         }
@@ -125,6 +128,7 @@ public class J_AssetsMetaData {
                                 storageCapacityEA_kWh += ((J_EAStorage) ea).getStorageCapacity_kWh();
                                 break;
                             case STORAGE_HEAT:
+                            case STORAGE_HEAT_WKO:
                                 capacityEA_kW += ((J_EAStorageHeat) ea).getCapacityHeat_kW();
                                 storageCapacityEA_kWh += ((J_EAStorageHeat) ea).getStorageCapacity_kWh();
                                 break;

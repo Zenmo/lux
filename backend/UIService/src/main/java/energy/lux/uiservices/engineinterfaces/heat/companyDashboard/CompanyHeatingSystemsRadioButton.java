@@ -31,20 +31,23 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
     private static final String WHY_HEATING_CUSTOM =
             "\"Custom\" is geen optie die geselecteerd kan worden voor bedrijven. Deze optie is gereserveerd voor"
             + " bedrijven die ingeladen worden met verwarmingssystemen die niet onder bovenstaande opties vallen,"
-            + " of een combinatie zijn van meerdere van deze opties.";
+            + " of een combinatie zijn van meerdere van deze opties. Zo'n verwarmingssysteem kan het model niet"
+            + " opnieuw opbouwen, dus bij deze bedrijven kan het verwarmingssysteem niet aangepast worden.";
 
     @Override
     public String getDutchDescription() {
         return "Met deze knoppen kan het verwarmingssysteem van het bedrijf ingesteld worden. "
                 + "De keuze 'custom' is gereserveerd voor bedrijven die ingeladen worden met een complex verwarmingssysteem. "
-                + "Deze optie is niet beschikbaar voor andere bedrijven.";
+                + "Deze optie is niet beschikbaar voor andere bedrijven, en bij deze bedrijven kan het verwarmingssysteem "
+                + "niet aangepast worden.";
     }
 
     @Override
     public String getEnglishDescription() {
         return "With these buttons the heating system of the company can be set. "
                 + "The option 'custom' is reserved for companies that are loaded into the model with more complex systems. "
-                + "This option is not available for other companies.";
+                + "This option is not available for other companies, and the heating system of these companies can not "
+                + "be changed.";
     }
 
     @Override
@@ -64,10 +67,10 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
         ).withShown((m, gcs) -> hasHeatingOption(getSingle(gcs)));
     }
 
-    // Reader
+    // Reader: -1 for a heating type that is none of the options (no heating)
     public static double companyHeatingTypeLabel(GridConnection gc) {
-        OL_GridConnectionHeatingType heatingType = gc.f_getCurrentHeatingType();
-        return HEATING_LABELS.indexOf(HEATING_LABELS_MAP.get(heatingType));
+        String heatingLabel = HEATING_LABELS_MAP.get(gc.f_getCurrentHeatingType());
+        return heatingLabel == null ? -1 : HEATING_LABELS.indexOf(heatingLabel);
     }
 
     // Whether the company's heating is one of the options. A company without heating has nothing to choose here.

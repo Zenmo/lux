@@ -115,6 +115,13 @@ data class CompanyControl(
     val disabledOptions: List<Int> = emptyList(),
     /** Why those options are refused. */
     val optionReason: String? = null,
+    /**
+     * The control is shown, but this connection can not change it: it is on one of the [disabledOptions], which
+     * the engine can not build again (a company loaded with "Custom" heating).
+     */
+    val disabled: Boolean = false,
+    /** Why [disabled]. */
+    val disabledReason: String? = null,
     /** The ⓘ text of each option, in the order of [options]. */
     val optionInfoDutch: List<String> = emptyList(),
     /** [optionInfoDutch] in English. */
