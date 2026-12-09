@@ -18,6 +18,10 @@ import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_AVGC_Economic_data {
     private static final double GAS_KWHPM3 = 9.77;
+    private static final double[] ELECTRICITY_BRACKET_LIMITS_kWh = {2_900, 10_000, 50_000, 10_000_000};
+    private static final double[] METHANE_BRACKET_LIMITS_kWh = {
+            1_000 * GAS_KWHPM3, 170_000 * GAS_KWHPM3, 1_000_000 * GAS_KWHPM3, 10_000_000 * GAS_KWHPM3
+    };
     // Energy costs
     private Map<OL_EnergyCarriers, Double> map_avgCostOfEnergyCarrier_eurpkWh;
     private Map<OL_EnergyCarriers, Double> map_energyTaxesECImport_eurpkWh;
@@ -105,24 +109,32 @@ public class J_AVGC_Economic_data {
 
     public double getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers EC, double yearlyECImport_kWh) {
         // Excluding VAT!
-        double energyTaxes_eurpkWh = 0;
-        if (map_bracketDependentEnergyTaxesECImport_eurpkWh.get(EC) != null) {
-            if (EC == OL_EnergyCarriers.ELECTRICITY) {
-                return map_bracketDependentEnergyTaxesECImport_eurpkWh
-                    .get(EC)
-                    .get(getEnergyTaxesBracket_Electricity(yearlyECImport_kWh));
-            } else if (EC == OL_EnergyCarriers.METHANE) {
-                return map_bracketDependentEnergyTaxesECImport_eurpkWh
-                    .get(EC)
-                    .get(getEnergyTaxesBracket_Methane(yearlyECImport_kWh));
-            } else {
-                throw new RuntimeException(
-                        "EC found that has bracketDependendEnergyTaxes data, but no specific getter for it."
-                );
-            }
-        } else {
+        Map<OL_EnergyTaxesBracket, Double> bracketTaxes_eurpkWh = map_bracketDependentEnergyTaxesECImport_eurpkWh.get(EC);
+        if (bracketTaxes_eurpkWh == null) {
             return map_energyTaxesECImport_eurpkWh.get(EC);
         }
+        OL_EnergyTaxesBracket[] brackets = OL_EnergyTaxesBracket.values();
+        if (yearlyECImport_kWh <= 0) {
+            return bracketTaxes_eurpkWh.get(brackets[0]);
+        }
+        double[] bracketLimits_kWh = getEnergyTaxesBracketLimits_kWh(EC);
+        double energyTaxes_eur = 0;
+        double bracketStart_kWh = 0;
+        for (int i = 0; i < brackets.length && bracketStart_kWh < yearlyECImport_kWh; i++) {
+            double bracketEnd_kWh = i < bracketLimits_kWh.length ? bracketLimits_kWh[i] : Double.POSITIVE_INFINITY;
+            energyTaxes_eur += bracketTaxes_eurpkWh.get(brackets[i]) * (Math.min(yearlyECImport_kWh, bracketEnd_kWh) - bracketStart_kWh);
+            bracketStart_kWh = bracketEnd_kWh;
+        }
+        return energyTaxes_eur / yearlyECImport_kWh;
+    }
+
+    private double[] getEnergyTaxesBracketLimits_kWh(OL_EnergyCarriers EC) {
+        if (EC == OL_EnergyCarriers.ELECTRICITY) {
+            return ELECTRICITY_BRACKET_LIMITS_kWh;
+        } else if (EC == OL_EnergyCarriers.METHANE) {
+            return METHANE_BRACKET_LIMITS_kWh;
+        }
+        throw new RuntimeException("EC found that has bracketDependendEnergyTaxes data, but no bracket limits for it.");
     }
 
     public double getReductionInEnergyTaxes_eurpyr() {
@@ -165,21 +177,6 @@ public class J_AVGC_Economic_data {
         return VAT_connectionCosts_fr;
     }
 
-    public OL_EnergyTaxesBracket getEnergyTaxesBracket_Methane(double yearlyMethaneConsumption_kWh) {
-        double yearlyMethaneConsumption_m3 = yearlyMethaneConsumption_kWh / GAS_KWHPM3;
-        if (yearlyMethaneConsumption_m3 < 1_001) {
-            return OL_EnergyTaxesBracket.BRACKET_1;
-        } else if (yearlyMethaneConsumption_m3 < 170_001) {
-            return OL_EnergyTaxesBracket.BRACKET_2;
-        } else if (yearlyMethaneConsumption_m3 < 1_000_001) {
-            return OL_EnergyTaxesBracket.BRACKET_3;
-        } else if (yearlyMethaneConsumption_m3 < 10_000_001) {
-            return OL_EnergyTaxesBracket.BRACKET_4;
-        } else {
-            return OL_EnergyTaxesBracket.BRACKET_5;
-        }
-    }
-
     //// Setters
     // Energy costs
     public void setMap_avgCostOfEnergyCarrier_eurpkWh(Map<OL_EnergyCarriers, Double> map_avgCostOfEnergyCarrier_eurpkWh) {
@@ -210,21 +207,5 @@ public class J_AVGC_Economic_data {
     // Grid operator tarrifs
     public I_GridOperatorTariffs getGridOperatorTariffs() {
         return gridOperatorTariffs;
-    }
-
-    //// Support functions
-    // Energy taxes bracket getters
-    public OL_EnergyTaxesBracket getEnergyTaxesBracket_Electricity(double yearlyElectricityConsumption_kWh) {
-        if (yearlyElectricityConsumption_kWh < 2901) {
-            return OL_EnergyTaxesBracket.BRACKET_1;
-        } else if (yearlyElectricityConsumption_kWh < 10_001) {
-            return OL_EnergyTaxesBracket.BRACKET_2;
-        } else if (yearlyElectricityConsumption_kWh < 50_001) {
-            return OL_EnergyTaxesBracket.BRACKET_3;
-        } else if (yearlyElectricityConsumption_kWh < 10_000_001) {
-            return OL_EnergyTaxesBracket.BRACKET_4;
-        } else {
-            return OL_EnergyTaxesBracket.BRACKET_5;
-        }
     }
 }

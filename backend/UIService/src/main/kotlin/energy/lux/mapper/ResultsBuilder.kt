@@ -219,9 +219,14 @@ class ResultsBuilder {
         rapidRunData: J_RapidRunData,
         comparison: Pair<CurrentSituation, J_RapidRunData?> = CurrentSituation.NOT_KEPT to null,
         connection: ConnectionCosts? = null,
+        members: List<GridConnection>? = null,
     ): ModelCostsDto {
         val tariffsAvailable = energyModel.avgc_data.economicAVGC()?.gridOperatorTariffs != null
-        val energy = EnergyCostsChart.of(energyModel, rapidRunData, comparison.second)
+        val energy = if (members == null) {
+            EnergyCostsChart.of(energyModel, rapidRunData, comparison.second)
+        } else {
+            EnergyCostsChart.ofConnections(energyModel, members, comparison.first == CurrentSituation.COMPARED)
+        }
         val energyChange_eurpyr = energy.variant(EnergyCostVat.EXCLUDING_VAT).allCarriers.netCosts.change_eur
         val saving_eurpyr = if (comparison.first == CurrentSituation.COMPARED) {
             -((energyChange_eurpyr ?: 0.0) + (connection?.total?.change_eur ?: 0.0))
@@ -240,7 +245,7 @@ class ResultsBuilder {
     }
 
     fun areaCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): ModelCostsDto =
-        modelCostsDto(energyModel, rapidRunData, connection = ConnectionCostsChart.ofConnections(energyModel, energyModel.c_gridConnections, false))
+        modelCostsDto(energyModel, rapidRunData, connection = ConnectionCostsChart.ofConnections(energyModel, energyModel.c_gridConnections, false), members = energyModel.c_gridConnections)
             .copy(totalOverTime = groupTotalOverTime(energyModel, energyModel.c_gridConnections, null, rapidRunData))
 
     /**
@@ -273,7 +278,7 @@ class ResultsBuilder {
         members: List<GridConnection>,
         comparison: Pair<CurrentSituation, J_RapidRunData?>,
     ): ModelCostsDto =
-        modelCostsDto(energyModel, coop.v_rapidRunData, comparison, ConnectionCostsChart.ofConnections(energyModel, members, comparison.first == CurrentSituation.COMPARED))
+        modelCostsDto(energyModel, coop.v_rapidRunData, comparison, ConnectionCostsChart.ofConnections(energyModel, members, comparison.first == CurrentSituation.COMPARED), members)
             .copy(totalOverTime = groupTotalOverTime(energyModel, members, coop.v_originalRapidRunData, coop.v_rapidRunData))
 
     @JvmOverloads
@@ -291,13 +296,17 @@ class ResultsBuilder {
         }
     }
 
-    fun totalOverTime(energyModel: EnergyModel, runs: List<Pair<CostRun, J_RapidRunData?>>, connectionOf: (CostRun, J_RapidRunData) -> Double?): Array<TotalCostsOverTime> {
+    fun totalOverTime(
+        energyModel: EnergyModel,
+        runs: List<Pair<CostRun, J_RapidRunData?>>,
+        energyOf: (CostRun, J_RapidRunData) -> EnergyCosts = { _, results -> EnergyCostsChart.of(energyModel, results, null) },
+        connectionOf: (CostRun, J_RapidRunData) -> Double?,
+    ): Array<TotalCostsOverTime> {
         val original = runs.firstOrNull { it.first == CostRun.ORIGINAL }?.second
-        return runs.mapNotNull { (run, results) -> results?.let { totalOverTimeOf(energyModel, run, it, original, connectionOf(run, it)) } }.toTypedArray()
+        return runs.mapNotNull { (run, results) -> results?.let { totalOverTimeOf(energyModel, run, it, original, energyOf(run, it), connectionOf(run, it)) } }.toTypedArray()
     }
 
-    private fun totalOverTimeOf(energyModel: EnergyModel, run: CostRun, results: J_RapidRunData, original: J_RapidRunData?, connection_eurpyr: Double?): TotalCostsOverTime {
-        val energy = EnergyCostsChart.of(energyModel, results, null)
+    private fun totalOverTimeOf(energyModel: EnergyModel, run: CostRun, results: J_RapidRunData, original: J_RapidRunData?, energy: EnergyCosts, connection_eurpyr: Double?): TotalCostsOverTime {
         val energy_eurpyr = energy.variant(EnergyCostVat.EXCLUDING_VAT).allCarriers.netCosts.scenario_eur ?: 0.0
         val energyWithVat_eurpyr = energy.variant(EnergyCostVat.INCLUDING_VAT).allCarriers.netCosts.scenario_eur ?: 0.0
         val capexMaintenance = CapexMaintenanceChart.of(energyModel, results, original)
@@ -318,7 +327,11 @@ class ResultsBuilder {
     }
 
     private fun groupTotalOverTime(energyModel: EnergyModel, members: List<GridConnection>, original: J_RapidRunData?, current: J_RapidRunData?): Array<TotalCostsOverTime> =
-        totalOverTime(energyModel, listOf(CostRun.ORIGINAL to original, CostRun.CURRENT to current)) { run, _ ->
+        totalOverTime(
+            energyModel,
+            listOf(CostRun.ORIGINAL to original, CostRun.CURRENT to current),
+            energyOf = { run, _ -> EnergyCostsChart.ofConnections(energyModel, members, java.util.function.Function<GridConnection, J_RapidRunData?> { member -> memberResultsOf(run, member) }) },
+        ) { run, _ ->
             ConnectionCostsChart.ofConnections(energyModel, members, java.util.function.Function<GridConnection, J_RapidRunData?> { member -> memberResultsOf(run, member) })?.total?.scenario_eur
         }
 
