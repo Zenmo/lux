@@ -10,7 +10,7 @@
     // Which colourings exist is `loadedOverlays` — the project's own list — and the scale of the chosen one
     // (class names and counts) is in the legend.
     //
-    // A layer with a sub-choice (the congestion map's offtake/feed-in, the congestion colouring's direction)
+    // A layer with a sub-choice (the congestion map's offtake/feed-in, a building layer's `choice`)
     // shows it on top of the window, straight above its own picture and turned a quarter. The strip keeps
     // its width that way, so a sub-choice never pushes the pictures onto a next row. The pictures follow the
     // window's height, so the strip is smaller on a laptop and larger on a tall screen. A strip too long for
@@ -25,8 +25,6 @@
     import { labelText, t, tf } from "../../i18n/labels"
     import {
         SUPPLY_AREA_LEVELS,
-        GRID_IMPACT_DIRECTIONS,
-        type GridImpactDirection,
         type HeatGridLevel,
         type OverlaySlot,
         type SupplyAreaLevel,
@@ -44,16 +42,14 @@
         overlayClassCount,
     } from "../../map/overlayPalette"
     import { BUILDING_TYPE_TOKENS } from "../../map/buildingTypes"
-
-    type CongestionDirection = "afname" | "teruglevering" | "beide"
+    import { libraryBuildingLayer } from "../../buildingLayers"
 
     let {
         overlay = "DEFAULT",
         overlaySlots,
-        congestionDirection = "afname" as CongestionDirection,
+        layerChoices = {},
         supplyAreaLevel = "MVLV" as SupplyAreaLevel,
         supplyAreaLevels = SUPPLY_AREA_LEVELS,
-        gridImpactDirection = "delivery" as GridImpactDirection,
         heatGridLevel = "ROOT" as HeatGridLevel,
         heatGridLevels = [] as readonly HeatGridLevel[],
         layers,
@@ -62,19 +58,18 @@
         congMode = $bindable("afname"),
         congSource = $bindable("totaal"),
         onselect,
-        ondirection,
+        onchoice,
         onsupplylevel,
-        ongridimpactdirection,
         onheatgridlevel,
     }: {
         /** The id of the chosen colouring. */
         overlay?: string
         /** The building colourings this project offers, in order. */
         overlaySlots: readonly OverlaySlot[]
-        congestionDirection?: CongestionDirection
+        /** The option picked in each building layer's choice, by layer id. */
+        layerChoices?: Readonly<Record<string, string>>
         supplyAreaLevel?: SupplyAreaLevel
         supplyAreaLevels?: readonly SupplyAreaLevel[]
-        gridImpactDirection?: GridImpactDirection
         heatGridLevel?: HeatGridLevel
         heatGridLevels?: readonly HeatGridLevel[]
         /** The layers this project offers, in order. */
@@ -85,9 +80,8 @@
         congMode?: CapacityDirection
         congSource?: CapacitySource
         onselect?: (id: string) => void
-        ondirection?: (d: CongestionDirection) => void
+        onchoice?: (layerId: string, optionId: string) => void
         onsupplylevel?: (level: SupplyAreaLevel) => void
-        ongridimpactdirection?: (direction: GridImpactDirection) => void
         onheatgridlevel?: (level: HeatGridLevel) => void
     } = $props()
 
@@ -197,21 +191,10 @@
         { id: "tennet", key: "app.layers.capSourceTennet" },
         { id: "rnb", key: "app.layers.capSourceDso" },
     ]
-    const DIRECTIONS: ReadonlyArray<{
-        id: CongestionDirection
-        key:
-            | "map.overlay.congestion.afname"
-            | "map.overlay.congestion.teruglevering"
-            | "map.overlay.congestion.beide"
-    }> = [
-        { id: "afname", key: "map.overlay.congestion.afname" },
-        { id: "teruglevering", key: "map.overlay.congestion.teruglevering" },
-        { id: "beide", key: "map.overlay.congestion.beide" },
-    ]
-    const GRID_IMPACT_KEYS: Readonly<Record<GridImpactDirection, "map.overlay.gridImpact.delivery" | "map.overlay.gridImpact.feedin">> = {
-        delivery: "map.overlay.gridImpact.delivery",
-        feedin: "map.overlay.gridImpact.feedin",
-    }
+    /** The building layer behind a slot: the project's own, or the library's. Null for one App paints itself. */
+    const buildingLayerOf = (slot: OverlaySlot) =>
+        "custom" in slot ? slot.custom : (libraryBuildingLayer(slot.id) ?? null)
+    const choiceOf = (slot: OverlaySlot) => buildingLayerOf(slot)?.choice ?? null
     const HEAT_GRID_KEYS: Readonly<Record<HeatGridLevel, "map.overlay.heatGrid.root" | "map.overlay.heatGrid.transport" | "map.overlay.heatGrid.distribution">> = {
         ROOT: "map.overlay.heatGrid.root",
         TRANSPORT: "map.overlay.heatGrid.transport",
@@ -221,10 +204,15 @@
     // groups are equally high.
     const longestChoice = $derived(
         Math.max(
-            ...[...CONG_MODES, ...CONG_SOURCES, ...DIRECTIONS].map(
+            ...[...CONG_MODES, ...CONG_SOURCES].map(
                 (choice) => t(choice.key).length,
             ),
-            ...Object.values(GRID_IMPACT_KEYS).map((key) => t(key).length),
+            ...overlaySlots.flatMap(
+                (slot) =>
+                    choiceOf(slot)?.options.map(
+                        (option) => labelText(option.label).length,
+                    ) ?? [],
+            ),
             ...Object.values(HEAT_GRID_KEYS).map((key) => t(key).length),
         ),
     )
@@ -351,6 +339,7 @@
     >
         {#each overlaySlots as s (s.id)}
             {@const enabled = enabledOf(s)}
+            {@const choice = choiceOf(s)}
             <div
                 class="lyr__item"
                 data-key="overlay:{s.id}"
@@ -374,24 +363,24 @@
                     </span>
                     <span class="lyr__name">{nameOf(s)}</span>
                 </button>
-                {#if s.id === "CONGESTION" && overlay === "CONGESTION"}
-                    <!-- The congestion colouring reads one direction of the load at a time. -->
+                {#if choice && overlay === s.id}
+                    {@const chosen = layerChoices[s.id] ?? choice.options[0]?.id}
                     <div
                         class="lyr__opts"
                         role="radiogroup"
-                        aria-label={t("map.overlay.congestion.direction")}
+                        aria-label={labelText(choice.label)}
                         transition:slide={{ axis: "x", duration: motion }}
                     >
-                        {#each DIRECTIONS as d (d.id)}
+                        {#each choice.options as option (option.id)}
                             <button
                                 type="button"
                                 class="lyr__opt"
                                 role="radio"
-                                aria-checked={congestionDirection === d.id}
-                                data-testid="congestion-direction"
-                                onclick={() => ondirection?.(d.id)}
+                                aria-checked={chosen === option.id}
+                                data-testid="layer-choice"
+                                onclick={() => onchoice?.(s.id, option.id)}
                             >
-                                {@render optFace(t(d.key))}
+                                {@render optFace(labelText(option.label))}
                             </button>
                         {/each}
                     </div>
@@ -413,27 +402,6 @@
                                 onclick={() => onheatgridlevel?.(level)}
                             >
                                 {@render optFace(t(HEAT_GRID_KEYS[level]))}
-                            </button>
-                        {/each}
-                    </div>
-                {/if}
-                {#if s.id === "GRID_IMPACT" && overlay === "GRID_IMPACT"}
-                    <div
-                        class="lyr__opts"
-                        role="radiogroup"
-                        aria-label={t("map.overlay.gridImpact.direction")}
-                        transition:slide={{ axis: "x", duration: motion }}
-                    >
-                        {#each GRID_IMPACT_DIRECTIONS as direction (direction)}
-                            <button
-                                type="button"
-                                class="lyr__opt"
-                                role="radio"
-                                aria-checked={gridImpactDirection === direction}
-                                data-testid="grid-impact-direction"
-                                onclick={() => ongridimpactdirection?.(direction)}
-                            >
-                                {@render optFace(t(GRID_IMPACT_KEYS[direction]))}
                             </button>
                         {/each}
                     </div>

@@ -303,6 +303,52 @@ export interface OverlayBuilding {
     readonly installedPvPower_kW: number
     /** The yearly electricity use. Null until a year run has finished. */
     readonly consumed_MWh: number | null
+    /**
+     * The share of its own electricity production the building uses itself, from 0 to 1. Null until a year run
+     * has finished, and for a building that produces nothing.
+     */
+    readonly selfConsumption_fr: number | null
+    /** For example `GAS_BURNER` or `ELECTRIC_HEATPUMP`. */
+    readonly heatingType: string | null
+    /**
+     * How the region's scenario plans to heat this neighbourhood, for example `GAS_GRID` or `DH_SHORT_TERM`.
+     * Null for anything that isn't a neighbourhood.
+     */
+    readonly heatStrategy: string | null
+    /**
+     * The highest power taken from the grid in the year, as a share of the connection's capacity, so 1 is full.
+     * A building with several connections gives its busiest one. Null until a year run has finished, and when
+     * no connection has a capacity.
+     */
+    readonly offtakeLoad_fr: number | null
+    /** The same for power fed into the grid. */
+    readonly feedinLoad_fr: number | null
+    /** The larger of [offtakeLoad_fr] and [feedinLoad_fr]. */
+    readonly load_fr: number | null
+    /** The highest offtake in the year, in this scenario. Null until a year run has finished. */
+    readonly peakDelivery_kW: number | null
+    /** The highest feed-in in the year, in this scenario. Null until a year run has finished. */
+    readonly peakFeedin_kW: number | null
+    /** [peakDelivery_kW] before the scenario's changes, to compare with. */
+    readonly originalPeakDelivery_kW: number | null
+    /** [peakFeedin_kW] before the scenario's changes, to compare with. */
+    readonly originalPeakFeedin_kW: number | null
+}
+
+/** What a building layer knows about one transformer or station. */
+export interface OverlayGridNode {
+    readonly id: string
+    /** For example `MVLV` for a neighbourhood transformer. */
+    readonly type: string | null
+    /**
+     * The highest power taken through the node in the year, as a share of its capacity, so 1 is full. Null until
+     * a year run has finished, and for a node without a capacity.
+     */
+    readonly offtakeLoad_fr: number | null
+    /** The same for power fed into the grid. */
+    readonly feedinLoad_fr: number | null
+    /** The larger of [offtakeLoad_fr] and [feedinLoad_fr]. */
+    readonly load_fr: number | null
 }
 
 /** One item in a project's `buildingOverlays` list: a library colouring, or the project's own. */
@@ -693,10 +739,6 @@ const PARKING_SPACE_LABEL_KEYS: Readonly<Record<ParkingSpaceType, LabelKey>> = {
     DISABLED: "map.overlay.bucket.parking.disabled",
     KISS_AND_RIDE: "map.overlay.bucket.parking.kissAndRide",
 }
-
-export const GRID_IMPACT_DIRECTIONS = ["delivery", "feedin"] as const
-
-export type GridImpactDirection = (typeof GRID_IMPACT_DIRECTIONS)[number]
 
 const NO_CHANGE_FR = 0.01
 
