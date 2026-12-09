@@ -39,13 +39,11 @@
     import { hiddenDataOf } from "./map/hiddenData"
     import {
         type AssetDataResponse,
-        type BuildingSummary,
         type CapacitySharingPostResponse,
         type CustomGcResponse,
         type Dataset,
         type GeoConnection,
         type GeoResponse,
-        type GridNodeSummary,
         type HeatGridIds,
         type SupplyAreaIds,
         CapacitySharingRefusalReason as _CapacitySharingRefusalReason,
@@ -65,14 +63,11 @@
         type BuildingOverlayEntry,
         type MapOverlay,
         type OverlayBuilding,
-        bucketsFor,
-        bucketOf,
+        type OverlayGridNode,
         loadedOverlays,
         resolveBuildingOverlays,
         type SupplyAreaLevel,
         SUPPLY_AREA_LEVELS,
-        gridImpactBucket,
-        type GridImpactDirection,
         HEAT_GRID_LEVELS,
         type HeatGridLevel,
     } from "./overlays"
@@ -511,11 +506,9 @@
         }
         return asked.filter(overlayHasNodes)
     })
-    /** offtake / feed-in / both — the same union MapLayersControl declares. */
-    type CongestionDirection = "afname" | "teruglevering" | "beide"
-    let congestionDirection = $state<CongestionDirection>("afname")
+    /** The option picked in each building layer's choice, by layer id. A layer not in here shows its first. */
+    let layerChoices = $state<Record<string, string>>({})
     let supplyAreaLevel = $state<SupplyAreaLevel>("MVLV")
-    let gridImpactDirection = $state<GridImpactDirection>("delivery")
     let heatGridLevel = $state<HeatGridLevel>("ROOT")
     $effect(() => {
         if (heatGridLevels.length > 0 && !heatGridLevels.includes(heatGridLevel)) {
@@ -682,19 +675,6 @@
     function ringOfConn(gcId: string) {
         return gridLoops.ofConnection.get(gcId) ?? null
     }
-    // A load as a share of the capacity, in the chosen direction (offtake / feed-in / both), as the server
-    // works it out for a transformer and for a building.
-    function loadOf(
-        row: GridNodeSummary | BuildingSummary,
-        dir: CongestionDirection,
-    ) {
-        return dir === "afname"
-            ? row.offtakeLoad_fr
-            : dir === "teruglevering"
-              ? row.feedinLoad_fr
-              : row.load_fr
-    }
-
     // What is installed changes with the same edits that change the map: a slider, a scenario, a placed
     // asset. So it is read again every time the map data is.
     $effect(() => {
@@ -892,53 +872,6 @@
             }
         }
 
-        const buckets = bucketsFor(id as MapOverlay)
-        for (const bucket of buckets) {
-            ranksInUse.add(bucket.rank)
-        }
-
-        if (id === "CONGESTION") {
-            const loadByNode = new Map<string, number | null | undefined>()
-            for (const node of topState.results.areaData?.gridNodes ?? []) {
-                loadByNode.set(
-                    String(node.id),
-                    loadOf(node, congestionDirection),
-                )
-            }
-            for (const [nodeId, load] of loadByNode) {
-                const bucket = bucketOf(load, buckets)
-                if (bucket) {
-                    nodeRanks[nodeId] = bucket.rank
-                }
-            }
-            for (const building of topState.results.areaData?.buildings ?? []) {
-                const bucket = bucketOf(
-                    loadOf(building, congestionDirection),
-                    buckets,
-                )
-                if (bucket) {
-                    ranks[String(building.id)] = bucket.rank
-                }
-            }
-            return {
-                id,
-                ranks,
-                rankList: [...ranksInUse],
-                nodeRanks,
-            }
-        }
-
-        if (id === "GRID_IMPACT") {
-            const delivery = gridImpactDirection === "delivery"
-            for (const building of topState.results.areaData?.buildings ?? []) {
-                const bucket = gridImpactBucket(delivery ? building.peakDelivery_kW : building.peakFeedin_kW, delivery ? building.originalPeakDelivery_kW : building.originalPeakFeedin_kW)
-                if (bucket) {
-                    ranks[String(building.id)] = bucket.rank
-                }
-            }
-            return { id, ranks, rankList: [...ranksInUse], nodeRanks }
-        }
-
         if (id === "HEAT_GRID") {
             const level = heatGridLevel
             const key = level.toLowerCase() as Lowercase<HeatGridLevel>
@@ -982,36 +915,67 @@
      * and counts it. Any other colour is passed on as it is, in `buildingColors`.
      */
     function paintBuildingLayer(layer: BuildingLayer) {
+        const chosen = layerChoices[layer.id] ?? layer.choice?.options[0]?.id
         const yearFiguresOf = new Map(
             (topState.results.areaData?.buildings ?? []).map((building) => [
                 String(building.id),
                 building,
             ]),
         )
+        const nodeYearFiguresOf = new Map(
+            (topState.results.areaData?.gridNodes ?? []).map((node) => [
+                String(node.id),
+                node,
+            ]),
+        )
         const buildings: OverlayBuilding[] = (
             assetData?.buildingsArray ?? []
-        ).map((building) => ({
-            id: String(building.id),
-            buildingType: building.buildingType?.name ?? null,
-            energyLabel: building.energyLabel?.name ?? null,
-            buildYear: building.buildYear ?? null,
-            parkingType: building.parkingSpaceType?.name ?? null,
-            installedPvPower_kW: building.installedPVPower_kW,
-            consumed_MWh:
-                yearFiguresOf.get(String(building.id))?.consumed_MWh ?? null,
-            selfConsumption_fr:
-                yearFiguresOf.get(String(building.id))?.selfConsumption_fr
-                ?? null,
-            heatingType: building.heatingType?.name ?? null,
-            heatStrategy: building.heatStrategy?.name ?? null,
-        }))
+        ).map((building) => {
+            const yearFigures = yearFiguresOf.get(String(building.id))
+            return {
+                id: String(building.id),
+                buildingType: building.buildingType?.name ?? null,
+                energyLabel: building.energyLabel?.name ?? null,
+                buildYear: building.buildYear ?? null,
+                parkingType: building.parkingSpaceType?.name ?? null,
+                installedPvPower_kW: building.installedPVPower_kW,
+                consumed_MWh: yearFigures?.consumed_MWh ?? null,
+                selfConsumption_fr: yearFigures?.selfConsumption_fr ?? null,
+                heatingType: building.heatingType?.name ?? null,
+                heatStrategy: building.heatStrategy?.name ?? null,
+                offtakeLoad_fr: yearFigures?.offtakeLoad_fr ?? null,
+                feedinLoad_fr: yearFigures?.feedinLoad_fr ?? null,
+                load_fr: yearFigures?.load_fr ?? null,
+                peakDelivery_kW: yearFigures?.peakDelivery_kW ?? null,
+                peakFeedin_kW: yearFigures?.peakFeedin_kW ?? null,
+                originalPeakDelivery_kW:
+                    yearFigures?.originalPeakDelivery_kW ?? null,
+                originalPeakFeedin_kW: yearFigures?.originalPeakFeedin_kW ?? null,
+            }
+        })
+        // A grid node with several locations on the map is in /geo once per location.
+        const nodes: OverlayGridNode[] = [
+            ...new Map(
+                (geo?.gridNodesArray ?? []).map((node) => [String(node.id), node]),
+            ).values(),
+        ].map((node) => {
+            const yearFigures = nodeYearFiguresOf.get(String(node.id))
+            return {
+                id: String(node.id),
+                type: node.type ?? null,
+                offtakeLoad_fr: yearFigures?.offtakeLoad_fr ?? null,
+                feedinLoad_fr: yearFigures?.feedinLoad_fr ?? null,
+                load_fr: yearFigures?.load_fr ?? null,
+            }
+        })
         // Compare colours without case or spaces, so "#009E73" in a row matches "#009e73" from visualize.
         const colorKey = (color: string) => color.trim().toLowerCase()
         let legendItems: readonly LegendItem[] = []
         let ranks: Record<string, number> = {}
+        let nodeRanks: Record<string, number> = {}
         let buildingColors: Record<string, string> = {}
         try {
-            legendItems = layer.legendItems(buildings)
+            legendItems = layer.legendItems(buildings, chosen)
             const rankByColor = new Map<string, number>()
             legendItems.forEach((item, index) => {
                 if (!rankByColor.has(colorKey(item.color))) {
@@ -1019,7 +983,7 @@
                 }
             })
             for (const building of buildings) {
-                const visualization = layer.visualize(building)
+                const visualization = layer.visualize(building, chosen)
                 if (visualization?.type !== "color") {
                     continue
                 }
@@ -1030,17 +994,29 @@
                     buildingColors[building.id] = visualization.color
                 }
             }
+            if (layer.visualizeGridNode) {
+                for (const node of nodes) {
+                    const visualization = layer.visualizeGridNode(node, chosen)
+                    const rank =
+                        visualization?.type === "color"
+                        && rankByColor.get(colorKey(visualization.color))
+                    if (rank) {
+                        nodeRanks[node.id] = rank
+                    }
+                }
+            }
         } catch (error) {
             console.error(`buildingOverlays: "${layer.id}" failed`, error)
-            // Show every building as unknown, so a broken layer can't show believable counts.
+            // Show everything as unknown, so a broken layer can't show believable counts.
             ranks = {}
+            nodeRanks = {}
             buildingColors = {}
         }
         return {
             id: layer.id,
             ranks,
             rankList: legendItems.map((_item, index) => index + 1),
-            nodeRanks: {},
+            nodeRanks,
             buildingColors,
             buildingLayer: layer,
             legendItems,
@@ -2888,16 +2864,15 @@
                 ontoggle={(id: string) => (layerOn[id] = !layerOn[id])}
                 bind:congMode
                 bind:congSource
-                {congestionDirection}
+                {layerChoices}
                 {supplyAreaLevel}
                 {supplyAreaLevels}
-                {gridImpactDirection}
                 {heatGridLevel}
                 {heatGridLevels}
                 onselect={selectOverlay}
-                ondirection={(d) => (congestionDirection = d)}
+                onchoice={(layerId, optionId) =>
+                    (layerChoices[layerId] = optionId)}
                 onsupplylevel={(level) => (supplyAreaLevel = level)}
-                ongridimpactdirection={(d) => (gridImpactDirection = d)}
                 onheatgridlevel={(level) => (heatGridLevel = level)}
             />
         {/snippet}

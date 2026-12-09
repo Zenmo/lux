@@ -7,10 +7,12 @@ import { overlayOwnLineVar, overlayVar } from "./map/overlayPalette"
 import {
     bucketOf,
     bucketsFor,
+    gridImpactBucket,
     ordinalOf,
     overlayDef,
     type MapOverlay,
     type OverlayBuilding,
+    type OverlayGridNode,
 } from "./overlays"
 
 /**
@@ -36,6 +38,20 @@ export interface LegendItem {
 }
 
 /**
+ * Options shown next to a layer's tile while the layer is on, such as which direction of the load to show. The
+ * first option is chosen until the user picks another. The layer's functions get the chosen option's id as
+ * `chosen`.
+ */
+export interface LayerChoice {
+    /** What the options are about, for a screen reader. For example "Direction". */
+    readonly label: ProjectLabel
+    readonly options: readonly {
+        readonly id: string
+        readonly label: ProjectLabel
+    }[]
+}
+
+/**
  * A building colouring. The library's own colourings are built on it, and a project can add its own by
  * putting one in `buildingOverlays`.
  */
@@ -50,6 +66,7 @@ export interface BuildingLayer {
     readonly note?: ProjectLabel
     /** Set it when the layer reads `consumed_MWh` or `selfConsumption_fr`, so the tile waits for a year run. */
     readonly needsYearRun?: boolean
+    readonly choice?: LayerChoice
     /**
      * The legend rows, in order. Gets every building, so a scale can fit the values that are there. The
      * list is empty before the buildings load, and when the strip draws the tile's picture.
@@ -60,10 +77,20 @@ export interface BuildingLayer {
      */
     readonly legendItems: (
         buildings: readonly OverlayBuilding[],
+        chosen: string | undefined,
     ) => readonly LegendItem[]
     /** Return null when the layer has nothing to say about this building. It is then painted as unknown. */
     readonly visualize: (
         building: OverlayBuilding,
+        chosen: string | undefined,
+    ) => BuildingVisualization | null
+    /**
+     * Colour the transformers and stations too. A node can only take a legend row's colour: any other colour,
+     * or null, paints it as unknown. Left out, the nodes keep their own colours.
+     */
+    readonly visualizeGridNode?: (
+        node: OverlayGridNode,
+        chosen: string | undefined,
     ) => BuildingVisualization | null
 }
 
@@ -72,32 +99,61 @@ function libraryLabel(key: LabelKey): ProjectLabel {
     return { nl: t(key, "nl"), en: t(key, "en") }
 }
 
+/** A choice whose texts are library strings. `optionKeys` maps each option's id to its text. */
+function libraryChoice(
+    labelKey: LabelKey,
+    optionKeys: Readonly<Record<string, LabelKey>>,
+): LayerChoice {
+    return {
+        label: libraryLabel(labelKey),
+        options: Object.entries(optionKeys).map(([id, key]) => ({
+            id,
+            label: libraryLabel(key),
+        })),
+    }
+}
+
 /**
  * A library layer that puts each building in one of the classes from `bucketsFor(id)`. `rankOf` returns the
- * class's rank, or null when the building has no value.
+ * class's rank, or null when the building has no value. Give `nodeRankOf` to class the transformers too.
  */
 function classLayer(
     id: MapOverlay,
-    rankOf: (building: OverlayBuilding) => number | null | undefined,
+    rankOf: (
+        building: OverlayBuilding,
+        chosen: string | undefined,
+    ) => number | null | undefined,
+    {
+        choice,
+        nodeRankOf,
+    }: {
+        choice?: LayerChoice
+        nodeRankOf?: (
+            node: OverlayGridNode,
+            chosen: string | undefined,
+        ) => number | null | undefined
+    } = {},
 ): BuildingLayer {
     const def = overlayDef(id)
+    const colorOf = (
+        rank: number | null | undefined,
+    ): BuildingVisualization | null =>
+        rank == null ? null : { type: "color", color: overlayVar(id, rank) }
     return {
         id,
         label: libraryLabel(def.labelKey),
         // No `note`: the legend explains a library layer with its own texts, from `def.info`.
         needsYearRun: def.requiresResults,
+        choice,
         legendItems: () =>
             bucketsFor(id).map((bucket) => ({
                 label: bucket.label,
                 color: overlayVar(id, bucket.rank),
                 outline: overlayOwnLineVar(id, bucket.rank),
             })),
-        visualize: (building) => {
-            const rank = rankOf(building)
-            return rank == null
-                ? null
-                : { type: "color", color: overlayVar(id, rank) }
-        },
+        visualize: (building, chosen) => colorOf(rankOf(building, chosen)),
+        visualizeGridNode:
+            nodeRankOf && ((node, chosen) => colorOf(nodeRankOf(node, chosen))),
     }
 }
 
@@ -139,8 +195,57 @@ function selfConsumptionLayer(): BuildingLayer {
     })
 }
 
-// The other library layers also colour transformers or areas, which this interface can't describe yet. App
-// paints those itself.
+/** How full each connection and transformer got in the year, in the chosen direction. */
+function congestionLayer(): BuildingLayer {
+    const buckets = bucketsFor("CONGESTION")
+    const rankOf = (
+        figures: OverlayBuilding | OverlayGridNode,
+        direction: string | undefined,
+    ) => {
+        const load =
+            direction === "feedin"
+                ? figures.feedinLoad_fr
+                : direction === "both"
+                  ? figures.load_fr
+                  : figures.offtakeLoad_fr
+        return bucketOf(load, buckets)?.rank
+    }
+    return classLayer("CONGESTION", rankOf, {
+        choice: libraryChoice("map.overlay.congestion.direction", {
+            offtake: "map.overlay.congestion.afname",
+            feedin: "map.overlay.congestion.teruglevering",
+            both: "map.overlay.congestion.beide",
+        }),
+        nodeRankOf: rankOf,
+    })
+}
+
+/** How much each building's peak went up or down from before the scenario, in the chosen direction. */
+function gridImpactLayer(): BuildingLayer {
+    return classLayer(
+        "GRID_IMPACT",
+        (building, direction) =>
+            (direction === "feedin"
+                ? gridImpactBucket(
+                      building.peakFeedin_kW,
+                      building.originalPeakFeedin_kW,
+                  )
+                : gridImpactBucket(
+                      building.peakDelivery_kW,
+                      building.originalPeakDelivery_kW,
+                  )
+            )?.rank,
+        {
+            choice: libraryChoice("map.overlay.gridImpact.direction", {
+                delivery: "map.overlay.gridImpact.delivery",
+                feedin: "map.overlay.gridImpact.feedin",
+            }),
+        },
+    )
+}
+
+// The area layers (grid neighbours, supply areas and heat grid) colour areas, which this interface can't
+// describe yet. App paints those itself.
 const LIBRARY_BUILDING_LAYERS: ReadonlyMap<string, BuildingLayer> = new Map(
     [
         rangeLayer(
@@ -155,6 +260,8 @@ const LIBRARY_BUILDING_LAYERS: ReadonlyMap<string, BuildingLayer> = new Map(
         categoricalLayer("CUSTOM", (building) => building.buildYear),
         // The parking areas take the same classes. MapView colours those from the map data.
         categoricalLayer("PARKING_TYPE", (building) => building.parkingType),
+        congestionLayer(),
+        gridImpactLayer(),
     ].map((layer) => [layer.id, layer]),
 )
 

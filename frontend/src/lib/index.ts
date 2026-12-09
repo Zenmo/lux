@@ -31,10 +31,12 @@ export type {
     BuildingOverlayEntry,
     MapOverlay,
     OverlayBuilding,
+    OverlayGridNode,
 } from "./overlays"
 export type {
     BuildingLayer,
     BuildingVisualization,
+    LayerChoice,
     LegendItem,
 } from "./buildingLayers"
 
