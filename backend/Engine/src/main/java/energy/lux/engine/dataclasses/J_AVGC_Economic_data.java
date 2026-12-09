@@ -17,6 +17,7 @@ import com.fasterxml.jackson.annotation.ObjectIdGenerators;
  */
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_AVGC_Economic_data {
+    private static final double GAS_KWHPM3 = 9.77;
     // Energy costs
     private Map<OL_EnergyCarriers, Double> map_avgCostOfEnergyCarrier_eurpkWh;
     private Map<OL_EnergyCarriers, Double> map_energyTaxesECImport_eurpkWh;
@@ -165,13 +166,14 @@ public class J_AVGC_Economic_data {
     }
 
     public OL_EnergyTaxesBracket getEnergyTaxesBracket_Methane(double yearlyMethaneConsumption_kWh) {
-        if (yearlyMethaneConsumption_kWh < 1_001) {
+        double yearlyMethaneConsumption_m3 = yearlyMethaneConsumption_kWh / GAS_KWHPM3;
+        if (yearlyMethaneConsumption_m3 < 1_001) {
             return OL_EnergyTaxesBracket.BRACKET_1;
-        } else if (yearlyMethaneConsumption_kWh < 170_001) {
+        } else if (yearlyMethaneConsumption_m3 < 170_001) {
             return OL_EnergyTaxesBracket.BRACKET_2;
-        } else if (yearlyMethaneConsumption_kWh < 1_000_001) {
+        } else if (yearlyMethaneConsumption_m3 < 1_000_001) {
             return OL_EnergyTaxesBracket.BRACKET_3;
-        } else if (yearlyMethaneConsumption_kWh < 10_000_001) {
+        } else if (yearlyMethaneConsumption_m3 < 10_000_001) {
             return OL_EnergyTaxesBracket.BRACKET_4;
         } else {
             return OL_EnergyTaxesBracket.BRACKET_5;
