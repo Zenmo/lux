@@ -259,6 +259,10 @@ class ResultsBuilder {
         comparison: Pair<CurrentSituation, J_RapidRunData?>,
     ): ModelCostsDto {
         val costs = groupCostsDto(energyModel, coop, members, comparison)
+        // A coop behind one connection of its own already is one connection: no group contract to compare with
+        if (coop.p_hasOwnConnection) {
+            return costs
+        }
         val energy = costs.energy ?: return costs
         val capexMaintenance = costs.capexMaintenance ?: return costs
         val connectionGto = ConnectionCostsChart.ofGroup(energyModel, members)
@@ -277,9 +281,26 @@ class ResultsBuilder {
         coop: EnergyCoop,
         members: List<GridConnection>,
         comparison: Pair<CurrentSituation, J_RapidRunData?>,
-    ): ModelCostsDto =
-        modelCostsDto(energyModel, coop.v_rapidRunData, comparison, ConnectionCostsChart.ofConnections(energyModel, members, comparison.first == CurrentSituation.COMPARED), members)
+    ): ModelCostsDto {
+        if (coop.p_hasOwnConnection) {
+            return ownConnectionCoopCostsDto(energyModel, coop, comparison)
+        }
+        return modelCostsDto(energyModel, coop.v_rapidRunData, comparison, ConnectionCostsChart.ofConnections(energyModel, members, comparison.first == CurrentSituation.COMPARED), members)
             .copy(totalOverTime = groupTotalOverTime(energyModel, members, coop.v_originalRapidRunData, coop.v_rapidRunData))
+    }
+
+    /**
+     * The costs of a coop behind one grid connection of its own, like a single connection: billed on the
+     * capacities of that connection, and paying energy tax at the brackets of the coop's total use. Its members'
+     * own connections do not count.
+     */
+    private fun ownConnectionCoopCostsDto(
+        energyModel: EnergyModel,
+        coop: EnergyCoop,
+        comparison: Pair<CurrentSituation, J_RapidRunData?>,
+    ): ModelCostsDto =
+        modelCostsDto(energyModel, coop.v_rapidRunData, comparison, ConnectionCostsChart.of(energyModel, coop.v_rapidRunData, comparison.second))
+            .copy(totalOverTime = totalOverTime(energyModel, listOf(CostRun.ORIGINAL to coop.v_originalRapidRunData, CostRun.CURRENT to coop.v_rapidRunData)) { _, results -> ConnectionCostsChart.of(energyModel, results, null)?.total?.scenario_eur })
 
     @JvmOverloads
     fun gcCostsDto(

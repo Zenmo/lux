@@ -177,6 +177,10 @@ public class J_ConnectionMetaData {
         // coops.
         if (parentAgent instanceof GridConnection GC) {
             for (EnergyCoop coop : GC.c_parentCoops) {
+                // A coop behind a connection of its own keeps that connection's capacities
+                if (coop.p_hasOwnConnection) {
+                    continue;
+                }
                 double coopNewContractedDeliveryCapacity_kW =
                         coop.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW()
                         + deltaContractedDeliveryCapacity_kW;

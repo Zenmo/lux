@@ -609,6 +609,10 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 coop.v_liveAssetsMetaData.totalInstalledPVPower_kW -= v_liveAssetsMetaData.totalInstalledPVPower_kW;
                 coop.v_liveAssetsMetaData.totalInstalledWindPower_kW -= v_liveAssetsMetaData.totalInstalledWindPower_kW;
                 coop.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh -= v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
+                // A coop behind a connection of its own keeps that connection's capacities
+                if (coop.p_hasOwnConnection) {
+                    continue;
+                }
                 double coopContractDeliveryCapacity_kW =
                         coop.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
                 double coopContractFeedinCapacity_kW = coop.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
@@ -679,6 +683,10 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 coop.v_liveAssetsMetaData.totalInstalledPVPower_kW += v_liveAssetsMetaData.totalInstalledPVPower_kW;
                 coop.v_liveAssetsMetaData.totalInstalledWindPower_kW += v_liveAssetsMetaData.totalInstalledWindPower_kW;
                 coop.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh += v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
+                // A coop behind a connection of its own keeps that connection's capacities
+                if (coop.p_hasOwnConnection) {
+                    continue;
+                }
 
                 double coopContractDeliveryCapacity_kW =
                         coop.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();

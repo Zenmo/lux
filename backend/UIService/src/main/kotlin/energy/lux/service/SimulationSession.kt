@@ -169,7 +169,9 @@ open class SimulationSession @JvmOverloads constructor(
 
     open fun createScenarioExport(name: String, scope: ResultsScopeRequest): ByteArray = lock.withLock {
         val (rapidRunData, gridConnections) = when (scope) {
-            is ResultsScopeRequest.Model -> em.rapidRunData to em.f_getActiveGridConnections().toList()
+            is ResultsScopeRequest.Model -> modelScopeCoop()
+                ?.let { it.v_rapidRunData to it.f_getMemberGridConnectionsCollectionPointer().toList() }
+                ?: (em.rapidRunData to em.f_getActiveGridConnections().toList())
             is ResultsScopeRequest.Connection -> {
                 val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == scope.id }
                     ?: throw IllegalArgumentException("unknown gridConnection: ${scope.id}")
@@ -271,7 +273,9 @@ open class SimulationSession @JvmOverloads constructor(
      */
     private fun liveSource(scope: LiveDataScope): LiveSource =
         when (scope) {
-            is LiveDataScope.Model -> LiveSource.OwnLiveData(em.v_liveData)
+            is LiveDataScope.Model -> modelScopeCoop()
+                ?.let { LiveSource.OwnLiveData(it.v_liveData, liveMembers(it.f_getAllActiveChildMemberGridConnections())) }
+                ?: LiveSource.OwnLiveData(em.v_liveData)
             is LiveDataScope.GridConnectionScope -> LiveSource.OwnLiveData(liveGridConnection(scope.gridConnectionId).v_liveData)
             is LiveDataScope.CoopScope -> {
                 val coop = EnergyHubInputs.getCoopByUid(em, scope.coopId)
@@ -335,8 +339,15 @@ open class SimulationSession @JvmOverloads constructor(
             is ResultsScopeRequest.Node -> nodeResults(request.id)
         }
 
-    /** The whole area, including per-connection and per-node summaries for the map and CSV export. */
+    /**
+     * The whole area, including per-connection and per-node summaries for the map and CSV export. A model that
+     * is looked at as one of its coops (see [modelScopeCoop]) shows that coop instead, with the same summaries.
+     */
     private fun modelResults(): ResultsData = lock.withLock {
+        val modelCoop = modelScopeCoop()
+        if (modelCoop?.v_rapidRunData != null) {
+            return@withLock coopResultsData(modelCoop, ResultsScope.ModelScope(name = modelCoop.p_actorID), wholeModel = true)
+        }
         val rapidRunData = em.rapidRunData
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
@@ -418,12 +429,27 @@ open class SimulationSession @JvmOverloads constructor(
             memberIds = members.map { it.p_gridConnectionID }.toTypedArray(),
             energyHub = CustomCoop.isEnergyHub(coop),
         )
+        coopResultsData(coop, scope, wholeModel = false)
+    }
+
+    /**
+     * The coop the whole model is looked at as, when the project made one (EnergyCoop.p_isModelScope): the
+     * results, live data and export of the whole model then show that coop instead of the area. Null otherwise.
+     */
+    private fun modelScopeCoop(): EnergyCoop? = em.pop_energyCoops.firstOrNull { it.p_isModelScope }
+
+    /**
+     * The results of a coop, as its own scope or as the whole model. The whole model also carries the summaries
+     * of every connection, node and building for the map, and no group contract.
+     */
+    private fun coopResultsData(coop: EnergyCoop, scope: ResultsScope, wholeModel: Boolean): ResultsData {
+        val members = coop.f_getMemberGridConnectionsCollectionPointer().toList()
         val rapidRunData = coop.v_rapidRunData
         val timeParameters = em.p_timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
         val netLoad = builder.netLoadDto(rapidRunData, timeStep_h)
 
-        ResultsDataMapper.toResultsData(
+        return ResultsDataMapper.toResultsData(
             scope = scope,
             scenarioUUID = scenarioUUID,
             engineVersion = ENGINE_VERSION,
@@ -438,12 +464,17 @@ open class SimulationSession @JvmOverloads constructor(
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = netLoad,
             co2 = builder.co2Dto(em, rapidRunData),
-            costs = if (scope.energyHub) {
+            costs = if (scope is ResultsScope.CoopScope && scope.energyHub) {
                 builder.energyHubCostsDto(em, coop, members, builder.currentSituationOf(coop, members))
-            } else {
+            } else if (!wholeModel || em.avgc_data?.economicAVGC() != null) {
                 builder.groupCostsDto(em, coop, members, builder.currentSituationOf(coop, members))
+            } else {
+                null
             },
-            groupContract = timeParameters?.let { builder.groupContract(coop, it) },
+            groupContract = if (wholeModel) null else timeParameters?.let { builder.groupContract(coop, it) },
+            gridConnections = if (wholeModel) em.c_gridConnections.map { builder.gridConnectionSummary(it) }.toTypedArray() else emptyArray(),
+            gridNodes = if (wholeModel) em.pop_gridNodes.map { builder.gridNodeSummary(it) }.toTypedArray() else emptyArray(),
+            buildings = if (wholeModel) mapObjects().map { builder.buildingSummary(it) }.toTypedArray() else emptyArray(),
         )
     }
 

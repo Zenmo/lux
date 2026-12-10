@@ -118,6 +118,13 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     public ArrayList<Actor> c_coopCustomers = new ArrayList<>();
     public ArrayList<GridConnection> c_memberGridConnections = new ArrayList<>();
     public ArrayList<GridConnection> c_customerGridConnections = new ArrayList<>();
+    // A coop behind one grid connection of its own, like a campus behind one shared connection. Its capacities in
+    // v_liveConnectionMetaData are then those of that connection, set by whoever sets this flag, and are no longer
+    // the sum of its members'. The cost charts bill it as that one connection.
+    public boolean p_hasOwnConnection = false;
+    // The coop the whole model is looked at as, like the closed distribution system of a campus: the results, live
+    // data and export of the whole model then show this coop instead of the area.
+    public boolean p_isModelScope = false;
 
     public EnergyCoop() {}
 
@@ -603,7 +610,9 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         v_liveData.activeProductionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         v_liveData.activeConsumptionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         v_liveData.assetsMetaData.activeAssetFlows.clear();
-        v_liveConnectionMetaData.setCapacities_kW(0, 0, 0);
+        if (!p_hasOwnConnection) {
+            v_liveConnectionMetaData.setCapacities_kW(0, 0, 0);
+        }
         // Get energy carriers and capacities boolean
         for (GridConnection GC : c_memberGridConnections) {
             if (GC.v_isActive) {
@@ -623,20 +632,23 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 }
             }
         }
-        // For coops this value does not make sense, but is mandatory for the model currently so just
-        // get the max of the 2 contracted.
-        double physicalCapacity_kW = max(cumulativeContractedDeliveryCapacity_kW, cumulativeContractedFeedinCapacity_kW);
-        // Set connection values
-        v_liveConnectionMetaData.setCapacities_kW(
-                cumulativeContractedDeliveryCapacity_kW,
-                cumulativeContractedFeedinCapacity_kW,
-                physicalCapacity_kW
-        );
-        v_liveConnectionMetaData.setCapacitiesKnown(
-                cumulativeContractedDeliveryCapacityKnown,
-                cumulativeContractedFeedinCapacityKnown,
-                false
-        );
+        // A coop behind a connection of its own keeps that connection's capacities
+        if (!p_hasOwnConnection) {
+            // For coops this value does not make sense, but is mandatory for the model currently so just
+            // get the max of the 2 contracted.
+            double physicalCapacity_kW = max(cumulativeContractedDeliveryCapacity_kW, cumulativeContractedFeedinCapacity_kW);
+            // Set connection values
+            v_liveConnectionMetaData.setCapacities_kW(
+                    cumulativeContractedDeliveryCapacity_kW,
+                    cumulativeContractedFeedinCapacity_kW,
+                    physicalCapacity_kW
+            );
+            v_liveConnectionMetaData.setCapacitiesKnown(
+                    cumulativeContractedDeliveryCapacityKnown,
+                    cumulativeContractedFeedinCapacityKnown,
+                    false
+            );
+        }
         // Installed PV, wind and battery totals of the active members, like the capacities above
         f_getTotalInstalledCapacityOfAssets_live();
 

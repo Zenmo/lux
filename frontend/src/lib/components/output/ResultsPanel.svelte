@@ -66,7 +66,10 @@
 
     // ---- the scope this column is describing ---------------------------------------------------------------
     const scopeKind = $derived<string>(data.scope?.kind ?? "model")
-    const isAreaScope = $derived(scopeKind === "model")
+    // A whole model the project looks at as one of its groups (like the GDS of a campus) is named, so the band
+    // says whose numbers these are. The area itself has no name and is not announced.
+    const modelName = $derived<string>(scopeKind === "model" ? (data.scope?.name ?? "") : "")
+    const isAreaScope = $derived(scopeKind === "model" && !modelName)
     const scopeId = $derived<string>(data.scope?.id ?? "")
     const scopeMembers = $derived<number>(data.scope?.memberIds?.length ?? 0)
     // The hub's total is named after the hub, without a count. A count would also include the hub's own solar,
@@ -101,7 +104,7 @@
                         type: nodeTypeName(data.scope?.nodeType ?? ""),
                         id: scopeId,
                     })
-                  : "",
+                  : modelName,
     )
 
     /** The series on screen, handed up by ChartView, so the bar's search can offer them as rows. */
@@ -132,14 +135,15 @@
     />
 
     <!-- The scope band. Only when the column is describing something other than the whole area, because the
-       area is the resting state and does not need announcing. It says WHAT these numbers are about and is
+       area is the resting state and does not need announcing. A whole model that is one named group (see
+       `modelName`) is announced by that name. It says WHAT these numbers are about and is
        the way back — the affordance the old detail panel had, kept. It sits ABOVE the Calculate band: what
        the column is about outranks what it is waiting for. -->
     {#if !isAreaScope}
         <div class="rc-band rc-band--scope">
             <span class="rc-band__mark" aria-hidden="true">
                 {@html icon(
-                    scopeKind === "coop"
+                    scopeKind === "coop" || scopeKind === "model"
                         ? "totals"
                         : scopeKind === "node"
                           ? "grid"

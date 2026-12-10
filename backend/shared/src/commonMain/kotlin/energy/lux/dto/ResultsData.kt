@@ -128,14 +128,17 @@ sealed interface ResultsScope {
     /**
      * The whole area — the default, and the only scope without an id.
      *
+     * [name] is set when the project looks at the whole model as one of its groups, like the closed distribution
+     * system of a campus: the results column then names it. Null for the area itself, which is not announced.
+     *
      * A class rather than a `data object`: Kotlin/JS cannot export an object nested in an exported interface.
      */
     @Serializable
     @SerialName(MODEL)
-    class ModelScope : ResultsScope {
-        override fun equals(other: Any?): Boolean = other is ModelScope
-        override fun hashCode(): Int = MODEL.hashCode()
-        override fun toString(): String = "ModelScope"
+    class ModelScope(val name: String? = null) : ResultsScope {
+        override fun equals(other: Any?): Boolean = other is ModelScope && other.name == name
+        override fun hashCode(): Int = MODEL.hashCode() * 31 + (name?.hashCode() ?: 0)
+        override fun toString(): String = if (name == null) "ModelScope" else "ModelScope(name=$name)"
     }
 
     @Serializable
