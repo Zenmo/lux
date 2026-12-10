@@ -1,6 +1,6 @@
 <script lang="ts">
+    import { uiRoot } from "./uiRoot"
     import { tick, untrack } from "svelte"
-    import "./app.css"
     import { initTheme } from "./theme.svelte.js"
     import { initLang } from "./i18n/lang.svelte"
     import ControlPanel from "./components/input/ControlPanel.svelte"
@@ -58,7 +58,6 @@
     import { hasNoYearNumbers } from "./state/results.svelte.js"
     import { TopState } from "./state/topState.svelte.js"
     import { themeState } from "./theme.svelte.js"
-    import { setFavicon } from "./favicon.js"
     import { t, tf, type LabelKey } from "./i18n/labels"
     import { langState } from "./i18n/lang.svelte"
     import {
@@ -151,7 +150,6 @@
 
     initTheme()
     initLang()
-    setFavicon()
 
     // Dataset picker: a dataset the project gave a glyph is icon-only, with no visible label and no
     // tooltip — the name lives in a screen-reader-only span. One without keeps its name. Selection reads
@@ -2634,7 +2632,7 @@
 
     // The header can wrap to two rows on a narrow window, which changes every fixed size below it. This
     // effect only reads the <header> element's own height and writes it (+13px) to --lux-header-gap on
-    // <html>; --lux-header-offset derives from that. Without the observer the flat fallback in
+    // the app root; --lux-header-offset derives from that. Without the observer the flat fallback in
     // lux-tokens.css is used. The same observer also decides which logos fit — see the drop-order comment
     // near HEADER_FIT_MARGIN below — so one measurement drives both the height token and the logo decision.
     $effect(() => {
@@ -2644,14 +2642,14 @@
             headerWrap = true
             return
         }
-        const header = document.querySelector("header")
+        const header = uiRoot().querySelector("header")
         if (!header) {
             return
         }
         const apply = () => {
             const height = header.offsetHeight
             if (height > 0) {
-                document.documentElement.style.setProperty(
+                uiRoot().style.setProperty(
                     "--lux-header-gap",
                     `${height + 13}px`,
                 )
@@ -2663,7 +2661,7 @@
         observer.observe(header)
         return () => {
             observer.disconnect()
-            document.documentElement.style.removeProperty("--lux-header-gap")
+            uiRoot().style.removeProperty("--lux-header-gap")
         }
     })
 
@@ -2702,7 +2700,7 @@
             return
         }
         const frameId = requestAnimationFrame(() => {
-            const header = document.querySelector("header")
+            const header = uiRoot().querySelector("header")
             if (header) {
                 fitHeader(header)
             }
@@ -2867,558 +2865,566 @@
     }
 </script>
 
-{#if geo}
-    <div
-        class="fixed inset-0 z-0"
-        data-testid="map-host"
-        data-uimode={uiModeState.current}
-        data-overlay={mapOverlay}
-    >
-        <MapView
-            {geo}
-            {chargers}
-            {congestie}
-            {storingen}
-            {feeders}
-            showChargers={layerOn.chargers}
-            showCongestie={layerOn.congestion}
-            {congMode}
-            {congSource}
-            showStoringen={layerOn.outages}
-            showFeeders={layerOn.feeders}
-            {feederLevel}
-            {viewDim}
-            basemap={resolvedBasemap}
-            {dataset}
-            onselect={onMapConn}
-            onselectnode={onMapNode}
-            onbuilding={onMapBuilding}
-            onbackground={onMapBackground}
-            {overlayPaint}
-            {shownMapLayers}
-            selection={mapSelection}
-            hub={mapHub}
-            drawing={customGcDrawing}
+<!-- The frame is the model's window: fixed panels, container queries and --lux-window-w/-h go by its box instead of
+     the browser window. The app inside it carries the theme and the language. The UI zoom goes on the app too: the
+     zoom level comes from a container query on the frame, and an element can't be styled by a query on its own
+     size. -->
+<div class="lux-frame">
+    <div class="lux-app" data-theme={themeState.current} lang={langState.current}>
+        {#if geo}
+            <div
+                class="fixed inset-0 z-0"
+                data-testid="map-host"
+                data-uimode={uiModeState.current}
+                data-overlay={mapOverlay}
+            >
+                <MapView
+                    {geo}
+                    {chargers}
+                    {congestie}
+                    {storingen}
+                    {feeders}
+                    showChargers={layerOn.chargers}
+                    showCongestie={layerOn.congestion}
+                    {congMode}
+                    {congSource}
+                    showStoringen={layerOn.outages}
+                    showFeeders={layerOn.feeders}
+                    {feederLevel}
+                    {viewDim}
+                    basemap={resolvedBasemap}
+                    {dataset}
+                    onselect={onMapConn}
+                    onselectnode={onMapNode}
+                    onbuilding={onMapBuilding}
+                    onbackground={onMapBackground}
+                    {overlayPaint}
+                    {shownMapLayers}
+                    selection={mapSelection}
+                    hub={mapHub}
+                    drawing={customGcDrawing}
+                />
+            </div>
+        {/if}
+
+        <AppHeader
+            logoHeight={LOGO_H}
+            {logos}
+            {showLogos}
+            {showZenmo}
+            {headerWrap}
+            {datasets}
+            {dims}
+            {basemaps}
+            bind:dataset
+            bind:viewDim
+            bind:basemap
+            blocked={customGcModeActive}
+            publicModel={isPublicModel}
+            onendsession={onEndSession}
         />
-    </div>
-{/if}
 
-<AppHeader
-    logoHeight={LOGO_H}
-    {logos}
-    {showLogos}
-    {showZenmo}
-    {headerWrap}
-    {datasets}
-    {dims}
-    {basemaps}
-    bind:dataset
-    bind:viewDim
-    bind:basemap
-    blocked={customGcModeActive}
-    publicModel={isPublicModel}
-    onendsession={onEndSession}
-/>
+        <!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, and the
+             drawer with the layers and the legend at the bottom centre. None has anything to act on without a map,
+             or under the portal. -->
+        {#if geo && !topState.scope.portalOpen}
+            <MapDrawer bind:open={mapDrawerOpen}>
+                {#snippet layers()}
+                    <MapLayersControl
+                        overlay={mapOverlay}
+                        {overlaySlots}
+                        layers={offeredMapLayers}
+                        {layerOn}
+                        ontoggle={(id: string) => (layerOn[id] = !layerOn[id])}
+                        bind:congMode
+                        bind:congSource
+                        {congestionDirection}
+                        {supplyAreaLevel}
+                        {supplyAreaLevels}
+                        {gridImpactDirection}
+                        {heatGridLevel}
+                        {heatGridLevels}
+                        onselect={selectOverlay}
+                        ondirection={(d) => (congestionDirection = d)}
+                        onsupplylevel={(level) => (supplyAreaLevel = level)}
+                        ongridimpactdirection={(d) => (gridImpactDirection = d)}
+                        onheatgridlevel={(level) => (heatGridLevel = level)}
+                    />
+                {/snippet}
+            </MapDrawer>
+            <!-- Only shown when there is no energy hub. While a hub is being put together, the filter panel is the
+               member picker, and this button must not close it. Once the hub stands, the map belongs to the hub.
+               The button comes back when the hub is closed. -->
+            {#if ehubState.phase === "IDLE"}
+                <MapFilterButton
+                    open={filterOpen}
+                    count={selectionIds.length}
+                    blocked={customGcModeActive || isPublicModel}
+                    onclick={toggleFilterPanel}
+                />
+            {/if}
+        {/if}
 
-<!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, and the
-     drawer with the layers and the legend at the bottom centre. None has anything to act on without a map,
-     or under the portal. -->
-{#if geo && !topState.scope.portalOpen}
-    <MapDrawer bind:open={mapDrawerOpen}>
-        {#snippet layers()}
-            <MapLayersControl
-                overlay={mapOverlay}
-                {overlaySlots}
-                layers={offeredMapLayers}
-                {layerOn}
-                ontoggle={(id: string) => (layerOn[id] = !layerOn[id])}
-                bind:congMode
-                bind:congSource
-                {congestionDirection}
-                {supplyAreaLevel}
-                {supplyAreaLevels}
-                {gridImpactDirection}
-                {heatGridLevel}
-                {heatGridLevels}
-                onselect={selectOverlay}
-                ondirection={(d) => (congestionDirection = d)}
-                onsupplylevel={(level) => (supplyAreaLevel = level)}
-                ongridimpactdirection={(d) => (gridImpactDirection = d)}
-                onheatgridlevel={(level) => (heatGridLevel = level)}
+        <!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
+             screen, directly under the menu bar. It is a sibling of the <header> and not a child of <main> on
+             purpose - below lg both are in normal flow, so this lands under the bar without any positioning at
+             all, and from lg up (where the header is `fixed` and <main> pads itself clear of it) the module
+             fixes itself to the same gap. -->
+        {#if showCalcBar}
+            <CalculateBar
+                busy={topState.busy}
+                busyNote={topState.scenario.loadingScenario
+                    ? t("rc.calc.loadingScenario")
+                    : undefined}
+                staged={topState.unrun}
+                blocked={customGcModeActive}
+                onrun={topState.triggerFullSimulation}
+            />
+        {/if}
+
+        <Onboarding open={showIntro} onclose={closeIntro} />
+
+        <!-- The pop-up for a warning or an error: one at a time, closed only with its button. -->
+        <MessagePopup />
+
+        <!-- No FILTERMODUS banner over the map: the panel's own header already says what mode this is, and the
+             banner sat in the middle of the map, over the buildings the mode asks you to click. -->
+        {#snippet filterPanel(floating: boolean, closable: boolean)}
+            <FilterPanel
+                menu={filterMenuRows}
+                active={activeFilters}
+                {pickers}
+                {manualMode}
+                {selectionIds}
+                labelOf={connectionLabel}
+                {regions}
+                ontoggleregion={(id) => {
+                    filterRegions = filterRegions.includes(id)
+                        ? filterRegions.filter((regionId) => regionId !== id)
+                        : [...filterRegions, id]
+                    commitFilters([...activeFilters], true)
+                }}
+                typeCensus={presence.types}
+                total={presence.total}
+                errorText={filterError}
+                promptText={filterPrompt}
+                awaitingLoop={awaitingGridLoop}
+                {canClearManual}
+                {floating}
+                {closable}
+                onpick={pickFilter}
+                onremove={removeFilter}
+                onclearall={clearAllFilters}
+                ontogglemanual={toggleManualMode}
+                onclearmanual={clearManualSelection}
+                onthreshold={setThreshold}
+                onclose={toggleFilterPanel}
+                oncancelloop={cancelGridLoopFilter}
+                onpickgc={topState.scope.selectKnownConnection}
             />
         {/snippet}
-    </MapDrawer>
-    <!-- Only shown when there is no energy hub. While a hub is being put together, the filter panel is the
-       member picker, and this button must not close it. Once the hub stands, the map belongs to the hub.
-       The button comes back when the hub is closed. -->
-    {#if ehubState.phase === "IDLE"}
-        <MapFilterButton
-            open={filterOpen}
-            count={selectionIds.length}
-            blocked={customGcModeActive || isPublicModel}
-            onclick={toggleFilterPanel}
-        />
-    {/if}
-{/if}
 
-<!-- THE CALCULATE-YEAR MODULE (issue #160): the one control that runs the engine, top centre of the
-     screen, directly under the menu bar. It is a sibling of the <header> and not a child of <main> on
-     purpose - below lg both are in normal flow, so this lands under the bar without any positioning at
-     all, and from lg up (where the header is `fixed` and <main> pads itself clear of it) the module
-     fixes itself to the same gap. -->
-{#if showCalcBar}
-    <CalculateBar
-        busy={topState.busy}
-        busyNote={topState.scenario.loadingScenario
-            ? t("rc.calc.loadingScenario")
-            : undefined}
-        staged={topState.unrun}
-        blocked={customGcModeActive}
-        onrun={topState.triggerFullSimulation}
-    />
-{/if}
+        <!-- Putting a hub together is ONE screen: the prompt box with the filter panel that picks its members
+             directly underneath, both starting below the top strip (#155). That is the source's own layout —
+             `f_startEnergyHubConfiguration` opens `gr_filterInterface` and moves it under the prompt box. The
+             picker carries no ✕ there, and the header's filter button is hidden for the same reason: the way out
+             is "Energiehub voltooien" or "Annuleer configuratie" on the box above it. -->
+        {#if ehubState.phase === "SELECTING" && topState.results.areaData}
+            <FloatingStack testid="ehub-selection-stack">
+                <EHubSelectionBanner
+                    count={selectionIds.length}
+                    floating={false}
+                    hasCompany={selectionHasCompany}
+                    onfinalize={finalizeEnergyHubConfiguration}
+                    oncancelselection={exitEnergyHub}
+                    ondismisserror={() => (ehubState.error = null)}
+                />
+                {#if filterOpen}{@render filterPanel(false, false)}{/if}
+            </FloatingStack>
+        {:else if filterOpen && topState.results.areaData}
+            {@render filterPanel(true, true)}
+        {/if}
 
-<Onboarding open={showIntro} onclose={closeIntro} />
+        <!-- The standing hub's signpost: the same corner the selection banner left, now saying the mode is on.
+             Passive (pointer-events: none), so it never takes a click off the map — the NFATO pick needs them
+             all. Stays up on every type tab, because the hub stands regardless of which sliders are showing. -->
+        {#if ehubState.phase === "ACTIVE" && topState.results.areaData}
+            <EHubActiveBanner count={ehubState.members.length} />
+        {/if}
 
-<!-- The pop-up for a warning or an error: one at a time, closed only with its button. -->
-<MessagePopup />
+        <!-- The capacity-sharing modal, which only the hub card can open. -->
+        {#if ehubState.open && topState.results.areaData && ehubState.tab === "NFATO"}
+            <CapacitySharingModal
+                gcOptions={topState.results.gcOptions}
+                onconfirm={confirmCapacitySharing}
+                oncancel={cancelNfato}
+            />
+        {/if}
 
-<!-- No FILTERMODUS banner over the map: the panel's own header already says what mode this is, and the
-     banner sat in the middle of the map, over the buildings the mode asks you to click. -->
-{#snippet filterPanel(floating: boolean, closable: boolean)}
-    <FilterPanel
-        menu={filterMenuRows}
-        active={activeFilters}
-        {pickers}
-        {manualMode}
-        {selectionIds}
-        labelOf={connectionLabel}
-        {regions}
-        ontoggleregion={(id) => {
-            filterRegions = filterRegions.includes(id)
-                ? filterRegions.filter((regionId) => regionId !== id)
-                : [...filterRegions, id]
-            commitFilters([...activeFilters], true)
-        }}
-        typeCensus={presence.types}
-        total={presence.total}
-        errorText={filterError}
-        promptText={filterPrompt}
-        awaitingLoop={awaitingGridLoop}
-        {canClearManual}
-        {floating}
-        {closable}
-        onpick={pickFilter}
-        onremove={removeFilter}
-        onclearall={clearAllFilters}
-        ontogglemanual={toggleManualMode}
-        onclearmanual={clearManualSelection}
-        onthreshold={setThreshold}
-        onclose={toggleFilterPanel}
-        oncancelloop={cancelGridLoopFilter}
-        onpickgc={topState.scope.selectKnownConnection}
-    />
-{/snippet}
+        {#if customGcState.mode}
+            <CustomGcBanner onfinish={finishCustomGcPolygon} oncancel={stopDrawing} />
+        {/if}
 
-<!-- Putting a hub together is ONE screen: the prompt box with the filter panel that picks its members
-     directly underneath, both starting below the top strip (#155). That is the source's own layout —
-     `f_startEnergyHubConfiguration` opens `gr_filterInterface` and moves it under the prompt box. The
-     picker carries no ✕ there, and the header's filter button is hidden for the same reason: the way out
-     is "Energiehub voltooien" or "Annuleer configuratie" on the box above it. -->
-{#if ehubState.phase === "SELECTING" && topState.results.areaData}
-    <FloatingStack testid="ehub-selection-stack">
-        <EHubSelectionBanner
-            count={selectionIds.length}
-            floating={false}
-            hasCompany={selectionHasCompany}
-            onfinalize={finalizeEnergyHubConfiguration}
-            oncancelselection={exitEnergyHub}
-            ondismisserror={() => (ehubState.error = null)}
-        />
-        {#if filterOpen}{@render filterPanel(false, false)}{/if}
-    </FloatingStack>
-{:else if filterOpen && topState.results.areaData}
-    {@render filterPanel(true, true)}
-{/if}
+        <!-- The hub card's body lives here in App so every binding/handler stays in one place; ControlPanel
+             receives it as a snippet and knows nothing about the hub itself. -->
+        {#snippet ehubCard()}
+            <!-- "Terug naar hoofdscherm" is the ONE way a finished hub comes down: it takes the hub apart and hands
+               the rail back to whatever type's sliders were last shown. Picking another type merely leaves the
+               tab — the hub stays up, with its members coloured and its results in the right-hand column (#155).
+               "Annuleer configuratie" on the selection box does the same thing from a half-built hub. -->
+            <EHubCard
+                labelOf={connectionLabel}
+                onstart={startEnergyHubConfiguration}
+                onreconfigure={reconfigureEnergyHub}
+                onexit={() => {
+                    exitEnergyHub()
+                    setEHubOpen(false)
+                }}
+                onfinalize={finalizeEnergyHubConfiguration}
+                onaddnfato={openNfatoSettings}
+                onremoveall={removeAllCapacitySharing}
+                onviewpair={topState.scope.viewContractPair}
+                ondismisserror={() => (ehubState.error = null)}
+            />
+        {/snippet}
 
-<!-- The standing hub's signpost: the same corner the selection banner left, now saying the mode is on.
-     Passive (pointer-events: none), so it never takes a click off the map — the NFATO pick needs them
-     all. Stays up on every type tab, because the hub stands regardless of which sliders are showing. -->
-{#if ehubState.phase === "ACTIVE" && topState.results.areaData}
-    <EHubActiveBanner count={ehubState.members.length} />
-{/if}
-
-<!-- The capacity-sharing modal, which only the hub card can open. -->
-{#if ehubState.open && topState.results.areaData && ehubState.tab === "NFATO"}
-    <CapacitySharingModal
-        gcOptions={topState.results.gcOptions}
-        onconfirm={confirmCapacitySharing}
-        oncancel={cancelNfato}
-    />
-{/if}
-
-{#if customGcState.mode}
-    <CustomGcBanner onfinish={finishCustomGcPolygon} oncancel={stopDrawing} />
-{/if}
-
-<!-- The hub card's body lives here in App so every binding/handler stays in one place; ControlPanel
-     receives it as a snippet and knows nothing about the hub itself. -->
-{#snippet ehubCard()}
-    <!-- "Terug naar hoofdscherm" is the ONE way a finished hub comes down: it takes the hub apart and hands
-       the rail back to whatever type's sliders were last shown. Picking another type merely leaves the
-       tab — the hub stays up, with its members coloured and its results in the right-hand column (#155).
-       "Annuleer configuratie" on the selection box does the same thing from a half-built hub. -->
-    <EHubCard
-        labelOf={connectionLabel}
-        onstart={startEnergyHubConfiguration}
-        onreconfigure={reconfigureEnergyHub}
-        onexit={() => {
-            exitEnergyHub()
-            setEHubOpen(false)
-        }}
-        onfinalize={finalizeEnergyHubConfiguration}
-        onaddnfato={openNfatoSettings}
-        onremoveall={removeAllCapacitySharing}
-        onviewpair={topState.scope.viewContractPair}
-        ondismisserror={() => (ehubState.error = null)}
-    />
-{/snippet}
-
-<!-- Multi-connection building click: address picker (index 0 = building total). -->
-{#if topState.scope.buildingSelection && topState.scope.showPicker}
-    <div
-        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
-    >
-        <GcPicker
-            entries={pickerEntries}
-            index={topState.scope.buildingSelection.index}
-            heading={t("map.building.heading")}
-            onpick={topState.scope.applyBuildingIndex}
-            onclose={clearMapSelection}
-        />
-    </div>
-{/if}
-
-{#if topState.scope.selectedStationId && nodePickerEntries.length}
-    <div
-        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,92vw)] -translate-x-1/2"
-    >
-        <GcPicker
-            entries={nodePickerEntries}
-            index={nodePickerIndex}
-            heading={tf("map.station.heading", {
-                id: topState.scope.selectedStationId,
-            })}
-            hint={t("map.station.pickerHint")}
-            totalName={t("map.station.whole")}
-            onpick={pickNodeOfStation}
-            onclose={clearMapSelection}
-        />
-    </div>
-{/if}
-
-<!-- Manual selection, building with several connections: pick which of them to select. -->
-{#if shownManualPick}
-    <div class="manual-pick" data-testid="manual-pick">
-        <GcPicker
-            entries={manualPickEntries}
-            picked={shownManualPick.picked}
-            heading={t(
-                hubSelectionMode
-                    ? "ehub.selection.pickHeading"
-                    : "map.building.heading",
-            )}
-            onpick={toggleManualPick}
-            onconfirm={confirmManualPick}
-            onclose={() => (manualPick = null)}
-        />
-    </div>
-{/if}
-
-<!-- Connection detail (mini card): shown on click when there's no detail panel (panel closed). Otherwise
-     the per-scope detail panel on the right is used instead. -->
-{#if topState.scope.selectedGc && topState.scope.luxScope.kind === "model" && !topState.scope.showPicker}
-    <div
-        class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(360px,92vw)] -translate-x-1/2 lux-panel p-4"
-    >
-        <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-                <div class="text-xs text-faint">{t("common.connection")}</div>
-                <div class="break-all font-heading text-sm font-semibold">
-                    {topState.scope.selectedGc.name
-                        || topState.scope.selectedGc.id}
-                </div>
-            </div>
-            <button
-                type="button"
-                onclick={topState.scope.clearSelectedGc}
-                aria-label={t("common.close")}
-                class="-mr-1 -mt-1 grid h-6 w-6 shrink-0 place-items-center rounded text-faint hover:text-text"
+        <!-- Multi-connection building click: address picker (index 0 = building total). -->
+        {#if topState.scope.buildingSelection && topState.scope.showPicker}
+            <div
+                class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,calc(0.92*var(--lux-window-w)))] -translate-x-1/2"
             >
-                <svg
-                    viewBox="0 0 24 24"
-                    width="14"
-                    height="14"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    aria-hidden="true"
+                <GcPicker
+                    entries={pickerEntries}
+                    index={topState.scope.buildingSelection.index}
+                    heading={t("map.building.heading")}
+                    onpick={topState.scope.applyBuildingIndex}
+                    onclose={clearMapSelection}
+                />
+            </div>
+        {/if}
+
+        {#if topState.scope.selectedStationId && nodePickerEntries.length}
+            <div
+                class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(340px,calc(0.92*var(--lux-window-w)))] -translate-x-1/2"
+            >
+                <GcPicker
+                    entries={nodePickerEntries}
+                    index={nodePickerIndex}
+                    heading={tf("map.station.heading", {
+                        id: topState.scope.selectedStationId,
+                    })}
+                    hint={t("map.station.pickerHint")}
+                    totalName={t("map.station.whole")}
+                    onpick={pickNodeOfStation}
+                    onclose={clearMapSelection}
+                />
+            </div>
+        {/if}
+
+        <!-- Manual selection, building with several connections: pick which of them to select. -->
+        {#if shownManualPick}
+            <div class="manual-pick" data-testid="manual-pick">
+                <GcPicker
+                    entries={manualPickEntries}
+                    picked={shownManualPick.picked}
+                    heading={t(
+                        hubSelectionMode
+                            ? "ehub.selection.pickHeading"
+                            : "map.building.heading",
+                    )}
+                    onpick={toggleManualPick}
+                    onconfirm={confirmManualPick}
+                    onclose={() => (manualPick = null)}
+                />
+            </div>
+        {/if}
+
+        <!-- Connection detail (mini card): shown on click when there's no detail panel (panel closed). Otherwise
+             the per-scope detail panel on the right is used instead. -->
+        {#if topState.scope.selectedGc && topState.scope.luxScope.kind === "model" && !topState.scope.showPicker}
+            <div
+                class="pointer-events-auto fixed left-1/2 top-[var(--lux-header-offset)] z-30 w-[min(360px,calc(0.92*var(--lux-window-w)))] -translate-x-1/2 lux-panel p-4"
+            >
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-xs text-faint">{t("common.connection")}</div>
+                        <div class="break-all font-heading text-sm font-semibold">
+                            {topState.scope.selectedGc.name
+                                || topState.scope.selectedGc.id}
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onclick={topState.scope.clearSelectedGc}
+                        aria-label={t("common.close")}
+                        class="-mr-1 -mt-1 grid h-6 w-6 shrink-0 place-items-center rounded text-faint hover:text-text"
+                    >
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="14"
+                            height="14"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M6 6l12 12M18 6L6 18" />
+                        </svg>
+                    </button>
+                </div>
+                <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                    <div>
+                        <div class="text-xs text-faint">{t("common.production")}</div>
+                        <div class="tabular-nums">
+                            {fmtMWh(topState.scope.selectedGc.produced_MWh)}
+                            <span class="text-xs text-muted">MWh</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-faint">{t("common.consumption")}</div>
+                        <div class="tabular-nums">
+                            {fmtMWh(topState.scope.selectedGc.consumed_MWh)}
+                            <span class="text-xs text-muted">MWh</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-faint">{t("common.import")}</div>
+                        <div class="tabular-nums">
+                            {fmtMWh(topState.scope.selectedGc.import_MWh)}
+                            <span class="text-xs text-muted">MWh</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-faint">{t("common.export")}</div>
+                        <div class="tabular-nums">
+                            {fmtMWh(topState.scope.selectedGc.export_MWh)}
+                            <span class="text-xs text-muted">MWh</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-faint">{t("common.peakOfftake")}</div>
+                        <div class="tabular-nums">
+                            {fmt1(topState.scope.selectedGc.peakDelivery_kW)}
+                            <span class="text-xs text-muted">kW</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-faint">
+                            {t("app.readout.peakFeedinShort")}
+                        </div>
+                        <div class="tabular-nums">
+                            {fmt1(topState.scope.selectedGc.peakFeedin_kW)}
+                            <span class="text-xs text-muted">kW</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {/if}
+
+        <!-- Indeterminate progress bar during the first load and any recompute (~10s) -->
+        {#if loading || topState.busy}
+            <div
+                class="fixed inset-x-0 top-0 z-40 h-[2px] overflow-hidden bg-accent/15"
+                aria-hidden="true"
+            >
+                <div class="progress-bar h-full bg-accent"></div>
+            </div>
+        {/if}
+
+        <!-- Three zones: left rail / map / right rail. Grid layout is in the <style> block below. -->
+        <!-- `zone-grid--over` while the Bedrijfsportaal is open: <main> is a stacking context (z-20), so the
+             portal's own z-index cannot reach past the header (z-30) from inside it however high it is set. The
+             portal is a SCREEN and covers the whole window, header included, so the context it lives in has to
+             rise with it. -->
+        <main
+            aria-busy={loading || topState.busy}
+            class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0"
+            class:zone-grid--over={topState.scope.portalOpen}
+        >
+            {#if topState.error}
+                <div
+                    class="pointer-events-auto mx-auto mt-4 w-fit max-w-[calc(0.92*var(--lux-window-w))] lux-panel p-4 text-center text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2"
                 >
-                    <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-            </button>
-        </div>
-        <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-            <div>
-                <div class="text-xs text-faint">{t("common.production")}</div>
-                <div class="tabular-nums">
-                    {fmtMWh(topState.scope.selectedGc.produced_MWh)}
-                    <span class="text-xs text-muted">MWh</span>
+                    {t("app.error.engine")}
                 </div>
-            </div>
-            <div>
-                <div class="text-xs text-faint">{t("common.consumption")}</div>
-                <div class="tabular-nums">
-                    {fmtMWh(topState.scope.selectedGc.consumed_MWh)}
-                    <span class="text-xs text-muted">MWh</span>
-                </div>
-            </div>
-            <div>
-                <div class="text-xs text-faint">{t("common.import")}</div>
-                <div class="tabular-nums">
-                    {fmtMWh(topState.scope.selectedGc.import_MWh)}
-                    <span class="text-xs text-muted">MWh</span>
-                </div>
-            </div>
-            <div>
-                <div class="text-xs text-faint">{t("common.export")}</div>
-                <div class="tabular-nums">
-                    {fmtMWh(topState.scope.selectedGc.export_MWh)}
-                    <span class="text-xs text-muted">MWh</span>
-                </div>
-            </div>
-            <div>
-                <div class="text-xs text-faint">{t("common.peakOfftake")}</div>
-                <div class="tabular-nums">
-                    {fmt1(topState.scope.selectedGc.peakDelivery_kW)}
-                    <span class="text-xs text-muted">kW</span>
-                </div>
-            </div>
-            <div>
-                <div class="text-xs text-faint">
-                    {t("app.readout.peakFeedinShort")}
-                </div>
-                <div class="tabular-nums">
-                    {fmt1(topState.scope.selectedGc.peakFeedin_kW)}
-                    <span class="text-xs text-muted">kW</span>
-                </div>
-            </div>
-        </div>
-    </div>
-{/if}
-
-<!-- Indeterminate progress bar during the first load and any recompute (~10s) -->
-{#if loading || topState.busy}
-    <div
-        class="fixed inset-x-0 top-0 z-40 h-[2px] overflow-hidden bg-accent/15"
-        aria-hidden="true"
-    >
-        <div class="progress-bar h-full bg-accent"></div>
-    </div>
-{/if}
-
-<!-- Three zones: left rail / map / right rail. Grid layout is in the <style> block below. -->
-<!-- `zone-grid--over` while the Bedrijfsportaal is open: <main> is a stacking context (z-20), so the
-     portal's own z-index cannot reach past the header (z-30) from inside it however high it is set. The
-     portal is a SCREEN and covers the whole window, header included, so the context it lives in has to
-     rise with it. -->
-<main
-    aria-busy={loading || topState.busy}
-    class="zone-grid pointer-events-auto relative z-20 space-y-3 px-3 pb-6 lg:pointer-events-none lg:fixed lg:inset-0 lg:space-y-0 lg:p-0"
-    class:zone-grid--over={topState.scope.portalOpen}
->
-    {#if topState.error}
-        <div
-            class="pointer-events-auto mx-auto mt-4 w-fit max-w-[92vw] lux-panel p-4 text-center text-danger-fg lg:absolute lg:left-1/2 lg:top-[var(--lux-header-offset)] lg:mt-0 lg:-translate-x-1/2"
-        >
-            {t("app.error.engine")}
-        </div>
-    {:else if loading}
-        <!-- Skeleton of the real layout, so the dataset looks like it's materializing rather than a blank "Loading…" -->
-        <div class="panel-dock panel-left pointer-events-auto w-full">
-            <section class="lux-panel p-4">
-                <Skeleton h="1.25rem" w="55%" />
-                <div class="mt-6 space-y-6">
-                    {#each Array(4) as _, i (i)}
-                        <div class="space-y-2">
-                            <Skeleton h="0.7rem" w="45%" />
-                            <Skeleton
-                                h="0.5rem"
-                                w="100%"
-                                rounded="rounded-full"
-                            />
-                        </div>
-                    {/each}
-                </div>
-            </section>
-        </div>
-        <div class="panel-dock panel-right pointer-events-auto w-full">
-            <div class="space-y-3">
-                <section class="lux-panel p-4">
-                    <Skeleton h="1.4rem" w="60%" />
-                    <div class="mt-3 flex gap-1.5">
-                        {#each Array(4) as _, i (i)}<Skeleton
-                                h="1.75rem"
-                                w="4.5rem"
-                            />{/each}
-                    </div>
-                </section>
-                <section class="lux-panel p-4">
-                    <div
-                        class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3"
-                    >
-                        {#each Array(6) as _, i (i)}<Skeleton
-                                h="3.75rem"
-                                w="100%"
-                            />{/each}
-                    </div>
-                </section>
-                <section class="lux-panel p-4">
-                    <Skeleton h="11rem" w="100%" />
-                </section>
-            </div>
-        </div>
-        <div
-            class="pointer-events-none absolute left-1/2 top-[var(--lux-header-offset)] z-10 -translate-x-1/2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted backdrop-blur"
-        >
-            Laden…
-            <span class="text-faint">de engine rekent de dataset door</span>
-        </div>
-    {:else if topState.results.areaData}
-        <!-- Left panel: interactive controls (floats over the map from lg up, stacks on narrow screens) -->
-        <div class="panel-dock panel-left pointer-events-auto relative w-full">
-            <!-- In FILTER mode (and EHUBSELECTION, which shares this screen) a blocker intercepts clicks over
-           the slider area, with an explanation.
-           The blocker sits in THIS wrapper, not in .panel-dock: an absolutely positioned child of a
-           scrolling box is laid out against the box's visible area, so `inset: 0` there covered one
-           screen height and scrolled away from the rest of the rail (#155). The wrapper is the rail's
-           full CONTENT, so `inset: 0` now spans everything there is to cover; the sentence is sticky so
-           it stays in view while the content behind it scrolls. -->
-            <div class="rail-content" class:lux-blocked={customGcModeActive}>
-                {#if filterOpen || ehubState.phase === "SELECTING"}
-                    <div
-                        class="filter-blocker"
-                        data-testid="filter-blocker"
-                        aria-hidden="true"
-                    >
-                        <p>{t("filter.overlay.blockExplanation")}</p>
-                    </div>
-                {/if}
-                {#if topState.inputTabs.catalog}
-                    <!-- One rail, whatever it is addressing. While a hub stands `catalog` IS the hub's document: the
-             same sliders read over its members (#155), via the hub's `coopId`. `inputTabs` is a
-             project's row of tabs for the AREA and names slider ids by hand, so it does not apply to a
-             hub whose document may not serve them. -->
-                    <ControlPanel
-                        catalog={topState.inputTabs.catalog}
-                        scenarioUUID={topState.scenario.scenarioUUID}
-                        sliderRanges={topState.inputTabs.sliderRanges}
-                        inputTabs={!topState.inputTabs.coopId
-                        && topState.inputTabs.catalogDataset === dataset
-                            ? activeInputTabs
-                            : undefined}
-                        sliderValues={topState.inputTabs.sliderValues}
-                        oninput={topState.setSliderValue}
-                        oncommit={topState.commitAllSliders}
-                        onscenario={topState.pickScenario}
-                        onsavescenario={topState.saveScenario}
-                        savingScenario={topState.scenario.savingScenario}
-                        saveScenarioError={topState.scenario.saveScenarioError}
-                        ondismisssaveerror={topState.clearSaveScenarioError}
-                        busy={topState.busy}
-                        stagedScenario={topState.scenario.stagedScenario}
-                        onehub={isPublicModel ? undefined : setEHubOpen}
-                        ehubOpen={ehubState.open}
-                        ehubConfigured={ehubState.phase !== "IDLE"}
-                        ehubActive={ehubState.phase === "ACTIVE"}
-                        ehubSliderScope={topState.inputTabs.coopId
-                        && ehubState.phase === "ACTIVE"
-                            ? { members: ehubState.members.length }
-                            : null}
-                        {ehubCard}
-                        ehubTitle={ehubState.phase === "ACTIVE"
-                            ? t("ehub.dashboard.title")
-                            : t("ehub.panel.title")}
-                        onaddcustomgc={startAddCustomGc}
-                        onremovecustomgc={startRemoveCustomGc}
-                        onremoveallcustomgc={removeAllCustomGc}
-                        {hasCustomGcs}
-                        {customGcSettings}
-                        {customGcDrawing}
-                        oncustomgccommit={commitCustomGcValue}
-                    />
-                {/if}
-            </div>
-        </div>
-
-        <div class="panel-dock panel-right pointer-events-auto w-full">
-            <div class="results-content" class:lux-blocked={customGcModeActive}>
-                {#if topState.scope.portalOpen}
-                    <CompanyPanel
-                        {dataset}
-                        chartSelection={resolvedChartSelection}
-                        gcId={topState.scope.selectedGcId ?? ""}
-                        payload={topState.results.areaData}
-                        results={topState.results.scopedResults}
-                        busy={topState.busy}
-                        staged={topState.unrun}
-                        onback={topState.scope.closeCompanyPortal}
-                        onpick={topState.scope.selectKnownConnection}
-                        onedit={topState.markUnrun}
-                        onrun={topState.triggerFullSimulation}
-                    />
-                {:else if gcAwaitingResults}
-                    <section
-                        class="lux-panel p-4"
-                        data-testid="customgc-no-results"
-                    >
-                        <div class="font-heading text-sm font-semibold">
-                            {t("customgc.results.title")}
-                        </div>
-                        <p class="mt-2 text-sm text-muted">
-                            {tf("customgc.results.body", {
-                                name: awaitingGcName,
-                                action: t("rc.calc.run"),
-                            })}
-                        </p>
-                    </section>
-                {:else if topState.results.scopedResults}
-                    <ResultsPanel
-                        results={topState.results}
-                        busy={topState.busy}
-                        {dataset}
-                        highlightId={topState.scope.selectedGcId}
-                        unrun={topState.unrun}
-                        hubCoopId={topState.inputTabs.coopId}
-                        hubSelecting={resultsOfHubInMaking}
-                        buildingOf={engineBuildingOf}
-                        buildingConns={engineBuildingConns}
-                        scenarioName={topState.scenarioNameOf()}
-                        onportal={topState.scope.companyAvailable
-                            ? topState.scope.openCompanyPortal
-                            : undefined}
-                    />
-                {:else}
-                    <!-- The first read is still in flight, or it failed (the reason is in the console). -->
+            {:else if loading}
+                <!-- Skeleton of the real layout, so the dataset looks like it's materializing rather than a blank "Loading…" -->
+                <div class="panel-dock panel-left pointer-events-auto w-full">
                     <section class="lux-panel p-4">
-                        <Skeleton h="11rem" w="100%" />
+                        <Skeleton h="1.25rem" w="55%" />
+                        <div class="mt-6 space-y-6">
+                            {#each Array(4) as _, i (i)}
+                                <div class="space-y-2">
+                                    <Skeleton h="0.7rem" w="45%" />
+                                    <Skeleton
+                                        h="0.5rem"
+                                        w="100%"
+                                        rounded="rounded-full"
+                                    />
+                                </div>
+                            {/each}
+                        </div>
                     </section>
-                {/if}
-            </div>
-        </div>
-    {/if}
-</main>
+                </div>
+                <div class="panel-dock panel-right pointer-events-auto w-full">
+                    <div class="space-y-3">
+                        <section class="lux-panel p-4">
+                            <Skeleton h="1.4rem" w="60%" />
+                            <div class="mt-3 flex gap-1.5">
+                                {#each Array(4) as _, i (i)}<Skeleton
+                                        h="1.75rem"
+                                        w="4.5rem"
+                                    />{/each}
+                            </div>
+                        </section>
+                        <section class="lux-panel p-4">
+                            <div
+                                class="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3"
+                            >
+                                {#each Array(6) as _, i (i)}<Skeleton
+                                        h="3.75rem"
+                                        w="100%"
+                                    />{/each}
+                            </div>
+                        </section>
+                        <section class="lux-panel p-4">
+                            <Skeleton h="11rem" w="100%" />
+                        </section>
+                    </div>
+                </div>
+                <div
+                    class="pointer-events-none absolute left-1/2 top-[var(--lux-header-offset)] z-10 -translate-x-1/2 rounded-full border border-border bg-surface/90 px-3 py-1 text-xs text-muted backdrop-blur"
+                >
+                    Laden…
+                    <span class="text-faint">de engine rekent de dataset door</span>
+                </div>
+            {:else if topState.results.areaData}
+                <!-- Left panel: interactive controls (floats over the map from lg up, stacks on narrow screens) -->
+                <div class="panel-dock panel-left pointer-events-auto relative w-full">
+                    <!-- In FILTER mode (and EHUBSELECTION, which shares this screen) a blocker intercepts clicks over
+                   the slider area, with an explanation.
+                   The blocker sits in THIS wrapper, not in .panel-dock: an absolutely positioned child of a
+                   scrolling box is laid out against the box's visible area, so `inset: 0` there covered one
+                   screen height and scrolled away from the rest of the rail (#155). The wrapper is the rail's
+                   full CONTENT, so `inset: 0` now spans everything there is to cover; the sentence is sticky so
+                   it stays in view while the content behind it scrolls. -->
+                    <div class="rail-content" class:lux-blocked={customGcModeActive}>
+                        {#if filterOpen || ehubState.phase === "SELECTING"}
+                            <div
+                                class="filter-blocker"
+                                data-testid="filter-blocker"
+                                aria-hidden="true"
+                            >
+                                <p>{t("filter.overlay.blockExplanation")}</p>
+                            </div>
+                        {/if}
+                        {#if topState.inputTabs.catalog}
+                            <!-- One rail, whatever it is addressing. While a hub stands `catalog` IS the hub's document: the
+                     same sliders read over its members (#155), via the hub's `coopId`. `inputTabs` is a
+                     project's row of tabs for the AREA and names slider ids by hand, so it does not apply to a
+                     hub whose document may not serve them. -->
+                            <ControlPanel
+                                catalog={topState.inputTabs.catalog}
+                                scenarioUUID={topState.scenario.scenarioUUID}
+                                sliderRanges={topState.inputTabs.sliderRanges}
+                                inputTabs={!topState.inputTabs.coopId
+                                && topState.inputTabs.catalogDataset === dataset
+                                    ? activeInputTabs
+                                    : undefined}
+                                sliderValues={topState.inputTabs.sliderValues}
+                                oninput={topState.setSliderValue}
+                                oncommit={topState.commitAllSliders}
+                                onscenario={topState.pickScenario}
+                                onsavescenario={topState.saveScenario}
+                                savingScenario={topState.scenario.savingScenario}
+                                saveScenarioError={topState.scenario.saveScenarioError}
+                                ondismisssaveerror={topState.clearSaveScenarioError}
+                                busy={topState.busy}
+                                stagedScenario={topState.scenario.stagedScenario}
+                                onehub={isPublicModel ? undefined : setEHubOpen}
+                                ehubOpen={ehubState.open}
+                                ehubConfigured={ehubState.phase !== "IDLE"}
+                                ehubActive={ehubState.phase === "ACTIVE"}
+                                ehubSliderScope={topState.inputTabs.coopId
+                                && ehubState.phase === "ACTIVE"
+                                    ? { members: ehubState.members.length }
+                                    : null}
+                                {ehubCard}
+                                ehubTitle={ehubState.phase === "ACTIVE"
+                                    ? t("ehub.dashboard.title")
+                                    : t("ehub.panel.title")}
+                                onaddcustomgc={startAddCustomGc}
+                                onremovecustomgc={startRemoveCustomGc}
+                                onremoveallcustomgc={removeAllCustomGc}
+                                {hasCustomGcs}
+                                {customGcSettings}
+                                {customGcDrawing}
+                                oncustomgccommit={commitCustomGcValue}
+                            />
+                        {/if}
+                    </div>
+                </div>
+
+                <div class="panel-dock panel-right pointer-events-auto w-full">
+                    <div class="results-content" class:lux-blocked={customGcModeActive}>
+                        {#if topState.scope.portalOpen}
+                            <CompanyPanel
+                                {dataset}
+                                chartSelection={resolvedChartSelection}
+                                gcId={topState.scope.selectedGcId ?? ""}
+                                payload={topState.results.areaData}
+                                results={topState.results.scopedResults}
+                                busy={topState.busy}
+                                staged={topState.unrun}
+                                onback={topState.scope.closeCompanyPortal}
+                                onpick={topState.scope.selectKnownConnection}
+                                onedit={topState.markUnrun}
+                                onrun={topState.triggerFullSimulation}
+                            />
+                        {:else if gcAwaitingResults}
+                            <section
+                                class="lux-panel p-4"
+                                data-testid="customgc-no-results"
+                            >
+                                <div class="font-heading text-sm font-semibold">
+                                    {t("customgc.results.title")}
+                                </div>
+                                <p class="mt-2 text-sm text-muted">
+                                    {tf("customgc.results.body", {
+                                        name: awaitingGcName,
+                                        action: t("rc.calc.run"),
+                                    })}
+                                </p>
+                            </section>
+                        {:else if topState.results.scopedResults}
+                            <ResultsPanel
+                                results={topState.results}
+                                busy={topState.busy}
+                                {dataset}
+                                highlightId={topState.scope.selectedGcId}
+                                unrun={topState.unrun}
+                                hubCoopId={topState.inputTabs.coopId}
+                                hubSelecting={resultsOfHubInMaking}
+                                buildingOf={engineBuildingOf}
+                                buildingConns={engineBuildingConns}
+                                scenarioName={topState.scenarioNameOf()}
+                                onportal={topState.scope.companyAvailable
+                                    ? topState.scope.openCompanyPortal
+                                    : undefined}
+                            />
+                        {:else}
+                            <!-- The first read is still in flight, or it failed (the reason is in the console). -->
+                            <section class="lux-panel p-4">
+                                <Skeleton h="11rem" w="100%" />
+                            </section>
+                        {/if}
+                    </div>
+                </div>
+            {/if}
+        </main>
+    </div>
+</div>
 
 <style>
     /* Indeterminate progress bar (repeats across the full width). */
@@ -3457,7 +3463,7 @@
         z-index: var(--lux-z-drawer);
     }
 
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .zone-grid {
             display: grid;
             grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr) var(
@@ -3486,7 +3492,7 @@
     }
     /* Wide screens give the results rail more width, for a roomier chart canvas, matching the original's
      ~30% right column. */
-    @media (min-width: 1700px) {
+    @container lux-window (min-width: 1700px) {
         .zone-grid {
             grid-template-columns: var(--lux-rail-left-w) minmax(0, 1fr) var(
                     --lux-rail-right-w-wide
@@ -3510,7 +3516,7 @@
         position: relative;
         min-height: 100%;
     }
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .rail-content {
             height: 100%;
         }
@@ -3556,7 +3562,7 @@
         left: 50%;
         top: var(--lux-header-offset);
         z-index: 30;
-        width: min(340px, 92vw);
+        width: min(340px, calc(0.92 * var(--lux-window-w)));
         transform: translateX(-50%);
         pointer-events: auto;
     }
@@ -3565,7 +3571,7 @@
      the results. This box is as tall as the filter panel and stays inside the window. The pop-up in it is
      never taller than that: a long list scrolls inside it. Only the pop-up takes clicks. */
     @supports (anchor-name: --lux-filter-panel) {
-        @media (min-width: 1024px) {
+        @container lux-window (min-width: 1024px) {
             .manual-pick {
                 position-anchor: --lux-filter-panel;
                 left: calc(anchor(right) + var(--lux-space-2));
