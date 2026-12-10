@@ -109,6 +109,10 @@ public class UserSavedScenarioUtil {
     }
 
     public static UserScenarioRepository f_getUserScenarioRepository(User user, LoaderProjectSettings projectSettings){
+        // No user is logged in, so there are no user scenarios to load or save.
+        if (user.userId() == null) {
+            return null;
+        }
         try {
             return UserScenarioRepository.builder()
                     .userId(UUID.fromString(user.userId()))

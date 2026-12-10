@@ -33,6 +33,9 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:6.0.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // Uplux uses these without exposing them. The login tests sign tokens and make a repository with them.
+    testImplementation("com.nimbusds:nimbus-jose-jwt:10.5")
+    testImplementation("io.minio:minio:8.5.17")
 }
 
 tasks.test {
