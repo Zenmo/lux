@@ -48,14 +48,10 @@ import requests
 
 # sheet -> (calendar year, number of days, quarter-hour?)
 SHEETS = {
-    "profiles_2023_h":          (2023, 365, False),
-    "profiles_2023":            (2023, 365, True),
-    "profiles_2024_h":          (2024, 365, False),
-    "profiles_2024":            (2024, 365, True),
-    "profiles_2024_366_days_h": (2024, 366, False),
-    "profiles_2024_366_days":   (2024, 366, True),
-    "profiles_2025_h":          (2025, 365, False),
-    "profiles_2025":            (2025, 365, True),
+    "profiles_2023":          (2023, 365, True),
+    "profiles_2024":          (2024, 365, True),
+    "profiles_2024_366_days": (2024, 366, True),
+    "profiles_2025":          (2025, 365, True),
 }
 ETM_CALENDAR_YEAR = 2023  # the ETM curves follow the weekdays of 2023 (1 Jan = Sunday)
 
