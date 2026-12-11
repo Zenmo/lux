@@ -18,6 +18,7 @@
 
 <App
     logos={[{ component: DemoLogo, href: "https://lux.energy" }]}
+    datasetPicker={true}
     datasetIcons={demoDatasetIcons}
     chartSelection={demoChartSelection}
     buildingOverlays={demoBuildingOverlays}

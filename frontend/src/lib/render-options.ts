@@ -40,6 +40,14 @@ export interface LuxRenderOptions {
      */
     datasetIcons?: Record<string, DatasetIcon>
     /**
+     * Set to `true` to show the dataset picker in the header whenever there is more than one dataset. Left
+     * out, there is no picker.
+     *
+     * Without the picker the dataset can't be switched inside the app. The one that opens is the one the
+     * link names (`#ds=<id>`), otherwise the one last opened in this browser, otherwise the first listed.
+     */
+    datasetPicker?: boolean
+    /**
      * The slider tabs to show, in this order. Left out, the app shows its usual Electricity, Heat and
      * Transport tabs.
      *

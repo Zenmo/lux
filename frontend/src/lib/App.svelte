@@ -143,6 +143,7 @@
         mapLayers = undefined,
         inputTabs = undefined,
         datasetIcons = {},
+        datasetPicker = false,
         onEndSession = undefined,
     }: LuxRenderOptions & {
         onEndSession?: () => void | Promise<void>
@@ -156,7 +157,7 @@
     // via fill/weight/aria-selected, never colour alone.
     let datasetList = $state<readonly Dataset[]>([])
     const datasets = $derived(
-        datasetList.map((entry) => ({
+        (datasetPicker ? datasetList : []).map((entry) => ({
             value: entry.id,
             label: entry.label,
             icon: datasetIcons[entry.id],
