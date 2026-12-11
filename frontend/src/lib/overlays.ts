@@ -303,6 +303,18 @@ export interface OverlayBuilding {
     readonly installedPvPower_kW: number
     /** The yearly electricity use. Null until a year run has finished. */
     readonly consumed_MWh: number | null
+    /**
+     * The share of its own electricity production the building uses itself, from 0 to 1. Null until a year run
+     * has finished, and for a building that produces nothing.
+     */
+    readonly selfConsumption_fr: number | null
+    /** For example `GAS_BURNER` or `ELECTRIC_HEATPUMP`. */
+    readonly heatingType: string | null
+    /**
+     * How the region's scenario plans to heat this neighbourhood, for example `GAS_GRID` or `DH_SHORT_TERM`.
+     * Null for anything that isn't a neighbourhood.
+     */
+    readonly heatStrategy: string | null
 }
 
 /** One item in a project's `buildingOverlays` list: a library colouring, or the project's own. */
