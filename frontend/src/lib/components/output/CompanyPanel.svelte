@@ -230,15 +230,17 @@
                 },
             ],
         },
-        // The connection's own three controls, which used to sit at the top of ELEKTRICITEIT. They are the
-        // server's own `grid` group (CompanyMapper: "Aansluiting"), and they are what the two lines of the
-        // capacity table further up describe — so they read as one thing, not as an electricity setting.
+        // The connection's own four controls: the server's own `grid` group (CompanyMapper: "Aansluiting").
+        // Its three sliders are what the three lines of the capacity table further up describe — so they read
+        // as one thing, not as an electricity setting. The two contracts and curtailment used to sit at the
+        // top of ELEKTRICITEIT.
         {
             id: "aansluiting",
             labelKey: "company.stack.connection",
             icon: "connection",
             group: "grid",
             ids: [
+                "sl_GCCapacityCompany_Physical",
                 "sl_GCCapacityCompany",
                 "sl_GCCapacityCompany_Feedin",
                 "cb_curtailmentCompany",
