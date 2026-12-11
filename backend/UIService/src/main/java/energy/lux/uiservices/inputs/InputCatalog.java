@@ -18,12 +18,15 @@ public class InputCatalog {
     protected final ScenarioManager scenarios;
     protected final MainInterfaceInputs mainInterface;
     protected final CompanyInputs company;
+    protected final CustomGcActions customGcActions;
 
-    public InputCatalog(ProjectSettings project, ScenarioManager scenarios, MainInterfaceInputs mainInterface, CompanyInputs company) {
+    public InputCatalog(ProjectSettings project, ScenarioManager scenarios, MainInterfaceInputs mainInterface, CompanyInputs company,
+                        CustomGcActions customGcActions) {
         this.project = project;
         this.scenarios = scenarios;
         this.mainInterface = mainInterface;
         this.company = company;
+        this.customGcActions = customGcActions;
     }
 
     public ScenarioManager scenarios() {
@@ -36,6 +39,10 @@ public class InputCatalog {
 
     public CompanyInputs company() {
         return this.company;
+    }
+
+    public CustomGcActions customGcActions() {
+        return this.customGcActions;
     }
 
     /**
