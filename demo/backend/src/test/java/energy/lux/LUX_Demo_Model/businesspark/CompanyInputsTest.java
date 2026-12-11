@@ -59,13 +59,14 @@ import org.junit.jupiter.api.*;
 public class CompanyInputsTest {
 
     /**
-     * 42 = the 40 native {@code <Control>} elements of {@code UI_company} plus the two drawn shapes that have
-     * a real click handler. Was 43: {@code gr_GCisPausedScreenText} was counted as an activate/pause control,
-     * but it is the text of the "this connection is paused" popup, whose OK button is {@code button_errorOK}.
+     * 43 = the 40 native {@code <Control>} elements of {@code UI_company}, the two drawn shapes that have a real
+     * click handler, and the physical capacity slider, which {@code UI_company} did not have.
+     * {@code gr_GCisPausedScreenText} is not counted: it is the text of the "this connection is paused" popup,
+     * whose OK button is {@code button_errorOK}.
      */
-    private static final int EXPECT_TOTAL = 42;
+    private static final int EXPECT_TOTAL = 43;
     /** Blocked: only the three AnyLogic-IDE navigation buttons, which have no web equivalent. */
-    private static final int EXPECT_LIVE = 39;
+    private static final int EXPECT_LIVE = 40;
     private static final int EXPECT_BLOCKED = EXPECT_TOTAL - EXPECT_LIVE;
 
     private static final CompanyInputs INPUTS = new CompanyInputsFactory().create();
