@@ -68,15 +68,17 @@ class ETMScenarioGridBatteryTest {
     }
 
     @Test
-    void withoutMVBatteriesTheNeighbourhoodBatteryKeepsPriceSteering() {
-        ETMScenarioData etm = drechtstedenC().capacity_of_energy_flexibility_mv_batteries_electricity_MW(0).build();
+    void withoutMVBatteriesTheNeighbourhoodBatteryStillFollowsTheEtmSteering() {
+        ETMScenarioData onForecast = drechtstedenC().capacity_of_energy_flexibility_mv_batteries_electricity_MW(0).build();
+        ETMScenarioData onPrice = onForecast.toBuilder().settings_enable_storage_optimisation_energy_flexibility_mv_batteries_electricity(0).build();
         GCNeighborhood nbh = neighborhood(1_000);
 
-        GCNBHScenarioSettings settings = ETMScenarioSettingsBuilder.withGridBatteries(GCNBHScenarioSettings.builder(), nbh, List.of(nbh), etm).build();
+        GCNBHScenarioSettings settings = ETMScenarioSettingsBuilder.withGridBatteries(GCNBHScenarioSettings.builder(), nbh, List.of(nbh), onForecast).build();
 
         assertEquals(0, settings.gridBatteryPower_kW(), 1e-9);
         assertEquals(0, settings.gridBatteryCapacity_kWh(), 1e-9);
-        assertEquals(OL_BatteryOperationMode.PRICE, settings.gridBatteryOperationMode());
+        assertEquals(OL_BatteryOperationMode.LOCAL_BALANCING, settings.gridBatteryOperationMode());
+        assertEquals(OL_BatteryOperationMode.PRICE, ETMScenarioSettingsBuilder.withGridBatteries(GCNBHScenarioSettings.builder(), nbh, List.of(nbh), onPrice).build().gridBatteryOperationMode());
     }
 
     @Test
