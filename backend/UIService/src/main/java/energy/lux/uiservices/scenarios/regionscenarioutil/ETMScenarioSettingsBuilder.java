@@ -281,14 +281,12 @@ public final class ETMScenarioSettingsBuilder {
 	 */
 	static GCNBHScenarioSettings.GCNBHScenarioSettingsBuilder withGridBatteries(GCNBHScenarioSettings.GCNBHScenarioSettingsBuilder settings, GCNeighborhood nbh, Collection<GCNeighborhood> scope, ETMScenarioData etm) {
 		double households_share = shareOf(nbh, scope, x -> x.p_nbHouseholds);
-		boolean mvBatteriesUseForecast = etm.mvBatteriesUseForecast();
-		//The neighbourhood battery holds the MV batteries and the home batteries, so it follows the steering of the MV batteries.
-		//Without MV batteries it holds only home batteries, which keep price steering (their own ETM steering is not mapped yet).
-		OL_BatteryOperationMode gridBatteryOperationMode = etm.getMVBatteryPower_kW() > 0 ? operationMode(mvBatteriesUseForecast) : OL_BatteryOperationMode.PRICE;
+		//The neighbourhood battery holds the MV batteries and the home batteries, and follows the ETM's steering of the MV batteries.
+		//Also without MV batteries, when it holds only home batteries: their own ETM steering is not mapped yet.
 		return settings
 				.gridBatteryCapacity_kWh(households_share * etm.getMVBatteryStorage_kWh())
 				.gridBatteryPower_kW(households_share * etm.getMVBatteryPower_kW())
-				.gridBatteryOperationMode(gridBatteryOperationMode)
+				.gridBatteryOperationMode(operationMode(etm.mvBatteriesUseForecast()))
 				.flowBatteryCapacity_kWh(households_share * etm.getFlowBatteryStorage_kWh())
 				.flowBatteryPower_kW(households_share * etm.getFlowBatteryPower_kW())
 				.flowBatteryOperationMode(operationMode(etm.flowBatteriesUseForecast()));
