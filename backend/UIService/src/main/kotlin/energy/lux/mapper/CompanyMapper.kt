@@ -119,6 +119,9 @@ object CompanyMapper {
         val slider = d.kind() == InputType.SLIDER
         val liveRange = if (slider) d.range()?.read(em, gcs) else null
         val raw = d.reader()?.read(em, gcs) ?: Double.NaN
+        // A connection on an option the engine can not build again can not leave it either, so the control is
+        // shown disabled, with the refused option's reason. CompanyInputs.applyValue refuses the change as well.
+        val onRefusedOption = CompanyInputs.isOnRefusedOption(em, d, gcs)
         return CompanyControl(
             id = d.id(),
             kind = widgetFor(d),
@@ -134,6 +137,8 @@ object CompanyMapper {
             options = d.options() ?: emptyList(),
             disabledOptions = d.disabledOptions(),
             optionReason = d.optionReason(),
+            disabled = onRefusedOption,
+            disabledReason = if (onRefusedOption) d.optionReason() else null,
             infoDutch = d.infoDutch(),
             infoEnglish = d.infoEnglish(),
             // The one row annotation InputDef has no slot for, and the only one the nine vehicle sliders

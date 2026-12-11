@@ -152,12 +152,19 @@ public class J_LiveData {
                         DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
                 );
             }
-            // There are currently two exceptional cases in OL_AssetFlowCategories.
-            // Batteries have two AFC per J_EA, EVs can have a second AFC.
+            // There are currently three exceptional cases in OL_AssetFlowCategories.
+            // Batteries and WKOs have two AFC per J_EA, EVs can have a second AFC.
             if (AFC == OL_AssetFlowCategories.batteriesChargingPower_kW) {
                 this.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.batteriesDischargingPower_kW);
                 this.dsm_liveAssetFlows_kW.put(
                         OL_AssetFlowCategories.batteriesDischargingPower_kW,
+                        DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
+                );
+            }
+            if (AFC == OL_AssetFlowCategories.heatIntoWKO_kW) {
+                this.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.heatOutOfWKO_kW);
+                this.dsm_liveAssetFlows_kW.put(
+                        OL_AssetFlowCategories.heatOutOfWKO_kW,
                         DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
                 );
             }

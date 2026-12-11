@@ -16,8 +16,10 @@ import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
 import energy.lux.engine.energyassets.J_EAConversionIronPowderBurner;
 import energy.lux.engine.energyassets.J_EAStorageHeat;
+import energy.lux.engine.energyassets.J_EAStorageHeatWKO;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeating;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeatingWKO;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
@@ -351,6 +353,29 @@ public class DistrictHeatingStationStorageTest {
         assertEquals(0.9, burner.getEta_r(), TOL);
         assertInstanceOf(J_HeatingManagementDistrictHeating.class, gc.f_getHeatingManagement());
         assertNull(gc.p_heatBuffer);
+    }
+
+    @Test
+    void wkoStationGetsAFullWkoAndTheWkoManagement() {
+        EnergyModel em = createModel();
+        GCDistrictHeating gc = createStation(em);
+
+        new TestStationBuilder().addAssetAndManagement(
+                gc, baseStation(OL_GridConnectionHeatingType.WKO, 750.0, 3.0e6), avgcData(), em);
+
+        J_EAStorageHeatWKO wko = assertInstanceOf(J_EAStorageHeatWKO.class, gc.p_heatBuffer);
+        assertEquals(750.0, wko.getCapacityHeat_kW(), TOL);
+        assertEquals(3.0e6, wko.getStorageCapacity_kWh(), 1e-3);
+        assertEquals(1.0, wko.getCurrentStateOfCharge_fr(), TOL);
+        assertTrue(gc.c_heatingAssets.isEmpty(), "The WKO is the plant's only heat source");
+        assertInstanceOf(J_HeatingManagementDistrictHeatingWKO.class, gc.f_getHeatingManagement());
+        assertEquals(OL_GridConnectionHeatingType.WKO, gc.f_getCurrentHeatingType());
+
+        // Without storage columns a WKO station has nothing to draw from.
+        EnergyModel emEmpty = createModel();
+        GCDistrictHeating emptyGc = createStation(emEmpty);
+        assertThrows(RuntimeException.class, () -> new TestStationBuilder().addAssetAndManagement(
+                emptyGc, baseStation(OL_GridConnectionHeatingType.WKO, null, null), avgcData(), emEmpty));
     }
 
     @Test

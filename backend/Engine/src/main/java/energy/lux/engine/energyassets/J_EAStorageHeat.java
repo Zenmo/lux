@@ -16,8 +16,6 @@ import energy.lux.engine.optionlists.*;
  */
 public class J_EAStorageHeat extends J_EAStorage {
     public OL_EnergyCarriers storageMedium = OL_EnergyCarriers.HEAT;
-    private double storageCapacity_kWh;
-    private double stateOfCharge_fr;
     protected double lossFactor_WpK;
     protected double capacityHeat_kW;
     protected double heatCharged_kWh;
@@ -243,10 +241,6 @@ public class J_EAStorageHeat extends J_EAStorage {
 
     public double getMaxTemperature_degC() {
         return maxTemperature_degC;
-    }
-
-    public double getStorageCapacity_kWh() {
-        return storageCapacity_kWh;
     }
 
     public double getCapacityHeat_kW() {
