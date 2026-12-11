@@ -83,7 +83,7 @@ data class CompanyControlGroup(
 @JsExport
 @Serializable
 data class CompanyControlCoverage(
-    val total: Int = 42,
+    val total: Int = 43,
     val emitted: Int = 0,
     val live: Int = 0,
     val blocked: Int = 0,
