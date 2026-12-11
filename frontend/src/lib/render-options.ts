@@ -40,8 +40,8 @@ export interface LuxRenderOptions {
      */
     datasetIcons?: Record<string, DatasetIcon>
     /**
-     * Set to `false` to hide the dataset picker. Left out, the header shows it whenever there is more than
-     * one dataset.
+     * Set to `true` to show the dataset picker in the header whenever there is more than one dataset. Left
+     * out, there is no picker.
      *
      * Without the picker the dataset can't be switched inside the app. The one that opens is the one the
      * link names (`#ds=<id>`), otherwise the one last opened in this browser, otherwise the first listed.

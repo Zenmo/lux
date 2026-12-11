@@ -143,7 +143,7 @@
         mapLayers = undefined,
         inputTabs = undefined,
         datasetIcons = {},
-        datasetPicker = true,
+        datasetPicker = false,
         onEndSession = undefined,
     }: LuxRenderOptions & {
         onEndSession?: () => void | Promise<void>
