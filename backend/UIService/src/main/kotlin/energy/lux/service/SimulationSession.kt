@@ -25,11 +25,7 @@ import energy.lux.uiservices.charts.RegionScenarioExport
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
 import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil
-import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryAddButton
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmAddButton
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmAddButton
 import energy.lux.uiservices.filters.ValueFilters
-import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.EnergyHubInputs
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.maplayers.BuildYearLayer
@@ -591,7 +587,7 @@ open class SimulationSession @JvmOverloads constructor(
     open fun mutateCustomGcs(request: CustomGcRequest): CustomGcResponse = lock.withLock {
         if (request.action == "check") {
             // Only looks at the drawn shape: the model stays as it is.
-            return@withLock customGcResponse(null).copy(shapeProblem = CustomSolarfarmAddButton.shapeProblem(ringOf(request)))
+            return@withLock customGcResponse(null).copy(shapeProblem = catalog.customGcActions().shapeProblem(ringOf(request)))
         }
         var touchedId: String? = null
         var applied: List<String> = emptyList()
@@ -599,17 +595,17 @@ open class SimulationSession @JvmOverloads constructor(
             "add" -> touchedId = addCustomGc(request)
             "remove" -> {
                 val id = request.id ?: throw IllegalArgumentException("remove needs an id")
-                if (!CustomGcUtil.remove(em, id)) {
+                if (!catalog.customGcActions().remove(em, id)) {
                     throw IllegalArgumentException("not a custom energy asset: $id")
                 }
             }
-            "removeAll" -> CustomGcUtil.removeAll(em)
+            "removeAll" -> catalog.customGcActions().removeAll(em)
             "apply" -> {
                 val id = request.id ?: throw IllegalArgumentException("apply needs an id")
                 val gridConnection = CustomGcUtil.find(em, id)
                     ?: throw IllegalArgumentException("not a custom energy asset: $id")
                 applied = request.values.filter { (inputId, value) ->
-                    CustomGcInputs.applyValue(em, gridConnection, inputId, value)
+                    catalog.customGcActions().applyValue(em, gridConnection, inputId, value)
                 }.keys.toList()
                 touchedId = id
             }
@@ -624,10 +620,11 @@ open class SimulationSession @JvmOverloads constructor(
     private fun addCustomGc(request: CustomGcRequest): String {
         val gridNodeId = request.gridNodeId
             ?: throw IllegalArgumentException("add needs a gridNodeId — the transformer to connect to")
+        val actions = catalog.customGcActions()
         val gridConnection = when (OL_GISObjectType.entries.firstOrNull { it.name == request.kind }) {
-            OL_GISObjectType.SOLARFARM -> CustomSolarfarmAddButton.add(em, ringOf(request), gridNodeId)
-            OL_GISObjectType.WINDFARM -> CustomWindfarmAddButton.add(em, requireLat(request), requireLon(request), gridNodeId)
-            OL_GISObjectType.BATTERY -> CustomBatteryAddButton.add(em, requireLat(request), requireLon(request), gridNodeId)
+            OL_GISObjectType.SOLARFARM -> actions.addSolarfarm(em, ringOf(request), gridNodeId)
+            OL_GISObjectType.WINDFARM -> actions.addWindfarm(em, requireLat(request), requireLon(request), gridNodeId)
+            OL_GISObjectType.BATTERY -> actions.addBattery(em, requireLat(request), requireLon(request), gridNodeId)
             else -> throw IllegalArgumentException(
                 "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
             )
@@ -651,11 +648,11 @@ open class SimulationSession @JvmOverloads constructor(
         val settings = id?.let {
             val gridConnection = CustomGcUtil.find(em, it)
                 ?: throw IllegalArgumentException("not a custom energy asset: $it")
-            CustomGcMapper.toSettings(em, gridConnection)
+            CustomGcMapper.toSettings(em, gridConnection, catalog.customGcActions())
         }
         return CustomGcResponse(
             scenarioUUID = scenarioUUID,
-            minCorners = CustomSolarfarmAddButton.MIN_POLYGON_VERTICES,
+            minCorners = catalog.customGcActions().minCorners(),
             settings = settings,
         )
     }

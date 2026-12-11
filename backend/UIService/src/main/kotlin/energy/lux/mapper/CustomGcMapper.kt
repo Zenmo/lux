@@ -7,19 +7,19 @@ import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil
 import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings.CustomSolarfarmCapacitySlider
-import energy.lux.uiservices.inputs.CustomGcInputs
+import energy.lux.uiservices.inputs.CustomGcActions
 import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputType
 
 /**
- * Builds the settings of one drawn asset (`GET /custom-gc`) from [CustomGcInputs].
+ * Builds the settings of one drawn asset (`GET /custom-gc`) from [CustomGcActions].
  *
  * Layout only, as [CompanyMapper] is for the company screen: labels, info texts, bounds and values come from
  * the definitions, read from the model on every call.
  */
 object CustomGcMapper {
 
-    fun toSettings(em: EnergyModel, gc: GridConnection): CustomGcSettings {
+    fun toSettings(em: EnergyModel, gc: GridConnection, actions: CustomGcActions): CustomGcSettings {
         val kind = CustomGcUtil.kindOf(gc)
         val gcs = listOf(gc)
         val readouts = LinkedHashMap<String, Double>()
@@ -33,7 +33,7 @@ object CustomGcMapper {
             name = CustomGcUtil.annotationOf(gc),
             gridNodeId = gc.p_parentNodeElectricID,
             readouts = readouts,
-            controls = CustomGcInputs.inputsOf(kind)
+            controls = actions.inputsOf(kind)
                 .filter { it.shown()?.read(em, gcs) != false }
                 .map { fromDef(it, em, gcs) },
         )
