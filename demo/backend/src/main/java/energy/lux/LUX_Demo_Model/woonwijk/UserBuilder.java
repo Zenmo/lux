@@ -10,6 +10,8 @@ public final class UserBuilder {
 
     public static User getUser() {
         return User.builder()
+                // Set by the LUX Orchestrator when a logged-in user starts the model, for saving their scenarios.
+                .userId(System.getenv("LUX_USER_ID"))
                 .NBHAccessType(OL_UserNBHAccessType.FULL)   // every neighbourhood
                 .GCAccessType(OL_UserGCAccessType.FULL)     // every company
                 .build();
