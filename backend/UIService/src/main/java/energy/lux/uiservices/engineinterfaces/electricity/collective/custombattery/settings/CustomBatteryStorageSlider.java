@@ -18,15 +18,15 @@ public class CustomBatteryStorageSlider implements I_InputDefImplementation {
     @Override
     public String getDutchDescription() {
         return "Met deze schuif kun je instellen hoeveel energie deze batterij kan opslaan. "
-                + "Het laadvermogen wordt daarbij teruggezet op de standaardverhouding tussen opslag en vermogen, "
-                + "en de aansluiting wordt mee aangepast.";
+                + "Het laadvermogen schaalt mee, zodat de verhouding tussen opslag en vermogen gelijk blijft "
+                + "(binnen het bereik van de vermogensschuif), en de aansluiting wordt mee aangepast.";
     }
 
     @Override
     public String getEnglishDescription() {
         return "With this slider you can set how much energy this battery can store. "
-                + "The charging power is then reset to the standard ratio between storage and power, "
-                + "and the grid connection is adjusted along with it.";
+                + "The charging power scales along, so the ratio between storage and power stays the same "
+                + "(within the power slider's range), and the grid connection is adjusted along with it.";
     }
 
     @Override
@@ -59,8 +59,11 @@ public class CustomBatteryStorageSlider implements I_InputDefImplementation {
         if (asset == null) {
             return;
         }
-        double power_kW = storage_MWh / em.avgc_data.avgRatioBatteryCapacity_v_Power() * 1000.0;
+        // Keeps the battery's own power/storage ratio, within the power slider's range.
+        double power_MW = storage_MWh * asset.getCapacityElectric_kW() / asset.getStorageCapacity_kWh();
         asset.setStorageCapacity_kWh(storage_MWh * 1000.0, gc);
+        double[] powerRange_MW = CustomBatteryPowerSlider.range_MW(em, gc);
+        double power_kW = Math.min(Math.max(power_MW, powerRange_MW[0]), powerRange_MW[1]) * 1000.0;
         asset.setCapacityElectric_kW(power_kW);
         gc.v_liveConnectionMetaData.setCapacities_kW(power_kW, power_kW, power_kW);
     }
