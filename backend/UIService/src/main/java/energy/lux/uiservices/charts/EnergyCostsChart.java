@@ -7,18 +7,21 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.datastructures.ZeroAccumulator;
+import energy.lux.engine.gridconnections.GCDistrictHeating;
+import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.utils.LUXMath;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * The numbers of the energy costs chart: what the energy taken from the grid costs and what the energy fed
- * back in earns, per carrier and per month, without VAT. Next to them stand the year amounts of the current
- * situation. The shared type works out the rest, the amounts with VAT among them. Worked out on every request,
- * nothing is kept.
+ * back in earns, per carrier and per month, without VAT. For several connections it gives their own charts
+ * added up. Next to them stand the year amounts of the current situation. The shared type works out the rest,
+ * the amounts with VAT among them. Worked out on every request, nothing is kept.
  */
 public final class EnergyCostsChart {
     private static final int MONTHS_PER_YEAR = 12;
@@ -46,18 +49,37 @@ public final class EnergyCostsChart {
     }
 
     /**
-     * The chart of a scope with year results of its own: the area, a connection or a group of connections.
-     * The current situation is left out when there is none to compare with.
+     * The chart of one connection. The current situation is left out when there is none to compare with.
      */
     public static EnergyCosts of(EnergyModel energyModel, J_RapidRunData scenario, J_RapidRunData currentSituation) {
+        return chartOf(energyModel, List.of(scenario), currentSituation == null ? null : List.of(currentSituation));
+    }
+
+    /**
+     * The charts of the active connections added up, like those of the area or of an energy hub. Every
+     * connection pays energy tax at the brackets of its own yearly use.
+     */
+    public static EnergyCosts ofConnections(EnergyModel energyModel, List<GridConnection> connections, boolean withCurrentSituation) {
+        return chartOf(
+                energyModel,
+                resultsOf(connections, connection -> connection.v_rapidRunData),
+                withCurrentSituation ? resultsOf(connections, connection -> connection.v_originalRapidRunData) : null
+        );
+    }
+
+    public static EnergyCosts ofConnections(EnergyModel energyModel, List<GridConnection> connections, Function<GridConnection, J_RapidRunData> resultsOf) {
+        return chartOf(energyModel, resultsOf(connections, resultsOf), null);
+    }
+
+    private static EnergyCosts chartOf(EnergyModel energyModel, List<J_RapidRunData> scenarios, List<J_RapidRunData> currentSituations) {
         // A carrier that only the current situation uses is listed too, so the comparison is complete.
         List<EnergyCostCarrier> carriers = new ArrayList<>();
         for (OL_EnergyCarriers carrier : CARRIER_ORDER) {
-            if (!hasCosts(scenario, carrier) && !hasCosts(currentSituation, carrier)) {
+            if (!anyHasCosts(scenarios, carrier) && !anyHasCosts(currentSituations, carrier)) {
                 continue;
             }
-            CarrierMonths months = monthsOf(energyModel, scenario, carrier);
-            CarrierMonths current = currentSituation == null ? null : monthsOf(energyModel, currentSituation, carrier);
+            CarrierMonths months = addedUp(energyModel, scenarios, carrier);
+            CarrierMonths current = currentSituations == null ? null : addedUp(energyModel, currentSituations, carrier);
             carriers.add(
                     new EnergyCostCarrier(
                             carrier.toString(),
@@ -76,18 +98,37 @@ public final class EnergyCostsChart {
         );
     }
 
+    private static boolean anyHasCosts(List<J_RapidRunData> results, OL_EnergyCarriers carrier) {
+        return results != null && results.stream().anyMatch(connectionResults -> hasCosts(connectionResults, carrier));
+    }
+
     /**
-     * Whether the chart counts costs for this carrier. Heat only counts when a heat grid delivers it.
+     * Whether the chart counts costs for this carrier. Heat only counts on a heat grid: for a connection that a
+     * heat grid delivers to, and for the heat plant that delivers into it.
      */
     private static boolean hasCosts(J_RapidRunData rapidRunData, OL_EnergyCarriers carrier) {
         if (rapidRunData == null || !rapidRunData.activeEnergyCarriers.contains(carrier)) {
             return false;
         }
         if (carrier == OL_EnergyCarriers.HEAT
-                && !rapidRunData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) {
+                && !rapidRunData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)
+                && !(rapidRunData.assetsMetaData.parentAgent instanceof GCDistrictHeating)) {
             return false;
         }
         return rapidRunData.am_totalBalanceAccumulators_kW.get(carrier) != null;
+    }
+
+    private static CarrierMonths addedUp(EnergyModel energyModel, List<J_RapidRunData> results, OL_EnergyCarriers carrier) {
+        double[] importCosts_eur = new double[MONTHS_PER_YEAR];
+        double[] exportRevenue_eur = new double[MONTHS_PER_YEAR];
+        for (J_RapidRunData connectionResults : results) {
+            CarrierMonths months = monthsOf(energyModel, connectionResults, carrier);
+            for (int month = 0; month < MONTHS_PER_YEAR; month++) {
+                importCosts_eur[month] += months.importCosts_eur()[month];
+                exportRevenue_eur[month] += months.exportRevenue_eur()[month];
+            }
+        }
+        return new CarrierMonths(importCosts_eur, exportRevenue_eur);
     }
 
     /**
@@ -151,6 +192,20 @@ public final class EnergyCostsChart {
             importCosts_eur[index] += energyTax_eurpkWh * taken_kWh[index];
         }
         return new CarrierMonths(importCosts_eur, exportRevenue_eur);
+    }
+
+    /**
+     * The results of the active connections.
+     */
+    private static List<J_RapidRunData> resultsOf(List<GridConnection> connections, Function<GridConnection, J_RapidRunData> resultsOf) {
+        List<J_RapidRunData> results = new ArrayList<>();
+        for (GridConnection connection : connections) {
+            J_RapidRunData connectionResults = connection.v_isActive ? resultsOf.apply(connection) : null;
+            if (connectionResults != null) {
+                results.add(connectionResults);
+            }
+        }
+        return results;
     }
 
     private static Double[] boxed(double[] values) {
