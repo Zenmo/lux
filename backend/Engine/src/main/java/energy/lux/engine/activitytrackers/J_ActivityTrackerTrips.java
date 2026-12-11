@@ -265,7 +265,7 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     }
 
     private void prepareNextTrip(double time_h) {
-        if (hasNoTripLeft()) {
+        if (!hasTrip(eventIndex)) {
             // The vehicle has driven its last trip and stays available from here on.
             nextEventStartTime_h = timeParameters.getRunEndTime_h();
             idleTimeToNextTrip_h = max(0, nextEventStartTime_h - time_h);
@@ -280,7 +280,7 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     }
 
     private void prepareCharging(J_EAEV ev, I_ChargePointRegistration chargePointRegistration) {
-        if (hasNoTripLeft()) {
+        if (!hasTrip(eventIndex)) {
             // Still registered, unlike the ISIE source, where the EV then never charged again. With no next trip
             // there is no need and no buffer for one, so demand-driven charging managements see nothing to do.
             ev.setEnergyNeedForNextTrip_kWh(0);
@@ -373,7 +373,15 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     }
 
     private Optional<TripRecord> getTripAfter(int trip) {
-        return trip + 1 < this.numberOfTrips ? Optional.of(tripOnTimeline(trip + 1)) : Optional.empty();
+        return hasTrip(trip + 1) ? Optional.of(tripOnTimeline(trip + 1)) : Optional.empty();
+    }
+
+    /**
+     * A repeating week goes on past the end of the run. Those trips are not driven, but an EV still charges for them:
+     * otherwise it would take the end of the run for its departure, and all EVs would charge at once just before it.
+     */
+    private boolean hasTrip(int trip) {
+        return trip < this.numberOfTrips || repeatsWeekly && !tripRecords.isEmpty();
     }
 
     private boolean hasNoTripLeft() {

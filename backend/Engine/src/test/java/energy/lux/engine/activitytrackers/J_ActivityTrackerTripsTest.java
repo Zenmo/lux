@@ -54,7 +54,10 @@ public class J_ActivityTrackerTripsTest {
             runVehicle.now_h = timeVariables.getT_h();
             weekTracker.manageActivities(weekVehicle, timeVariables, noChargePoint);
             runTracker.manageActivities(runVehicle, timeVariables, noChargePoint);
-            assertEquals(weekTracker.getNextEventStartTime_h(), runTracker.getNextEventStartTime_h(), "at " + weekVehicle.now_h);
+            // After the last trip of the run, only the repeated week still has a next trip.
+            if (runTracker.getNextEventStartTime_h() < runEnd_h) {
+                assertEquals(weekTracker.getNextEventStartTime_h(), runTracker.getNextEventStartTime_h(), "at " + weekVehicle.now_h);
+            }
         }
 
         // Monday 2 January 08:00 is hour 32; three whole weeks of four trips fit in the run.

@@ -93,12 +93,12 @@ public class J_ChargingManagementLocalBalancing implements I_ChargingManagement 
                 // measure of flexiblity left in current charging session. (this relates to
                 .getChargeDeadline_h(chargingRequest) - t_h;
             // minimum SoC need for next trip, not to a full battery!)
-            double avgPowerDemandTillTrip_kW = chargeNeedForFullBattery_kWh / (chargingRequest
-                // Avg power needed to achieve full battery
-                .getLeaveTime_h() - t_h);
+            // Avg power needed to achieve full battery
+            double avgPowerDemandTillTrip_kW = chargeNeedForFullBattery_kWh
+                    / max(timeParameters.getTimeStep_h(), chargingRequest.getLeaveTime_h() - t_h);
             double chargeSetpoint_kW = 0;
-            if (remainingFlexTime_h <= 0.25) {
-                // Must-charge time at max charging power
+            if (remainingFlexTime_h <= 0.25 && chargingRequest.getRemainingChargeDemand_kWh() > 0) {
+                // Must-charge time at max charging power, only for what the next trip still needs
                 chargeSetpoint_kW = chargePoint.getMaxChargingCapacity_kW(chargingRequest);
             } else {
                 double flexGain_r_manual =
@@ -118,7 +118,7 @@ public class J_ChargingManagementLocalBalancing implements I_ChargingManagement 
                         + (GCdemandLowPassed_kW - currentBalanceBeforeEV_kW) * (min(
                                 1 / (double) currentNbActiveChargingSessions,
                                 // limit 'local-balance-term' to
-                                remainingFlexTime_h * flexGain_r
+                                max(0, remainingFlexTime_h) * flexGain_r
                         ))
                 );
                 // 1/currentNbActiveChargingSessions to prevent
