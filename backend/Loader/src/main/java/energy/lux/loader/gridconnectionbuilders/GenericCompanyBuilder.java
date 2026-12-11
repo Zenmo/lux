@@ -122,7 +122,10 @@ public class GenericCompanyBuilder {
         current_scenario_list.setCurrentPhysicalConnectionCapacity_kW(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW());
         future_scenario_list.setRequestedPhysicalConnectionCapacity_kW(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW());
         if (companyGC.p_floorSurfaceArea_m2 > 0) {
-            if (remainingTotals.getRemainingElectricityDeliveryCompanies_kWh(companyGC) > 0 && gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
+            // Under a measured load that is spread over the connections, this use only sets the company's share of it
+            if (remainingTotals.getRemainingElectricityDeliveryCompanies_kWh(companyGC) > 0
+                    && (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NO_PROFILE
+                        || gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS)) {
                 double Remaining_electricity_demand_kWh_p_m2_yr = remainingTotals.getElectricityDeliveryOfAnonymousCompanies_kWhpm2(companyGC);
                 double yearlyElectricityDemand_kWh = Remaining_electricity_demand_kWh_p_m2_yr * companyGC.p_floorSurfaceArea_m2;
                 energyAssetCreator.f_addElectricityDemandProfile(companyGC, yearlyElectricityDemand_kWh, null, false, "default_office_electricity_demand_fr", energyModel);
@@ -153,7 +156,7 @@ public class GenericCompanyBuilder {
 
         // Production asset (PV): initialPV_kW is 0 for demo companies, so no PV is attached.
         Double pv_installed_kwp = companyGC.v_scenarioMetaData.initialPV_kW;
-        if (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.INCLUDE_PV || gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NET_LOAD) {
+        if (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC || gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC) {
             pv_installed_kwp = 0.0;
         }
         if (pv_installed_kwp != null && pv_installed_kwp > 0) {

@@ -178,13 +178,6 @@ public class HouseBuilder {
         }
     }
 
-    /**
-     * f_addEnergyAssetsToHouses (Functions.java:3504), full source order elec -&gt; heat -&gt; PV -&gt; cars.
-     * Adds the base electricity demand profile (when the parent grid node has NO_PROFILE — true for all Woonwijk
-     * nodes, HAS_PROFILE=false), then the heat/DHW/cooking attach (f_addHeatAssetsToHouses — Phase 2b), then PV
-     * (KEEP), then cars (KEEP, gated on the household-trips CSV). For Woonwijk electricityDemand_kwhpa is
-     * populated per-house from the DB, so the uniform(2479±1000) fallback is not hit (but is ported faithfully).
-     */
     protected void f_addEnergyAssetsToHouses(GCHouse house, Double electricityDemand_kwhpa, Double gasDemand_m3pa,
                                           OL_GridConnectionHeatingType heatingType, OL_HouseholdCookingMethod cookingType,
                                           EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
@@ -196,6 +189,13 @@ public class HouseBuilder {
             if (electricityDemand_kwhpa == null) {
                 double electricityOffset_kWhpa = Math.min(avgc_data.maxAvgHouseElectricityConsumptionOffset_kWhpa(), avgc_data.avgHouseElectricityConsumption_kWh_yr());
                 electricityDemand_kwhpa = random.uniform(avgc_data.avgHouseElectricityConsumption_kWh_yr() - electricityOffset_kWhpa, avgc_data.avgHouseElectricityConsumption_kWh_yr() + electricityOffset_kWhpa);
+            }
+            energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr", energyModel);
+        } else if (gn.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS) {
+            // This use only sets the house's share of the measured load of its grid node, which takes its place once all
+            // houses are built. A house without a known use counts as an average one: no random draw is needed for a share.
+            if (electricityDemand_kwhpa == null) {
+                electricityDemand_kwhpa = avgc_data.avgHouseElectricityConsumption_kWh_yr();
             }
             energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr", energyModel);
         }
@@ -213,11 +213,11 @@ public class HouseBuilder {
     }
 
     /** f_addPVToHouses (Functions.java:5144). Woonwijk houses have initialPV_kW = 0 (no installed PV), so no PV
-     *  asset is created; ported faithfully (the INCLUDE_PV/NET_LOAD zero-out never bites — NO_PROFILE nodes). */
+     *  asset is created; ported faithfully (the zero-out for a load on the virtual GC never bites — NO_PROFILE nodes). */
     protected void f_addPVToHouses(GCHouse house, GridNode gn, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator) {
         double installedRooftopSolar_kW = house.v_scenarioMetaData.initialPV_kW != null ? house.v_scenarioMetaData.initialPV_kW : 0;
         OL_PVOrientation pvOrientation = house.v_scenarioMetaData.PVOrientation;
-        if (gn.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV || gn.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD) {
+        if (gn.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC || gn.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC) {
             installedRooftopSolar_kW = 0;
         }
         if (installedRooftopSolar_kW > 0) {

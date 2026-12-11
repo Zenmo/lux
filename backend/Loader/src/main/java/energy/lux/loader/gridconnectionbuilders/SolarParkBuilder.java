@@ -74,7 +74,7 @@ public class SolarParkBuilder {
                         gridNodeProfileLoaderType = gn.p_profileType;
                     } 
                 }
-                if(gridNodeProfileLoaderType != OL_GridNodeProfileLoaderType.INCLUDE_PV && gridNodeProfileLoaderType != OL_GridNodeProfileLoaderType.NET_LOAD){
+                if(gridNodeProfileLoaderType != OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC && gridNodeProfileLoaderType != OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC){
                     OL_PVOrientation pvOrientation = dataSolarfarm.orientation() != null ? dataSolarfarm.orientation() : avgc_data.defaultPVOrientation();
                     energyAssetCreator.f_addPVProductionAsset(solarpark, "Solar farm" , dataSolarfarm.capacity_electric_kw(), pvOrientation, energyModel);
                 }
