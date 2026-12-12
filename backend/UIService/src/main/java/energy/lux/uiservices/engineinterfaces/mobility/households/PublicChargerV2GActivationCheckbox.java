@@ -37,7 +37,7 @@ public class PublicChargerV2GActivationCheckbox implements I_InputDefImplementat
                 // Over ALL chargers, not just the active ones: the source reads f_getAll... here where the V1G/V2G
                 // capability sliders read f_getActive...
                 (m, v, gcs) -> V2GUtil.activateV2G(m, v != 0, getPublicChargers(gcs))
-        );
+        ).withEnabledWhen(V2GUtil.enabledWithV2GStrategy(MobilitySliderIds.HOUSEHOLD_PUBLIC_CHARGING_STRATEGY, true));
     }
 
     // Reader

@@ -36,7 +36,7 @@ public class HouseholdPrivateEVV2GActivationCheckbox implements I_InputDefImplem
                 InputType.CHECKBOX,
                 (m, gcs) -> v2gActivePrivateParking(getActiveHouses(gcs)),
                 (m, v, gcs) -> V2GUtil.activateV2G(m, v != 0, getActiveHouses(gcs))
-        );
+        ).withEnabledWhen(V2GUtil.enabledWithV2GStrategy(MobilitySliderIds.HOUSEHOLD_PRIVATE_CHARGING_STRATEGY, false));
     }
 
     // Reader

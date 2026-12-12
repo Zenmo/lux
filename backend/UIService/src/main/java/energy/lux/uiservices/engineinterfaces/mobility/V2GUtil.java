@@ -3,6 +3,7 @@ package energy.lux.uiservices.engineinterfaces.mobility;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
+import energy.lux.uiservices.inputs.InputDef;
 import java.util.List;
 
 /**
@@ -33,5 +34,24 @@ public class V2GUtil {
         }
         // (stripped UI staart)
         em.f_updateActiveAssetsMetaData();
+    }
+
+    /// V2G only works with price-driven and grid-aware charging: the other strategies can't send power back, and a
+    /// mixed fleet has no single strategy. So a V2G checkbox only works while its charging strategy is one of those two.
+    public static InputDef.EnabledWhen enabledWithV2GStrategy(String strategyInputId, boolean isPublic) {
+        List<String> options = SmartChargingUtil.CHARGING_OPTIONS;
+        OL_ChargingAttitude gridAware = isPublic ? OL_ChargingAttitude.BALANCE_GRID : OL_ChargingAttitude.BALANCE_LOCAL;
+        int price = (int) SmartChargingUtil.chargingAttitudeToIndex(OL_ChargingAttitude.PRICE, isPublic, options);
+        int grid = (int) SmartChargingUtil.chargingAttitudeToIndex(gridAware, isPublic, options);
+        String priceName = options.get(price);
+        String gridName = options.get(grid);
+        return new InputDef.EnabledWhen(
+                strategyInputId,
+                List.of(price, grid),
+                "V2G werkt alleen met de laadstrategie '" + priceName + "' of '" + gridName + "'. "
+                        + "Kies eerst een van die twee.",
+                "V2G only works with the charging strategy '" + priceName + "' or '" + gridName + "'. "
+                        + "Choose one of those first."
+        );
     }
 }

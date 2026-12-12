@@ -45,6 +45,7 @@ public class CompanyEBoilerSlider implements I_InputDefImplementation {
                 null,
                 null,
                 null,
+                null,
                 null
         );
     }

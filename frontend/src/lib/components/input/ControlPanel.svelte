@@ -675,19 +675,37 @@
                 : control.labelDutch
         return infoOf(own ?? tf("controls.info.slider", { name: label }))
     }
+    /** Why a control is greyed out while a control it depends on (its `enabledWhen`) shows an option it does not
+      work with, or null when it works. Read from the values on screen, so it follows a change straight away. */
+    function blockedReason(control: ControlDefinition): string | null {
+        const condition = control.enabledWhen
+        if (
+            !condition
+            || condition.optionsArray.includes(sliderValues[condition.inputId])
+        ) {
+            return null
+        }
+        return langState.current === "en"
+            ? condition.reasonEnglish
+            : condition.reasonDutch
+    }
     /** A catalog control with its label in the language on screen, which is the `label` Slider, Checkbox and
-      Dropdown print. */
+      Dropdown print, and greyed out while a control it depends on rules it out. */
     // `any` because the spread copies a catalog object the Kotlin build hands over, whose fields TypeScript
     // does not see on the spread result. Typing it properly is its own change, not a rename.
-    const localized = (control: any) => ({
-        ...control,
-        optionsArray: control.optionsArray,
-        disabledOptionsArray: control.disabledOptionsArray,
-        label:
-            langState.current === "en"
-                ? control.labelEnglish
-                : control.labelDutch,
-    })
+    const localized = (control: any) => {
+        const reason = blockedReason(control)
+        return {
+            ...control,
+            optionsArray: control.optionsArray,
+            disabledOptionsArray: control.disabledOptionsArray,
+            label:
+                langState.current === "en"
+                    ? control.labelEnglish
+                    : control.labelDutch,
+            ...(reason ? { disabled: true, disabledReason: reason } : {}),
+        }
+    }
 </script>
 
 <!-- The ⓘ that belongs to one scenario segment. Passed to SegmentedControl as its `after` snippet, so the

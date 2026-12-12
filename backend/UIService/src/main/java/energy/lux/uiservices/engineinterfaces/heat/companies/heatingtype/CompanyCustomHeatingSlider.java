@@ -61,6 +61,7 @@ public class CompanyCustomHeatingSlider implements I_InputDefImplementation {
                 null,
                 null,
                 null,
+                null,
                 null
         );
     }
