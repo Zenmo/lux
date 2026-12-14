@@ -159,6 +159,7 @@ open class SimulationSession @JvmOverloads constructor(
                     scenarioUUID = scenarioUUID,
                     values = catalog.currentValues(em, coopId),
                     ranges = catalog.currentRanges(em, coopId).mapValues { it.value.toList() },
+                    disabled = catalog.currentDisabled(em, coopId),
                 )
             )
         } else {

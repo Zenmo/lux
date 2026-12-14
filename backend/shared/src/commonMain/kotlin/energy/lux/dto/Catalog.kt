@@ -108,30 +108,12 @@ data class CatalogSlider(
     val infoEnglish: String? = null,
     val disabledOptions: List<Int> = emptyList(),
     val optionReason: String? = null,
-    val enabledWhen: CatalogEnabledWhen? = null,
 ) {
     /** JS interop */
     val optionsArray get() = options.toTypedArray()
 
     /** JS interop */
     val disabledOptionsArray get() = disabledOptions.toTypedArray()
-}
-
-/**
- * The row only works while the row [inputId] has one of [options]. Otherwise the frontend greys it out and shows
- * the reason behind its info button. The frontend checks this against the values on screen, so it follows a change
- * straight away, without reading the catalog again.
- */
-@JsExport
-@Serializable
-data class CatalogEnabledWhen(
-    val inputId: String,
-    val options: List<Int>,
-    val reasonDutch: String,
-    val reasonEnglish: String,
-) {
-    /** JS interop */
-    val optionsArray get() = options.toTypedArray()
 }
 
 /**

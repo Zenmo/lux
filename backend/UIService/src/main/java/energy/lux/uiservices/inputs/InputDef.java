@@ -20,14 +20,13 @@ public record InputDef(
     Effect effect,
     List<String> options,
     RangeReader range,
-    boolean disabled,
+    Disabled disabled,
     String disabledReason,
     List<Integer> disabledOptions,
     String optionReason,
     String infoDutch,
     String infoEnglish,
-    Shown shown,
-    EnabledWhen enabledWhen
+    Shown shown
 ) {
     /// Constructor for Sliders
     public InputDef(String id, String labelDutch, String labelEnglish, String group, double min, double max, double step,
@@ -35,8 +34,8 @@ public record InputDef(
         if (kind != InputType.SLIDER) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.SLIDER));
         }
-        this(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, null, rangeReader, false, null, List.of(), null,
-                null, null, null, null);
+        this(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, null, rangeReader, null, null, List.of(), null,
+                null, null, null);
     }
     /// Constructor for Dropdown Menu's
     public InputDef(String id, String labelDutch, String labelEnglish, String group, double defaultValue, InputType kind, Reader reader, Effect effect,
@@ -44,8 +43,8 @@ public record InputDef(
         if (kind != InputType.ENUM) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.ENUM));
         }
-        this(id, labelDutch, labelEnglish, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, false, null, List.of(), null,
-                null, null, null, null);
+        this(id, labelDutch, labelEnglish, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, null, null, List.of(), null,
+                null, null, null);
     }
     /// Constructor for Dropdown Menu's that DISPLAY an option they cannot apply
     public InputDef(String id, String labelDutch, String labelEnglish, String group, double defaultValue, InputType kind, Reader reader, Effect effect,
@@ -53,37 +52,31 @@ public record InputDef(
         if (kind != InputType.ENUM) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.ENUM));
         }
-        this(id, labelDutch, labelEnglish, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, false, null,
-                List.copyOf(disabledOptions), optionReason, null, null, null, null);
+        this(id, labelDutch, labelEnglish, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, null, null,
+                List.copyOf(disabledOptions), optionReason, null, null, null);
     }
     /// Constructor for Checkboxes
     public InputDef(String id, String labelDutch, String labelEnglish, String group, double defaultValue, InputType kind, Reader reader, Effect effect) {
         if (kind != InputType.CHECKBOX) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.CHECKBOX));
         }
-        this(id, labelDutch, labelEnglish, group, 0, 1, 1, defaultValue, null, kind, reader, effect, null, null, false, null, List.of(), null, null,
-                null, null, null);
+        this(id, labelDutch, labelEnglish, group, 0, 1, 1, defaultValue, null, kind, reader, effect, null, null, null, null, List.of(), null, null,
+                null, null);
     }
 
     public InputDef withInfo(String infoDutch, String infoEnglish) {
         return new InputDef(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
-                disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown, enabledWhen);
+                disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown);
     }
 
     public InputDef withShown(Shown shown) {
         return new InputDef(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
-                disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown, enabledWhen);
+                disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown);
     }
 
-    public InputDef withEnabledWhen(EnabledWhen enabledWhen) {
+    public InputDef withDisabled(Disabled disabled) {
         return new InputDef(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
-                disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown, enabledWhen);
-    }
-
-    /// The input only works while the input `inputId` has one of the `options`. Otherwise the screen greys it out and
-    /// shows the reason behind its info button. The screen checks this against the values it shows, so it follows a
-    /// change straight away, without reading the catalog again.
-    public record EnabledWhen(String inputId, List<Integer> options, String reasonDutch, String reasonEnglish) {
+                disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown);
     }
 
     @FunctionalInterface
@@ -95,6 +88,13 @@ public record InputDef(
     /// change after startup (a company dashboard can add vehicles). Null means always shown.
     @FunctionalInterface
     public interface Shown {
+        boolean read(EnergyModel em, List<GridConnection> gridConnections);
+    }
+
+    /// Whether the input is shown greyed out. Asked on every catalog read and after every change, because it can
+    /// depend on what another input set (a V2G switch only works with some charging strategies). Null means never.
+    @FunctionalInterface
+    public interface Disabled {
         boolean read(EnergyModel em, List<GridConnection> gridConnections);
     }
 

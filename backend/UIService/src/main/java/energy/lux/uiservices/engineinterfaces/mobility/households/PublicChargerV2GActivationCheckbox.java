@@ -14,14 +14,16 @@ public class PublicChargerV2GActivationCheckbox implements I_InputDefImplementat
     public String getDutchDescription() {
         return "Met deze knop kun je V2G activeren voor publieke laadpalen. "
                 + "Hierbij zullen alle laadpalen die het ondersteunen V2G toepassen wanneer het volgens de geselecteerde "
-                + "laadstrategie gewenst is.";
+                + "laadstrategie gewenst is. "
+                + "V2G werkt alleen met de laadstrategie 'Slim laden: Prijs gestuurd' of 'Slim laden: Netbewust'.";
     }
 
     @Override
     public String getEnglishDescription() {
         return "With this button you can activate V2G for public charging points. "
                 + "All charging points that support it will then apply V2G whenever the selected charging strategy "
-                + "calls for it.";
+                + "calls for it. "
+                + "V2G only works with the charging strategy 'Slim laden: Prijs gestuurd' or 'Slim laden: Netbewust'.";
     }
 
     @Override
@@ -37,7 +39,7 @@ public class PublicChargerV2GActivationCheckbox implements I_InputDefImplementat
                 // Over ALL chargers, not just the active ones: the source reads f_getAll... here where the V1G/V2G
                 // capability sliders read f_getActive...
                 (m, v, gcs) -> V2GUtil.activateV2G(m, v != 0, getPublicChargers(gcs))
-        ).withEnabledWhen(V2GUtil.enabledWithV2GStrategy(MobilitySliderIds.HOUSEHOLD_PUBLIC_CHARGING_STRATEGY, true));
+        ).withDisabled((m, gcs) -> V2GUtil.v2gUnavailable(PublicChargerSlider.activeChargers(getPublicChargers(gcs))));
     }
 
     // Reader

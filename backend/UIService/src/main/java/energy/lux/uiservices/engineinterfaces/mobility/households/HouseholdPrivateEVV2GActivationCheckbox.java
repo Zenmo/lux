@@ -7,6 +7,7 @@ import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
+import java.util.ArrayList;
 import java.util.List;
 import energy.lux.uiservices.engineinterfaces.mobility.V2GUtil;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveHouses;
@@ -16,13 +17,15 @@ public class HouseholdPrivateEVV2GActivationCheckbox implements I_InputDefImplem
     public String getDutchDescription() {
         return "Met deze knop kun je V2G activeren voor privé geparkeerde EV's. "
                 + "Hierbij zullen alle EV's die het ondersteunen V2G toepassen wanneer het volgens de geselecteerde "
-                + "laadstrategie gewenst is.";
+                + "laadstrategie gewenst is. "
+                + "V2G werkt alleen met de laadstrategie 'Slim laden: Prijs gestuurd' of 'Slim laden: Netbewust'.";
     }
 
     @Override
     public String getEnglishDescription() {
         return "With this button you can activate V2G for privately parked EVs. "
-                + "All EVs that support it will then apply V2G whenever the selected charging strategy calls for it.";
+                + "All EVs that support it will then apply V2G whenever the selected charging strategy calls for it. "
+                + "V2G only works with the charging strategy 'Slim laden: Prijs gestuurd' or 'Slim laden: Netbewust'.";
     }
 
     @Override
@@ -36,7 +39,18 @@ public class HouseholdPrivateEVV2GActivationCheckbox implements I_InputDefImplem
                 InputType.CHECKBOX,
                 (m, gcs) -> v2gActivePrivateParking(getActiveHouses(gcs)),
                 (m, v, gcs) -> V2GUtil.activateV2G(m, v != 0, getActiveHouses(gcs))
-        ).withEnabledWhen(V2GUtil.enabledWithV2GStrategy(MobilitySliderIds.HOUSEHOLD_PRIVATE_CHARGING_STRATEGY, false));
+        ).withDisabled((m, gcs) -> V2GUtil.v2gUnavailable(privatelyParkedEVHouses(getActiveHouses(gcs))));
+    }
+
+    /// The active driveway houses with an EV: the ones this checkbox reads.
+    static List<GCHouse> privatelyParkedEVHouses(List<GCHouse> houses) {
+        List<GCHouse> out = new ArrayList<>();
+        for (GCHouse h : houses) {
+            if (h.v_isActive && h.p_eigenOprit && !h.c_electricVehicles.isEmpty()) {
+                out.add(h);
+            }
+        }
+        return out;
     }
 
     // Reader

@@ -61,6 +61,8 @@
         scenarioUUID = null,
         /** Model-derived bounds from the last standings, by slider id. */
         sliderRanges = {},
+        /** The controls greyed out right now, by id: what the catalog served, then what each change reports. */
+        disabledControls = [],
         /** The project's row of tabs, in place of the preset row when not empty; see `visibleTabs`. */
         inputTabs = undefined,
         sliderValues = {},
@@ -108,6 +110,7 @@
         catalog: CatalogResponse
         scenarioUUID?: string | null
         sliderRanges?: Readonly<Record<string, readonly [number, number]>>
+        disabledControls?: readonly string[]
         inputTabs?: readonly InputTab[]
         sliderValues?: Readonly<Record<string, number>>
         oninput?: (id: string, value: number) => void
@@ -675,37 +678,21 @@
                 : control.labelDutch
         return infoOf(own ?? tf("controls.info.slider", { name: label }))
     }
-    /** Why a control is greyed out while a control it depends on (its `enabledWhen`) shows an option it does not
-      work with, or null when it works. Read from the values on screen, so it follows a change straight away. */
-    function blockedReason(control: ControlDefinition): string | null {
-        const condition = control.enabledWhen
-        if (
-            !condition
-            || condition.optionsArray.includes(sliderValues[condition.inputId])
-        ) {
-            return null
-        }
-        return langState.current === "en"
-            ? condition.reasonEnglish
-            : condition.reasonDutch
-    }
     /** A catalog control with its label in the language on screen, which is the `label` Slider, Checkbox and
-      Dropdown print, and greyed out while a control it depends on rules it out. */
+      Dropdown print. It is greyed out while the engine last reported it so: a control can depend on what
+      another one set, so this can change with every change. */
     // `any` because the spread copies a catalog object the Kotlin build hands over, whose fields TypeScript
     // does not see on the spread result. Typing it properly is its own change, not a rename.
-    const localized = (control: any) => {
-        const reason = blockedReason(control)
-        return {
-            ...control,
-            optionsArray: control.optionsArray,
-            disabledOptionsArray: control.disabledOptionsArray,
-            label:
-                langState.current === "en"
-                    ? control.labelEnglish
-                    : control.labelDutch,
-            ...(reason ? { disabled: true, disabledReason: reason } : {}),
-        }
-    }
+    const localized = (control: any) => ({
+        ...control,
+        optionsArray: control.optionsArray,
+        disabledOptionsArray: control.disabledOptionsArray,
+        label:
+            langState.current === "en"
+                ? control.labelEnglish
+                : control.labelDutch,
+        disabled: disabledControls.includes(control.id),
+    })
 </script>
 
 <!-- The ⓘ that belongs to one scenario segment. Passed to SegmentedControl as its `after` snippet, so the

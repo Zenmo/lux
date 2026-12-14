@@ -1,6 +1,5 @@
 package energy.lux.mapper
 
-import energy.lux.dto.CatalogEnabledWhen
 import energy.lux.dto.CatalogGroup
 import energy.lux.dto.CatalogInputKind
 import energy.lux.dto.CatalogResponse
@@ -167,15 +166,12 @@ object CatalogMapper {
             },
             options = d.options() ?: emptyList(),
             value = if (raw.isFinite()) raw else d.defaultValue(),
-            disabled = d.disabled(),
+            disabled = d.disabled()?.read(em, gcs) == true,
             disabledReason = d.disabledReason(),
             infoDutch = d.infoDutch(),
             infoEnglish = d.infoEnglish(),
             disabledOptions = d.disabledOptions(),
             optionReason = d.optionReason(),
-            enabledWhen = d.enabledWhen()?.let {
-                CatalogEnabledWhen(it.inputId(), it.options(), it.reasonDutch(), it.reasonEnglish())
-            },
         )
     }
 
