@@ -6,17 +6,23 @@ import static com.anylogic.engine.UtilitiesCollection.findAll;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 public abstract class RegionModelETMScenario extends RegionModelScenario {
 
     private record FetchedScenario(ETMScenarioData etm, Map<String, GCNBHScenarioSettings> settings) {
     }
+
+    /** The downloaded ETM scenarios per loaded model: shared by its scenarios, downloaded anew for the next model. */
+    private static final Map<EnergyModel, Map<Integer, ETMScenarioData>> DOWNLOADED = Collections.synchronizedMap(new WeakHashMap<>());
 
     private List<ETMScenarioData> etmScenarios = List.of();
 
@@ -95,7 +101,7 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
     }
 
     private FetchedScenario fetchAndBuild(int etmKey, EnergyModel energyModel, ExcelScenarioOverrides overrides) {
-        ETMScenarioData etm = fetch(etmKey);
+        ETMScenarioData etm = fetch(etmKey, energyModel);
         List<GCNeighborhood> scope = etm.areaCode().startsWith("GM") ? findAll(energyModel.Neighborhoods, nbh -> etm.municipalityCode().equals(nbh.p_municipalityCode)) : energyModel.Neighborhoods;
         Map<String, GCNBHScenarioSettings> settings = ETMScenarioSettingsBuilder.build(etm, scope, energyModel.avgc_data);
         for (GCNeighborhood nbh : scope) {
@@ -104,10 +110,15 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
         return new FetchedScenario(etm, settings);
     }
 
-    private ETMScenarioData fetch(int etmKey) {
-        ETMScenarioData etm = ETMScenarioData.fromSavedScenarioId(etmKey, getScenarioNameEnglish());
+    private ETMScenarioData fetch(int etmKey, EnergyModel energyModel) {
+        Map<Integer, ETMScenarioData> downloaded = DOWNLOADED.computeIfAbsent(energyModel, em -> new ConcurrentHashMap<>());
+        return downloaded.computeIfAbsent(etmKey, RegionModelETMScenario::download).toBuilder().scenarioVariant(getScenarioNameEnglish()).build();
+    }
+
+    private static ETMScenarioData download(int etmKey) {
+        ETMScenarioData etm = ETMScenarioData.fromSavedScenarioId(etmKey, null);
         if (etm.areaCode() == null) {
-            throw new IllegalStateException("ETM scenario " + etmKey + " could not be fetched for scenario " + getScenarioNameEnglish());
+            throw new IllegalStateException("ETM scenario " + etmKey + " could not be fetched");
         }
         return etm;
     }
