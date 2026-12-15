@@ -120,7 +120,7 @@ enum class HeatingType {
     LT_DISTRICTHEAT,
     CUSTOM,
     MIXED,
-    /** A heat plant fed by a WKO. Only a heat plant has it, so the map paints it as unknown. */
+    IRON_POWDER_BURNER,
     WKO,
 }
 

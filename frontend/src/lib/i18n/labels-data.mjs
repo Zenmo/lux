@@ -4611,6 +4611,14 @@ export const LABELS = {
         nl: "waterstofketel",
         en: "hydrogen boiler",
     },
+    "map.overlay.bucket.heating.ironPowderBurner": {
+        nl: "ijzerpoederbrander",
+        en: "iron powder burner",
+    },
+    "map.overlay.bucket.heating.wko": {
+        nl: "WKO",
+        en: "ATES",
+    },
     "map.overlay.bucket.heating.custom": {
         nl: "custom systeem",
         en: "custom",

@@ -106,6 +106,8 @@ const OVERLAY_TOKENS: Readonly<
         "--dv-heating-district-heat",
         "--dv-heating-lt-district-heat",
         "--dv-heating-hydrogen-burner",
+        "--dv-heating-iron-powder-burner",
+        "--dv-heating-wko",
         "--dv-heating-mixed",
         "--dv-heating-custom",
         "--dv-pv-overlay-1",
@@ -206,7 +208,7 @@ const OVERLAY_LINE_TOKENS: Readonly<
     PV_PRODUCTION: AMOUNT_RAMP_LINES,
     SELF_CONSUMPTION: AMOUNT_RAMP_LINES,
     HEAT_STRATEGY: { 9: "--dv-pv-overlay-1-line" },
-    HEATING_TYPE: { 8: "--dv-pv-overlay-1-line", 10: "--dv-pv-overlay-1-line" },
+    HEATING_TYPE: { 10: "--dv-pv-overlay-1-line", 12: "--dv-pv-overlay-1-line" },
 }
 
 /** The token for the outline of one class of one layer: its own line colour, or else its fill colour. */
