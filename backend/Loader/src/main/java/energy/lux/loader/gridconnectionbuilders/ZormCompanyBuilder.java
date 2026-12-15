@@ -998,9 +998,7 @@ public class ZormCompanyBuilder {
         }
         double yearlyGasDelivery_m3pa = Arrays.stream(profile_m3pqh).sum();
         String energyAssetName = engineGC.p_ownerID + " custom gas profile";
-        // The survey gives m3 per quarter hour, the profile is in kWh per quarter hour. The AnyLogic source passed the m3 on
-        // as kWh, which made this gas use about 10x too low.
-        double[] profile_kWhpqh = LUXMath.multiplyArray(profile_m3pqh, avgc_data.gas_kWhpm3());
+        double[] profile_kWhpqh = LUXMath.multiplyArray(profile_m3pqh, avgc_data.gas_kWhpm3()); // The survey gives m3 per quarter hour, the profile should be in kWh per quarter hour.
         J_ProfilePointer profilePointer = EngineProfileBuilder.f_createEngineProfile(energyModel, energyAssetName, a_arguments_hr, profile_kWhpqh, OL_ProfileUnits.KWHPQUARTERHOUR);
         J_EAProfile j_ea = new J_EAProfile(engineGC, OL_EnergyCarriers.METHANE, profilePointer, null, energyModel.p_timeParameters);
         j_ea.setEnergyAssetName(energyAssetName);
