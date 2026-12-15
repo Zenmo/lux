@@ -1,5 +1,7 @@
 export { default as App } from "./App.svelte"
 export { setBaseUrl, resolveAssetUrl } from "./client.js"
+export { createUiRoot, removeUiRoot } from "./uiRoot"
+export { setFavicon } from "./favicon"
 export { presetTab, control, standardControl } from "./render-options"
 export type {
     LuxRenderOptions,

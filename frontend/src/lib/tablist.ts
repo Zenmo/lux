@@ -1,3 +1,5 @@
+import { uiDocument } from "./uiRoot"
+
 // Svelte action: WAI-ARIA keyboard support for a role="tablist" element. Attach with `use:rovingTabs`.
 // - Roving tabindex: only the selected tab (aria-selected="true") is in the Tab order (tabindex 0); the rest -1.
 // - Arrow Left/Right/Up/Down cycle focus between tabs; Home/End jump to first/last (automatic activation:
@@ -25,7 +27,7 @@ export function rovingTabs(node: HTMLElement) {
     function onKeydown(e: KeyboardEvent) {
         const tabElements = tabs()
         const activeIndex = tabElements.indexOf(
-            document.activeElement as HTMLElement,
+            uiDocument().activeElement as HTMLElement,
         )
         if (activeIndex < 0) {
             return

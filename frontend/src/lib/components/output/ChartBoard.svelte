@@ -589,7 +589,7 @@
         box-shadow: inset 0 0 0 2px var(--lux-accent);
     }
 
-    @media (max-width: 1023px) {
+    @container lux-window (max-width: 1023px) {
         .cb__row {
             grid-template-columns: minmax(0, 1fr);
         }

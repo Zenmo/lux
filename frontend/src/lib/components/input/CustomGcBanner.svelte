@@ -131,7 +131,7 @@
         background: color-mix(in srgb, var(--lux-accent-fill) 94%, transparent);
         backdrop-filter: blur(8px);
     }
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .cgc {
             /* Right of the filter button in the map's top-left corner, which sits at this same height. */
             --cgc-left: calc(

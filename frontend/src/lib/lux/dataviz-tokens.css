@@ -360,7 +360,7 @@
     --dv-flow-wind: #9cc6ee; /* wind              — hemelsblauw   (was lightSkyBlue) */
     --dv-flow-diesel-generator: #c6bcaf; /* dieselgenerator   — licht warm grijs (was puur grijs) */
     --dv-flow-methane-generator: #9f5e45; /* gasgenerator      — diep bruin    (was tan) */
-    --dv-flow-hydrogen-fuelcell: #f44c6b; /* H2-brandstofcel   — karmijn */
+    --dv-flow-hydrogen-fuelcell: #28aad8; /* H2-brandstofcel   — waterstofblauw, als op de kaart (was karmijn) */
     --dv-flow-district-heat: #cf8352; /* warmtenet         — niet-elektrisch, nooit in deze twee stacks */
     --dv-flow-pt-heat: #d9736d; /* zonnecollector    — niet-elektrisch, idem */
     --dv-flow-space-heating: #e8a33d; /* ruimteverwarming  — warmtegebruik, eigen stapel */
@@ -474,7 +474,7 @@
     --dv-flow-wind: #448bcb;
     --dv-flow-diesel-generator: #867f76;
     --dv-flow-methane-generator: #5c3424;
-    --dv-flow-hydrogen-fuelcell: #b12243;
+    --dv-flow-hydrogen-fuelcell: #1f6f99;
     --dv-flow-district-heat: #b06030;
     --dv-flow-pt-heat: #c0504a;
     --dv-flow-space-heating: #a8661a;

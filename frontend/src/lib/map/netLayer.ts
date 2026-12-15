@@ -5,6 +5,7 @@ import type { ExpressionSpecification, GeoJSONSource } from "maplibre-gl"
 import NetTile from "../components/map/NetTile.svelte"
 import { t, type LabelKey, type ProjectLabel } from "../i18n/labels"
 import type { MapLayer, MapLayerLegendRow } from "../mapLayers"
+import { uiRoot } from "../uiRoot"
 import { zoomScaled } from "./zoomScale"
 
 const SOURCE_ID = "net"
@@ -48,9 +49,7 @@ const tokenOf = (kind: CableKind, pale: boolean) =>
 
 /** MapLibre can't read CSS variables. Grey means the token is missing. */
 function resolveToken(name: string) {
-    const value = getComputedStyle(document.documentElement)
-        .getPropertyValue(name)
-        .trim()
+    const value = getComputedStyle(uiRoot()).getPropertyValue(name).trim()
     return value || "#6b7280"
 }
 

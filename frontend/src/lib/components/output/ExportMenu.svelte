@@ -2,6 +2,7 @@
     // One export button for a chart. It opens a small menu: the data as a file, or a picture of the chart.
     // `actions` is asked when the menu opens, because what can be exported depends on what is drawn now.
     // A choice that can't be made now is greyed out, and its hover text says it is not available.
+    import { eventOrigin } from "../../uiRoot"
     import { t, tf } from "../../i18n/labels"
     import { icon } from "../../resultsIcons"
 
@@ -34,10 +35,11 @@
             return
         }
         const onDown = (e: PointerEvent): void => {
+            const origin = eventOrigin(e)
             if (
                 rootEl
-                && e.target instanceof Node
-                && !rootEl.contains(e.target)
+                && origin instanceof Node
+                && !rootEl.contains(origin)
             ) {
                 open = false
             }

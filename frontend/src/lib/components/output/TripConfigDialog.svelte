@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { uiDocument } from "../../uiRoot"
     import { t } from "../../i18n/labels"
     import type { StoredTripConfig } from "lux-shared"
 
@@ -119,7 +120,7 @@
         if (paintTo == null) {
             return
         }
-        const under = document.elementFromPoint(
+        const under = uiDocument().elementFromPoint(
             event.clientX,
             event.clientY,
         ) as HTMLElement | null

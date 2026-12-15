@@ -1,3 +1,5 @@
+import { uiRoot } from "./uiRoot"
+
 // Dutch-locale number formatting for KPIs/tables (tabular-nums styling lives in CSS).
 const nl0 = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 })
 const nl1 = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 })
@@ -43,7 +45,7 @@ export const fmtEurPrice = (v: number | null | undefined, decimals: number) =>
 // Resolve a CSS custom property (e.g. '--dv-net') to its computed value — ECharts needs concrete colours,
 // and --dv-net is theme-dependent so this must be called after a theme change.
 export function cssVar(name: string) {
-    return getComputedStyle(document.documentElement)
+    return getComputedStyle(uiRoot())
         .getPropertyValue(name)
         .trim()
 }

@@ -274,7 +274,7 @@
     position: absolute;
     z-index: var(--lux-z-popover);
     width: 300px;
-    max-width: 90vw;
+    max-width: calc(0.9 * var(--lux-window-w));
     background: var(--lux-overlay);
     border: 1px solid var(--lux-border-strong);
     border-radius: var(--lux-radius-brand);
@@ -326,7 +326,7 @@
     bottom: 0;
     z-index: var(--lux-z-drawer);
     width: 420px;
-    max-width: 92vw;
+    max-width: calc(0.92 * var(--lux-window-w));
     overflow-y: auto;
     background: var(--lux-surface);
     border-left: 1px solid var(--lux-border);

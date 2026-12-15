@@ -208,7 +208,7 @@
     .content {
         position: relative;
         z-index: 1;
-        width: min(520px, 92vw);
+        width: min(520px, calc(0.92 * var(--lux-window-w)));
         text-align: center;
     }
 

@@ -270,7 +270,7 @@
         right: var(--lux-space-3);
         top: var(--lux-header-offset);
         z-index: 27;
-        width: min(360px, 92vw);
+        width: min(360px, calc(0.92 * var(--lux-window-w)));
         max-height: calc(
             var(--lux-window-h) - var(--lux-header-offset) - var(--lux-space-5)
         );
@@ -286,12 +286,12 @@
     }
     /* Clears the docked right rail; the second breakpoint matches where the results rail itself widens
      (--lux-rail-right-w-wide), so this panel moves with it. */
-    @media (min-width: 1024px) {
+    @container lux-window (min-width: 1024px) {
         .cs {
             right: var(--lux-dock-right-clear);
         }
     }
-    @media (min-width: 1700px) {
+    @container lux-window (min-width: 1700px) {
         .cs {
             right: calc(var(--lux-rail-right-w-wide) + 2 * var(--lux-zone-gap));
         }

@@ -2,16 +2,11 @@
     // The pop-up for a warning or an error. A grey cover lies over the whole window and catches every click.
     // In the middle sits one box with an (i) icon, the message and a single button, which is the only way to
     // close it.
+    import { portal } from "../../uiRoot"
     import { t, tf } from "../../i18n/labels"
     import { messagePopup } from "../../messagePopup.svelte"
 
-    // The cover hangs from the page itself, so it lies above everything, the header included.
-    function portal(node: HTMLElement) {
-        document.body.appendChild(node)
-        return { destroy: () => node.remove() }
-    }
-
-    // Focus the button once the cover has moved under the page itself: moving an element takes its focus away.
+    // Focus the button once the cover has moved to the top of the app: moving an element takes its focus away.
     function focusOnMount(node: HTMLElement) {
         queueMicrotask(() => node.focus())
     }
