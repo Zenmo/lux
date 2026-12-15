@@ -1674,6 +1674,7 @@ export const ASSET_NAME: Readonly<Record<string, LabelKey>> = {
     ELECTRIC_TRUCK: "asset.electricTruck",
     HYDROGEN_TRUCK: "asset.hydrogenTruck",
     STORAGE_HEAT: "asset.storageHeat",
+    STORAGE_HEAT_WKO: "asset.storageHeatWKO",
     HYDROGEN_VEHICLE: "asset.hydrogenVehicle",
     HYDROGEN_VAN: "asset.hydrogenVan",
     PETROLEUM_FUEL_VEHICLE: "asset.petroleumFuelVehicle",

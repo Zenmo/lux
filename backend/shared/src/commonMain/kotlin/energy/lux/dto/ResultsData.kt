@@ -865,6 +865,7 @@ enum class CapexMaintenanceAssetType {
     ELECTROLYSER,
     HYDROGEN_STORAGE,
     STORAGE_HEAT,
+    STORAGE_HEAT_WKO,
     STORAGE_GAS,
     FUEL_CELL,
     DIESEL_GENERATOR,

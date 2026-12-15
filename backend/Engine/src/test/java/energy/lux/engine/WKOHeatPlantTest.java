@@ -43,7 +43,7 @@ public class WKOHeatPlantTest {
     @Test
     void theWkoGivesWhatTheNetworkAsksAndBooksItAsHeatOutOfTheWko() {
         Network net = network();
-        J_EAStorageHeatWKO wko = new J_EAStorageHeatWKO(net.plant(), 1000.0, 10_000.0, 1.0, TIME_PARAMS);
+        J_EAStorageHeatWKO wko = new J_EAStorageHeatWKO(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
         var management = management(net.plant());
 
         net.houseAsks(500.0);
@@ -64,7 +64,7 @@ public class WKOHeatPlantTest {
     @Test
     void theWkoTakesInWhatTheNetworkHasToSpare() {
         Network net = network();
-        J_EAStorageHeatWKO wko = new J_EAStorageHeatWKO(net.plant(), 1000.0, 10_000.0, 0.5, TIME_PARAMS);
+        J_EAStorageHeatWKO wko = new J_EAStorageHeatWKO(net.plant(), 1000.0, 10_000.0, 15.0, 0.5, TIME_PARAMS);
         var management = management(net.plant());
 
         net.houseAsks(-200.0);
@@ -79,14 +79,14 @@ public class WKOHeatPlantTest {
     void theRunStopsWhenTheWkoCannotFollowTheNetwork() {
         // More power than the WKO has.
         Network tooMuch = network();
-        new J_EAStorageHeatWKO(tooMuch.plant(), 1000.0, 10_000.0, 1.0, TIME_PARAMS);
+        new J_EAStorageHeatWKO(tooMuch.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
         var tooMuchManagement = management(tooMuch.plant());
         tooMuch.houseAsks(1200.0);
         assertThrows(RuntimeException.class, () -> tooMuchManagement.manageHeating(tooMuch.tv()));
 
         // Run empty: 500 kW for a quarter of an hour is 125 kWh, the WKO holds 100.
         Network empty = network();
-        new J_EAStorageHeatWKO(empty.plant(), 1000.0, 100.0, 1.0, TIME_PARAMS);
+        new J_EAStorageHeatWKO(empty.plant(), 1000.0, 100.0, 15.0, 1.0, TIME_PARAMS);
         var emptyManagement = management(empty.plant());
         empty.houseAsks(500.0);
         RuntimeException ranEmpty = assertThrows(RuntimeException.class, () -> emptyManagement.manageHeating(empty.tv()));
@@ -94,7 +94,7 @@ public class WKOHeatPlantTest {
 
         // Full, while the network has heat to spare.
         Network full = network();
-        new J_EAStorageHeatWKO(full.plant(), 1000.0, 10_000.0, 1.0, TIME_PARAMS);
+        new J_EAStorageHeatWKO(full.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
         var fullManagement = management(full.plant());
         full.houseAsks(-200.0);
         RuntimeException ranFull = assertThrows(RuntimeException.class, () -> fullManagement.manageHeating(full.tv()));
@@ -109,7 +109,7 @@ public class WKOHeatPlantTest {
         assertThrows(RuntimeException.class, () -> noWkoManagement.manageHeating(noWko.tv()));
 
         Network withBurner = network();
-        new J_EAStorageHeatWKO(withBurner.plant(), 1000.0, 10_000.0, 1.0, TIME_PARAMS);
+        new J_EAStorageHeatWKO(withBurner.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
         new J_EAConversionGasBurner(withBurner.plant(), 500.0, 0.9, TIME_PARAMS, 70.0);
         var withBurnerManagement = management(withBurner.plant());
         withBurner.houseAsks(100.0);
@@ -122,7 +122,7 @@ public class WKOHeatPlantTest {
     @Test
     void bothCategoriesAreActiveAndTheWkoHasItsOwnAssetType() {
         Network net = network();
-        new J_EAStorageHeatWKO(net.plant(), 1000.0, 10_000.0, 1.0, TIME_PARAMS);
+        new J_EAStorageHeatWKO(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
 
         // Like the batteries: the asset names one category, the other comes along.
         assertTrue(net.plant().v_liveData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.heatIntoWKO_kW));
@@ -143,7 +143,7 @@ public class WKOHeatPlantTest {
     @Test
     void theWkoStartsAgainFromItsInitialStateOfChargeAfterAReset() {
         Network net = network();
-        J_EAStorageHeatWKO wko = new J_EAStorageHeatWKO(net.plant(), 1000.0, 10_000.0, 1.0, TIME_PARAMS);
+        J_EAStorageHeatWKO wko = new J_EAStorageHeatWKO(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
         var management = management(net.plant());
         net.houseAsks(800.0);
         management.manageHeating(net.tv());
@@ -158,10 +158,10 @@ public class WKOHeatPlantTest {
     @Test
     void theConstructorRejectsImpossibleSizes() {
         Network net = network();
-        assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeatWKO(net.plant(), 0.0, 10_000.0, 1.0, TIME_PARAMS));
-        assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeatWKO(net.plant(), 1000.0, 0.0, 1.0, TIME_PARAMS));
-        assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeatWKO(net.plant(), 1000.0, 10_000.0, 1.5, TIME_PARAMS));
-        assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeatWKO(net.plant(), 1000.0, 10_000.0, Double.NaN, TIME_PARAMS));
+        assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeatWKO(net.plant(), 0.0, 10_000.0, 15.0, 1.0, TIME_PARAMS));
+        assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeatWKO(net.plant(), 1000.0, 0.0, 15.0, 1.0, TIME_PARAMS));
+        assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeatWKO(net.plant(), 1000.0, 10_000.0, 15.0, 1.5, TIME_PARAMS));
+        assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeatWKO(net.plant(), 1000.0, 10_000.0, 15.0, Double.NaN, TIME_PARAMS));
     }
 
     private static J_HeatingManagementDistrictHeatingWKO management(GCDistrictHeating plant) {

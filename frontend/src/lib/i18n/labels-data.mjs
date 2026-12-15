@@ -2292,6 +2292,10 @@ export const LABELS = {
         nl: "Warmtebuffer",
         en: "Heat buffer",
     },
+    "asset.storageHeatWKO": {
+        nl: "WKO",
+        en: "ATES",
+    },
     "asset.hydrogenVehicle": {
         nl: "Waterstof autos",
         en: "Hydrogen cars",
@@ -4378,6 +4382,10 @@ export const LABELS = {
     "capex.asset.storageHeat": {
         nl: "Warmtebuffer",
         en: "Heat buffer",
+    },
+    "capex.asset.storageHeatWKO": {
+        nl: "WKO",
+        en: "ATES",
     },
     "capex.asset.hydrogenVehicle": {
         nl: "Waterstof Auto's",

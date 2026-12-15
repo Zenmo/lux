@@ -43,6 +43,7 @@ export const CAPEX_ASSET_ROWS: readonly CapexAssetRow[] = [
         column: 1,
     },
     { key: "STORAGE_HEAT", labelKey: "capex.asset.storageHeat", column: 1 },
+    { key: "STORAGE_HEAT_WKO", labelKey: "capex.asset.storageHeatWKO", column: 1 },
     { key: "STORAGE_GAS", labelKey: "capex.asset.storageGas", column: 1 },
     { key: "FUEL_CELL", labelKey: "capex.asset.fuelCell", column: 1 },
     {

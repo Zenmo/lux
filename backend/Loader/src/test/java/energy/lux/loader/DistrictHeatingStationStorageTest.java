@@ -480,6 +480,7 @@ public class DistrictHeatingStationStorageTest {
                 .avgOutputTemperatureHydrogenBurner_degC(80.0)
                 .avgEfficiencyIronPowderBurner_fr(0.9)
                 .avgOutputTemperatureIronPowderBurner_degC(90.0)
+                .defaultWKOTemperature_degC(15.0)
                 .avgMinHeatBufferTemperature_degC(40.0)
                 .avgMaxHeatBufferTemperature_degC(80.0)
                 .build();

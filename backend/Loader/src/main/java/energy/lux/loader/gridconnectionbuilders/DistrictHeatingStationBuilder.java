@@ -150,7 +150,7 @@ public class DistrictHeatingStationBuilder {
                 districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
                 break;
             case WKO:
-                f_addWKOAssetAndManagement(districtHeatingGC, dataStation, energyModel);
+                f_addWKOAssetAndManagement(districtHeatingGC, dataStation, avgcData, energyModel);
                 break;
             case CUSTOM:
                 f_addCustomHeatingAssetsAndManagement(districtHeatingGC, dataStation, avgcData, energyModel);
@@ -164,7 +164,7 @@ public class DistrictHeatingStationBuilder {
      * A heat plant fed by a WKO: a J_EAStorageHeatWKO of storage_power_kw and
      * storage_capacity_kwh, full at the start, run by J_HeatingManagementDistrictHeatingWKO.
      */
-    private void f_addWKOAssetAndManagement(GCDistrictHeating districtHeatingGC, DistrictHeatingStationData dataStation, EnergyModel energyModel) {
+    private void f_addWKOAssetAndManagement(GCDistrictHeating districtHeatingGC, DistrictHeatingStationData dataStation, J_AVGC_data avgcData, EnergyModel energyModel) {
         if (!f_hasHeatStorage(dataStation)) {
             throw new RuntimeException(
                     "District heating station " + dataStation.gc_id()
@@ -177,6 +177,7 @@ public class DistrictHeatingStationBuilder {
                 districtHeatingGC,
                 dataStation.storage_power_kw(),
                 dataStation.storage_capacity_kwh(),
+                avgcData.defaultWKOTemperature_degC(),
                 initialStateOfCharge_fr,
                 energyModel.p_timeParameters
         );

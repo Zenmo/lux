@@ -116,6 +116,7 @@ public class AVGCDataReader {
         avgcData.avgMinHeatBufferTemperature_degC(getDouble(avgc, "avgMinHeatBufferTemperature_degC"));
         avgcData.avgMaxHeatBufferTemperature_degC(getDouble(avgc, "avgMaxHeatBufferTemperature_degC"));
         avgcData.avgHeatBufferWaterVolumePerPTSurface_m3pm2(getDouble(avgc, "avgHeatBufferWaterVolumePerPTSurface_m3pm2"));
+        avgcData.defaultWKOTemperature_degC(getDouble(avgc, "defaultWKOTemperature_degC"));
         avgcData.waterHeatCapacity_JpkgK(getDouble(avgc, "waterHeatCapacity_JpkgK"));
         avgcData.waterDensity_kgpm3(getDouble(avgc, "waterDensity_kgpm3"));
         avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2(getMap(avgc, "map_insulationLabel_lossfactorPerFloorSurface_WpKm2", new TypeReference<Map<OL_GridConnectionInsulationLabel, Double>>() {}));

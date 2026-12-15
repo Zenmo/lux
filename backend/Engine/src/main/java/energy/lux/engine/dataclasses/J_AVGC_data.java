@@ -84,6 +84,7 @@ public class J_AVGC_data {
     double avgMinHeatBufferTemperature_degC;
     double avgHeatBufferWaterVolumePerPTSurface_m3pm2;
     double avgHeatBufferWaterVolumePerHPPower_m3pkW;
+    double defaultWKOTemperature_degC;
     double avgRatioBatteryCapacity_v_Power;
 
     //Thermal model parameters
