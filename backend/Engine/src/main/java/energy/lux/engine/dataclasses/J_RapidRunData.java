@@ -834,9 +834,10 @@ public class J_RapidRunData {
             }
 
             ts_summerWeekBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_MWh);
-            if (assetsMetaData.totalInstalledBatteryStorageCapacity_MWh > 0) {
+            if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
+                    assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
                 ts_summerWeekBatteriesSOC_fr.addStep(
-                        currentStoredEnergyBatteries_MWh / assetsMetaData.totalInstalledBatteryStorageCapacity_MWh
+                        currentStoredEnergyBatteries_MWh / (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) / 1000.0)
                 );
             } else {
                 ts_summerWeekBatteriesSOC_fr.addStep(0);
@@ -871,9 +872,10 @@ public class J_RapidRunData {
 
             ts_winterWeekBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_MWh);
 
-            if (assetsMetaData.totalInstalledBatteryStorageCapacity_MWh > 0) {
+            if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
+                    assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
                 ts_winterWeekBatteriesSOC_fr.addStep(
-                        currentStoredEnergyBatteries_MWh / assetsMetaData.totalInstalledBatteryStorageCapacity_MWh
+                        currentStoredEnergyBatteries_MWh / (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) / 1000.0)
                 );
             } else {
                 ts_winterWeekBatteriesSOC_fr.addStep(0);
@@ -989,9 +991,12 @@ public class J_RapidRunData {
 
     public ZeroTimeSeries getBatteriesSOCts_fr() {
         double[] array = this.ts_dailyAverageBatteriesStoredEnergy_MWh.getTimeSeries();
-        double factor_fr = 1 / assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
-        // traceln("ts_dailyAverageBatteriesStoredEnergy_MWh.getSignalResolution_h(): %s",
-        // ts_dailyAverageBatteriesStoredEnergy_MWh.getSignalResolution_h());
+        double totalInstalledBatteryStorageCapacity_MWh = 0;
+        if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
+                assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
+            totalInstalledBatteryStorageCapacity_MWh = assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) / 1000.0;
+        }
+        double factor_fr = 1 / totalInstalledBatteryStorageCapacity_MWh;
         ZeroTimeSeries ts = new ZeroTimeSeries(
                 ts_dailyAverageBatteriesStoredEnergy_MWh.getSignalResolution_h(),
                 ts_dailyAverageBatteriesStoredEnergy_MWh.getDuration()
@@ -1165,10 +1170,11 @@ public class J_RapidRunData {
     }
 
     public double getTotalBatteryCycles() {
-        if (assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
+        if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null
+            && assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
             return am_assetFlowsAccumulators_kW
                 .get(OL_AssetFlowCategories.batteriesChargingPower_kW)
-                .getIntegral_MWh() / this.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
+                .getIntegral_kWh() / assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC);
         } else {
             return 0.0;
         }
@@ -1225,13 +1231,13 @@ public class J_RapidRunData {
     }
 
     public double getSummerWeekBatteryCycles() {
-        if (am_assetFlowsSummerWeek_kW.keySet().contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-            return am_assetFlowsSummerWeek_kW.get(OL_AssetFlowCategories.batteriesChargingPower_kW).getIntegral_MWh() / this.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
+        if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
+                assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
+            return am_assetFlowsSummerWeek_kW.get(OL_AssetFlowCategories.batteriesChargingPower_kW)
+                    .getIntegral_kWh() / assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC);
         } else {
             return 0.0;
         }
-        // return
-        // acc_summerWeekBatteriesConsumption_kW.getIntegral_MWh()/this.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
     }
 
     public double getWinterWeekElectricityProduced_MWh() {
@@ -1285,13 +1291,13 @@ public class J_RapidRunData {
     }
 
     public double getWinterWeekBatteryCycles() {
-        if (am_assetFlowsWinterWeek_kW.keySet().contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-            return am_assetFlowsWinterWeek_kW.get(OL_AssetFlowCategories.batteriesChargingPower_kW).getIntegral_MWh() / this.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
+        if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
+                assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
+            return am_assetFlowsWinterWeek_kW.get(OL_AssetFlowCategories.batteriesChargingPower_kW)
+                    .getIntegral_kWh() / assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC);
         } else {
             return 0.0;
         }
-        // return
-        // acc_winterWeekBatteriesConsumption_kW.getIntegral_MWh()/this.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
     }
 
     public double getDaytimeElectricityProduced_MWh() {

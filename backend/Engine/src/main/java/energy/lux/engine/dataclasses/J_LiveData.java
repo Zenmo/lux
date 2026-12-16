@@ -76,11 +76,12 @@ public class J_LiveData {
         }
         // Batteries
         this.data_batteryStoredEnergyLiveWeek_MWh.add(AnyLogicTime_h, currentStoredEnergyBatteries_MWh);
-        if (assetsMetaData.totalInstalledBatteryStorageCapacity_MWh > 0) {
+        if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
+                assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
             this.data_batterySOC_fr.add(
                     AnyLogicTime_h,
                     roundToDecimal(
-                            currentStoredEnergyBatteries_MWh / assetsMetaData.totalInstalledBatteryStorageCapacity_MWh,
+                            currentStoredEnergyBatteries_MWh / (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) / 1000.0),
                             3
                     )
             );

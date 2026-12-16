@@ -20,9 +20,6 @@ import java.util.*;
 public class J_AssetsMetaData {
     public Agent parentAgent;
     public EnumSet<OL_AssetFlowCategories> activeAssetFlows = EnumSet.noneOf(OL_AssetFlowCategories.class);
-    public Double totalInstalledPVPower_kW = 0.0;
-    public Double totalInstalledWindPower_kW = 0.0;
-    public Double totalInstalledBatteryStorageCapacity_MWh = 0.0;
     public Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets;
     public Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW;
     public Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh;
@@ -59,10 +56,6 @@ public class J_AssetsMetaData {
     public J_AssetsMetaData getClone() {
         J_AssetsMetaData clone = new J_AssetsMetaData(this.parentAgent);
         clone.activeAssetFlows = this.activeAssetFlows.clone();
-
-        clone.totalInstalledPVPower_kW = this.totalInstalledPVPower_kW.doubleValue();
-        clone.totalInstalledWindPower_kW = this.totalInstalledWindPower_kW.doubleValue();
-        clone.totalInstalledBatteryStorageCapacity_MWh = this.totalInstalledBatteryStorageCapacity_MWh.doubleValue();
         return clone;
     }
 
@@ -204,12 +197,6 @@ public class J_AssetsMetaData {
 
     @Override
     public String toString() {
-        return "totalInstalledPVPower_kW: "
-                + totalInstalledPVPower_kW
-                + ", totalInstalledWindPower_kW: "
-                + totalInstalledWindPower_kW
-                + ", totalInstalledBatteryStorageCapacity_MWh: "
-                + totalInstalledBatteryStorageCapacity_MWh
-                + activeAssetFlows.toString();
+        return activeAssetFlows.toString();
     }
 }

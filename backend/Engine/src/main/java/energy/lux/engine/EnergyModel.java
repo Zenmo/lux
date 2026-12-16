@@ -512,16 +512,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
         f_updateAmbientDependentAssets();
         // Update forecasts,  the relevant profile pointers are already updated above
         c_forecasts.forEach(f -> f.updateForecast(p_timeVariables.getT_h()));
-        // The ElectricityYieldForecast assumes solar and wind forecasts have the same forecast time
-        if (v_liveAssetsMetaData.totalInstalledPVPower_kW + v_liveAssetsMetaData.totalInstalledWindPower_kW > 0) {
-            v_electricityYieldForecast_fr = (pf_PVProduction35DegSouth_fr.getForecast() * v_liveAssetsMetaData.totalInstalledPVPower_kW
-                    + pf_windProduction_fr.getForecast() * v_liveAssetsMetaData.totalInstalledWindPower_kW) / (v_liveAssetsMetaData.totalInstalledPVPower_kW
-                    + v_liveAssetsMetaData.totalInstalledWindPower_kW);
-        }
-
-        for (GridNode GN : c_gridNodeExecutionList) {
-            GN.f_updateForecasts();
-        }
     }
 
     void f_calculateGridnodeFlows() {
