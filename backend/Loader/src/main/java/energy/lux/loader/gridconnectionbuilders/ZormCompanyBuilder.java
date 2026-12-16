@@ -702,7 +702,7 @@ public class ZormCompanyBuilder {
         double annualTravelDistance_km = zeroIfNull(surveyAnnualTravelDistance_km);
         double customTripsDistance_km = annualTravelDistance_km > avgc_data.minAnnualTravelDistanceSurveyVehicle_km() ? annualTravelDistance_km : avgAnnualTravelDistance_km;
 
-        Queue<J_ActivityTrackerTrips> customTripTrackers = createCustomTripTrackers(driveSchedules, nbPetroleumFuelVehicles + nbEVs, customTripsDistance_km, energyModel, avgc_data);
+        Queue<J_ActivityTrackerTrips> customTripTrackers = createCustomTripTrackers(driveSchedules, nbPetroleumFuelVehicles + nbEVs, customTripsDistance_km, energyModel);
         List<J_ActivityTrackerTrips> evTripTrackers = new ArrayList<>();
         if (createElectricEA) {
             for (int i = 0; i < nbEVs; i++) {
@@ -719,7 +719,7 @@ public class ZormCompanyBuilder {
     }
 
     /** One trip tracker per vehicle in the drive schedules, for at most nbVehicles vehicles. */
-    protected Queue<J_ActivityTrackerTrips> createCustomTripTrackers(List<DriveSchedule> driveSchedules, int nbVehicles, double annualTravelDistance_km, EnergyModel energyModel, J_AVGC_data avgc_data) {
+    protected Queue<J_ActivityTrackerTrips> createCustomTripTrackers(List<DriveSchedule> driveSchedules, int nbVehicles, double annualTravelDistance_km, EnergyModel energyModel) {
         Queue<J_ActivityTrackerTrips> tripTrackers = new ArrayDeque<>();
         for (DriveSchedule driveSchedule : driveSchedules) {
             if (driveSchedule.getTrips().isEmpty()) {
@@ -730,7 +730,7 @@ public class ZormCompanyBuilder {
                     Utilities.traceln("Survey data contains drive schedules for more than the %s vehicles of the company, the rest is ignored", nbVehicles);
                     return tripTrackers;
                 }
-                tripTrackers.add(createCustomTripTracker(driveSchedule, annualTravelDistance_km, energyModel, avgc_data));
+                tripTrackers.add(createCustomTripTracker(driveSchedule, annualTravelDistance_km, energyModel));
             }
         }
         return tripTrackers;
@@ -740,9 +740,9 @@ public class ZormCompanyBuilder {
      * Turns the weekly drive schedule of the survey into a trip tracker. The survey has no distance per trip, so the
      * annual distance is spread evenly over the driving hours, like the custom trips of the company dashboard.
      */
-    protected J_ActivityTrackerTrips createCustomTripTracker(DriveSchedule driveSchedule, double annualTravelDistance_km, EnergyModel energyModel, J_AVGC_data avgc_data) {
+    protected J_ActivityTrackerTrips createCustomTripTracker(DriveSchedule driveSchedule, double annualTravelDistance_km, EnergyModel energyModel) {
         double timeStep_h = energyModel.p_timeParameters.getTimeStep_h();
-        boolean[] isDriving = getDrivingTimeStepsOfWeek(driveSchedule.getTrips(), timeStep_h, avgc_data);
+        boolean[] isDriving = getDrivingTimeStepsOfWeek(driveSchedule.getTrips(), timeStep_h);
 
         int nbDrivingTimeSteps = 0;
         for (boolean driving : isDriving) {
@@ -750,7 +750,7 @@ public class ZormCompanyBuilder {
                 nbDrivingTimeSteps++;
             }
         }
-        double distancePerTimeStep_km = annualTravelDistance_km * avgc_data.hours_per_week() / avgc_data.hours_per_year() / nbDrivingTimeSteps;
+        double distancePerTimeStep_km = annualTravelDistance_km * J_TimeParameters.HOURS_PER_WEEK / J_TimeParameters.HOURS_PER_YEAR / nbDrivingTimeSteps;
 
         List<J_ActivityTrackerTrips.TripRecord> tripRecords = new ArrayList<>();
         int timeStep = 0;
@@ -769,14 +769,14 @@ public class ZormCompanyBuilder {
     }
 
     /** Which time steps of the week, counted from Monday 00:00, the vehicle is away. Overlapping trips become one. */
-    private static boolean[] getDrivingTimeStepsOfWeek(List<Trip> trips, double timeStep_h, J_AVGC_data avgc_data) {
-        boolean[] isDriving = new boolean[Utilities.roundToInt(avgc_data.hours_per_week() / timeStep_h)];
+    private static boolean[] getDrivingTimeStepsOfWeek(List<Trip> trips, double timeStep_h) {
+        boolean[] isDriving = new boolean[Utilities.roundToInt(J_TimeParameters.HOURS_PER_WEEK / timeStep_h)];
         for (Trip trip : trips) {
-            double startOfDay_h = (trip.getDayOfWeek().getValue() - 1) * avgc_data.hours_per_day();
+            double startOfDay_h = (trip.getDayOfWeek().getValue() - 1) * J_TimeParameters.HOURS_PER_DAY;
             double startTime_h = startOfDay_h + trip.getStartTime().toSecondOfDay() / 3600.0;
             double endTime_h = startOfDay_h + trip.getEndTime().toSecondOfDay() / 3600.0;
             if (endTime_h <= startTime_h) { // Ends the next day
-                endTime_h += avgc_data.hours_per_day();
+                endTime_h += J_TimeParameters.HOURS_PER_DAY;
             }
             for (int i = (int) Math.floor(startTime_h / timeStep_h); i < Math.ceil(endTime_h / timeStep_h); i++) {
                 isDriving[i % isDriving.length] = true;

@@ -134,12 +134,6 @@ public class J_AVGC_data {
     //Economics
     J_AVGC_Economic_data economicAVGC;
 
-    //Time constants
-    double hours_per_day;
-    double hours_per_week;
-    double hours_per_year;
-    double hours_per_leap_year;
-
     //Constants
     double gas_kWhpm3;
     double diesel_kWhpl;

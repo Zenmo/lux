@@ -48,9 +48,6 @@ public class ZormDriveSchedulesTest {
     private final RecordingAssetCreator creator = new RecordingAssetCreator();
     private final GridConnection companyGC = new GCUtility();
     private final J_AVGC_data avgc = J_AVGC_data.builder()
-            .hours_per_day(24)
-            .hours_per_week(168)
-            .hours_per_year(8760)
             .minAnnualTravelDistanceSurveyVehicle_km(1_000)
             .avgAnnualTravelDistancePrivateCar_km(13_000)
             .avgAnnualTravelDistanceVan_km(18_000)
@@ -174,7 +171,7 @@ public class ZormDriveSchedulesTest {
     }
 
     private List<TripRecord> tripRecords(double annualDistance_km, Trip... trips) {
-        return builder.createCustomTripTracker(schedule(1, trips), annualDistance_km, em, avgc).getTripRecords();
+        return builder.createCustomTripTracker(schedule(1, trips), annualDistance_km, em).getTripRecords();
     }
 
     private static void assertTrip(double start_h, double end_h, double distance_km, TripRecord trip) {
