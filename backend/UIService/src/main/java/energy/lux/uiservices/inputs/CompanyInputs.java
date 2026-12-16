@@ -2,7 +2,6 @@ package energy.lux.uiservices.inputs;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.uiservices.engineinterfaces.grid.CapacityUtil;
 import energy.lux.uiservices.scenarios.CompanyScenarioRadioButton;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -99,16 +98,6 @@ public class CompanyInputs {
      * new capacity first and only then throws, leaving the impossible value on the connection.
      */
     private static void rejectImpossibleCapacity(GridConnection gc, String inputId, double capacity_kW) {
-        if (inputId.equals("sl_GCCapacityCompany_Physical")) {
-            double contract_kW = CapacityUtil.largestContract_kW(gc);
-            if (capacity_kW < contract_kW) {
-                throw new IllegalArgumentException(
-                        inputId + " = " + capacity_kW + " kW is below the contracted capacity of " + contract_kW
-                        + " kW — the physical capacity of a connection can never be below its contracts"
-                );
-            }
-            return;
-        }
         if (!inputId.equals("sl_GCCapacityCompany") && !inputId.equals("sl_GCCapacityCompany_Feedin")) {
             return;
         }

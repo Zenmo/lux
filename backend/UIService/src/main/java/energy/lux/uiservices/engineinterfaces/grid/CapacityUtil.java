@@ -27,19 +27,6 @@ public class CapacityUtil {
         return new double[] {min, max};
     }
 
-    // The physical capacity can never be below either contract.
-    public static double largestContract_kW(GridConnection gc) {
-        return Math.max(GCCapacity_kW(gc, DELIVERY), GCCapacity_kW(gc, FEEDIN));
-    }
-
-    // RangeReader for the physical capacity: from the larger contract up to twice that contract, or that contract
-    // plus 1000 kW when that is more, and never below the current physical capacity.
-    public static double[] physicalCapacityRange_kW(GridConnection gc) {
-        double min = largestContract_kW(gc);
-        double max = Math.max(Math.max(2 * min, min + 1000), GCCapacity_kW(gc, PHYSICAL));
-        return new double[] {min, max};
-    }
-
     // Effect
     public static void setGCCapacity_kW(GridConnection gc, double setGridConnectionCapacity_kW, String type) {
         double contractedDeliveryCapacity_kW = gc.v_liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW();
@@ -55,6 +42,8 @@ public class CapacityUtil {
                 break;
             case PHYSICAL:
                 physicalCapacity_kW = setGridConnectionCapacity_kW;
+                contractedDeliveryCapacity_kW = Math.min(contractedDeliveryCapacity_kW, physicalCapacity_kW);
+                contractedFeedinCapacity_kW = Math.min(contractedFeedinCapacity_kW, physicalCapacity_kW);
                 break;
             default:
                 throw new IllegalArgumentException("unknown capacity type: "
