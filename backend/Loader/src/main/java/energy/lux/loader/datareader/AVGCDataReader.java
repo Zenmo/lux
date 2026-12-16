@@ -79,6 +79,10 @@ public class AVGCDataReader {
         avgcData.avgAnnualTravelDistanceVan_km(getDouble(avgc, "avgAnnualTravelDistanceVan_km"));
         avgcData.avgAnnualTravelDistanceTruck_km(getDouble(avgc, "avgAnnualTravelDistanceTruck_km"));
         avgcData.minAnnualTravelDistanceSurveyVehicle_km(getDouble(avgc, "minAnnualTravelDistanceSurveyVehicle_km"));
+        avgcData.hours_per_day(24);
+        avgcData.hours_per_week(168);
+        avgcData.hours_per_year(8760);
+        avgcData.hours_per_leap_year(8784);
         avgcData.gas_kWhpm3(getDouble(avgc, "gas_kWhpm3"));
         avgcData.avgHouseHeatingMethod(getEnum(avgc, OL_GridConnectionHeatingType.class, "avgHouseHeatingMethod"));
         avgcData.avgCompanyHeatingMethod(getEnum(avgc, OL_GridConnectionHeatingType.class, "avgCompanyHeatingMethod"));
