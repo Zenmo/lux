@@ -67,10 +67,10 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
         ).withShown((m, gcs) -> hasHeatingOption(getSingle(gcs)));
     }
 
-    // Reader: -1 for a heating type that is none of the options (no heating)
+    // Reader
     public static double companyHeatingTypeLabel(GridConnection gc) {
         String heatingLabel = HEATING_LABELS_MAP.get(gc.f_getCurrentHeatingType());
-        return heatingLabel == null ? -1 : HEATING_LABELS.indexOf(heatingLabel);
+        return HEATING_LABELS.indexOf(heatingLabel);
     }
 
     // Whether the company's heating is one of the options. A company without heating has nothing to choose here.
