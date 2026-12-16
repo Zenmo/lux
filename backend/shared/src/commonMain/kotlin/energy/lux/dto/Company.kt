@@ -115,6 +115,8 @@ data class CompanyControl(
     val disabledOptions: List<Int> = emptyList(),
     /** Why those options are refused. */
     val optionReason: String? = null,
+    val disabled: Boolean = false,
+    val disabledReason: String? = null,
     /** The ⓘ text of each option, in the order of [options]. */
     val optionInfoDutch: List<String> = emptyList(),
     /** [optionInfoDutch] in English. */

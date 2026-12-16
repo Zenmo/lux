@@ -71,6 +71,49 @@ public class J_EAStorageHeatResetTest {
     }
 
     @Test
+    void theStorageGettersReadTheHeatStoragesOwnState() {
+        // getCurrentStateOfCharge_kWh/_fr and getStorageCapacity_kWh are J_EAStorage's. They used to read copies
+        // of the fields that J_EAStorageHeat hid with its own, and reported every heat storage as empty.
+        J_TimeParameters timeParameters = new J_TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
+        J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
+        double minTemp_degC = 40.0;
+        double maxTemp_degC = 80.0;
+        double capacity_kWh = 1000.0;
+        J_EAStorageHeat storage = new J_EAStorageHeat(
+                new StubOwner(),
+                OL_EnergyAssetType.STORAGE_HEAT,
+                400.0,
+                0.0,
+                timeParameters,
+                70.0,
+                minTemp_degC,
+                maxTemp_degC,
+                minTemp_degC,
+                capacity_kWh * 3.6e6 / (maxTemp_degC - minTemp_degC),
+                OL_AmbientTempType.FIXED
+        );
+
+        assertEquals(capacity_kWh, storage.getStorageCapacity_kWh(), TOL);
+        assertStateIs(750.0, storage);
+
+        // Discharge 100 kWh (400 kW for a quarter of an hour).
+        storage.operate(-1.0, timeVariables);
+        assertStateIs(650.0, storage);
+
+        storage.storeStatesAndReset();
+        assertStateIs(750.0, storage);
+
+        storage.restoreStates();
+        assertStateIs(650.0, storage);
+    }
+
+    private static void assertStateIs(double expected_kWh, J_EAStorageHeat storage) {
+        assertEquals(expected_kWh, storage.getRemainingHeatStorageHeat_kWh(), TOL);
+        assertEquals(expected_kWh, storage.getCurrentStateOfCharge_kWh(), TOL);
+        assertEquals(expected_kWh / storage.getStorageCapacity_kWh(), storage.getCurrentStateOfCharge_fr(), TOL);
+    }
+
+    @Test
     void constructorRejectsInvalidTemperatureRange() {
         J_TimeParameters timeParameters = new J_TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
         for (double maxTemp_degC : new double[]{40.0, 35.0}) {
