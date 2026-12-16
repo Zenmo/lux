@@ -27,6 +27,7 @@ public class ETMScenarioData {
     private static final String MY_ETM_API_URL = "https://my.energytransitionmodel.com/api/v1/";
     private static final int CONNECT_TIMEOUT_MS = 5000;
     private static final int READ_TIMEOUT_MS = 15000;
+    private static final int MAX_ATTEMPTS = 3;
     private static final DateTimeFormatter INFO_DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String[] TYPES = {"apartments", "terraced_houses", "semi_detached_houses", "detached_houses"};
@@ -419,19 +420,7 @@ public class ETMScenarioData {
 
     //ETM API
     private static JsonNode fetchSavedScenario(int savedScenarioId) {
-        try {
-            HttpURLConnection connection = (HttpURLConnection) URI.create(MY_ETM_API_URL + "saved_scenarios/" + savedScenarioId).toURL().openConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            int responseCode = connection.getResponseCode();
-            if (responseCode != HttpURLConnection.HTTP_OK) {
-                throw new IllegalStateException("Saved ETM scenario " + savedScenarioId + " returned response code " + responseCode);
-            }
-            return JSON.readTree(readBody(connection));
-        } catch (IOException e) {
-            throw new IllegalStateException("Saved ETM scenario " + savedScenarioId + " could not be fetched", e);
-        }
+        return request("GET", MY_ETM_API_URL + "saved_scenarios/" + savedScenarioId, null, "Saved ETM scenario " + savedScenarioId);
     }
 
     private static String infoDate(String timestamp) {
@@ -440,17 +429,7 @@ public class ETMScenarioData {
 
     private static void fetchData(ETMScenarioDataBuilder<?, ?> b, int scenarioId) {
         try {
-            HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "scenarios/" + scenarioId + "?detailed=true").toURL().openConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            int responseCode = connection.getResponseCode();
-            if (responseCode != HttpURLConnection.HTTP_OK) {
-                System.out.println("GET request failed, response code: " + responseCode);
-                return;
-            }
-
-            JsonNode jsonResponse = JSON.readTree(readBody(connection));
+            JsonNode jsonResponse = request("GET", ETM_API_URL + "scenarios/" + scenarioId + "?detailed=true", null, "ETM scenario " + scenarioId);
             JsonNode inputs = fetchInputs(scenarioId);
             String areaCode = jsonResponse.get("area_code").asString();
             b.startYear(jsonResponse.get("start_year").asInt());
@@ -490,15 +469,8 @@ public class ETMScenarioData {
         }
     }
 
-    private static JsonNode fetchInputs(int scenarioId) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "scenarios/" + scenarioId + "/inputs").toURL().openConnection();
-        connection.setRequestMethod("GET");
-        connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-        connection.setReadTimeout(READ_TIMEOUT_MS);
-        if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-            throw new IllegalStateException("Inputs of ETM scenario " + scenarioId + " returned response code " + connection.getResponseCode());
-        }
-        return JSON.readTree(readBody(connection));
+    private static JsonNode fetchInputs(int scenarioId) {
+        return request("GET", ETM_API_URL + "scenarios/" + scenarioId + "/inputs", null, "Inputs of ETM scenario " + scenarioId);
     }
 
     /** MV and flow batteries: power (MW), volume (hours) and steering per type. A missing input stays NaN, so its getter fails. */
@@ -530,25 +502,12 @@ public class ETMScenarioData {
     private static Map<String, double[]> fetchGqueryResults(int scenarioId) {
         Map<String, double[]> results = new HashMap<>();
         try {
-            HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "scenarios/" + scenarioId).toURL().openConnection();
-            connection.setRequestMethod("PUT");
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            connection.setRequestProperty("Content-Type", "application/json");
-            connection.setDoOutput(true);
             ObjectNode body = JSON.createObjectNode();
             ArrayNode keys = body.putArray("gqueries");
             for (String key : GQUERY_KEYS) {
                 keys.add(key);
             }
-            try (OutputStream os = connection.getOutputStream()) {
-                os.write(body.toString().getBytes(StandardCharsets.UTF_8));
-            }
-            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                System.out.println("ETMScenarioData: gqueries for scenario " + scenarioId + " returned response code " + connection.getResponseCode() + "; falling back to sliders.");
-                return results;
-            }
-            JsonNode gqueries = JSON.readTree(readBody(connection)).get("gqueries");
+            JsonNode gqueries = request("PUT", ETM_API_URL + "scenarios/" + scenarioId, body, "Gqueries of ETM scenario " + scenarioId).get("gqueries");
             for (String key : GQUERY_KEYS) {
                 if (!gqueries.has(key)) {
                     continue;
@@ -558,7 +517,7 @@ public class ETMScenarioData {
                 results.put(key, new double[] {g.path("present").asDouble(Double.NaN) * toMJ, g.path("future").asDouble(Double.NaN) * toMJ});
             }
         } catch (Exception e) {
-            System.out.println("ETMScenarioData: gqueries for scenario " + scenarioId + " could not be fetched: " + e.getMessage());
+            System.out.println("ETMScenarioData: " + e.getMessage() + "; falling back to sliders.");
         }
         return results;
     }
@@ -574,45 +533,18 @@ public class ETMScenarioData {
     }
 
     private static JsonNode fetchArea(String areaCode) {
-        try {
-            HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "areas/" + areaCode).toURL().openConnection();
-            connection.setRequestMethod("GET");
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                throw new IllegalStateException("ETM area " + areaCode + " returned response code " + connection.getResponseCode());
-            }
-            return JSON.readTree(readBody(connection));
-        } catch (IOException e) {
-            throw new IllegalStateException("ETM area " + areaCode + " could not be fetched", e);
-        }
+        return request("GET", ETM_API_URL + "areas/" + areaCode, null, "ETM area " + areaCode);
     }
 
     /** Present demand of PRESENT_DEMAND_NODES and the power per home battery, in one request. */
     private static JsonNode fetchNodeStats(int scenarioId) {
-        try {
-            HttpURLConnection connection = (HttpURLConnection) URI.create(ETM_API_URL + "scenarios/" + scenarioId + "/nodes/stats").toURL().openConnection();
-            connection.setRequestMethod("POST");
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            connection.setRequestProperty("Content-Type", "application/json");
-            connection.setDoOutput(true);
-            ObjectNode body = JSON.createObjectNode();
-            ObjectNode keys = body.putObject("keys");
-            for (String node : PRESENT_DEMAND_NODES) {
-                keys.putArray(node).add("demand");
-            }
-            keys.putArray(HOUSEHOLD_BATTERY_NODE).add("electricity_output_capacity");
-            try (OutputStream os = connection.getOutputStream()) {
-                os.write(body.toString().getBytes(StandardCharsets.UTF_8));
-            }
-            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                throw new IllegalStateException("Node stats of ETM scenario " + scenarioId + " returned response code " + connection.getResponseCode());
-            }
-            return JSON.readTree(readBody(connection)).get("nodes");
-        } catch (IOException e) {
-            throw new IllegalStateException("Node stats of ETM scenario " + scenarioId + " could not be fetched", e);
+        ObjectNode body = JSON.createObjectNode();
+        ObjectNode keys = body.putObject("keys");
+        for (String node : PRESENT_DEMAND_NODES) {
+            keys.putArray(node).add("demand");
         }
+        keys.putArray(HOUSEHOLD_BATTERY_NODE).add("electricity_output_capacity");
+        return request("POST", ETM_API_URL + "scenarios/" + scenarioId + "/nodes/stats", body, "Node stats of ETM scenario " + scenarioId).get("nodes");
     }
 
     private static Map<String, Double> presentDemand(JsonNode nodes) {
@@ -624,6 +556,35 @@ public class ETMScenarioData {
             }
         }
         return presentDemand;
+    }
+
+    /** The JSON answer to one ETM request, with or without (null) a body. If it fails it is tried again, up to MAX_ATTEMPTS times in all. */
+    private static JsonNode request(String method, String url, JsonNode body, String what) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
+                connection.setRequestMethod(method);
+                connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+                connection.setReadTimeout(READ_TIMEOUT_MS);
+                if (body != null) {
+                    connection.setRequestProperty("Content-Type", "application/json");
+                    connection.setDoOutput(true);
+                    try (OutputStream os = connection.getOutputStream()) {
+                        os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+                if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                    throw new IOException("response code " + connection.getResponseCode());
+                }
+                return JSON.readTree(readBody(connection));
+            } catch (IOException e) {
+                String problem = what + " could not be fetched: " + e.getMessage();
+                if (attempt == MAX_ATTEMPTS) {
+                    throw new IllegalStateException(problem, e);
+                }
+                System.out.println("ETMScenarioData: " + problem + "; trying again");
+            }
+        }
     }
 
     private static String readBody(HttpURLConnection connection) throws IOException {
