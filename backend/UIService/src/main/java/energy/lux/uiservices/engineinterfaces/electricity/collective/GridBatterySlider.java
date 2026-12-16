@@ -97,7 +97,7 @@ public class GridBatterySlider implements I_InputDefImplementation {
                     allocatedStorageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power();
             if (batteryAsset.getCapacityElectric_kW() > 0 && batteryAsset.getStorageCapacity_kWh() > 0) {
                 // keep power/storage ratio
-                allocatedElecticCapacity_kW = allocatedStorageCapacity_kWh * (batteryAsset.getStorageCapacity_kWh() / batteryAsset.getCapacityElectric_kW());
+                allocatedElecticCapacity_kW = allocatedStorageCapacity_kWh * (batteryAsset.getCapacityElectric_kW() / batteryAsset.getStorageCapacity_kWh());
             }
             batteryAsset.setCapacityElectric_kW(allocatedElecticCapacity_kW);
             batteryAsset.setStorageCapacity_kWh(allocatedStorageCapacity_kWh, gc);
