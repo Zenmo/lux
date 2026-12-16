@@ -23,11 +23,11 @@ import energy.lux.uiservices.scenarios.VehicleScenario
  *
  * Layout and presentation only, mirroring what [CatalogMapper] does for the main interface. The 20 WRITABLE
  * controls come from [CompanyInputs] — their labels, bounds, values, options and refused options travel with
- * the effect that drives them, so a control's metadata cannot drift from its physics. The other 22 rows are
- * this file's own: the owner picker, the dev-navigation buttons, the scenario radio, the three
- * "open the configurator" buttons, the twelve trip-configurator rows and the two run composites. They write
- * nothing (the dialog writes through the separate `tripConfig` key of `POST /company`), so they are layout by
- * definition.
+ * the effect that drives them, so a control's metadata cannot drift from its physics. The other 23 rows are
+ * this file's own: the owner picker, the back button, the three dev-navigation buttons, the scenario radio,
+ * the three "open the configurator" buttons, the twelve trip-configurator rows and the two run composites.
+ * They write nothing (the dialog writes through the separate `tripConfig` key of `POST /company`), so they are
+ * layout by definition.
  *
  * ### Which widget a control is drawn with is decided HERE
  *
@@ -40,7 +40,7 @@ import energy.lux.uiservices.scenarios.VehicleScenario
 object CompanyMapper {
 
     /** Every control of the screen, live or not — the denominator of the coverage statement. */
-    const val TOTAL_CONTROLS = 42
+    const val TOTAL_CONTROLS = 43
 
     private const val NO_PRESET_SELECTED = -1
 
