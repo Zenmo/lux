@@ -11,13 +11,13 @@ import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 
 /**
- * A WKO (warmte-koudeopslag, aquifer thermal energy storage (ATES)): a heat storage without losses, sized in kW and kWh.
+ * An ATES (aquifer thermal energy storage, WKO in Dutch): a heat storage without losses, sized in kW and kWh.
  */
-public class J_EAStorageHeatWKO extends J_EAStorageHeat {
+public class J_EAStorageHeatATES extends J_EAStorageHeat {
     /**
      * Empty constructor for serialization.
      */
-    public J_EAStorageHeatWKO() {
+    public J_EAStorageHeatATES() {
     }
 
     /**
@@ -26,7 +26,7 @@ public class J_EAStorageHeatWKO extends J_EAStorageHeat {
      * @param storageTemperature_degC the temperature it stores heat at: 1 degC lower when empty, 1 degC higher when full
      * @param initialStateOfCharge_fr how full it starts, 0 (empty) to 1 (full); it returns to this at every reset
      */
-    public J_EAStorageHeatWKO(
+    public J_EAStorageHeatATES(
             I_AssetOwner owner,
             double capacityHeat_kW,
             double storageCapacity_kWh,
@@ -38,8 +38,8 @@ public class J_EAStorageHeatWKO extends J_EAStorageHeat {
         // registers the asset, and the asset flow category must be set before it registers.
         this.setOwner(owner);
         this.timeParameters = timeParameters;
-        this.energyAssetType = OL_EnergyAssetType.STORAGE_HEAT_WKO;
-        this.assetFlowCategory = OL_AssetFlowCategories.heatIntoWKO_kW;
+        this.energyAssetType = OL_EnergyAssetType.STORAGE_HEAT_ATES;
+        this.assetFlowCategory = OL_AssetFlowCategories.heatIntoATES_kW;
         this.capacityHeat_kW = validCapacityHeat_kW(capacityHeat_kW);
         this.lossFactor_WpK = 0.0;
         this.ambientTempType = OL_AmbientTempType.FIXED;
@@ -61,13 +61,13 @@ public class J_EAStorageHeatWKO extends J_EAStorageHeat {
         super.operate(powerFraction_fr, timeVariables);
         // Positive is heat going in, negative heat coming out.
         double heat_kW = this.flowsMap.get(OL_EnergyCarriers.HEAT);
-        this.assetFlowsMap.put(OL_AssetFlowCategories.heatIntoWKO_kW, max(0.0, heat_kW));
-        this.assetFlowsMap.put(OL_AssetFlowCategories.heatOutOfWKO_kW, max(0.0, -heat_kW));
+        this.assetFlowsMap.put(OL_AssetFlowCategories.heatIntoATES_kW, max(0.0, heat_kW));
+        this.assetFlowsMap.put(OL_AssetFlowCategories.heatOutOfATES_kW, max(0.0, -heat_kW));
     }
 
     @Override
     public String toString() {
-        return "J_EAStorageHeatWKO: "
+        return "J_EAStorageHeatATES: "
                 + "capacityHeat_kW = "
                 + getCapacityHeat_kW()
                 + ", storageCapacity_kWh = "
@@ -82,7 +82,7 @@ public class J_EAStorageHeatWKO extends J_EAStorageHeat {
 
     private static double validCapacityHeat_kW(double capacityHeat_kW) {
         if (!(capacityHeat_kW > 0) || !Double.isFinite(capacityHeat_kW)) {
-            throw new IllegalArgumentException("WKO capacityHeat_kW must be positive and finite, was " + capacityHeat_kW);
+            throw new IllegalArgumentException("ATES capacityHeat_kW must be positive and finite, was " + capacityHeat_kW);
         }
         return capacityHeat_kW;
     }
@@ -90,7 +90,7 @@ public class J_EAStorageHeatWKO extends J_EAStorageHeat {
     private static double validStorageCapacity_kWh(double storageCapacity_kWh) {
         if (!(storageCapacity_kWh > 0) || !Double.isFinite(storageCapacity_kWh)) {
             throw new IllegalArgumentException(
-                    "WKO storageCapacity_kWh must be positive and finite, was " + storageCapacity_kWh
+                    "ATES storageCapacity_kWh must be positive and finite, was " + storageCapacity_kWh
             );
         }
         return storageCapacity_kWh;
@@ -99,7 +99,7 @@ public class J_EAStorageHeatWKO extends J_EAStorageHeat {
     private static double validStateOfCharge_fr(double stateOfCharge_fr) {
         if (!(stateOfCharge_fr >= 0 && stateOfCharge_fr <= 1)) {
             throw new IllegalArgumentException(
-                    "WKO initialStateOfCharge_fr must be between 0 and 1, was " + stateOfCharge_fr
+                    "ATES initialStateOfCharge_fr must be between 0 and 1, was " + stateOfCharge_fr
             );
         }
         return stateOfCharge_fr;

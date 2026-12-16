@@ -107,7 +107,7 @@ const OVERLAY_TOKENS: Readonly<
         "--dv-heating-lt-district-heat",
         "--dv-heating-hydrogen-burner",
         "--dv-heating-iron-powder-burner",
-        "--dv-heating-wko",
+        "--dv-heating-ates",
         "--dv-heating-mixed",
         "--dv-heating-custom",
         "--dv-pv-overlay-1",

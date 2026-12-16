@@ -121,7 +121,7 @@ enum class HeatingType {
     CUSTOM,
     MIXED,
     IRON_POWDER_BURNER,
-    WKO,
+    ATES,
 }
 
 @JsExport

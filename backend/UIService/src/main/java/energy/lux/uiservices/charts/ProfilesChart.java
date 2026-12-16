@@ -609,7 +609,7 @@ public final class ProfilesChart {
     }
 
     /**
-     * The devices in the stack of [carrier]: electricity's devices, or for heat what heat is used for and the WKO.
+     * The devices in the stack of [carrier]: electricity's devices, or for heat what heat is used for and the ATES.
      */
     private static boolean inStack(CarrierSelection carrier, AssetFlowCategory device) {
         return carrier == CarrierSelection.ELECTRICITY
@@ -872,13 +872,13 @@ public final class ProfilesChart {
 
     // ---- small helpers ------------------------------------------------------------------------------------------
     /**
-     * The heat stack: space heating and hot water, and the heat a WKO takes in and gives out.
+     * The heat stack: space heating and hot water, and the heat an ATES takes in and gives out.
      */
     private static boolean isInHeatStack(AssetFlowCategory device) {
         return device == AssetFlowCategory.spaceHeating_kW
                 || device == AssetFlowCategory.hotWaterConsumption_kW
-                // || device == AssetFlowCategory.heatIntoWKO_kW // is for now always zero. Enable when fixed.
-                || device == AssetFlowCategory.heatOutOfWKO_kW;
+                // || device == AssetFlowCategory.heatIntoATES_kW // is for now always zero. Enable when fixed.
+                || device == AssetFlowCategory.heatOutOfATES_kW;
     }
 
     private static double[] series(ZeroAccumulator accumulator) {

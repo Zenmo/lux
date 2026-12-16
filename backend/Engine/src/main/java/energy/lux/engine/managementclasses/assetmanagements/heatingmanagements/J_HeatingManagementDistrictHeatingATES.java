@@ -7,7 +7,7 @@ import com.anylogic.engine.Agent;
 import energy.lux.engine.dataclasses.J_HeatingPreferences;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
-import energy.lux.engine.energyassets.J_EAStorageHeatWKO;
+import energy.lux.engine.energyassets.J_EAStorageHeatATES;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -16,33 +16,33 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Heating management for a heat plant fed by a WKO (J_EAStorageHeatWKO): every time step the WKO gives the
- * heat network what it asks for. When the network has heat to spare (it asks for less than nothing), the WKO takes
- * that in.
+ * Heating management for a heat plant fed by an ATES (WKO in Dutch, J_EAStorageHeatATES): every time step the ATES
+ * gives the heat network what it asks for. When the network has heat to spare (it asks for less than nothing), the
+ * ATES takes that in.
  *
- * <p>The WKO is the plant's only heat source. When it cannot follow the network, because the network asks for more
- * power than the WKO has or because it has run empty (or full), the run stops, as it does for the other heat plants
+ * <p>The ATES is the plant's only heat source. When it cannot follow the network, because the network asks for more
+ * power than the ATES has or because it has run empty (or full), the run stops, as it does for the other heat plants
  * that fall short.
  */
-public class J_HeatingManagementDistrictHeatingWKO implements I_HeatingManagement {
-    /** How far the heat the WKO delivers may differ from what the network asks: rounding, not a shortfall. */
+public class J_HeatingManagementDistrictHeatingATES implements I_HeatingManagement {
+    /** How far the heat the ATES delivers may differ from what the network asks: rounding, not a shortfall. */
     private static final double TOLERANCE_kW = 1e-6;
 
     private boolean isInitialized = false;
     private GCDistrictHeating gc;
     private J_TimeParameters timeParameters;
-    private final List<OL_GridConnectionHeatingType> validHeatingTypes = Arrays.asList(OL_GridConnectionHeatingType.WKO);
+    private final List<OL_GridConnectionHeatingType> validHeatingTypes = Arrays.asList(OL_GridConnectionHeatingType.ATES);
     private OL_GridConnectionHeatingType currentHeatingType;
-    private J_EAStorageHeatWKO wko;
+    private J_EAStorageHeatATES ates;
     private J_HeatingPreferences heatingPreferences = null;
 
     /**
      * Default constructor for serialization.
      */
-    public J_HeatingManagementDistrictHeatingWKO() {
+    public J_HeatingManagementDistrictHeatingATES() {
     }
 
-    public J_HeatingManagementDistrictHeatingWKO(
+    public J_HeatingManagementDistrictHeatingATES(
             GridConnection gc,
             J_TimeParameters timeParameters,
             OL_GridConnectionHeatingType heatingType
@@ -66,10 +66,10 @@ public class J_HeatingManagementDistrictHeatingWKO implements I_HeatingManagemen
 
         // Positive: the network needs heat. Negative: the network has heat to spare.
         double currentHeatRequest_kW = J_HeatingFunctionLibrary.calculateCurrentHeatBalanceOnHeatGrid_kW(gc);
-        double capacityHeat_kW = wko.getCapacityHeat_kW();
+        double capacityHeat_kW = ates.getCapacityHeat_kW();
         if (abs(currentHeatRequest_kW) > capacityHeat_kW + TOLERANCE_kW) {
             throw new RuntimeException(String.format(
-                    "WKO of %s cannot follow the heat network: it asks %.3f kW, the WKO has %.3f kW.",
+                    "ATES of %s cannot follow the heat network: it asks %.3f kW, the ATES has %.3f kW.",
                     gc.p_gridConnectionID,
                     currentHeatRequest_kW,
                     capacityHeat_kW
@@ -77,19 +77,19 @@ public class J_HeatingManagementDistrictHeatingWKO implements I_HeatingManagemen
         }
 
         // The storage takes in heat at a positive power fraction, so giving heat is a negative one.
-        gc.f_updateFlexAssetFlows(wko, -currentHeatRequest_kW / capacityHeat_kW, timeVariables);
+        gc.f_updateFlexAssetFlows(ates, -currentHeatRequest_kW / capacityHeat_kW, timeVariables);
 
-        double delivered_kW = -wko.getLastFlows().get(OL_EnergyCarriers.HEAT);
+        double delivered_kW = -ates.getLastFlows().get(OL_EnergyCarriers.HEAT);
         if (abs(delivered_kW - currentHeatRequest_kW) > TOLERANCE_kW * max(1.0, abs(currentHeatRequest_kW))) {
             throw new RuntimeException(String.format(
-                    "WKO of %s cannot follow the heat network: it asks %.3f kW, the WKO gave %.3f kW. "
+                    "ATES of %s cannot follow the heat network: it asks %.3f kW, the ATES gave %.3f kW. "
                     + "It is %s (%.0f of %.0f kWh left).",
                     gc.p_gridConnectionID,
                     currentHeatRequest_kW,
                     delivered_kW,
                     currentHeatRequest_kW > 0 ? "empty" : "full",
-                    wko.getRemainingHeatStorageHeat_kWh(),
-                    wko.getStorageCapacity_kWh()
+                    ates.getRemainingHeatStorageHeat_kWh(),
+                    ates.getStorageCapacity_kWh()
             ));
         }
     }
@@ -104,9 +104,9 @@ public class J_HeatingManagementDistrictHeatingWKO implements I_HeatingManagemen
                     this.getClass() + " requires the GC: " + gc.p_gridConnectionID + " to be connected to a GridNodeHeat"
             );
         }
-        if (!(gc.p_heatBuffer instanceof J_EAStorageHeatWKO wkoAsset)) {
+        if (!(gc.p_heatBuffer instanceof J_EAStorageHeatATES atesAsset)) {
             throw new RuntimeException(
-                    this.getClass() + " requires a J_EAStorageHeatWKO on GC: " + gc.p_gridConnectionID
+                    this.getClass() + " requires a J_EAStorageHeatATES on GC: " + gc.p_gridConnectionID
             );
         }
         if (gc.p_BuildingThermalAsset != null) {
@@ -114,10 +114,10 @@ public class J_HeatingManagementDistrictHeatingWKO implements I_HeatingManagemen
         }
         if (!gc.c_heatingAssets.isEmpty()) {
             throw new RuntimeException(
-                    this.getClass() + " does not support heating assets besides the WKO on GC: " + gc.p_gridConnectionID
+                    this.getClass() + " does not support heating assets besides the ATES on GC: " + gc.p_gridConnectionID
             );
         }
-        this.wko = wkoAsset;
+        this.ates = atesAsset;
         this.isInitialized = true;
     }
 
@@ -147,7 +147,7 @@ public class J_HeatingManagementDistrictHeatingWKO implements I_HeatingManagemen
 
     @Override
     public void storeStatesAndReset() {
-        // Stateless management: the WKO keeps and resets its own state of charge.
+        // Stateless management: the ATES keeps and resets its own state of charge.
     }
 
     @Override

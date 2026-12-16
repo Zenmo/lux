@@ -13,12 +13,12 @@ import energy.lux.engine.energyassets.J_EAConversionHeatPump;
 import energy.lux.engine.energyassets.J_EAConversionHydrogenBurner;
 import energy.lux.engine.energyassets.J_EAConversionIronPowderBurner;
 import energy.lux.engine.energyassets.J_EAStorageHeat;
-import energy.lux.engine.energyassets.J_EAStorageHeatWKO;
+import energy.lux.engine.energyassets.J_EAStorageHeatATES;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeating;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeatingHybridHeatPump;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeatingWKO;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeatingATES;
 import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -149,8 +149,8 @@ public class DistrictHeatingStationBuilder {
                 new J_EAConversionIronPowderBurner(districtHeatingGC, ironPowderBurnerCapacity_kW, avgcData.avgEfficiencyIronPowderBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureIronPowderBurner_degC());
                 districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
                 break;
-            case WKO:
-                f_addWKOAssetAndManagement(districtHeatingGC, dataStation, avgcData, energyModel);
+            case ATES:
+                f_addATESAssetAndManagement(districtHeatingGC, dataStation, avgcData, energyModel);
                 break;
             case CUSTOM:
                 f_addCustomHeatingAssetsAndManagement(districtHeatingGC, dataStation, avgcData, energyModel);
@@ -161,27 +161,27 @@ public class DistrictHeatingStationBuilder {
     }
 
     /**
-     * A heat plant fed by a WKO: a J_EAStorageHeatWKO of storage_power_kw and
-     * storage_capacity_kwh, full at the start, run by J_HeatingManagementDistrictHeatingWKO.
+     * A heat plant fed by an ATES (WKO in Dutch): a J_EAStorageHeatATES of storage_power_kw and
+     * storage_capacity_kwh, full at the start, run by J_HeatingManagementDistrictHeatingATES.
      */
-    private void f_addWKOAssetAndManagement(GCDistrictHeating districtHeatingGC, DistrictHeatingStationData dataStation, J_AVGC_data avgcData, EnergyModel energyModel) {
+    private void f_addATESAssetAndManagement(GCDistrictHeating districtHeatingGC, DistrictHeatingStationData dataStation, J_AVGC_data avgcData, EnergyModel energyModel) {
         if (!f_hasHeatStorage(dataStation)) {
             throw new RuntimeException(
                     "District heating station " + dataStation.gc_id()
-                    + " has heating_type WKO, which needs storage_power_kw and storage_capacity_kwh (> 0)."
+                    + " has heating_type ATES, which needs storage_power_kw and storage_capacity_kwh (> 0)."
             );
         }
-        // A WKO station starts full: until it is charged in summer it is the network's source of heat.
+        // An ATES station starts full: until it is charged in summer it is the network's source of heat.
         double initialStateOfCharge_fr = 1.0;
-        new J_EAStorageHeatWKO(
+        new J_EAStorageHeatATES(
                 districtHeatingGC,
                 dataStation.storage_power_kw(),
                 dataStation.storage_capacity_kwh(),
-                avgcData.defaultWKOTemperature_degC(),
+                avgcData.defaultATESTemperature_degC(),
                 initialStateOfCharge_fr,
                 energyModel.p_timeParameters
         );
-        districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeatingWKO(districtHeatingGC, energyModel.p_timeParameters, OL_GridConnectionHeatingType.WKO));
+        districtHeatingGC.f_setHeatingManagement(new J_HeatingManagementDistrictHeatingATES(districtHeatingGC, energyModel.p_timeParameters, OL_GridConnectionHeatingType.ATES));
     }
 
     /**

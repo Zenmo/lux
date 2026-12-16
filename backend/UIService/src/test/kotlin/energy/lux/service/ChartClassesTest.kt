@@ -171,14 +171,14 @@ class ChartClassesTest {
         assertTrue(profiles.windows.all { window -> window.stacks.none { it.carrier == CarrierSelection.HEAT } })
     }
 
-    private fun wkoRun(): J_RapidRunData {
+    private fun atesRun(): J_RapidRunData {
         val data = J_RapidRunData(timeParameters, true)
         data.assetsMetaData = J_AssetsMetaData()
         val carriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.HEAT)
         val flows = mapOf(
             OL_AssetFlowCategories.spaceHeating_kW to 10.0,
-            OL_AssetFlowCategories.heatIntoWKO_kW to 2.0,
-            OL_AssetFlowCategories.heatOutOfWKO_kW to 3.0,
+            OL_AssetFlowCategories.heatIntoATES_kW to 2.0,
+            OL_AssetFlowCategories.heatOutOfATES_kW to 3.0,
         )
         data.initializeAccumulators(carriers, carriers, carriers, EnumSet.copyOf(flows.keys))
         val balance = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
@@ -192,19 +192,19 @@ class ChartClassesTest {
     }
 
     @Test
-    fun theWkoTakesHeatInOnTheUseSideAndGivesItOutOnTheSourceSide() {
-        val data = wkoRun()
+    fun theAtesTakesHeatInOnTheUseSideAndGivesItOutOnTheSourceSide() {
+        val data = atesRun()
 
         val year = ProfilesChart.of(data, timeParameters, emptyList()).windows.single { it.period == ProfilesPeriod.YEAR }
         val heat = year.stacks.single { it.carrier == CarrierSelection.HEAT }
         assertEquals(setOf("spaceHeating_kW"), heat.consumption.series.map { it.key }.toSet())
-        // assertEquals(setOf("spaceHeating_kW", "heatIntoWKO_kW"), heat.consumption.series.map { it.key }.toSet()) // is for now always zero. Enable when fixed.
-        assertEquals(listOf("heatOutOfWKO_kW"), heat.production.series.map { it.key })
+        // assertEquals(setOf("spaceHeating_kW", "heatIntoATES_kW"), heat.consumption.series.map { it.key }.toSet()) // is for now always zero. Enable when fixed.
+        assertEquals(listOf("heatOutOfATES_kW"), heat.production.series.map { it.key })
 
         val split = TotalsChart.of(data, timeParameters, false).periodTotals
             .single { it.period == TotalsPeriod.YEAR && it.split == TotalsSplit.HEAT }
         fun device(side: Int, key: String) = split.sides[side].parts.filterIsInstance<TotalsPart.Device>().single { it.key == key }
-        // assertEquals(14 * 24 * 2.0 / 1000, device(0, "heatIntoWKO_kW").value_MWh, 1e-9) // is for now always zero. Enable when fixed.
-        assertEquals(14 * 24 * 3.0 / 1000, device(1, "heatOutOfWKO_kW").value_MWh, 1e-9)
+        // assertEquals(14 * 24 * 2.0 / 1000, device(0, "heatIntoATES_kW").value_MWh, 1e-9) // is for now always zero. Enable when fixed.
+        assertEquals(14 * 24 * 3.0 / 1000, device(1, "heatOutOfATES_kW").value_MWh, 1e-9)
     }
 }

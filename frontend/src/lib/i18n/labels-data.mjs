@@ -2292,7 +2292,7 @@ export const LABELS = {
         nl: "Warmtebuffer",
         en: "Heat buffer",
     },
-    "asset.storageHeatWKO": {
+    "asset.storageHeatATES": {
         nl: "WKO",
         en: "ATES",
     },
@@ -2386,11 +2386,11 @@ export const LABELS = {
         nl: "Opladen batterijen",
         en: "Battery charging",
     },
-    "flow.heatIntoWKO": {
+    "flow.heatIntoATES": {
         nl: "Warmte naar WKO",
         en: "Heat into ATES",
     },
-    "flow.heatOutOfWKO": {
+    "flow.heatOutOfATES": {
         nl: "Warmte uit WKO",
         en: "Heat from ATES",
     },
@@ -4383,7 +4383,7 @@ export const LABELS = {
         nl: "Warmtebuffer",
         en: "Heat buffer",
     },
-    "capex.asset.storageHeatWKO": {
+    "capex.asset.storageHeatATES": {
         nl: "WKO",
         en: "ATES",
     },
@@ -4623,7 +4623,7 @@ export const LABELS = {
         nl: "ijzerpoederbrander",
         en: "iron powder burner",
     },
-    "map.overlay.bucket.heating.wko": {
+    "map.overlay.bucket.heating.ates": {
         nl: "WKO",
         en: "ATES",
     },
