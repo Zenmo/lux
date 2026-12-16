@@ -400,6 +400,7 @@
                     ? labelText(projectPage.label)
                     : buttonLabel(current),
                 content: availableControls(projectPage.controls, tab.id),
+                besideTitle: projectPage.besideTitle,
                 localAssets: false,
             }))
             .filter((projectPage) => projectPage.content.length > 0)
@@ -706,6 +707,13 @@
     })
 </script>
 
+<!-- What a project put beside the title of the page that is open, see InputPage.besideTitle. -->
+{#snippet besideTitle()}
+    {#if page?.besideTitle}
+        <page.besideTitle.component {...page.besideTitle.props} />
+    {/if}
+{/snippet}
+
 <!-- The ⓘ that belongs to one scenario segment. Passed to SegmentedControl as its `after` snippet, so the
      button lands beside its own segment and keeps working exactly as before (same InfoPopover, same text). -->
 {#snippet scenarioInfoBtn(opt: SegOption)}
@@ -944,6 +952,7 @@
             {...tabLook(current)}
             page={page.id}
             title={page.label}
+            titleEnd={page.besideTitle ? besideTitle : undefined}
             tight
             scroll
             {busy}

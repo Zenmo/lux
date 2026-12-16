@@ -21,6 +21,8 @@ export interface InfoText {
     readonly purpose?: string
     readonly read?: string
     readonly steps?: readonly string[]
+    /** The steps as points instead of numbered, for a list whose order means nothing. */
+    readonly unnumbered?: boolean
     readonly note?: string
 }
 

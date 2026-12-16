@@ -165,7 +165,11 @@
             </button>
         </div>
         {#if whatText}<p class="text-sm text-text">{whatText}</p>{/if}
-        {#if info.steps?.length}
+        {#if info.steps?.length && info.unnumbered}
+            <ul class="mt-2 list-disc space-y-1 pl-5 text-xs text-text">
+                {#each info.steps as step, i (i)}<li>{say(step)}</li>{/each}
+            </ul>
+        {:else if info.steps?.length}
             <ol class="mt-2 list-decimal space-y-1 pl-5 text-xs text-text">
                 {#each info.steps as step, i (i)}<li>{say(step)}</li>{/each}
             </ol>

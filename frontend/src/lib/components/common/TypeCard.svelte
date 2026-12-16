@@ -21,6 +21,7 @@
         tight = false,
         busy = false,
         scroll = false,
+        titleEnd = undefined,
         children,
     }: {
         id: string
@@ -46,6 +47,8 @@
          * with two scrollbars for one list.
          */
         scroll?: boolean
+        /** Drawn at the right of the title, such as an info button for the whole page. */
+        titleEnd?: Snippet
         children: Snippet
     } = $props()
 
@@ -81,7 +84,10 @@
                 <TypeIcon id={type} />
             {/if}
         </span>
-        <span>{title}</span>
+        <span class="card__text">{title}</span>
+        {#if titleEnd}
+            <span class="card__end">{@render titleEnd()}</span>
+        {/if}
     </h3>
     <!-- `lux-scroll` only while the body IS the scroller: the visible scrollbar is the only thing
        saying the page continues below the fold. -->
@@ -170,8 +176,17 @@
     /* HolonBLOCK2CAPS carries a lot of built-in bottom leading (its line box sits well below the visible
      glyphs), so `align-items: center` on the row centres the wrong box. line-height:1 on the word
      itself removes most of that slack; flex centring then lands on the glyphs, not the font metrics. */
-    .card__title span:last-child {
+    .card__title .card__text {
         line-height: 1;
+    }
+    /* What stands at the right of the title is not part of it: it keeps the type of the text around it,
+     not the title's capitals and spacing. */
+    .card__title .card__end {
+        display: flex;
+        margin-left: auto;
+        font: var(--lux-text-sm) / 1.4 var(--lux-font-body);
+        letter-spacing: normal;
+        text-transform: none;
     }
     /* The icon rides in a chip of the type's full colour with ink on it, the same pairing as the selected
      tab, so the card and its tab read as one thing. */

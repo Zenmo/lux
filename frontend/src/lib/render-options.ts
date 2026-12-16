@@ -221,6 +221,11 @@ export interface InputPage {
     readonly label?: ProjectLabel
     /** Built-in and project-own controls alike, in the order they are drawn. See [ControlEntry]. */
     readonly controls: readonly ControlEntry[]
+    /**
+     * A control of the project's own at the right of the page's title, such as an info button that says
+     * what the whole page is for. It reads the same context as the controls on the page.
+     */
+    readonly besideTitle?: ControlEntry
 }
 
 /**
