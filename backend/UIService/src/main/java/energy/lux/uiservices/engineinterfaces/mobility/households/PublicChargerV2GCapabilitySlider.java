@@ -43,7 +43,7 @@ public class PublicChargerV2GCapabilitySlider implements I_InputDefImplementatio
                         m.orderedCollections.orderedV2GChargers
                 ),
                 null
-        );
+        ).withShown((m, gcs) -> PublicChargerV2GActivationCheckbox.v2gActiveChargers(getPublicChargers(gcs)) == 1.0);
     }
 
     // Reader

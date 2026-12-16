@@ -84,8 +84,9 @@ public record InputDef(
         double read(EnergyModel em, List<GridConnection> gridConnections);
     }
 
-    /// Whether the input has anything to act on in this scope. Asked on every catalog read, because the model can
-    /// change after startup (a company dashboard can add vehicles). Null means always shown.
+    /// Whether the input is shown in this scope. Asked on every catalog read and after every change, because it can
+    /// depend on the model (a company dashboard can add vehicles) or on what another input set (a V2G slider only
+    /// shows while V2G is on). Null means always shown.
     @FunctionalInterface
     public interface Shown {
         boolean read(EnergyModel em, List<GridConnection> gridConnections);

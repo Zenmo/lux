@@ -102,6 +102,17 @@ public class InputCatalog {
         return out;
     }
 
+    public List<String> currentHidden(EnergyModel em, String coopId) {
+        List<GridConnection> gcs = connectionsOf(em, coopId);
+        List<String> out = new ArrayList<>();
+        for (InputDef d : getInputObjects()) {
+            if (d.shown() != null && !d.shown().read(em, gcs)) {
+                out.add(d.id());
+            }
+        }
+        return out;
+    }
+
     public void applyValue(EnergyModel em, String inputId, double value, String coopId) {
         InputDef def = byId(inputId);
         if (def == null || def.effect() == null) {

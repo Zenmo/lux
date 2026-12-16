@@ -44,6 +44,10 @@ public class J_ChargingManagementSimple implements I_ChargingManagement {
         return this.V2GActive;
     }
 
+    public boolean supportsV2G() {
+        return false;
+    }
+
     public void restoreStates() {}
 
     @Override

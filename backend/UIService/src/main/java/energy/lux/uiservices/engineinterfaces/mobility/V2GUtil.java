@@ -2,7 +2,7 @@ package energy.lux.uiservices.engineinterfaces.mobility;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.optionlists.OL_ChargingAttitude;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargingManagement;
 import java.util.List;
 
 /**
@@ -21,7 +21,7 @@ public class V2GUtil {
      */
     public static void activateV2G(EnergyModel em, boolean activateV2G, List<? extends GridConnection> gcList) {
         for (GridConnection GC : gcList) {
-            if (!canDoV2G(GC)) {
+            if (!supportsV2G(GC)) {
                 continue;
             }
             GC.f_activateV2GChargingMode(activateV2G, em.p_timeParameters, em.p_timeVariables);
@@ -30,17 +30,14 @@ public class V2GUtil {
         em.f_updateActiveAssetsMetaData();
     }
 
-    /// Whether the GC's charging strategy can do V2G: simple charging and market-feedback pricing can't send
-    /// power back, and without a strategy there is nothing to switch.
-    public static boolean canDoV2G(GridConnection gc) {
-        OL_ChargingAttitude t = gc.f_getCurrentChargingType();
-        return t != OL_ChargingAttitude.SIMPLE && t != OL_ChargingAttitude.PRICE_MARKET_FEEDBACK
-                && t != OL_ChargingAttitude.NONE;
+    private static boolean supportsV2G(GridConnection gc) {
+        I_ChargingManagement chargingManagement = gc.f_getChargingManagement();
+        return chargingManagement != null && chargingManagement.supportsV2G();
     }
 
     /// A V2G checkbox is greyed out while any of its GCs has a charging strategy that can't do V2G, or while it has
     /// none: switching it on would then do nothing.
     public static boolean v2gUnavailable(List<? extends GridConnection> gcs) {
-        return gcs.isEmpty() || !gcs.stream().allMatch(V2GUtil::canDoV2G);
+        return gcs.isEmpty() || !gcs.stream().allMatch(V2GUtil::supportsV2G);
     }
 }

@@ -15,13 +15,16 @@ export function initSliderValues(
     return values
 }
 
-/** The ids of the controls a catalog response serves greyed out. */
-export function initDisabledIds(catalogData: CatalogResponse): string[] {
+/** The ids of the controls a catalog response serves with the given flag on. */
+export function initFlaggedIds(
+    catalogData: CatalogResponse,
+    flag: "disabled" | "hidden",
+): string[] {
     const ids: string[] = []
     for (const tab of catalogData.tabsArray) {
         for (const group of tab.groupsArray) {
             for (const slider of group.slidersArray) {
-                if (slider.disabled) {
+                if (slider[flag]) {
                     ids.push(slider.id)
                 }
             }
@@ -40,13 +43,14 @@ export type InputTabView = Readonly<
         | "sliderValues"
         | "sliderRanges"
         | "disabledIds"
+        | "hiddenIds"
         | "stagedValues"
     >
 >
 
 /**
  * Hold the state of the input control rail: the loaded catalog, the scope it addresses,
- * current slider values, dynamic bounds, the controls greyed out now, and in-drag staged values.
+ * current slider values, dynamic bounds, the controls greyed out or hidden now, and in-drag staged values.
  */
 export class InputTabState {
     #catalog = $state<CatalogResponse | null>(null)
@@ -60,6 +64,8 @@ export class InputTabState {
     #sliderRanges = $state<Record<string, [number, number]>>({})
     /** The controls greyed out right now: what the catalog served, then what each committed change reports. */
     #disabledIds = $state<readonly string[]>([])
+    /** The controls not drawn right now, kept up to date the same way. */
+    #hiddenIds = $state<readonly string[]>([])
     /** Hold slider values that have been modified locally and have not been committed to the backend yet. */
     #stagedValues = $state<Record<string, number>>({})
 
@@ -73,7 +79,8 @@ export class InputTabState {
         this.#catalogDataset = catalogDataset
         this.#coopId = coopId
         if (catalog) {
-            this.#disabledIds = initDisabledIds(catalog)
+            this.#disabledIds = initFlaggedIds(catalog, "disabled")
+            this.#hiddenIds = initFlaggedIds(catalog, "hidden")
             const baseValues = initSliderValues(catalog)
             if (preservedStagedValues) {
                 this.#sliderValues = {
@@ -111,6 +118,10 @@ export class InputTabState {
         return this.#disabledIds
     }
 
+    get hiddenIds(): readonly string[] {
+        return this.#hiddenIds
+    }
+
     get stagedValues(): Readonly<Record<string, number>> {
         return this.#stagedValues
     }
@@ -124,8 +135,8 @@ export class InputTabState {
         this.#catalogDataset = datasetId
     }
 
-    /** Apply the slider values, dynamic bounds and greyed-out controls the engine returns after a non-recomputing
-      value update. */
+    /** Apply the slider values, dynamic bounds and greyed-out and hidden controls the engine returns after a
+      non-recomputing value update. */
     applyStandings = (response: ValuesAppliedResponse): void => {
         this.#sliderValues = {
             ...this.#sliderValues,
@@ -139,6 +150,7 @@ export class InputTabState {
         }
         this.#sliderRanges = nextRanges
         this.#disabledIds = [...response.disabledArray]
+        this.#hiddenIds = [...response.hiddenArray]
     }
 
     /** Update a control's displayed value and stage it for the next commit. */

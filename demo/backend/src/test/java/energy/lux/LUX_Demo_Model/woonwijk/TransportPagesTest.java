@@ -64,7 +64,10 @@ public class TransportPagesTest {
                 continue;
             }
             for (CatalogGroup group : tab.getGroups()) {
-                out.put(group.getId(), group.getSliders().stream().map(CatalogSlider::getId).toList());
+                out.put(group.getId(), group.getSliders().stream()
+                        .filter(slider -> !slider.getHidden())
+                        .map(CatalogSlider::getId)
+                        .toList());
             }
         }
         return out;

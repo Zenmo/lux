@@ -104,6 +104,7 @@ data class CatalogSlider(
     val value: Double,
     val disabled: Boolean = false,
     val disabledReason: String? = null,
+    val hidden: Boolean = false,
     val infoDutch: String? = null,
     val infoEnglish: String? = null,
     val disabledOptions: List<Int> = emptyList(),

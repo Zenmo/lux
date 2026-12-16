@@ -45,7 +45,7 @@
     }
 </script>
 
-{#if control}
+{#if control && !control.hidden}
     <div class="z1-ctl">
         {#if control.kind === CatalogInputKind.CHECKBOX}
             <div class="z1-ctl-main">
