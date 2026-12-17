@@ -4,6 +4,7 @@
     import LanguageSwitch from "./LanguageSwitch.svelte"
     import ThemeToggle from "./ThemeToggle.svelte"
     import ExitFullscreenButton from "./ExitFullscreenButton.svelte"
+    import EsdlExportButton from "./EsdlExportButton.svelte"
     import SegmentedControl, {type SegOption,} from "../common/SegmentedControl.svelte"
     import LiveClock from "../../map/LiveClock.svelte"
     import { t } from "../../i18n/labels"
@@ -27,6 +28,8 @@
         blocked = false,
         publicModel = false,
         onendsession = undefined,
+        onesdlexport = undefined,
+        busy = false,
     }: {
         logoHeight: number
         logos: ProjectLogo[]
@@ -44,6 +47,10 @@
         /** The model on screen is a public version, with some features switched off. */
         publicModel?: boolean
         onendsession?: () => void | Promise<void>
+        /** Downloads the model as an ESDL file; the button is left out when this is not set. */
+        onesdlexport?: () => void | Promise<void>
+        /** Something is running, such as the year simulation: the ESDL button waits. */
+        busy?: boolean
     } = $props()
 </script>
 
@@ -109,6 +116,9 @@
     <!-- Language and sun/moon are the same size box, so the gap between them matches
          LanguageSwitch's own internal spacing. -->
     <div class="flex items-center gap-2">
+        {#if onesdlexport}
+            <EsdlExportButton onclick={onesdlexport} {busy} />
+        {/if}
         <ExitFullscreenButton />
         <LanguageSwitch />
         <ThemeToggle />

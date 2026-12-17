@@ -14,6 +14,7 @@ import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.optionlists.OL_GridNodeType
 import energy.lux.engine.optionlists.OL_HeatNodeType
 import energy.lux.engine.utils.GISUtil
+import energy.lux.esdl.EsdlExport
 import energy.lux.loader.GISBuilder
 import energy.lux.mapper.CapacitySharingMapper
 import energy.lux.mapper.CatalogMapper
@@ -187,6 +188,14 @@ open class SimulationSession @JvmOverloads constructor(
         }
         requireNotNull(rapidRunData) { "a scenario export needs a finished rapid run" }
         scenarioExport().f_createExport(name, em, rapidRunData, gridConnections)
+    }
+
+    /**
+     * The model and the results of its last simulated year as an ESDL file, see [EsdlExport]. Throws an
+     * [IllegalStateException] when the file would not add up to the model.
+     */
+    open fun createEsdlExport(): ByteArray = lock.withLock {
+        EsdlExport.export(em, label)
     }
 
     open fun clearScenarioExport(): Unit = lock.withLock {

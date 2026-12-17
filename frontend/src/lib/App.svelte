@@ -54,6 +54,7 @@
     } from "lux-shared"
     import { client, resolveAssetUrl } from "./client.js"
     import { messagePopup } from "./messagePopup.svelte"
+    import { downloadEsdl } from "./esdlExport.js"
     import { CustomCoop } from "./customCoop.js"
     import { hasNoYearNumbers } from "./state/results.svelte.js"
     import { TopState } from "./state/topState.svelte.js"
@@ -143,6 +144,7 @@
         mapLayers = undefined,
         inputTabs = undefined,
         datasetIcons = {},
+        esdlExport = true,
         onEndSession = undefined,
     }: LuxRenderOptions & {
         onEndSession?: () => void | Promise<void>
@@ -365,6 +367,27 @@
     /** Anything thrown in a catch clause is `unknown`; the messages the app shows are Error messages. */
     const errText = (err: unknown) =>
         err instanceof Error ? err.message : String(err)
+
+    // The ESDL button on the bar: the model and the results of its simulated year as an ESDL file. Settings changed
+    // since the year was last simulated are not in those results, so then a pop-up asks to simulate the year first
+    // and nothing is downloaded.
+    async function exportEsdl() {
+        if (topState.busy) {
+            return
+        }
+        if (topState.unrun > 0 || !topState.results.resultsReady) {
+            messagePopup.show({ key: "app.esdlExport.outOfDate" })
+            return
+        }
+        topState.setBusy(true)
+        try {
+            await downloadEsdl(dataset)
+        } catch (err) {
+            messagePopup.show({ key: "app.esdlExport.failed", vars: { error: errText(err) } })
+        } finally {
+            topState.setBusy(false)
+        }
+    }
 
     /** The buttons of a building pop-up: one per connection that can be selected, by its name. */
     function connectionEntries(connIds: readonly string[]) {
@@ -2922,6 +2945,8 @@
             blocked={customGcModeActive}
             publicModel={isPublicModel}
             onendsession={onEndSession}
+            onesdlexport={esdlExport ? exportEsdl : undefined}
+            busy={topState.busy}
         />
 
         <!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, and the

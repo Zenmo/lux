@@ -40,6 +40,11 @@ dependencyResolutionManagement {
                 password = gitHubPackagesToken
             }
         }
+        // TNO publishes its ESDL classes on its own server, not on Maven Central
+        maven {
+            url = uri("https://ci.hesi.energy/artifactory/libs-release-local")
+            content { includeGroup("nl.tno.esdl") }
+        }
         exclusiveContent {
             forRepository { maven("https://repo.osgeo.org/repository/release/") }
             filter {
