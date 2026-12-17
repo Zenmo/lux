@@ -773,6 +773,12 @@
             console.error(`buildingOverlays: "${color}" is not a CSS colour`)
             return overlayUnknown()
         }
+        // An undefined `var(--token)` comes out as the inherited text colour, which looks like a real class.
+        const token = /^var\(\s*(--[\w-]+)\s*\)$/.exec(color)?.[1]
+        if (token && !tok(token, "")) {
+            console.error(`buildingOverlays: ${token} is not defined`)
+            return overlayUnknown()
+        }
         const probe = document.createElement("span")
         probe.style.display = "none"
         probe.style.color = color
@@ -791,10 +797,11 @@
         }
         return dv(overlayToken(overlayPaint.id, colourSlotOf(rank)))
     }
-    /** The outline colour of one class. A building layer's classes are outlined in their fill colour. */
+    /** The outline colour of one class. A building layer's row without an outline of its own takes its fill. */
     function overlayClassLineColor(rank: number): string {
         if (overlayPaint?.legendItems) {
-            return overlayClassColor(rank)
+            const outline = (overlayPaint.legendItems as readonly LegendItem[])[rank - 1]?.outline
+            return outline ? resolveCssColor(outline) : overlayClassColor(rank)
         }
         return dv(overlayLineToken(overlayPaint.id, colourSlotOf(rank)))
     }
@@ -4058,6 +4065,7 @@
                     label: labelText(item.label),
                     shape: "square",
                     color: item.color,
+                    outline: item.outline,
                     count: counts.get(index + 1) ?? 0,
                 })
             })
