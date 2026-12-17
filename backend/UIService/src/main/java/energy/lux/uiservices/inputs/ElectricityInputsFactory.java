@@ -4,9 +4,24 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CollectiveCurtailmentCheckbox;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcRemoveAllButton;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcRemoveButton;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.GridBatterySlider;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.SolarFieldSlider;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.WindFarmSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryAddButton;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.settings.CustomBatteryOperationModeDropdown;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.settings.CustomBatteryPowerSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.settings.CustomBatteryStorageSlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmAddButton;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings.CustomSolarfarmCapacitySlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings.CustomSolarfarmCurtailmentCheckbox;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings.CustomSolarfarmFeedinCapacitySlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings.CustomSolarfarmOrientationDropdown;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmAddButton;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.settings.CustomWindfarmCapacitySlider;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.settings.CustomWindfarmCurtailmentCheckbox;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.settings.CustomWindfarmFeedinCapacitySlider;
 import energy.lux.uiservices.engineinterfaces.electricity.companies.CompanyCurtailmentCheckbox;
 import energy.lux.uiservices.engineinterfaces.electricity.companies.CompanyElectricityReductionSlider;
 import energy.lux.uiservices.engineinterfaces.electricity.companies.CompanyPVSlider;
@@ -38,7 +53,17 @@ public class ElectricityInputsFactory {
         if (!getNeighborhoods(all).isEmpty()) {
             inputObjects.addAll(createRegionInputObjects(regionRng));
         }
-        return new ElectricityInputs(inputObjects);
+        return new ElectricityInputs(
+                inputObjects,
+                createCustomSolarfarmAddButton(),
+                createCustomWindfarmAddButton(),
+                createCustomBatteryAddButton(),
+                createCustomGcRemoveButton(),
+                createCustomGcRemoveAllButton(),
+                createCustomSolarfarmInputObjects(),
+                createCustomWindfarmInputObjects(),
+                createCustomBatteryInputObjects()
+        );
     }
 
     protected List<InputDef> createCollectiveInputObjects() {
@@ -47,6 +72,52 @@ public class ElectricityInputsFactory {
         inputObjects.add(new WindFarmSlider().getInputDefWithDescriptions());
         inputObjects.add(new GridBatterySlider().getInputDefWithDescriptions());
         inputObjects.add(new CollectiveCurtailmentCheckbox().getInputDefWithDescriptions());
+        return inputObjects;
+    }
+
+    /// The buttons and settings of the solar parks, wind parks and batteries a user draws on the map
+    protected CustomSolarfarmAddButton createCustomSolarfarmAddButton() {
+        return new CustomSolarfarmAddButton();
+    }
+
+    protected CustomWindfarmAddButton createCustomWindfarmAddButton() {
+        return new CustomWindfarmAddButton();
+    }
+
+    protected CustomBatteryAddButton createCustomBatteryAddButton() {
+        return new CustomBatteryAddButton();
+    }
+
+    protected CustomGcRemoveButton createCustomGcRemoveButton() {
+        return new CustomGcRemoveButton();
+    }
+
+    protected CustomGcRemoveAllButton createCustomGcRemoveAllButton() {
+        return new CustomGcRemoveAllButton();
+    }
+
+    protected List<InputDef> createCustomSolarfarmInputObjects() {
+        List<InputDef> inputObjects = new ArrayList<>();
+        inputObjects.add(new CustomSolarfarmCapacitySlider().getInputDefWithDescriptions());
+        inputObjects.add(new CustomSolarfarmOrientationDropdown().getInputDefWithDescriptions());
+        inputObjects.add(new CustomSolarfarmCurtailmentCheckbox().getInputDefWithDescriptions());
+        inputObjects.add(new CustomSolarfarmFeedinCapacitySlider().getInputDefWithDescriptions());
+        return inputObjects;
+    }
+
+    protected List<InputDef> createCustomWindfarmInputObjects() {
+        List<InputDef> inputObjects = new ArrayList<>();
+        inputObjects.add(new CustomWindfarmCapacitySlider().getInputDefWithDescriptions());
+        inputObjects.add(new CustomWindfarmCurtailmentCheckbox().getInputDefWithDescriptions());
+        inputObjects.add(new CustomWindfarmFeedinCapacitySlider().getInputDefWithDescriptions());
+        return inputObjects;
+    }
+
+    protected List<InputDef> createCustomBatteryInputObjects() {
+        List<InputDef> inputObjects = new ArrayList<>();
+        inputObjects.add(new CustomBatteryStorageSlider().getInputDefWithDescriptions());
+        inputObjects.add(new CustomBatteryPowerSlider().getInputDefWithDescriptions());
+        inputObjects.add(new CustomBatteryOperationModeDropdown().getInputDefWithDescriptions());
         return inputObjects;
     }
 
