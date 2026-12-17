@@ -9,16 +9,43 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumptionGridNode;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.utils.GISUtil;
+import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
+import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputType;
 
 /**
  * The button that adds a battery: makes one at the point the user clicked, on the transformer they picked.
  */
-public final class CustomBatteryAddButton {
+public class CustomBatteryAddButton implements I_InputDefImplementation {
+    public static final String ID = "customGCGridBatteryAdd";
+
     private static final String OWNER = "Slider battery owner";
 
     private static final double AREA_M2 = 400;
     private static final double DEFAULT_CAPACITY_KW = 1000;
+
+    @Override
+    public String getDutchDescription() {
+        return "Met deze knop zet je een batterij op de kaart. "
+                + "Kies een locatie en daarna het trafostation waar je de batterij op wilt aansluiten.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With this button you place a battery on the map. "
+                + "Pick a location, then the substation you want to connect the battery to.";
+    }
+
+    @Override
+    public InputDef getInputDef() {
+        return new InputDef(ID, "Batterij", "Battery", "el_collective", InputType.BUTTON);
+    }
+
+    /** What a press does. A project changes it by overriding this method in its own button. */
+    public GridConnection press(EnergyModel energyModel, double lat, double lon, String gridNodeId) {
+        return add(energyModel, lat, lon, gridNodeId);
+    }
 
     public static GridConnection add(EnergyModel energyModel, double lat, double lon, String gridNodeId) {
         GridNode gn = CustomGcUtil.requireGridNode(energyModel, gridNodeId);

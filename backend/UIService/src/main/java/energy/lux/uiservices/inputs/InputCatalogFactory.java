@@ -12,7 +12,7 @@ public class InputCatalogFactory {
     @FunctionalInterface
     public interface CatalogConstructor {
         InputCatalog create(ProjectSettings project, ScenarioManager scenarios, MainInterfaceInputs mainInterface, CompanyInputs company,
-                            CustomGcActions customGcActions);
+                            CustomGcInputs customGc);
     }
 
     @lombok.NonNull
@@ -27,7 +27,7 @@ public class InputCatalogFactory {
     @lombok.Builder.Default
     private final CompanyInputsFactory companyInputs = new CompanyInputsFactory();
     @lombok.Builder.Default
-    private final CustomGcActions customGcActions = new CustomGcActions();
+    private final CustomGcInputsFactory customGcInputs = new CustomGcInputsFactory();
 
     public InputCatalog createInputCatalog(EnergyModel em) {
         return this.catalog.create(
@@ -35,7 +35,7 @@ public class InputCatalogFactory {
                 this.scenarios.create(em, this.project, this.userScenarioRepository),
                 this.mainInterfaceInputs.create(em),
                 this.companyInputs.create(),
-                this.customGcActions
+                this.customGcInputs.create()
         );
     }
 }
