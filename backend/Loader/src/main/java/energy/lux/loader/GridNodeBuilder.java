@@ -373,8 +373,9 @@ public class GridNodeBuilder {
                 if (isPvPowerKnownAndPositive && maxFeedin_kWh > 4*pvPower_kW){
                     throw new RuntimeException("Max feed-in of grid node profile is higher than Excel building/solarfarm data!");
                 }
-                boolean hasHousesBelow = findFirst(dataReader.c_houseBuilding_data, house -> GN.p_gridNodeID.equals(house.gridnode_id())) != null;
-                if (hasHousesBelow) {
+                boolean hasBuildingsBelow = findFirst(dataReader.c_houseBuilding_data, house -> GN.p_gridNodeID.equals(house.gridnode_id())) != null
+                        || findFirst(dataReader.c_companyBuilding_data, company -> GN.p_gridNodeID.equals(company.gridnode_id())) != null;
+                if (hasBuildingsBelow) {
                     double[] a_yearlyElectricityConsumption_kWh = energyAssetCreator.f_getPreprocessedElectricityConsumption_kWh(a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, null, pvPower_kW, energyModel);
                     f_distributeGridNodeProfile(GN, a_yearlyElectricityConsumption_kWh, dataReader, energyModel);
                 }
@@ -410,11 +411,11 @@ public class GridNodeBuilder {
     }
 
     /**
-     * Gives every house below the grid node a share of the use behind its measured load, in proportion to the house's
-     * usual yearly use. Each share follows the measured pattern over time.
+     * Gives every house and company below the grid node a share of the use behind its measured load, in proportion to
+     * its usual yearly use. Each share follows the measured pattern over time.
      */
     protected void f_distributeGridNodeProfile(GridNode GN, double[] a_yearlyElectricityConsumption_kWh, DataReader dataReader, EnergyModel energyModel) {
-        //The measured use over time as a fraction of its yearly total: one pattern for every house below the grid node
+        //The measured use over time as a fraction of its yearly total: one pattern for every building below the grid node
         double timeStep_h = energyModel.p_timeParameters.getTimeStep_h();
         double measuredUse_kWh = Arrays.stream(a_yearlyElectricityConsumption_kWh).sum();
         if (measuredUse_kWh <= 0) {
@@ -430,10 +431,16 @@ public class GridNodeBuilder {
         EngineProfileBuilder.f_createEngineProfile(energyModel, patternID, timeAxis_h, pattern_fr, OL_ProfileUnits.YEARLYTOTALFRACTION);
 
         List<BuildingData> houses = dataReader.c_houseBuilding_data;
+        List<BuildingData> companies = dataReader.c_companyBuilding_data;
         double usualUse_kWh = 0;
         for (BuildingData house : houses) {
             if (GN.p_gridNodeID.equals(house.gridnode_id())) {
-                usualUse_kWh += f_getUsualElectricityUse_kWh(house, energyModel);
+                usualUse_kWh += f_getUsualHouseElectricityUse_kWh(house, energyModel);
+            }
+        }
+        for (BuildingData company : companies) {
+            if (GN.p_gridNodeID.equals(company.gridnode_id())) {
+                usualUse_kWh += f_getUsualCompanyElectricityUse_kWh(company, energyModel);
             }
         }
         if (usualUse_kWh <= 0) {
@@ -442,8 +449,18 @@ public class GridNodeBuilder {
         for (int i = 0; i < houses.size(); i++) {
             BuildingData house = houses.get(i);
             if (GN.p_gridNodeID.equals(house.gridnode_id())) {
-                double share_kWh = measuredUse_kWh * f_getUsualElectricityUse_kWh(house, energyModel) / usualUse_kWh;
+                double share_kWh = measuredUse_kWh * f_getUsualHouseElectricityUse_kWh(house, energyModel) / usualUse_kWh;
                 houses.set(i, house.toBuilder()
+                        .electricity_consumption_kwhpa(share_kWh)
+                        .consumption_profile_pointer_id(patternID)
+                        .build());
+            }
+        }
+        for (int i = 0; i < companies.size(); i++) {
+            BuildingData company = companies.get(i);
+            if (GN.p_gridNodeID.equals(company.gridnode_id())) {
+                double share_kWh = measuredUse_kWh * f_getUsualCompanyElectricityUse_kWh(company, energyModel) / usualUse_kWh;
+                companies.set(i, company.toBuilder()
                         .electricity_consumption_kwhpa(share_kWh)
                         .consumption_profile_pointer_id(patternID)
                         .build());
@@ -452,8 +469,17 @@ public class GridNodeBuilder {
     }
 
     //A house without a known yearly use counts as an average one
-    protected double f_getUsualElectricityUse_kWh(BuildingData house, EnergyModel energyModel) {
+    protected double f_getUsualHouseElectricityUse_kWh(BuildingData house, EnergyModel energyModel) {
         return house.electricity_consumption_kwhpa() != null ? house.electricity_consumption_kwhpa() : energyModel.avgc_data.avgHouseElectricityConsumption_kWh_yr();
+    }
+
+    //A company without a known yearly use counts as an average one of its floor surface
+    protected double f_getUsualCompanyElectricityUse_kWh(BuildingData company, EnergyModel energyModel) {
+        if (company.electricity_consumption_kwhpa() != null) {
+            return company.electricity_consumption_kwhpa();
+        }
+        double floorSurface_m2 = company.address_floor_surface_m2() != null ? company.address_floor_surface_m2() : 0;
+        return floorSurface_m2 * energyModel.avgc_data.avgCompanyElectricityConsumption_kWhpm2();
     }
 
     protected Double f_getGNTotalPV_kWp(GridNode GN, DataReader dataReader){

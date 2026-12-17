@@ -30,6 +30,9 @@ public class GenericCompanyBuilder {
      */
     public RemainingTotalsManager f_createGenericCompanies(EnergyModel energyModel, List<BuildingData> c_companyBuilding_data, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, RemainingTotalsManager remainingTotals, LoaderRandom random) {
         List<GCUtility> generic_company_GCs = new ArrayList<>();
+        // Below a grid node whose measured load is spread, a company gets the shares of all its building rows
+        Map<GridConnection, Double> map_electricityDemand_kwhpa = new HashMap<>();
+        Map<GridConnection, String> map_consumptionProfilePointerID = new HashMap<>();
         List<BuildingData> buildingDataGenericCompanies = c_companyBuilding_data;
         for (BuildingData genericCompany : buildingDataGenericCompanies) {
             GCUtility companyGC = findFirst(generic_company_GCs, GC -> GC.p_gridConnectionID.equals(genericCompany.address_id()));
@@ -90,17 +93,23 @@ public class GenericCompanyBuilder {
                     && (companyGC.p_buildYear <= 0 || bouwjaar < companyGC.p_buildYear)) {
                 companyGC.p_buildYear = bouwjaar;
             }
+            if (genericCompany.consumption_profile_pointer_id() != null) {
+                map_electricityDemand_kwhpa.merge(companyGC, genericCompany.electricity_consumption_kwhpa(), Double::sum);
+                map_consumptionProfilePointerID.put(companyGC, genericCompany.consumption_profile_pointer_id());
+            }
         }
         remainingTotals.finalizeRemainingTotalsDistributionCompanies();
         for (GridConnection GCcompany : generic_company_GCs) {
-            f_iEAGenericCompanies(GCcompany, energyModel, energyAssetCreator, remainingTotals, avgc_data, random);
+            f_iEAGenericCompanies(GCcompany, energyModel, energyAssetCreator, remainingTotals, avgc_data, random,
+                    map_electricityDemand_kwhpa.get(GCcompany), map_consumptionProfilePointerID.get(GCcompany));
         }
         
         //Return updated remaining totals (although no other class uses it after the companies anymore)
         return remainingTotals;
     }
 
-    public void f_iEAGenericCompanies(GridConnection companyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,RemainingTotalsManager remainingTotals, J_AVGC_data avgc_data, LoaderRandom random) {
+    public void f_iEAGenericCompanies(GridConnection companyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,RemainingTotalsManager remainingTotals, J_AVGC_data avgc_data, LoaderRandom random,
+                                      Double electricityDemand_kwhpa, String consumptionProfilePointerID) {
         OL_GridNodeProfileLoaderType gridNodeProfileLoaderType = OL_GridNodeProfileLoaderType.NO_PROFILE;
         if (companyGC.p_parentNodeElectricID != null) {
             GridNode gn = findFirst(energyModel.pop_gridNodes, GN -> GN.p_gridNodeID.equals(companyGC.p_parentNodeElectricID));
@@ -121,6 +130,10 @@ public class GenericCompanyBuilder {
         future_scenario_list.setRequestedContractFeedinCapacity_kW(companyGC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW());
         current_scenario_list.setCurrentPhysicalConnectionCapacity_kW(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW());
         future_scenario_list.setRequestedPhysicalConnectionCapacity_kW(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW());
+        if (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS) {
+            // The company's share of the measured use of its grid node
+            energyAssetCreator.f_addElectricityDemandProfile(companyGC, electricityDemand_kwhpa, null, false, consumptionProfilePointerID, energyModel);
+        }
         if (companyGC.p_floorSurfaceArea_m2 > 0) {
             if (remainingTotals.getRemainingElectricityDeliveryCompanies_kWh(companyGC) > 0 && gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
                 double Remaining_electricity_demand_kWh_p_m2_yr = remainingTotals.getElectricityDeliveryOfAnonymousCompanies_kWhpm2(companyGC);
