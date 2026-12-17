@@ -162,6 +162,7 @@ object CatalogMapper {
                 InputType.CHECKBOX -> CatalogInputKind.CHECKBOX
                 InputType.ENUM -> CatalogInputKind.ENUM
                 InputType.BUTTON -> CatalogInputKind.BUTTON
+                else -> throw IllegalArgumentException("unknown input kind for ${d.id()}")
             },
             options = d.options() ?: emptyList(),
             value = if (raw.isFinite()) raw else d.defaultValue(),

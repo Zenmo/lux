@@ -53,17 +53,7 @@ public class ElectricityInputsFactory {
         if (!getNeighborhoods(all).isEmpty()) {
             inputObjects.addAll(createRegionInputObjects(regionRng));
         }
-        CustomGcInputs customGc = new CustomGcInputs(
-                createCustomSolarfarmAddButton(),
-                createCustomWindfarmAddButton(),
-                createCustomBatteryAddButton(),
-                createCustomGcRemoveButton(),
-                createCustomGcRemoveAllButton(),
-                createCustomSolarfarmInputObjects(),
-                createCustomWindfarmInputObjects(),
-                createCustomBatteryInputObjects()
-        );
-        return new ElectricityInputs(inputObjects, customGc);
+        return new ElectricityInputs(inputObjects, createCustomGCInputObjects());
     }
 
     protected List<InputDef> createCollectiveInputObjects() {
@@ -76,6 +66,19 @@ public class ElectricityInputsFactory {
     }
 
     /// The buttons and settings of the solar parks, wind parks and batteries a user draws on the map
+    protected CustomGcInputs createCustomGCInputObjects() {
+        return new CustomGcInputs(
+                createCustomSolarfarmAddButton(),
+                createCustomWindfarmAddButton(),
+                createCustomBatteryAddButton(),
+                createCustomGcRemoveButton(),
+                createCustomGcRemoveAllButton(),
+                createCustomSolarfarmInputObjects(),
+                createCustomWindfarmInputObjects(),
+                createCustomBatteryInputObjects()
+        );
+    }
+
     protected CustomSolarfarmAddButton createCustomSolarfarmAddButton() {
         return new CustomSolarfarmAddButton();
     }
