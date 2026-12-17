@@ -438,8 +438,8 @@ public class GridNodeBuilder {
             if (GN.p_gridNodeID.equals(house.gridnode_id())) {
                 double share_kWh = measuredUse_kWh * f_getUsualElectricityUse_kWh(house, energyModel) / usualUse_kWh;
                 houses.set(i, house.toBuilder()
-                        .gridnode_profile_pointer_id(patternID)
-                        .gridnode_profile_electricity_consumption_kwhpa(share_kWh)
+                        .electricity_consumption_kwhpa(share_kWh)
+                        .consumption_profile_pointer_id(patternID)
                         .build());
             }
         }

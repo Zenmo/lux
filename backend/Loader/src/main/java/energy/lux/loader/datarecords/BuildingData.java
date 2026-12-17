@@ -61,7 +61,6 @@ public class BuildingData {
 	Double local_factor;
 	Double regional_climate_correction_factor;
 
-	//Share of the measured use of its grid node, set while loading
-	String gridnode_profile_pointer_id;
-	Double gridnode_profile_electricity_consumption_kwhpa;
+	//Profile of the electricity consumption when it is not the default one, set while loading
+	String consumption_profile_pointer_id;
 }
