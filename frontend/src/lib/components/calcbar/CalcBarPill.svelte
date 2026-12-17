@@ -20,6 +20,7 @@
         note,
         staged,
         busy,
+        progress,
         blocked,
         ariaLabel,
         onrun,
@@ -52,6 +53,15 @@
     {#if state === "stale"}<span class="cb-pill__count" aria-hidden="true">
             {staged}
         </span>{/if}
+    {#if busy && progress !== null}
+        <span class="cb-pill__label cb-pill__percent">
+            {Math.floor(progress * 100)}%
+        </span>
+        <span
+            class="cb-pill__bar"
+            style:background-size="{progress * 100}% 100%"
+        ></span>
+    {/if}
     <span class="sr-only" aria-live="polite">{note}</span>
 </button>
 
@@ -116,6 +126,24 @@
     /* Done: the pill states it for the 1.6 s the flash lasts and then goes back to the action. */
     .cb-pill[data-state="flash"] {
         background: var(--lux-accent-fill-hover);
+    }
+    .cb-pill:has(.cb-pill__bar) {
+        padding: 12px 24px 28px;
+    }
+    .cb-pill__percent {
+        min-width: 4.5ch;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+    .cb-pill__bar {
+        position: absolute;
+        inset: auto 24px 14px;
+        height: 4px;
+        border-radius: var(--lux-radius-full);
+        background: color-mix(in srgb, var(--lux-on-accent) 30%, transparent)
+            linear-gradient(var(--lux-on-accent), var(--lux-on-accent))
+            no-repeat;
+        transition: background-size 200ms linear;
     }
     .cb-spinner {
         flex: none;
