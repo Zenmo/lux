@@ -96,7 +96,7 @@ public class GenericCompanyBuilder {
             // Below a grid node with a spread measured load, every building row of a company carries the company's share
             BuildingData companyData = findFirst(buildingDataGenericCompanies, b -> b.address_id().equals(GCcompany.p_gridConnectionID));
             f_iEAGenericCompanies(GCcompany, energyModel, energyAssetCreator, remainingTotals, avgc_data, random,
-                    companyData.electricity_consumption_kwhpa(), companyData.consumption_profile_pointer_id());
+                    companyData.consumption_profile_pointer_id(), companyData.electricity_consumption_kwhpa());
         }
         
         //Return updated remaining totals (although no other class uses it after the companies anymore)
@@ -104,7 +104,7 @@ public class GenericCompanyBuilder {
     }
 
     public void f_iEAGenericCompanies(GridConnection companyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,RemainingTotalsManager remainingTotals, J_AVGC_data avgc_data, LoaderRandom random,
-                                      Double electricityDemand_kwhpa, String consumptionProfilePointerID) {
+                                      String consumptionProfilePointerID, Double electricityDemand_kwhpa) {
         OL_GridNodeProfileLoaderType gridNodeProfileLoaderType = OL_GridNodeProfileLoaderType.NO_PROFILE;
         if (companyGC.p_parentNodeElectricID != null) {
             GridNode gn = findFirst(energyModel.pop_gridNodes, GN -> GN.p_gridNodeID.equals(companyGC.p_parentNodeElectricID));
