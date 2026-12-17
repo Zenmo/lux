@@ -377,8 +377,8 @@ public class GridNodeBuilder {
                 boolean hasBuildingsBelow = findFirst(dataReader.c_houseBuilding_data, house -> GN.p_gridNodeID.equals(house.gridnode_id())) != null
                         || findFirst(dataReader.c_companyBuilding_data, company -> GN.p_gridNodeID.equals(company.gridnode_id())) != null;
                 if (hasBuildingsBelow) {
-                    double[] a_yearlyElectricityConsumption_kWh = energyAssetCreator.f_getPreprocessedElectricityConsumption_kWh(a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, null, pvPower_kW, energyModel);
-                    f_distributeGridNodeProfile(GN, a_yearlyElectricityConsumption_kWh, dataReader, energyModel);
+                    double[] a_gridNodeProfileConsumption_kWh = energyAssetCreator.f_getPreprocessedElectricityConsumption_kWh(a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, null, pvPower_kW, energyModel);
+                    f_distributeGridNodeProfile(GN, a_gridNodeProfileConsumption_kWh, dataReader, energyModel);
                 }
                 else {
                     GridConnection GC_GridNode_profile = f_createGridNodeProfileGC(GN, energyModel);
@@ -405,8 +405,8 @@ public class GridNodeBuilder {
         GC_GridNode_profile.v_liveConnectionMetaData.setCapacitiesKnown(false, false, false);
 
         //Set lat lon same as gridnode
-        GC_GridNode_profile.p_latitude = GN.p_latitude; // Get latitude of first building (only used to get nearest trafo)
-        GC_GridNode_profile.p_longitude = GN.p_longitude; // Get longitude of first building (only used to get nearest trafo)
+        GC_GridNode_profile.p_latitude = GN.p_latitude;
+        GC_GridNode_profile.p_longitude = GN.p_longitude;
 
         return GC_GridNode_profile;
     }
@@ -415,21 +415,21 @@ public class GridNodeBuilder {
      * Gives every house and company below the grid node a share of the consumption of its grid node profile, in
      * proportion to its own yearly consumption. Each share follows the pattern of the grid node profile over time.
      */
-    protected void f_distributeGridNodeProfile(GridNode GN, double[] a_yearlyElectricityConsumption_kWh, DataReader dataReader, EnergyModel energyModel) {
+    protected void f_distributeGridNodeProfile(GridNode GN, double[] a_gridNodeProfileConsumption_kWh, DataReader dataReader, EnergyModel energyModel) {
         //The grid node profile consumption over time as a fraction of its yearly total: one profile for every building below the grid node
         double timeStep_h = energyModel.p_timeParameters.getTimeStep_h();
-        double gridNodeProfileConsumption_kWh = Arrays.stream(a_yearlyElectricityConsumption_kWh).sum();
+        double gridNodeProfileConsumption_kWh = Arrays.stream(a_gridNodeProfileConsumption_kWh).sum();
         if (gridNodeProfileConsumption_kWh <= 0) {
             throw new RuntimeException("Grid node " + GN.p_gridNodeID + " has no consumption in its grid node profile to spread over the buildings below it");
         }
-        double[] timeAxis_h = new double[a_yearlyElectricityConsumption_kWh.length];
-        double[] pattern_fr = new double[a_yearlyElectricityConsumption_kWh.length];
-        for (int i = 0; i < a_yearlyElectricityConsumption_kWh.length; i++) {
+        double[] timeAxis_h = new double[a_gridNodeProfileConsumption_kWh.length];
+        double[] profile_fr = new double[a_gridNodeProfileConsumption_kWh.length];
+        for (int i = 0; i < a_gridNodeProfileConsumption_kWh.length; i++) {
             timeAxis_h[i] = i * timeStep_h;
-            pattern_fr[i] = a_yearlyElectricityConsumption_kWh[i] / timeStep_h / gridNodeProfileConsumption_kWh;
+            profile_fr[i] = a_gridNodeProfileConsumption_kWh[i] / timeStep_h / gridNodeProfileConsumption_kWh;
         }
         String profilePointerID = "GridNode " + GN.p_gridNodeID + " measured electricity demand_fr";
-        EngineProfileBuilder.f_createEngineProfile(energyModel, profilePointerID, timeAxis_h, pattern_fr, OL_ProfileUnits.YEARLYTOTALFRACTION);
+        EngineProfileBuilder.f_createEngineProfile(energyModel, profilePointerID, timeAxis_h, profile_fr, OL_ProfileUnits.YEARLYTOTALFRACTION);
 
         List<BuildingData> houses = dataReader.c_houseBuilding_data;
         List<BuildingData> companies = dataReader.c_companyBuilding_data;

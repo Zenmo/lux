@@ -208,8 +208,6 @@ public class HouseBuilder {
         f_addCarsToHouses(house, energyModel, energyAssetCreator, avgc_data, random);
     }
 
-    /** f_addPVToHouses (Functions.java:5144). Woonwijk houses have initialPV_kW = 0 (no installed PV), so no PV
-     *  asset is created; ported faithfully (the zero-out for a load on the virtual GC never bites — NO_PROFILE nodes). */
     protected void f_addPVToHouses(GCHouse house, GridNode gn, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator) {
         double installedRooftopSolar_kW = house.v_scenarioMetaData.initialPV_kW != null ? house.v_scenarioMetaData.initialPV_kW : 0;
         OL_PVOrientation pvOrientation = house.v_scenarioMetaData.PVOrientation;
