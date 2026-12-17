@@ -53,7 +53,7 @@ public class ElectricityInputsFactory {
         if (!getNeighborhoods(all).isEmpty()) {
             inputObjects.addAll(createRegionInputObjects(regionRng));
         }
-        return new ElectricityInputs(inputObjects, createCustomGCInputObjects());
+        return new ElectricityInputs(inputObjects, createCustomGcInputObjects());
     }
 
     protected List<InputDef> createCollectiveInputObjects() {
@@ -66,7 +66,7 @@ public class ElectricityInputsFactory {
     }
 
     /// The buttons and settings of the solar parks, wind parks and batteries a user draws on the map
-    protected CustomGcInputs createCustomGCInputObjects() {
+    protected CustomGcInputs createCustomGcInputObjects() {
         return new CustomGcInputs(
                 createCustomSolarfarmAddButton(),
                 createCustomWindfarmAddButton(),
