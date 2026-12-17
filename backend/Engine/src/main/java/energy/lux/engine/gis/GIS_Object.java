@@ -51,20 +51,6 @@ public class GIS_Object extends Agent {
     }
 
     // ---- Functions ----
-    /**
-     * How much PV is installed on this object, in kW. It adds up the PV of the grid connections in it.
-     * A grid connection that is switched off does not count.
-     */
-    public double f_getInstalledPVPower_kW() {
-        double installedPVPower_kW = 0;
-        for (GridConnection gridConnection : c_containedGridConnections) {
-            if (gridConnection.v_isActive) {
-                installedPVPower_kW += gridConnection.f_getInstalledPVPower_kW();
-            }
-        }
-        return installedPVPower_kW;
-    }
-
     public void f_style(Color fillColor, Color lineColor, Double width, LineStyle lineStyle) {
         if (fillColor == null) {
             fillColor = p_defaultFillColor;

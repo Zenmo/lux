@@ -22,6 +22,8 @@ public class CompanyPVUtil {
         if (capacity_kWp < 0) {
             throw new RuntimeException("Tried to assign negative PV capacity to grid connection: " + gc.p_gridConnectionID);
         }
+        // The PV inside the measured load has no asset, so only the rest is placed.
+        capacity_kWp = Math.max(0, capacity_kWp - gc.f_getPVInsideMeasuredLoad_kW());
         J_EAProduction ea = pvAsset(gc);
         if (ea == null && capacity_kWp == 0) {
             // nothing to do, return so ordering remains the same
