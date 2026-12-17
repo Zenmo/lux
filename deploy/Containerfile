@@ -41,6 +41,7 @@ COPY --parents \
     backend/InspectorGadget/build.gradle.kts \
     backend/shared/build.gradle.kts \
     backend/DataAssembler/build.gradle.kts \
+    backend/Esdl/build.gradle.kts \
     backend/anylogicstub/build.gradle.kts \
     demo/backend/gradlew \
     demo/backend/gradle \
