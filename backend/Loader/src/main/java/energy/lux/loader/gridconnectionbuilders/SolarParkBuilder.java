@@ -15,6 +15,7 @@ import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.datarecords.SolarfarmData;
@@ -49,7 +50,7 @@ public class SolarParkBuilder {
                 //Grid Capacity
                 double physicalCapacity_kW = dataSolarfarm.connection_capacity_kw();
                 double contractedFeedinCapacity_kW = dataSolarfarm.contracted_feed_in_capacity_kw() != null ? dataSolarfarm.contracted_feed_in_capacity_kw() : physicalCapacity_kW; 
-                double contractedDeliveryCapacity_kW = dataSolarfarm.contracted_delivery_capacity_kw() != null ? dataSolarfarm.contracted_delivery_capacity_kw() : 0; 
+                double contractedDeliveryCapacity_kW = NullUtil.zeroIfNull(dataSolarfarm.contracted_delivery_capacity_kw()); 
                 solarpark.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
                 
                 boolean physicalCapacityKnown = physicalCapacity_kW > 0;

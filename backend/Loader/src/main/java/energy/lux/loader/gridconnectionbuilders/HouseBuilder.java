@@ -9,6 +9,7 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.*;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.temporary.LoaderRandom;
@@ -155,7 +156,7 @@ public class HouseBuilder {
 
             // PV metadata. Woonwijk leaves pv_installed_kwp/pv_potential_kwp null (builder comments them out) ->
             // initialPV_kW = 0, PVPotential_kW = null (backfilled below). No house PV asset is created.
-            GCH.v_scenarioMetaData.initialPV_kW = houseBuildingData.pv_installed_kwp() != null ? houseBuildingData.pv_installed_kwp() : 0;
+            GCH.v_scenarioMetaData.initialPV_kW = NullUtil.zeroIfNull(houseBuildingData.pv_installed_kwp());
             GCH.v_scenarioMetaData.PVPotential_kW = GCH.v_scenarioMetaData.initialPV_kW > 0
                     ? GCH.v_scenarioMetaData.initialPV_kW : houseBuildingData.pv_potential_kwp();
             GCH.v_scenarioMetaData.PVOrientation = houseBuildingData.pv_orientation() != null
@@ -215,7 +216,7 @@ public class HouseBuilder {
     /** f_addPVToHouses (Functions.java:5144). Woonwijk houses have initialPV_kW = 0 (no installed PV), so no PV
      *  asset is created; ported faithfully (the INCLUDE_PV/NET_LOAD zero-out never bites — NO_PROFILE nodes). */
     protected void f_addPVToHouses(GCHouse house, GridNode gn, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator) {
-        double installedRooftopSolar_kW = house.v_scenarioMetaData.initialPV_kW != null ? house.v_scenarioMetaData.initialPV_kW : 0;
+        double installedRooftopSolar_kW = NullUtil.zeroIfNull(house.v_scenarioMetaData.initialPV_kW);
         OL_PVOrientation pvOrientation = house.v_scenarioMetaData.PVOrientation;
         if (gn.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV || gn.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD) {
             installedRooftopSolar_kW = 0;

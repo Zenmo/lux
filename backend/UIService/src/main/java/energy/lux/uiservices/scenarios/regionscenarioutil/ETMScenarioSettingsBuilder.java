@@ -10,6 +10,7 @@ import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.engine.optionlists.OL_BatteryOperationMode;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
+import energy.lux.engine.utils.NullUtil;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -340,12 +341,12 @@ public final class ETMScenarioSettingsBuilder {
 
 	static double plannedSolarField_kW(GCNeighborhood nbh) {
 		Double planned_kW = nbh.regionScenarioData.RESPVPlanned_kW();
-		return planned_kW == null ? 0 : planned_kW;
+		return NullUtil.zeroIfNull(planned_kW);
 	}
 
 	static double plannedWind_kW(GCNeighborhood nbh) {
 		Double planned_kW = nbh.regionScenarioData.RESWindPlanned_kW();
-		return planned_kW == null ? 0 : planned_kW;
+		return NullUtil.zeroIfNull(planned_kW);
 	}
 
 	private static double vehicleCount(GCNeighborhood nbh, OL_EnergyAssetType... vehicleTypes) {

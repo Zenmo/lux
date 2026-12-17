@@ -448,7 +448,7 @@ public class ZormCompanyBuilder {
                 // no AnyLogic Excel DB, so the ccid<seq>_demand column is never present; v_hasQuarterHourlyValues
                 // stays false and the yearly-total path always runs. [reconstructed-absent]
                 if (companyGC.v_hasQuarterHourlyValues == false) {
-                    double yearlyElectricityDelivery_kWh = (gridConnection.getElectricity().getAnnualElectricityDemandKwh() != null) ? gridConnection.getElectricity().getAnnualElectricityDemandKwh() : 0;
+                    double yearlyElectricityDelivery_kWh = NullUtil.zeroIfNull(gridConnection.getElectricity().getAnnualElectricityDemandKwh());
                     Integer yearlyElectricityFeedin_kWh = gridConnection.getElectricity().getAnnualElectricityFeedIn_kWh();
                     Integer yearlyElectricityProduction_kWh = gridConnection.getElectricity().getAnnualElectricityProduction_kWh();
                     OL_PVOrientation surveyPVOrientation = f_getPVOrientationFromZorm(gridConnection.getSupply().getPvOrientation(), avgc_data);
@@ -483,8 +483,8 @@ public class ZormCompanyBuilder {
         // this phase's regression-safe scope). Grid-expansion scenario setters (Functions.java:2256-2266) below are
         // pure Future-map writes; all fixture GCs have hasRequestAtGridOperator=false -> requested == current.
         if (gridConnection.getElectricity().getGridExpansion().getHasRequestAtGridOperator() != null && gridConnection.getElectricity().getGridExpansion().getHasRequestAtGridOperator()) {
-            future_scenario_list.setRequestedContractDeliveryCapacity_kW(((gridConnection.getElectricity().getGridExpansion().getRequestedKW() != null) ? gridConnection.getElectricity().getGridExpansion().getRequestedKW() : 0) + companyGC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW());
-            future_scenario_list.setRequestedContractFeedinCapacity_kW(((gridConnection.getElectricity().getGridExpansion().getRequestedKW() != null) ? gridConnection.getElectricity().getGridExpansion().getRequestedKW() : 0) + companyGC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW());
+            future_scenario_list.setRequestedContractDeliveryCapacity_kW(NullUtil.zeroIfNull(gridConnection.getElectricity().getGridExpansion().getRequestedKW()) + companyGC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW());
+            future_scenario_list.setRequestedContractFeedinCapacity_kW(NullUtil.zeroIfNull(gridConnection.getElectricity().getGridExpansion().getRequestedKW()) + companyGC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW());
             future_scenario_list.setRequestedPhysicalConnectionCapacity_kW(Math.max(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW(), Math.max(future_scenario_list.getRequestedContractDeliveryCapacity_kW(), future_scenario_list.getRequestedContractFeedinCapacity_kW())));
         } else {
             future_scenario_list.setRequestedContractDeliveryCapacity_kW(companyGC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW());
@@ -535,7 +535,7 @@ public class ZormCompanyBuilder {
         }
         // Planned supply — PV (Functions.java:2330-2337). REAL Current->Future delta for the fixture's PV companies.
         if (gridConnection.getSupply().getPvPlanned() != null && gridConnection.getSupply().getPvPlanned()) {
-            future_scenario_list.setPlannedPV_kW(current_scenario_list.getCurrentPV_kW() + (gridConnection.getSupply().getPvPlannedKwp() != null ? gridConnection.getSupply().getPvPlannedKwp() : 0));
+            future_scenario_list.setPlannedPV_kW(current_scenario_list.getCurrentPV_kW() + NullUtil.zeroIfNull(gridConnection.getSupply().getPvPlannedKwp()));
             future_scenario_list.setPlannedPV_year(gridConnection.getSupply().getPvPlannedYear());
             future_scenario_list.setPlannedPV_orientation(f_getPVOrientationFromZorm(gridConnection.getSupply().getPvPlannedOrientation(), avgc_data));
         } else {
@@ -543,7 +543,7 @@ public class ZormCompanyBuilder {
         }
         // Planned supply — Wind (Functions.java:2340-2346). fixture: windPlannedKw absent -> planned == current.
         if (gridConnection.getSupply().getWindPlannedKw() != null && gridConnection.getSupply().getWindPlannedKw() > 0) {
-            future_scenario_list.setPlannedWind_kW(current_scenario_list.getCurrentWind_kW() + (gridConnection.getSupply().getWindPlannedKw() != null ? gridConnection.getSupply().getWindPlannedKw() : 0));
+            future_scenario_list.setPlannedWind_kW(current_scenario_list.getCurrentWind_kW() + NullUtil.zeroIfNull(gridConnection.getSupply().getWindPlannedKw()));
         } else {
             future_scenario_list.setPlannedWind_kW(current_scenario_list.getCurrentWind_kW());
         }
@@ -581,8 +581,8 @@ public class ZormCompanyBuilder {
         // Thermal storage (Functions.java:2380-2385): body commented-out in source -> no-op.
         // Planned battery (Functions.java:2387-2394)
         if (gridConnection.getStorage().getHasPlannedBattery() != null && gridConnection.getStorage().getHasPlannedBattery()) {
-            future_scenario_list.setPlannedBatteryCapacity_kWh((gridConnection.getStorage().getPlannedBatteryCapacityKwh() != null ? gridConnection.getStorage().getPlannedBatteryCapacityKwh() : 0) + current_scenario_list.getCurrentBatteryCapacity_kWh());
-            future_scenario_list.setPlannedBatteryPower_kW((gridConnection.getStorage().getPlannedBatteryPowerKw() != null ? gridConnection.getStorage().getPlannedBatteryPowerKw() : 0) + current_scenario_list.getCurrentBatteryPower_kW());
+            future_scenario_list.setPlannedBatteryCapacity_kWh(NullUtil.zeroIfNull(gridConnection.getStorage().getPlannedBatteryCapacityKwh()) + current_scenario_list.getCurrentBatteryCapacity_kWh());
+            future_scenario_list.setPlannedBatteryPower_kW(NullUtil.zeroIfNull(gridConnection.getStorage().getPlannedBatteryPowerKw()) + current_scenario_list.getCurrentBatteryPower_kW());
         } else {
             future_scenario_list.setPlannedBatteryCapacity_kWh(current_scenario_list.getCurrentBatteryCapacity_kWh());
             future_scenario_list.setPlannedBatteryPower_kW(current_scenario_list.getCurrentBatteryPower_kW());

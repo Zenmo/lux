@@ -28,6 +28,7 @@ import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
 import energy.lux.engine.optionlists.OL_VehicleType;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.datarecords.DHWProfileData;
 import energy.lux.loader.temporary.LoaderRandom;
 
@@ -678,7 +679,7 @@ public class EnergyAssetCreator {
      * load before survey-agriculture parity.
      */
     public void f_createPetroleumFuelTractors(GridConnection companyGridConnection, com.zenmo.zummon.companysurvey.Agriculture agricultureSurveyData) {
-        final double annualPetroleumFuel_L = Optional.ofNullable(agricultureSurveyData.getAnnualDieselUsage_L()).orElse(0.0);
+        final double annualPetroleumFuel_L = NullUtil.zeroIfNull(agricultureSurveyData.getAnnualDieselUsage_L());
         final int numTractors = Optional.ofNullable(agricultureSurveyData.getNumTractors()).orElse(annualPetroleumFuel_L > 0.0 ? 1 : 0);
 
         if (numTractors > 0 && annualPetroleumFuel_L <= 0.0) {

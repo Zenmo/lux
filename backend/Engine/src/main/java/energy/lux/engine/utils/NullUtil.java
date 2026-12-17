@@ -12,4 +12,8 @@ public class NullUtil {
     public static double zeroIfNull(Double value) {
         return value != null ? value : 0.0;
     }
+
+    public static float zeroIfNull(Float value) {
+        return value != null ? value : 0f;
+    }
 }
