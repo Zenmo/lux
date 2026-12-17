@@ -4,6 +4,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.datastructures.ZeroAccumulator;
+import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GCUtility;
@@ -103,6 +104,8 @@ final class EsdlGrid {
             int homes,
             int companies,
             int gridBatteries,
+            //Solar parks and wind farms
+            int productionSites,
             //The power of the panels on the connections; the measurement point of a measured load has none of its own
             double solarPower_kWp,
             double windPower_kW,
@@ -116,14 +119,33 @@ final class EsdlGrid {
             double[] heat_kW
     ) {
         /**
-         * Whether the node has connections other than grid batteries, which get the use, solar and heat assets.
+         * Whether the node has connections other than grid batteries and production sites: buildings, chargers, a heat
+         * station or a measured load. Such a node always gets the use, the use for heating, the solar panels and the heat
+         * demand, also where one of them is zero, so all of them have the same four. A node with only production sites
+         * or grid batteries gets only what carries something.
          */
-        boolean hasOtherThanGridBatteries() {
-            return count > gridBatteries;
+        boolean hasBuildingsOrOthers() {
+            return count > gridBatteries + productionSites;
+        }
+
+        boolean hasUse() {
+            return hasBuildingsOrOthers() || anyNonZero(use_kW);
+        }
+
+        boolean hasUseForHeating() {
+            return hasBuildingsOrOthers() || anyNonZero(heating_kW);
+        }
+
+        boolean hasSolar() {
+            return hasBuildingsOrOthers() || solarPower_kWp > 0 || anyNonZero(solar_kW);
+        }
+
+        boolean hasHeat() {
+            return hasBuildingsOrOthers() || anyNonZero(heat_kW);
         }
 
         boolean hasWind() {
-            return windPower_kW > 0 || max(wind_kW) > 0;
+            return windPower_kW > 0 || anyNonZero(wind_kW);
         }
 
         boolean hasGridBatteries() {
@@ -218,6 +240,7 @@ final class EsdlGrid {
         int homes = 0;
         int companies = 0;
         int gridBatteries = 0;
+        int productionSites = 0;
         //A measured load comes in as a grid connection of its own, with this id
         String measurementPoint = "GridNode " + node.p_gridNodeID + " profile GC";
         for (GridConnection gc : node.c_connectedGridConnections) {
@@ -265,6 +288,8 @@ final class EsdlGrid {
                 homes++;
             } else if (gc instanceof GCUtility) {
                 companies++;
+            } else if (gc instanceof GCEnergyProduction) {
+                productionSites++;
             }
         }
         if (count == 0) {
@@ -276,6 +301,7 @@ final class EsdlGrid {
                 homes,
                 companies,
                 gridBatteries,
+                productionSites,
                 solarPower_kWp,
                 windPower_kW,
                 batteryCapacity_kWh,
@@ -340,6 +366,15 @@ final class EsdlGrid {
         for (int t = 0; t < sum.length; t++) {
             sum[t] += values[t];
         }
+    }
+
+    static boolean anyNonZero(double[] values) {
+        for (double value : values) {
+            if (value != 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static double largestDifference(double[] a_kW, double[] b_kW) {

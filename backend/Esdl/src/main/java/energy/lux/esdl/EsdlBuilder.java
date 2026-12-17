@@ -198,7 +198,7 @@ final class EsdlBuilder {
     private void connections(Node node, InPort gridIn, OutPort gridOut, List<Asset> assets) {
         String id = node.esdlId();
         Connections connections = node.connections;
-        if (connections.hasOtherThanGridBatteries()) {
+        if (connections.hasUse()) {
             assets.add(
                     electricityDemand(
                             id + USE,
@@ -218,6 +218,8 @@ final class EsdlBuilder {
                             gridOut
                     )
             );
+        }
+        if (connections.hasUseForHeating()) {
             assets.add(
                     electricityDemand(
                             id + USE_FOR_HEATING,
@@ -228,7 +230,8 @@ final class EsdlBuilder {
                             gridOut
                     )
             );
-
+        }
+        if (connections.hasSolar()) {
             PVInstallation solar = ESDL.createPVInstallation();
             solar.setId(id + SOLAR);
             solar.setName("Solar panels on " + node.id);
@@ -277,7 +280,7 @@ final class EsdlBuilder {
             assets.add(battery);
         }
 
-        if (connections.hasOtherThanGridBatteries()) {
+        if (connections.hasHeat()) {
             HeatingDemand heatDemand = ESDL.createHeatingDemand();
             heatDemand.setId(id + HEAT);
             heatDemand.setName("Heat demand of the buildings on " + node.id);

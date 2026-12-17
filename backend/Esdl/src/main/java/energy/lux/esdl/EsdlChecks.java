@@ -117,10 +117,16 @@ final class EsdlChecks {
                 continue;
             }
             String id = node.esdlId();
-            if (connections.hasOtherThanGridBatteries()) {
+            if (connections.hasUse()) {
                 expected.put(id + EsdlBuilder.USE, connections.use_kW());
+            }
+            if (connections.hasUseForHeating()) {
                 expected.put(id + EsdlBuilder.USE_FOR_HEATING, connections.heating_kW());
+            }
+            if (connections.hasSolar()) {
                 expected.put(id + EsdlBuilder.SOLAR, connections.solar_kW());
+            }
+            if (connections.hasHeat()) {
                 expected.put(id + EsdlBuilder.HEAT, connections.heat_kW());
             }
             if (connections.hasWind()) {
