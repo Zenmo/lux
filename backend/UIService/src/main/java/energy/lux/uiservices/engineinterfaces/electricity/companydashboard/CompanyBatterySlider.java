@@ -77,7 +77,7 @@ public class CompanyBatterySlider implements I_InputDefImplementation {
                 if (batteryAsset.getStorageCapacity_kWh() != 0) {
                     c_rate = batteryAsset.getCapacityElectric_kW() / batteryAsset.getStorageCapacity_kWh();
                 }
-                batteryAsset.setStorageCapacity_kWh(setBatteryCapacity_kWh, gc);
+                batteryAsset.setStorageCapacity_kWh(setBatteryCapacity_kWh);
                 batteryAsset.setCapacityElectric_kW(c_rate * setBatteryCapacity_kWh);
             }
             // Add battery algorithm if it is not present

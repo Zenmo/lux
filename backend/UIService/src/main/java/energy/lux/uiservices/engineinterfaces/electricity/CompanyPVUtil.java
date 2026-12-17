@@ -14,7 +14,7 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 public class CompanyPVUtil {
     // Reader
     public static double companyPV_kWp(GridConnection gc) {
-        return gc.v_liveAssetsMetaData.totalInstalledPVPower_kW != null ? gc.v_liveAssetsMetaData.totalInstalledPVPower_kW : 0.0;
+        return gc.f_getInstalledPVPower_kW();
     }
 
     // Effect
@@ -46,7 +46,7 @@ public class CompanyPVUtil {
         }
         else {
             // change the capacity of the existing asset
-            ea.setCapacityElectric_kW(capacity_kWp, gc);
+            ea.setCapacityElectric_kW(capacity_kWp);
         }
         updateOrdering(em, gc);
     }

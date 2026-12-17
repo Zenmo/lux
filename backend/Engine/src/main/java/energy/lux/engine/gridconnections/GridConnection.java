@@ -1046,15 +1046,17 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
      * here, as long as the model has not placed PV on the connection itself.
      */
     public double f_getInstalledPVPower_kW() {
-        Double placedPVPower_kW = v_liveAssetsMetaData.totalInstalledPVPower_kW;
-        if (placedPVPower_kW != null && placedPVPower_kW > 0) {
-            return placedPVPower_kW;
-        }
         Double initialPV_kW = v_scenarioMetaData.initialPV_kW;
         if (initialPV_kW != null && f_hasPVInsideMeasuredLoad()) {
             return initialPV_kW;
         }
-        return 0.0;
+        double installedPV_kW = 0.0;
+        for (J_EAProduction ea : c_productionAssets) {
+            if (ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
+                installedPV_kW += ea.getCapacityElectric_kW();
+            }
+        }
+        return installedPV_kW;
     }
 
     /**

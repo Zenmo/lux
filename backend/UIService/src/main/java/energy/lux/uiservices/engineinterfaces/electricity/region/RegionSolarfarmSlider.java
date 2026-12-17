@@ -106,7 +106,7 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
             if (capacityLatestCreatedSolarField_kW < averageSolarFieldCapacity_kW) {
                 if (DoubleCompare.greaterThanZero(deltaCapacity_kW)) {
                     double additionalCapacity_kW = min(deltaCapacity_kW, averageSolarFieldCapacity_kW - capacityLatestCreatedSolarField_kW);
-                    latestCreatedSolarField.setCapacityElectric_kW(capacityLatestCreatedSolarField_kW + additionalCapacity_kW, (GridConnection) latestCreatedSolarField.getOwner());
+                    latestCreatedSolarField.setCapacityElectric_kW(capacityLatestCreatedSolarField_kW + additionalCapacity_kW);
                     deltaCapacity_kW -= additionalCapacity_kW;
                 }
                 else if (DoubleCompare.lessThanZero(deltaCapacity_kW)) {
@@ -116,7 +116,7 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
                         deltaCapacity_kW += capacityLatestCreatedSolarField_kW;
                     }
                     else {
-                        latestCreatedSolarField.setCapacityElectric_kW(capacityLatestCreatedSolarField_kW - abs(deltaCapacity_kW), (GridConnection) latestCreatedSolarField.getOwner());
+                        latestCreatedSolarField.setCapacityElectric_kW(capacityLatestCreatedSolarField_kW - abs(deltaCapacity_kW));
                         deltaCapacity_kW = 0;
                     }
                 }
@@ -139,7 +139,7 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
             J_EAProduction removableSolarField = c_additionalSolarFields.get(0);
             double capacityRemovableSolarField_kW = removableSolarField.getCapacityElectric_kW();
             if (capacityRemovableSolarField_kW > abs(deltaCapacity_kW)) {
-                removableSolarField.setCapacityElectric_kW(capacityRemovableSolarField_kW - abs(deltaCapacity_kW), (GridConnection) removableSolarField.getOwner());
+                removableSolarField.setCapacityElectric_kW(capacityRemovableSolarField_kW - abs(deltaCapacity_kW));
                 deltaCapacity_kW = 0;
             }
             else {

@@ -60,7 +60,7 @@ public class CustomBatteryStorageSlider implements I_InputDefImplementation {
             return;
         }
         double power_kW = storage_MWh / em.avgc_data.avgRatioBatteryCapacity_v_Power() * 1000.0;
-        asset.setStorageCapacity_kWh(storage_MWh * 1000.0, gc);
+        asset.setStorageCapacity_kWh(storage_MWh * 1000.0);
         asset.setCapacityElectric_kW(power_kW);
         gc.v_liveConnectionMetaData.setCapacities_kW(power_kW, power_kW, power_kW);
     }
