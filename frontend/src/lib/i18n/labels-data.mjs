@@ -4869,6 +4869,10 @@ export const LABELS = {
         nl: "Overschrijven",
         en: "Overwrite",
     },
+    "controls.pickScenario.failed": {
+        nl: "Het scenario kon niet worden geladen.",
+        en: "The scenario could not be loaded.",
+    },
     "controls.saveScenario.failed": {
         nl: "Het scenario kon niet worden opgeslagen.",
         en: "The scenario could not be saved.",

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 public class SerializedScenario implements I_Scenario {
     private final UUID scenarioUUID;
@@ -16,7 +17,7 @@ public class SerializedScenario implements I_Scenario {
     private final String scenarioNameEnglish;
     private final String scenarioInfoDutch;
     private final String scenarioInfoEnglish;
-    private final String serializedEngineJSON;
+    private final Supplier<String> serializedEngineJSON;
 
     //Default constructor
     public SerializedScenario(
@@ -44,6 +45,35 @@ public class SerializedScenario implements I_Scenario {
             String scenarioInfoEnglish,
             String serializedEngineJSON
     ) {
+        this(
+                scenarioUUID,
+                scenarioNameDutch,
+                scenarioNameEnglish,
+                scenarioInfoDutch,
+                scenarioInfoEnglish,
+                supplierOf(serializedEngineJSON)
+        );
+    }
+
+    private static Supplier<String> supplierOf(String serializedEngineJSON) {
+        if (serializedEngineJSON == null || serializedEngineJSON.isEmpty()) {
+            throw new RuntimeException("Can not create a serialized scenario without passing the serialized Engine.");
+        }
+        return () -> serializedEngineJSON;
+    }
+
+    /**
+     * Ask {@code serializedEngineJSON} for the engine only when the scenario is applied. A scenario a user saved
+     * in Uplux is downloaded when they pick it, not when the model starts.
+     */
+    public SerializedScenario(
+            UUID scenarioUUID,
+            String scenarioNameDutch,
+            String scenarioNameEnglish,
+            String scenarioInfoDutch,
+            String scenarioInfoEnglish,
+            Supplier<String> serializedEngineJSON
+    ) {
         if (scenarioUUID == null) {
             throw new RuntimeException("Can not create a scenario without an UUID.");
         }
@@ -52,9 +82,6 @@ public class SerializedScenario implements I_Scenario {
                 || scenarioNameEnglish == null
                 || scenarioNameEnglish.isEmpty()) {
             throw new RuntimeException("Can not create a scenario without specifying the name (in both NL and EN).");
-        }
-        if (serializedEngineJSON == null || serializedEngineJSON.isEmpty()) {
-            throw new RuntimeException("Can not create a serialized scenario without passing the serialized Engine.");
         }
         this.scenarioUUID = scenarioUUID;
         this.scenarioNameDutch = scenarioNameDutch;
@@ -87,7 +114,7 @@ public class SerializedScenario implements I_Scenario {
 
     //Apply scenario
     public EnergyModel applyScenario(EnergyModel energyModel) {
-        EnergyModel deserialized = SerializerUtil.deserialize(serializedEngineJSON, EnergyModel.class);
+        EnergyModel deserialized = SerializerUtil.deserialize(serializedEngineJSON.get(), EnergyModel.class);
         // Triple-keyed map of Class objects; not expressible as JSON, so it is carried over from the live model.
         deserialized.c_defaultHeatingStrategies = energyModel.c_defaultHeatingStrategies;
         // Open CSV readers, left out of the save rather than embedding three files in every scenario.

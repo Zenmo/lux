@@ -147,8 +147,9 @@ open class SimulationSession @JvmOverloads constructor(
             val uuid = UUID.fromString(requestedScenarioUUID)
             val selected = catalog.scenarios().getScenarioByUUID(uuid)
                 ?: throw IllegalArgumentException("Unknown scenarioUUID: $requestedScenarioUUID")
-            scenarioUUID = selected.scenarioUUID.toString()
+            // Apply first: a saved scenario downloads now, and when that fails the model and its scenario stay.
             em = catalog.applyScenarioByUUID(uuid, em)
+            scenarioUUID = selected.scenarioUUID.toString()
         }
         if (request.values.isNotEmpty()) {
             // CATALOGUE order, not the request's: one input's reader counts over what another has just

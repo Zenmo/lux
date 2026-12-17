@@ -131,8 +131,8 @@ export class TopState {
         this.#error = error
     }
 
-    clearSaveScenarioError = (): void => {
-        this.#scenario.setSaveError(null)
+    clearScenarioError = (): void => {
+        this.#scenario.setScenarioError(null)
     }
 
     /** Record an edit ID that leaves the displayed simulation results out of sync with the model. */
@@ -379,8 +379,10 @@ export class TopState {
                     }
                 })
                 .catch(() => {})
-        } catch (error) {
-            this.#error = formatError(error)
+        } catch {
+            // The model kept its scenario, so the list shows that one again.
+            this.#scenario.setStagedScenario(null)
+            this.#scenario.setScenarioError("controls.pickScenario.failed")
         } finally {
             this.#endBusy()
             this.#scenario.setLoadingScenario(false)
@@ -406,7 +408,7 @@ export class TopState {
         this.#busy = true
         this.#scenario.setSavingScenario(true)
         this.#scenario.setScenarioSaved(false)
-        this.#scenario.setSaveError(null)
+        this.#scenario.setScenarioError(null)
         try {
             const response = await client.saveScenario(
                 datasetId,
@@ -423,7 +425,7 @@ export class TopState {
                 if (response.exists) {
                     return "exists"
                 }
-                this.#scenario.setSaveError(
+                this.#scenario.setScenarioError(
                     response.reason === "noUser"
                         ? "controls.saveScenario.noUser"
                         : "controls.saveScenario.failed",
@@ -445,7 +447,7 @@ export class TopState {
             this.#scenario.setScenarioSaved(true)
             return "saved"
         } catch {
-            this.#scenario.setSaveError("controls.saveScenario.failed")
+            this.#scenario.setScenarioError("controls.saveScenario.failed")
             return "failed"
         } finally {
             this.#endBusy()

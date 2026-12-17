@@ -73,8 +73,8 @@
         onscenario,
         onsavescenario = undefined,
         savingScenario = false,
-        saveScenarioError = null,
-        ondismisssaveerror = undefined,
+        scenarioError = null,
+        ondismissscenarioerror = undefined,
         busy = false,
         stagedScenario = null, // picked but not calculated yet: the list shows it, the model has not run it
         // E-hub is a TYPE like the other three: choosing it fills the context card with e-hub content
@@ -124,8 +124,8 @@
             overwrite: boolean,
         ) => Promise<"saved" | "exists" | "failed">
         savingScenario?: boolean
-        saveScenarioError?: LabelKey | null
-        ondismisssaveerror?: () => void
+        scenarioError?: LabelKey | null
+        ondismissscenarioerror?: () => void
         busy?: boolean
         stagedScenario?: string | null
         onehub?: (on: boolean) => void
@@ -751,25 +751,25 @@
         <div class="z1-scenario-head">
             <h2 class="z1-heading">Scenario</h2>
         </div>
-        {#if saveScenarioError}
+        {#if scenarioError}
             <div class="z1-popup-scrim" role="presentation" use:portal>
                 <div
                     class="z1-popup"
                     role="alertdialog"
                     aria-modal="true"
-                    aria-describedby="z1-save-error-text"
-                    data-testid="z1-save-error"
+                    aria-describedby="z1-scenario-error-text"
+                    data-testid="z1-scenario-error"
                 >
-                    <p class="z1-popup-text" id="z1-save-error-text">
-                        {t(saveScenarioError)}
+                    <p class="z1-popup-text" id="z1-scenario-error-text">
+                        {t(scenarioError)}
                     </p>
                     <div class="z1-popup-actions">
                         <button
                             type="button"
                             class="z1-save z1-save--go"
-                            data-testid="z1-save-error-ok"
+                            data-testid="z1-scenario-error-ok"
                             use:focusOnMount
-                            onclick={() => ondismisssaveerror?.()}
+                            onclick={() => ondismissscenarioerror?.()}
                         >
                             {t("common.ok")}
                         </button>
