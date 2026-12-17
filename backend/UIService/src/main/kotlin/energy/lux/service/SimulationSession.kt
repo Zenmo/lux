@@ -191,10 +191,26 @@ open class SimulationSession @JvmOverloads constructor(
     }
 
     /**
+     * Whether the model may be exported as an ESDL file. Not a public version, and not a model with companies whose
+     * data is hidden: the totals per grid node in the file could single out such a company, as the filter and the
+     * energy hub could, which a public version switches off for the same reason.
+     */
+    open fun esdlExportAllowed(): Boolean = lock.withLock {
+        !catalog.project().is_public_model() && hiddenDataConnectionIds.isEmpty()
+    }
+
+    /**
      * The model and the results of its last simulated year as an ESDL file, see [EsdlExport]. Throws an
+     * [EsdlExportNotAllowedException] for a model that may not be exported (see [esdlExportAllowed]), and an
      * [IllegalStateException] when the file would not add up to the model.
      */
     open fun createEsdlExport(): ByteArray = lock.withLock {
+        if (!esdlExportAllowed()) {
+            throw EsdlExportNotAllowedException(
+                "The ESDL export is switched off for this model: it is a public version, or some companies keep their"
+                    + " data hidden"
+            )
+        }
         EsdlExport.export(em, label)
     }
 
@@ -1408,6 +1424,9 @@ open class SimulationSession @JvmOverloads constructor(
         private val CABLE_PIECE = Regex("""\(([^()]+)\)""")
     }
 }
+
+/** The model may not be exported as an ESDL file, see [SimulationSession.esdlExportAllowed]. */
+class EsdlExportNotAllowedException(message: String) : RuntimeException(message)
 
 /**
  * Which scope a results read is for. A sealed type rather than a string plus two nullable parameters, so a

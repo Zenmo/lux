@@ -2695,6 +2695,16 @@
         topState.inputTabs.catalogDataset === dataset
             && topState.inputTabs.catalog?.settings.isPublicModel === true,
     )
+    // The ESDL button, unless the project switches it off for this model. For the same reason as the filter and the
+    // energy hub, a public version has none, nor has a model with companies whose data is hidden: the totals per
+    // grid node in the file could single out such a company. The server refuses those too. Like the public version,
+    // only the catalog of the model on screen counts, so the button waits while a model loads.
+    const esdlExportShown = $derived(
+        resolveOption(esdlExport, optionContext) !== false
+            && !isPublicModel
+            && topState.inputTabs.catalogDataset === dataset
+            && topState.inputTabs.catalog?.settings.hasHiddenCompanyData !== true,
+    )
     // The filter or the energy hub may still be open from the model before. A public version closes them.
     $effect(() => {
         if (!isPublicModel) {
@@ -2945,7 +2955,7 @@
             blocked={customGcModeActive}
             publicModel={isPublicModel}
             onendsession={onEndSession}
-            onesdlexport={esdlExport ? exportEsdl : undefined}
+            onesdlexport={esdlExportShown ? exportEsdl : undefined}
             busy={topState.busy}
         />
 
