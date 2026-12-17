@@ -1,4 +1,4 @@
-package energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.settings;
+package energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.customwindfarmsettings;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAProduction;

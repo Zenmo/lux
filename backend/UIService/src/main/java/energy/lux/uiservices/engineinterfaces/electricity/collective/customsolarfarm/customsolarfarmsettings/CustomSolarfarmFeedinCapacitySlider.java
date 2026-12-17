@@ -1,4 +1,4 @@
-package energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings;
+package energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.customsolarfarmsettings;
 
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;

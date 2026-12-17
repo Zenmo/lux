@@ -6,7 +6,7 @@ import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings.CustomSolarfarmCapacitySlider
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.customsolarfarmsettings.CustomSolarfarmCapacitySlider
 import energy.lux.uiservices.inputs.ElectricityInputs
 import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputType

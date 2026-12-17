@@ -1,4 +1,4 @@
-package energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.settings;
+package energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.customgridbatterysettings;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAStorageElectric;

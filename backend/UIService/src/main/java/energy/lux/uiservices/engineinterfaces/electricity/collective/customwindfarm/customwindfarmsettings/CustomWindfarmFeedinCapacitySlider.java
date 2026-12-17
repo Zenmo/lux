@@ -1,4 +1,4 @@
-package energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.settings;
+package energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.customwindfarmsettings;
 
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GISObjectType;
