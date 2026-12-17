@@ -16,8 +16,10 @@ import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
 import energy.lux.engine.energyassets.J_EAConversionIronPowderBurner;
 import energy.lux.engine.energyassets.J_EAStorageHeat;
+import energy.lux.engine.energyassets.J_EAStorageHeatATES;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeating;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeatingATES;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
@@ -354,6 +356,29 @@ public class DistrictHeatingStationStorageTest {
     }
 
     @Test
+    void atesStationGetsAFullAtesAndTheAtesManagement() {
+        EnergyModel em = createModel();
+        GCDistrictHeating gc = createStation(em);
+
+        new TestStationBuilder().addAssetAndManagement(
+                gc, baseStation(OL_GridConnectionHeatingType.ATES, 750.0, 3.0e6), avgcData(), em);
+
+        J_EAStorageHeatATES ates = assertInstanceOf(J_EAStorageHeatATES.class, gc.p_heatBuffer);
+        assertEquals(750.0, ates.getCapacityHeat_kW(), TOL);
+        assertEquals(3.0e6, ates.getStorageCapacity_kWh(), 1e-3);
+        assertEquals(1.0, ates.getCurrentStateOfCharge_fr(), TOL);
+        assertTrue(gc.c_heatingAssets.isEmpty(), "The ATES is the plant's only heat source");
+        assertInstanceOf(J_HeatingManagementDistrictHeatingATES.class, gc.f_getHeatingManagement());
+        assertEquals(OL_GridConnectionHeatingType.ATES, gc.f_getCurrentHeatingType());
+
+        // Without storage columns an ATES station has nothing to draw from.
+        EnergyModel emEmpty = createModel();
+        GCDistrictHeating emptyGc = createStation(emEmpty);
+        assertThrows(RuntimeException.class, () -> new TestStationBuilder().addAssetAndManagement(
+                emptyGc, baseStation(OL_GridConnectionHeatingType.ATES, null, null), avgcData(), emEmpty));
+    }
+
+    @Test
     void partialOrNegativeStorageConfigThrows() {
         double[][] invalidPairs = {
                 {500.0, Double.NaN},
@@ -455,6 +480,7 @@ public class DistrictHeatingStationStorageTest {
                 .avgOutputTemperatureHydrogenBurner_degC(80.0)
                 .avgEfficiencyIronPowderBurner_fr(0.9)
                 .avgOutputTemperatureIronPowderBurner_degC(90.0)
+                .defaultATESTemperature_degC(15.0)
                 .avgMinHeatBufferTemperature_degC(40.0)
                 .avgMaxHeatBufferTemperature_degC(80.0)
                 .build();

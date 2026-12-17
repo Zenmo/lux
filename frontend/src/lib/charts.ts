@@ -1674,6 +1674,7 @@ export const ASSET_NAME: Readonly<Record<string, LabelKey>> = {
     ELECTRIC_TRUCK: "asset.electricTruck",
     HYDROGEN_TRUCK: "asset.hydrogenTruck",
     STORAGE_HEAT: "asset.storageHeat",
+    STORAGE_HEAT_ATES: "asset.storageHeatATES",
     HYDROGEN_VEHICLE: "asset.hydrogenVehicle",
     HYDROGEN_VAN: "asset.hydrogenVan",
     PETROLEUM_FUEL_VEHICLE: "asset.petroleumFuelVehicle",
@@ -2649,6 +2650,8 @@ export const ASSET_FLOW_LABEL: Readonly<Record<string, LabelKey>> = {
     spaceHeating_kW: "flow.spaceHeating",
     hotWaterConsumption_kW: "flow.hotWater",
     electricHeaterElectricityConsumption_kW: "flow.electricHeater",
+    heatIntoATES_kW: "flow.heatIntoATES",
+    heatOutOfATES_kW: "flow.heatOutOfATES",
 }
 /** The asset-flow label in the active language; an unknown category keeps its raw enum name. */
 export function assetFlowLabel(category: string): string {
@@ -2693,6 +2696,8 @@ const ASSET_FLOW_TOKEN: Readonly<Record<string, string>> = {
     spaceHeating_kW: "--dv-flow-space-heating",
     hotWaterConsumption_kW: "--dv-flow-hot-water",
     electricHeaterElectricityConsumption_kW: "--dv-flow-electric-heater",
+    heatIntoATES_kW: "--dv-flow-ates-in",
+    heatOutOfATES_kW: "--dv-flow-ates-out",
 }
 /** Token name for a category — exported so the legend swatch and the band read the same variable. */
 export function assetFlowColorVar(category: string | undefined): string {

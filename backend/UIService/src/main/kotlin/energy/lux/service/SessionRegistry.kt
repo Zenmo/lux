@@ -5,6 +5,8 @@ import energy.lux.engine.EnergyModel
 import energy.lux.loader.Loader
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalogFactory
+import energy.lux.uplux.UserScenarioRepository
+import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Supplier
 
@@ -19,6 +21,9 @@ constructor(
      * sessions without creating the corresponding [DatasetSpec] dependencies.
      */
     initialSessions: Map<String, SimulationSession> = emptyMap(),
+    /** Makes the repository a user's scenarios of a dataset are saved in. */
+    private val makeUserScenarioRepository: (userId: UUID, dataset: String) -> UserScenarioRepository =
+        { userId, dataset -> UserScenarioRepository.builder().userId(userId).modelName(dataset).build() },
 ) {
     private val datasetsById = LinkedHashMap<String, DatasetSpec>().also { byId ->
         for (spec in datasets) {
@@ -35,8 +40,42 @@ constructor(
         initialSessions.forEach { (dataset, session) -> put(dataset, lazyOf(session)) }
     }
 
-    fun getSession(dataset: String): SimulationSession =
-        sessions.computeIfAbsent(dataset) { lazy { loadSession(dataset) } }.value
+    /** Makes the repository of the logged-in user for a dataset, or none before anyone logged in. */
+    @Volatile
+    private var userScenarioRepositoryFactory: (dataset: String) -> UserScenarioRepository? = { null }
+
+    fun getSession(dataset: String): SimulationSession {
+        val session = sessions.computeIfAbsent(dataset) {
+            lazy { loadSession(dataset) }
+        }.value
+        // A model that loaded while the user logged in may have missed them.
+        if (!session.savesUserScenarios()) {
+            userScenarioRepositoryFactory(dataset)?.let(session::logIn)
+        }
+        return session
+    }
+
+    /**
+     * Save the scenarios of [userId] from now on, in every model, and show the ones they saved before.
+     *
+     * The LUX Orchestrator calls this once, before it lets the user in.
+     * The models that are loaded already get the user now, the others when they load.
+     */
+    fun logIn(userId: UUID) {
+        userScenarioRepositoryFactory = { dataset ->
+            makeUserScenarioRepository(userId, dataset)
+        }
+        for (session in sessions.values) {
+            if (session.isInitialized()) {
+                session.value.logIn(
+                    makeUserScenarioRepository(
+                        userId,
+                        session.value.dataset
+                    )
+                )
+            }
+        }
+    }
 
     /**
      * Close the session of [dataset] and let go of it, so the memory its model holds can be used again. The

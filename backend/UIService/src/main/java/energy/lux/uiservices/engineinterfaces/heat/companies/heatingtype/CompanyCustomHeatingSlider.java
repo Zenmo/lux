@@ -55,7 +55,7 @@ public class CompanyCustomHeatingSlider implements I_InputDefImplementation {
                         getActiveCompanies(gcs),
                         OL_GridConnectionHeatingType.CUSTOM
                 ),
-                true,
+                (m, gcs) -> true,
                 null,
                 List.of(),
                 null,

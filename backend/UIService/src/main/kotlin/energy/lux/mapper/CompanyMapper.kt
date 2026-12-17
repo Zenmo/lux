@@ -23,11 +23,11 @@ import energy.lux.uiservices.scenarios.VehicleScenario
  *
  * Layout and presentation only, mirroring what [CatalogMapper] does for the main interface. The 20 WRITABLE
  * controls come from [CompanyInputs] — their labels, bounds, values, options and refused options travel with
- * the effect that drives them, so a control's metadata cannot drift from its physics. The other 22 rows are
- * this file's own: the owner picker, the dev-navigation buttons, the scenario radio, the three
- * "open the configurator" buttons, the twelve trip-configurator rows and the two run composites. They write
- * nothing (the dialog writes through the separate `tripConfig` key of `POST /company`), so they are layout by
- * definition.
+ * the effect that drives them, so a control's metadata cannot drift from its physics. The other 23 rows are
+ * this file's own: the owner picker, the back button, the three dev-navigation buttons, the scenario radio,
+ * the three "open the configurator" buttons, the twelve trip-configurator rows and the two run composites.
+ * They write nothing (the dialog writes through the separate `tripConfig` key of `POST /company`), so they are
+ * layout by definition.
  *
  * ### Which widget a control is drawn with is decided HERE
  *
@@ -40,7 +40,7 @@ import energy.lux.uiservices.scenarios.VehicleScenario
 object CompanyMapper {
 
     /** Every control of the screen, live or not — the denominator of the coverage statement. */
-    const val TOTAL_CONTROLS = 42
+    const val TOTAL_CONTROLS = 43
 
     private const val NO_PRESET_SELECTED = -1
 
@@ -119,6 +119,9 @@ object CompanyMapper {
         val slider = d.kind() == InputType.SLIDER
         val liveRange = if (slider) d.range()?.read(em, gcs) else null
         val raw = d.reader()?.read(em, gcs) ?: Double.NaN
+        // A connection on an option the engine can not build again can not leave it either, so the control is
+        // shown disabled, with the refused option's reason. CompanyInputs.applyValue refuses the change as well.
+        val onRefusedOption = CompanyInputs.isOnRefusedOption(em, d, gcs)
         return CompanyControl(
             id = d.id(),
             kind = widgetFor(d),
@@ -134,6 +137,8 @@ object CompanyMapper {
             options = d.options() ?: emptyList(),
             disabledOptions = d.disabledOptions(),
             optionReason = d.optionReason(),
+            disabled = onRefusedOption,
+            disabledReason = if (onRefusedOption) d.optionReason() else null,
             infoDutch = d.infoDutch(),
             infoEnglish = d.infoEnglish(),
             // The one row annotation InputDef has no slot for, and the only one the nine vehicle sliders

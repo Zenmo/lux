@@ -39,7 +39,7 @@ public class CompanyEBoilerSlider implements I_InputDefImplementation {
                 null,
                 null,
                 null,
-                true,
+                (m, gcs) -> true,
                 "Not yet implemented.",
                 List.of(),
                 null,
