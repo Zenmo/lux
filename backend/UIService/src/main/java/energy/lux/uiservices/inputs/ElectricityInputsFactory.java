@@ -28,7 +28,7 @@ public class ElectricityInputsFactory {
         LoaderRandom regionRng = em.Neighborhoods.isEmpty() ? null : new LoaderRandom.Seeded(REGION_RNG_SEED);
         List<GridConnection> all = em.f_getAllGridConnections();
 
-        List<InputDef> inputObjects = new ArrayList<>(createGCProductionAndGridBatteryInputObjects());
+        List<InputDef> inputObjects = new ArrayList<>(createCollectiveInputObjects());
         if (!getHouses(all).isEmpty()) {
             inputObjects.addAll(createHouseholdInputObjects(cookingRng));
         }
@@ -41,7 +41,7 @@ public class ElectricityInputsFactory {
         return new ElectricityInputs(inputObjects);
     }
 
-    protected List<InputDef> createGCProductionAndGridBatteryInputObjects() {
+    protected List<InputDef> createCollectiveInputObjects() {
         List<InputDef> inputObjects = new ArrayList<>();
         inputObjects.add(new SolarFieldSlider().getInputDefWithDescriptions());
         inputObjects.add(new WindFarmSlider().getInputDefWithDescriptions());

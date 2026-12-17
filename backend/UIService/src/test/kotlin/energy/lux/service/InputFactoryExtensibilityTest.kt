@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test
 class InputFactoryExtensibilityTest {
 
     class MyElectricityInputsFactory(private val extraSliderId: String) : ElectricityInputsFactory() {
-        override fun createGCProductionAndGridBatteryInputObjects(): MutableList<InputDef> {
-            val inputs = super.createGCProductionAndGridBatteryInputObjects()
+        override fun createCollectiveInputObjects(): MutableList<InputDef> {
+            val inputs = super.createCollectiveInputObjects()
             inputs.add(
                 InputDef(
                     extraSliderId, "Eigen slider", "Own slider", "el_collective", 0.0, 1.0, 1.0, 0.0, "",
