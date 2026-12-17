@@ -417,6 +417,9 @@ public class GridNodeBuilder {
         //The measured use over time as a fraction of its yearly total: one pattern for every house below the grid node
         double timeStep_h = energyModel.p_timeParameters.getTimeStep_h();
         double measuredUse_kWh = Arrays.stream(a_yearlyElectricityConsumption_kWh).sum();
+        if (measuredUse_kWh <= 0) {
+            throw new RuntimeException("The measured load of grid node " + GN.p_gridNodeID + " has no use to spread over the buildings below it");
+        }
         double[] timeAxis_h = new double[a_yearlyElectricityConsumption_kWh.length];
         double[] pattern_fr = new double[a_yearlyElectricityConsumption_kWh.length];
         for (int i = 0; i < a_yearlyElectricityConsumption_kWh.length; i++) {
@@ -432,6 +435,9 @@ public class GridNodeBuilder {
             if (GN.p_gridNodeID.equals(house.gridnode_id())) {
                 usualUse_kWh += f_getUsualElectricityUse_kWh(house, energyModel);
             }
+        }
+        if (usualUse_kWh <= 0) {
+            throw new RuntimeException("The buildings below grid node " + GN.p_gridNodeID + " have no yearly electricity use to divide its measured use by");
         }
         for (int i = 0; i < houses.size(); i++) {
             BuildingData house = houses.get(i);
