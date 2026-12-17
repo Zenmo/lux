@@ -2972,6 +2972,7 @@
              fixes itself to the same gap. -->
         {#if showCalcBar}
             <CalculateBar
+                {dataset}
                 busy={topState.busy}
                 busyNote={topState.scenario.loadingScenario
                     ? t("rc.calc.loadingScenario")

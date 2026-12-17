@@ -18,6 +18,8 @@ data class LiveState(
     val timeStep: Duration,
     /** Simulated time per real second. Zero runs it as fast as possible. */
     val simulationTimePerSecond: Duration,
+    /** How far the rapid run is, 0 to 1, or null when none is going. During one, [timeStamp] is the time it is at. */
+    val rapidRunProgress_fr: Double? = null,
 ) {
     fun toJsonString(): String = encodeDto(serializer())
 }

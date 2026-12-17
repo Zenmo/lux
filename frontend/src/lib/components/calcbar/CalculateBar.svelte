@@ -32,11 +32,13 @@
     // handed CalcBarViewProps and decides nothing.
     // ============================================================================================
     import { uiRoot, watchUiWindowSize } from "../../uiRoot"
+    import { client } from "../../client"
     import { t, tf } from "../../i18n/labels"
     import type { CalcState, CalcBarViewProps } from "./types"
     import CalcBarPill from "./CalcBarPill.svelte"
 
     let {
+        dataset,
         busy = false,
         busyNote = undefined,
         staged = 0,
@@ -44,6 +46,7 @@
         blocked = false,
         onrun,
     }: {
+        dataset: string
         /** The engine is running. */ busy?: boolean
         /** What the busy state says, when the engine is busy with something other than a run. */ busyNote?: string
         /** Edits the picture on screen has not been through a year run with. Zero means nothing to do,
@@ -78,6 +81,20 @@
     const calcState = $derived<CalcState>(
         busy ? "busy" : staged > 0 ? "stale" : calcFlash ? "flash" : "rest",
     )
+    let progress = $state<number | null>(null)
+    $effect(() => {
+        if (!busy) {
+            return
+        }
+        const timer = setInterval(async () => {
+            const live = await client.liveClient.fetchState(dataset)
+            progress = live.rapidRunProgress_fr ?? progress
+        }, 200)
+        return () => {
+            clearInterval(timer)
+            progress = null
+        }
+    })
     // The note is the honesty of this module: three of its four states say the picture on screen is
     // NOT the current inputs, so a stale result can never look fresh.
     const note = $derived(
@@ -97,10 +114,14 @@
         note,
         staged,
         busy,
+        progress,
         blocked,
         label: t("rc.calc.run"),
         ariaLabel: t("rc.calc.aria"),
-        onrun: () => onrun(),
+        onrun: () => {
+            progress = 0
+            onrun()
+        },
     })
 
     /**
