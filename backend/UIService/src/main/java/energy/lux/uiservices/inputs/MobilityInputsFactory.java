@@ -55,8 +55,8 @@ public class MobilityInputsFactory {
         if (hasPrivateParkedCars(getHouses(all))) {
             inputObjects.add(new HouseholdPrivateEVSlider(privateParkingSliderRng).getInputDefWithDescriptions());
             inputObjects.add(new HouseholdPrivateEVChargingAttitudeDropdown().getInputDefWithDescriptions());
-            inputObjects.add(new HouseholdPrivateEVV2GCapabilitySlider().getInputDefWithDescriptions());
             inputObjects.add(new HouseholdPrivateEVV2GActivationCheckbox().getInputDefWithDescriptions());
+            inputObjects.add(new HouseholdPrivateEVV2GCapabilitySlider().getInputDefWithDescriptions());
         }
         // Gated like the vehicle-class sliders below: no chargers in the dataset means no "Publieke
         // laadpalen" page, rather than a page of controls that cannot move anything.
@@ -74,8 +74,8 @@ public class MobilityInputsFactory {
         inputObjects.add(new PublicChargerSlider().getInputDefWithDescriptions());
         inputObjects.add(new PublicChargerChargingAttitudeDropdown().getInputDefWithDescriptions());
         inputObjects.add(new PublicChargerV1GCapabilitySlider().getInputDefWithDescriptions());
-        inputObjects.add(new PublicChargerV2GCapabilitySlider().getInputDefWithDescriptions());
         inputObjects.add(new PublicChargerV2GActivationCheckbox().getInputDefWithDescriptions());
+        inputObjects.add(new PublicChargerV2GCapabilitySlider().getInputDefWithDescriptions());
         return inputObjects;
     }
 

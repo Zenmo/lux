@@ -61,6 +61,10 @@
         scenarioUUID = null,
         /** Model-derived bounds from the last standings, by slider id. */
         sliderRanges = {},
+        /** The controls greyed out right now, by id: what the catalog served, then what each change reports. */
+        disabledControls = [],
+        /** Whether each control is shown right now, by id, reported the same way. One not in here is shown. */
+        shownControls = {},
         /** The project's row of tabs, in place of the preset row when not empty; see `visibleTabs`. */
         inputTabs = undefined,
         sliderValues = {},
@@ -108,6 +112,8 @@
         catalog: CatalogResponse
         scenarioUUID?: string | null
         sliderRanges?: Readonly<Record<string, readonly [number, number]>>
+        disabledControls?: readonly string[]
+        shownControls?: Readonly<Record<string, boolean>>
         inputTabs?: readonly InputTab[]
         sliderValues?: Readonly<Record<string, number>>
         oninput?: (id: string, value: number) => void
@@ -429,7 +435,17 @@
     })
 
     let pageIndex = $state(0)
-    const pagesInCurrentTab = $derived(overridePages ?? defaultPages)
+    const isShown = (entry: ControlEntry) =>
+        shownControls[entry.props?.sliderId as string] ?? true
+    // A page with no control to show is left out, unless it holds something else.
+    const pagesInCurrentTab = $derived(
+        (overridePages ?? defaultPages).filter(
+            (candidate: any) =>
+                candidate.custom
+                || candidate.localAssets
+                || candidate.content.some(isShown),
+        ),
+    )
     const page = $derived(
         pagesInCurrentTab[Math.min(pageIndex, pagesInCurrentTab.length - 1)],
     )
@@ -676,7 +692,8 @@
         return infoOf(own ?? tf("controls.info.slider", { name: label }))
     }
     /** A catalog control with its label in the language on screen, which is the `label` Slider, Checkbox and
-      Dropdown print. */
+      Dropdown print. It is greyed out or shown as the engine last reported it: a control can depend on what
+      another one set, so this can change with every change. */
     // `any` because the spread copies a catalog object the Kotlin build hands over, whose fields TypeScript
     // does not see on the spread result. Typing it properly is its own change, not a rename.
     const localized = (control: any) => ({
@@ -687,6 +704,8 @@
             langState.current === "en"
                 ? control.labelEnglish
                 : control.labelDutch,
+        disabled: disabledControls.includes(control.id),
+        shown: shownControls[control.id] ?? true,
     })
 </script>
 
@@ -1027,7 +1046,7 @@
                     {@const section = entry.sectionKey
                         ? t(entry.sectionKey)
                         : entry.sectionLabel && labelText(entry.sectionLabel)}
-                    {#if section}
+                    {#if section && isShown(entry)}
                         <p class="z1-section" data-testid="z1-section">
                             {section}
                         </p>

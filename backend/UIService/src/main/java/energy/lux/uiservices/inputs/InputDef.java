@@ -20,7 +20,7 @@ public record InputDef(
     Effect effect,
     List<String> options,
     RangeReader range,
-    boolean disabled,
+    Disabled disabled,
     String disabledReason,
     List<Integer> disabledOptions,
     String optionReason,
@@ -34,7 +34,7 @@ public record InputDef(
         if (kind != InputType.SLIDER) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.SLIDER));
         }
-        this(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, null, rangeReader, false, null, List.of(), null,
+        this(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, null, rangeReader, null, null, List.of(), null,
                 null, null, null);
     }
     /// Constructor for Dropdown Menu's
@@ -43,7 +43,7 @@ public record InputDef(
         if (kind != InputType.ENUM) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.ENUM));
         }
-        this(id, labelDutch, labelEnglish, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, false, null, List.of(), null,
+        this(id, labelDutch, labelEnglish, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, null, null, List.of(), null,
                 null, null, null);
     }
     /// Constructor for Dropdown Menu's that DISPLAY an option they cannot apply
@@ -52,7 +52,7 @@ public record InputDef(
         if (kind != InputType.ENUM) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.ENUM));
         }
-        this(id, labelDutch, labelEnglish, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, false, null,
+        this(id, labelDutch, labelEnglish, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, null, null,
                 List.copyOf(disabledOptions), optionReason, null, null, null);
     }
     /// Constructor for Checkboxes
@@ -60,7 +60,7 @@ public record InputDef(
         if (kind != InputType.CHECKBOX) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.CHECKBOX));
         }
-        this(id, labelDutch, labelEnglish, group, 0, 1, 1, defaultValue, null, kind, reader, effect, null, null, false, null, List.of(), null, null,
+        this(id, labelDutch, labelEnglish, group, 0, 1, 1, defaultValue, null, kind, reader, effect, null, null, null, null, List.of(), null, null,
                 null, null);
     }
 
@@ -74,15 +74,28 @@ public record InputDef(
                 disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown);
     }
 
+    public InputDef withDisabled(Disabled disabled) {
+        return new InputDef(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
+                disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown);
+    }
+
     @FunctionalInterface
     public interface Reader {
         double read(EnergyModel em, List<GridConnection> gridConnections);
     }
 
-    /// Whether the input has anything to act on in this scope. Asked on every catalog read, because the model can
-    /// change after startup (a company dashboard can add vehicles). Null means always shown.
+    /// Whether the input is shown in this scope. Asked on every catalog read and after every change, because it can
+    /// depend on the model (a company dashboard can add vehicles) or on what another input set (a V2G slider only
+    /// shows while V2G is on). Null means always shown.
     @FunctionalInterface
     public interface Shown {
+        boolean read(EnergyModel em, List<GridConnection> gridConnections);
+    }
+
+    /// Whether the input is shown greyed out. Asked on every catalog read and after every change, because it can
+    /// depend on what another input set (a V2G switch only works with some charging strategies). Null means never.
+    @FunctionalInterface
+    public interface Disabled {
         boolean read(EnergyModel em, List<GridConnection> gridConnections);
     }
 

@@ -42,6 +42,8 @@ public class CapacityUtil {
                 break;
             case PHYSICAL:
                 physicalCapacity_kW = setGridConnectionCapacity_kW;
+                contractedDeliveryCapacity_kW = Math.min(contractedDeliveryCapacity_kW, physicalCapacity_kW);
+                contractedFeedinCapacity_kW = Math.min(contractedFeedinCapacity_kW, physicalCapacity_kW);
                 break;
             default:
                 throw new IllegalArgumentException("unknown capacity type: "

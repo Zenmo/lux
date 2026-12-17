@@ -120,6 +120,8 @@ enum class HeatingType {
     LT_DISTRICTHEAT,
     CUSTOM,
     MIXED,
+    IRON_POWDER_BURNER,
+    ATES,
 }
 
 @JsExport

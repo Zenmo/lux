@@ -44,6 +44,7 @@ import energy.lux.uiservices.maplayers.PvProductionLayer
 import energy.lux.uiservices.maplayers.GNSupplyAreaLayer
 import energy.lux.uiservices.scenarios.ScenarioCurrent
 import energy.lux.uiservices.scenarios.TripConfiguration
+import energy.lux.uplux.UserScenarioRepository
 import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -159,6 +160,8 @@ open class SimulationSession @JvmOverloads constructor(
                     scenarioUUID = scenarioUUID,
                     values = catalog.currentValues(em, coopId),
                     ranges = catalog.currentRanges(em, coopId).mapValues { it.value.toList() },
+                    disabled = catalog.currentDisabled(em, coopId),
+                    shown = catalog.currentShown(em, coopId),
                 )
             )
         } else {
@@ -192,6 +195,19 @@ open class SimulationSession @JvmOverloads constructor(
 
     private fun scenarioExport(): RegionScenarioExport =
         regionScenarioExport ?: RegionScenarioExport().also { regionScenarioExport = it }
+
+    fun savesUserScenarios(): Boolean = catalog.scenarios().hasUserScenarioRepository()
+
+    /**
+     * Save the scenarios of the user to [userScenarioRepository] from now on, and add the ones they saved before.
+     * Does nothing when a user is logged in already: only one user can log in to a model.
+     */
+    fun logIn(userScenarioRepository: UserScenarioRepository): Unit = lock.withLock {
+        if (savesUserScenarios()) {
+            return@withLock
+        }
+        catalog.scenarios().logIn(userScenarioRepository, em)
+    }
 
     open fun saveScenario(request: SaveScenarioRequest): SaveScenarioResponse = lock.withLock {
         val name = request.name.trim()

@@ -83,7 +83,7 @@ data class CompanyControlGroup(
 @JsExport
 @Serializable
 data class CompanyControlCoverage(
-    val total: Int = 42,
+    val total: Int = 43,
     val emitted: Int = 0,
     val live: Int = 0,
     val blocked: Int = 0,
@@ -115,6 +115,8 @@ data class CompanyControl(
     val disabledOptions: List<Int> = emptyList(),
     /** Why those options are refused. */
     val optionReason: String? = null,
+    val disabled: Boolean = false,
+    val disabledReason: String? = null,
     /** The ⓘ text of each option, in the order of [options]. */
     val optionInfoDutch: List<String> = emptyList(),
     /** [optionInfoDutch] in English. */

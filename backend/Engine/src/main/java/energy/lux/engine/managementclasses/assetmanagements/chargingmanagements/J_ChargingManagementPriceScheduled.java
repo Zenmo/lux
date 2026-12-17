@@ -66,6 +66,10 @@ public class J_ChargingManagementPriceScheduled implements I_ChargingManagement 
         return this.V2GActive;
     }
 
+    public boolean supportsV2G() {
+        return false;
+    }
+
     public void restoreStates() {
         previousChargingRequests = previousChargingRequestsStored;
         activeSessions = activeSessionsStored;

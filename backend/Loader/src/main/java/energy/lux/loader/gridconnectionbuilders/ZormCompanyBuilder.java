@@ -1011,9 +1011,8 @@ public class ZormCompanyBuilder {
         }
         double yearlyGasDelivery_m3pa = Arrays.stream(profile_m3pqh).sum();
         String energyAssetName = engineGC.p_ownerID + " custom gas profile";
-        @SuppressWarnings("unused")
-        double[] profile_kW = LUXMath.multiplyArray(profile_m3pqh, avgc_data.gas_kWhpm3()); // computed then DISCARDED (bug, keep faithful)
-        J_ProfilePointer profilePointer = EngineProfileBuilder.f_createEngineProfile(energyModel, energyAssetName, a_arguments_hr, profile_m3pqh, OL_ProfileUnits.KWHPQUARTERHOUR); // passes RAW m3 array, not profile_kW (bug)
+        double[] profile_kWhpqh = LUXMath.multiplyArray(profile_m3pqh, avgc_data.gas_kWhpm3()); // The survey gives m3 per quarter hour, the profile should be in kWh per quarter hour.
+        J_ProfilePointer profilePointer = EngineProfileBuilder.f_createEngineProfile(energyModel, energyAssetName, a_arguments_hr, profile_kWhpqh, OL_ProfileUnits.KWHPQUARTERHOUR);
         J_EAProfile j_ea = new J_EAProfile(engineGC, OL_EnergyCarriers.METHANE, profilePointer, null, energyModel.p_timeParameters);
         j_ea.setEnergyAssetName(energyAssetName);
         p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3pa);
