@@ -428,8 +428,8 @@ public class GridNodeBuilder {
             timeAxis_h[i] = i * timeStep_h;
             pattern_fr[i] = a_yearlyElectricityConsumption_kWh[i] / timeStep_h / measuredUse_kWh;
         }
-        String patternID = "GridNode " + GN.p_gridNodeID + " measured electricity demand_fr";
-        EngineProfileBuilder.f_createEngineProfile(energyModel, patternID, timeAxis_h, pattern_fr, OL_ProfileUnits.YEARLYTOTALFRACTION);
+        String profilePointerID = "GridNode " + GN.p_gridNodeID + " measured electricity demand_fr";
+        EngineProfileBuilder.f_createEngineProfile(energyModel, profilePointerID, timeAxis_h, pattern_fr, OL_ProfileUnits.YEARLYTOTALFRACTION);
 
         List<BuildingData> houses = dataReader.c_houseBuilding_data;
         List<BuildingData> companies = dataReader.c_companyBuilding_data;
@@ -455,7 +455,7 @@ public class GridNodeBuilder {
                 double share_kWh = measuredUse_kWh * f_getUsualHouseElectricityUse_kWh(house, energyModel) / usualUse_kWh;
                 houses.set(i, house.toBuilder()
                         .electricity_consumption_kwhpa(share_kWh)
-                        .consumption_profile_pointer_id(patternID)
+                        .consumption_profile_pointer_id(profilePointerID)
                         .build());
             }
         }
@@ -469,7 +469,7 @@ public class GridNodeBuilder {
                     if (Objects.equals(company.address_id(), companies.get(j).address_id())) {
                         companies.set(j, companies.get(j).toBuilder()
                                 .electricity_consumption_kwhpa(share_kWh)
-                                .consumption_profile_pointer_id(patternID)
+                                .consumption_profile_pointer_id(profilePointerID)
                                 .build());
                     }
                 }
