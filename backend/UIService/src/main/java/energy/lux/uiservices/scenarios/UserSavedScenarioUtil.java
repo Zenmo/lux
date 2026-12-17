@@ -77,27 +77,22 @@ public class UserSavedScenarioUtil {
             //Serialize the Energy model
             String energyModelJSONString = SerializerUtil.serialize(energyModel);
 
+            // Save in Uplux first: the UUID comes from the Uplux id, so the scenario keeps it when it is loaded again
+            // after a restart.
+            ScenarioSummary savedScenario =
+                    userScenarioRepository.saveUserScenario(scenarioName, energyModelJSONString.getBytes());
+            SerializedScenario scenario = new SerializedScenario(
+                    userScenarioUUID(savedScenario.getId()), userScenarioNameDutch(scenarioName),
+                    userScenarioNameEnglish(scenarioName), scenarioInfoForUserSavedScenarioDutch,
+                    scenarioInfoForUserSavedScenarioEnglish, energyModelJSONString
+            );
+
             //Store in model scenario manager
             I_Scenario existingScenario = scenarioManager.getUserSavedScenarioByName(scenarioName);
-            UUID scenarioUUID = existingScenario != null ? existingScenario.getScenarioUUID() : UUID.randomUUID();
-            SerializedScenario scenario = new SerializedScenario(scenarioUUID, userScenarioNameDutch(scenarioName), userScenarioNameEnglish(scenarioName), scenarioInfoForUserSavedScenarioDutch, scenarioInfoForUserSavedScenarioEnglish, energyModelJSONString);
             if (existingScenario != null) {
                 scenarioManager.replaceScenario(existingScenario, scenario);
             } else {
                 scenarioManager.addScenario(scenario);
-            }
-
-            //Save model in uplux as well
-            System.out.println("Trying to save to uplux...");
-            try {
-                //Store scenario in userScenarioRepository
-                userScenarioRepository.saveUserScenario(scenarioName, energyModelJSONString.getBytes());
-
-                System.out.println("Scenario saved to uplux.");
-            }
-            catch (Exception e) {
-                System.out.println("Saving scenario to uplux has failed.");
-                e.printStackTrace();
             }
             return scenario;
         }
