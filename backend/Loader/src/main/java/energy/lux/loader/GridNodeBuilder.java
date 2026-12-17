@@ -1,6 +1,5 @@
 package energy.lux.loader;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -10,14 +9,9 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.J_ProfilePointer;
 import energy.lux.engine.actors.GridOperator;
-import energy.lux.engine.energyassets.J_EAConsumption;
-import energy.lux.engine.energyassets.J_EAProfile;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.optionlists.OL_AssetFlowCategories;
-import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
@@ -371,19 +365,21 @@ public class GridNodeBuilder {
                 }
             }
             case PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS -> {
-                GridConnection GC_GridNode_profile = f_createGridNodeProfileGC(GN, energyModel);
                 Double pvPower_kW = f_getGNTotalPV_kWp(GN, dataReader);
                 boolean isPvPowerKnownAndPositive = pvPower_kW != null && pvPower_kW != 0;
-                if (!isPvPowerKnownAndPositive) {
-                    if (maxFeedin_kWh > 0) {
-                        throw new RuntimeException("Grid node profile contains feed-in but no PV power is found in Building_data for PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS. This is not allowed.");
-                    }
-                    energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, null, null, null, null, energyModel);
+                if (!isPvPowerKnownAndPositive && maxFeedin_kWh > 0) {
+                    throw new RuntimeException("Grid node profile contains feed-in but no PV power is found in Building_data for PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS. This is not allowed.");
+                }
+                if (isPvPowerKnownAndPositive && maxFeedin_kWh > 4*pvPower_kW){
+                    throw new RuntimeException("Max feed-in of grid node profile is higher than Excel building/solarfarm data!");
+                }
+                boolean hasHousesBelow = findFirst(dataReader.c_houseBuilding_data, house -> GN.p_gridNodeID.equals(house.gridnode_id())) != null;
+                if (hasHousesBelow) {
+                    double[] a_yearlyElectricityConsumption_kWh = energyAssetCreator.f_getPreprocessedElectricityConsumption_kWh(a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, null, pvPower_kW, energyModel);
+                    f_distributeGridNodeProfile(GN, a_yearlyElectricityConsumption_kWh, dataReader, energyModel);
                 }
                 else {
-                    if (maxFeedin_kWh > 4*pvPower_kW){
-                        throw new RuntimeException("Max feed-in of grid node profile is higher than Excel building/solarfarm data!");
-                    }
+                    GridConnection GC_GridNode_profile = f_createGridNodeProfileGC(GN, energyModel);
                     energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, null, pvPower_kW, null, energyModel);
                 }
             }
@@ -397,7 +393,7 @@ public class GridNodeBuilder {
         GC_GridNode_profile.onCreate();   // registers into c_gridConnections; without it attaching the profile fails
 
         //Set GC id
-        GC_GridNode_profile.p_gridConnectionID = f_getGridNodeProfileGCID(GN);
+        GC_GridNode_profile.p_gridConnectionID = "GridNode " + GN.p_gridNodeID + " profile GC";
 
         //Set gridnode as parent
         GC_GridNode_profile.p_parentNodeElectricID = GN.p_gridNodeID;
@@ -413,67 +409,45 @@ public class GridNodeBuilder {
         return GC_GridNode_profile;
     }
 
-    //The id of the connection below a grid node that carries its measured load: its virtual GC
-    protected static String f_getGridNodeProfileGCID(GridNode GN) {
-        return "GridNode " + GN.p_gridNodeID + " profile GC";
-    }
-
     /**
-     * Spreads the measured use of a grid node over the houses and companies below it, for every grid node whose
-     * measured load is distributed over its connections. Runs once all houses and companies are built.
+     * Gives every house below the grid node a share of the use behind its measured load, in proportion to the house's
+     * usual yearly use. Each share follows the measured pattern over time.
      */
-    public void f_distributeGridNodeProfiles(EnergyModel energyModel) {
-        for (GridNode GN : energyModel.pop_gridNodes) {
-            if (GN.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS) {
-                f_distributeGridNodeProfile(GN, energyModel);
+    protected void f_distributeGridNodeProfile(GridNode GN, double[] a_yearlyElectricityConsumption_kWh, DataReader dataReader, EnergyModel energyModel) {
+        //The measured use over time as a fraction of its yearly total: one pattern for every house below the grid node
+        double timeStep_h = energyModel.p_timeParameters.getTimeStep_h();
+        double measuredUse_kWh = Arrays.stream(a_yearlyElectricityConsumption_kWh).sum();
+        double[] timeAxis_h = new double[a_yearlyElectricityConsumption_kWh.length];
+        double[] pattern_fr = new double[a_yearlyElectricityConsumption_kWh.length];
+        for (int i = 0; i < a_yearlyElectricityConsumption_kWh.length; i++) {
+            timeAxis_h[i] = i * timeStep_h;
+            pattern_fr[i] = a_yearlyElectricityConsumption_kWh[i] / timeStep_h / measuredUse_kWh;
+        }
+        String patternID = "GridNode " + GN.p_gridNodeID + " measured electricity demand_fr";
+        EngineProfileBuilder.f_createEngineProfile(energyModel, patternID, timeAxis_h, pattern_fr, OL_ProfileUnits.YEARLYTOTALFRACTION);
+
+        List<BuildingData> houses = dataReader.c_houseBuilding_data;
+        double usualUse_kWh = 0;
+        for (BuildingData house : houses) {
+            if (GN.p_gridNodeID.equals(house.gridnode_id())) {
+                usualUse_kWh += f_getUsualElectricityUse_kWh(house, energyModel);
+            }
+        }
+        for (int i = 0; i < houses.size(); i++) {
+            BuildingData house = houses.get(i);
+            if (GN.p_gridNodeID.equals(house.gridnode_id())) {
+                double share_kWh = measuredUse_kWh * f_getUsualElectricityUse_kWh(house, energyModel) / usualUse_kWh;
+                houses.set(i, house.toBuilder()
+                        .gridnode_profile_pointer_id(patternID)
+                        .gridnode_profile_electricity_consumption_kwhpa(share_kWh)
+                        .build());
             }
         }
     }
 
-    /**
-     * Each house and company below the grid node already has its usual electricity use. The measured use on the
-     * virtual GC takes the place of those: each gets a share in proportion to its usual yearly use, and follows the
-     * measured pattern over time. Companies with survey data keep their own use. Without houses or companies below
-     * it, the measured use stays on the virtual GC.
-     */
-    protected void f_distributeGridNodeProfile(GridNode GN, EnergyModel energyModel) {
-        List<J_EAConsumption> usualUses = new ArrayList<>();
-        for (GridConnection GC : energyModel.c_gridConnections) {
-            boolean isSurveyCompany = GC.p_owner != null && GC.p_owner.p_detailedCompany;
-            if (GN.p_gridNodeID.equals(GC.p_parentNodeElectricID) && !isSurveyCompany) {
-                for (J_EAConsumption consumption : GC.c_consumptionAssets) {
-                    if (consumption.getEAType() == OL_EnergyAssetType.ELECTRICITY_DEMAND) {
-                        usualUses.add(consumption);
-                    }
-                }
-            }
-        }
-        if (usualUses.isEmpty()) {
-            return;
-        }
-
-        String gridNodeProfileGCID = f_getGridNodeProfileGCID(GN);
-        GridConnection gridNodeProfileGC = findFirst(energyModel.c_gridConnections, GC -> gridNodeProfileGCID.equals(GC.p_gridConnectionID));
-        J_EAProfile measuredUse = findFirst(gridNodeProfileGC.c_profileAssets, profile -> profile.getAssetFlowCategory() == OL_AssetFlowCategories.fixedConsumptionElectric_kW);
-
-        //The measured use over time as a fraction of its yearly total: one pattern for every connection below the grid node
-        double measuredUse_kWh = measuredUse.getBaseConsumption_kWh();
-        J_ProfilePointer measuredProfile = measuredUse.getProfilePointer();
-        double[] pattern_fr = Arrays.stream(measuredProfile.getAllValues())
-                .map(value -> value * measuredUse.getProfileUnitScaler_fr() / measuredUse_kWh)
-                .toArray();
-        J_ProfilePointer pattern = new J_ProfilePointer("GridNode " + GN.p_gridNodeID + " measured electricity demand_fr", pattern_fr,
-                measuredProfile.getDataTimeStep_h(), measuredProfile.getDataStartTime_h(), OL_ProfileUnits.YEARLYTOTALFRACTION);
-        energyModel.f_addProfile(pattern);
-
-        double usualUse_kWh = usualUses.stream().mapToDouble(J_EAConsumption::getBaseConsumption_kWh).sum();
-        for (J_EAConsumption usualUse : usualUses) {
-            double share_kWh = measuredUse_kWh * usualUse.getBaseConsumption_kWh() / usualUse_kWh;
-            usualUse.removeEnergyAsset();
-            new J_EAConsumption(usualUse.getOwner(), usualUse.getEAType(), usualUse.getAssetName(), share_kWh,
-                    usualUse.getEnergyCarrier(), energyModel.p_timeParameters, pattern, usualUse.getAssetFlowCategory());
-        }
-        measuredUse.removeEnergyAsset();
+    //A house without a known yearly use counts as an average one
+    protected double f_getUsualElectricityUse_kWh(BuildingData house, EnergyModel energyModel) {
+        return house.electricity_consumption_kwhpa() != null ? house.electricity_consumption_kwhpa() : energyModel.avgc_data.avgHouseElectricityConsumption_kWh_yr();
     }
 
     protected Double f_getGNTotalPV_kWp(GridNode GN, DataReader dataReader){

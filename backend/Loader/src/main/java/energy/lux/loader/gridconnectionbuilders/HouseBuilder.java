@@ -162,6 +162,7 @@ public class HouseBuilder {
                     ? houseBuildingData.pv_orientation() : avgc_data.defaultPVOrientation();
 
             f_addEnergyAssetsToHouses(GCH, houseBuildingData.electricity_consumption_kwhpa(),
+                    houseBuildingData.gridnode_profile_pointer_id(), houseBuildingData.gridnode_profile_electricity_consumption_kwhpa(),
                     houseBuildingData.gas_consumption_m3pa(), houseBuildingData.heating_type(), houseBuildingData.cooking_type(),
                     energyModel, energyAssetCreator, avgc_data, random,
                     spaceHeatingAndResidentsLookupTablePBL, DHWAndCookingLookupTablePBL, map_nrOfResidentsToDHWProfiles_data);
@@ -178,7 +179,8 @@ public class HouseBuilder {
         }
     }
 
-    protected void f_addEnergyAssetsToHouses(GCHouse house, Double electricityDemand_kwhpa, Double gasDemand_m3pa,
+    protected void f_addEnergyAssetsToHouses(GCHouse house, Double electricityDemand_kwhpa,
+                                          String gridNodeProfilePointerID, Double gridNodeProfileElectricityConsumption_kwhpa, Double gasDemand_m3pa,
                                           OL_GridConnectionHeatingType heatingType, OL_HouseholdCookingMethod cookingType,
                                           EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
                                           J_AVGC_data avgc_data, LoaderRandom random,
@@ -192,12 +194,8 @@ public class HouseBuilder {
             }
             energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr", energyModel);
         } else if (gn.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS) {
-            // This use only sets the house's share of the measured load of its grid node, which takes its place once all
-            // houses are built. A house without a known use counts as an average one: no random draw is needed for a share.
-            if (electricityDemand_kwhpa == null) {
-                electricityDemand_kwhpa = avgc_data.avgHouseElectricityConsumption_kWh_yr();
-            }
-            energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr", energyModel);
+            // The house's share of the measured use of its grid node
+            energyAssetCreator.f_addElectricityDemandProfile(house, gridNodeProfileElectricityConsumption_kwhpa, null, false, gridNodeProfilePointerID, energyModel);
         }
 
         // Add heating assets: spaceheating, DHW and cooking (Phase 2b — un-short-circuited). This draws MANY
