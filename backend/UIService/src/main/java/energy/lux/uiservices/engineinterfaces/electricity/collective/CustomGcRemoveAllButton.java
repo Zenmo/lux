@@ -2,6 +2,7 @@ package energy.lux.uiservices.engineinterfaces.electricity.collective;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.inputs.CustomGcButtonIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -10,8 +11,6 @@ import energy.lux.uiservices.inputs.InputType;
  * The button that removes every solar park, wind park and battery the user drew on the map.
  */
 public class CustomGcRemoveAllButton implements I_InputDefImplementation {
-    public static final String ID = "customGCRemoveAll";
-
     @Override
     public String getDutchDescription() {
         return "Met deze knop haal je alle zonneparken, windparken en batterijen weg die je zelf op de kaart hebt gezet.";
@@ -24,7 +23,7 @@ public class CustomGcRemoveAllButton implements I_InputDefImplementation {
 
     @Override
     public InputDef getInputDef() {
-        return new InputDef(ID, "Verwijder alles", "Remove all", "el_collective", InputType.BUTTON);
+        return new InputDef(CustomGcButtonIds.REMOVE_ALL, "Verwijder alles", "Remove all", "el_collective", InputType.BUTTON);
     }
 
     /**

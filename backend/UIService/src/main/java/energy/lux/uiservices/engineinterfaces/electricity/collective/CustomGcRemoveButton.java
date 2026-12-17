@@ -6,6 +6,7 @@ import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.inputs.CustomGcButtonIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
@@ -15,8 +16,6 @@ import java.util.ArrayList;
  * The button that removes one solar park, wind park or battery the user drew: the one they pick on the map.
  */
 public class CustomGcRemoveButton implements I_InputDefImplementation {
-    public static final String ID = "customGCRemove";
-
     @Override
     public String getDutchDescription() {
         return "Met deze knop haal je een zonnepark, windpark of batterij weg die je zelf op de kaart hebt gezet. "
@@ -31,7 +30,7 @@ public class CustomGcRemoveButton implements I_InputDefImplementation {
 
     @Override
     public InputDef getInputDef() {
-        return new InputDef(ID, "Verwijderen", "Remove", "el_collective", InputType.BUTTON);
+        return new InputDef(CustomGcButtonIds.REMOVE, "Verwijderen", "Remove", "el_collective", InputType.BUTTON);
     }
 
     /**

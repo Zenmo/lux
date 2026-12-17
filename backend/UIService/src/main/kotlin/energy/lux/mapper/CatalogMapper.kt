@@ -133,6 +133,7 @@ object CatalogMapper {
             scenarios = catalog.getScenariosMetaDataKotlin().toList(),
             settings = toSettings(catalog, em),
             tabs = tabs,
+            customGcButtons = catalog.customGc().buttons().map { toSlider(it, em, gcs) },
         )
     }
 
@@ -160,7 +161,7 @@ object CatalogMapper {
                 InputType.SLIDER -> CatalogInputKind.SLIDER
                 InputType.CHECKBOX -> CatalogInputKind.CHECKBOX
                 InputType.ENUM -> CatalogInputKind.ENUM
-                else -> throw IllegalArgumentException("unknown input kind for ${d.id()}")
+                InputType.BUTTON -> CatalogInputKind.BUTTON
             },
             options = d.options() ?: emptyList(),
             value = if (raw.isFinite()) raw else d.defaultValue(),

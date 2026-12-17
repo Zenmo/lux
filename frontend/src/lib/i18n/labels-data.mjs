@@ -4725,14 +4725,6 @@ export const LABELS = {
         nl: "Batterij",
         en: "Battery",
     },
-    "customgc.delete": {
-        nl: "Verwijderen",
-        en: "Remove",
-    },
-    "customgc.deleteAll": {
-        nl: "Verwijder alles",
-        en: "Remove all",
-    },
     "customgc.add.aria": {
         nl: "Een energieasset op de kaart tekenen",
         en: "Draw an energy asset on the map",

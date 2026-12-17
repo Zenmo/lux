@@ -24,6 +24,7 @@ public class CustomGcInputs {
     protected final CustomBatteryAddButton batteryAddButton;
     protected final CustomGcRemoveButton removeButton;
     protected final CustomGcRemoveAllButton removeAllButton;
+    protected final List<InputDef> buttons;
     protected final List<InputDef> solarfarmInputs;
     protected final List<InputDef> windfarmInputs;
     protected final List<InputDef> batteryInputs;
@@ -37,6 +38,13 @@ public class CustomGcInputs {
         this.batteryAddButton = batteryAddButton;
         this.removeButton = removeButton;
         this.removeAllButton = removeAllButton;
+        this.buttons = List.of(
+                solarfarmAddButton.getInputDefWithDescriptions(),
+                windfarmAddButton.getInputDefWithDescriptions(),
+                batteryAddButton.getInputDefWithDescriptions(),
+                removeButton.getInputDefWithDescriptions(),
+                removeAllButton.getInputDefWithDescriptions()
+        );
         this.solarfarmInputs = List.copyOf(solarfarmInputs);
         this.windfarmInputs = List.copyOf(windfarmInputs);
         this.batteryInputs = List.copyOf(batteryInputs);
@@ -60,6 +68,11 @@ public class CustomGcInputs {
 
     public CustomGcRemoveAllButton removeAllButton() {
         return this.removeAllButton;
+    }
+
+    /** The definitions of the five buttons, in the order the screen shows them. */
+    public List<InputDef> buttons() {
+        return this.buttons;
     }
 
     /** The controls of one kind of drawn asset, in the order they are shown. A kind that cannot be drawn has none. */

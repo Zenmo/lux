@@ -11,6 +11,7 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.utils.GISUtil;
+import energy.lux.inputs.CustomGcButtonIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
 import energy.lux.uiservices.inputs.InputDef;
@@ -23,8 +24,6 @@ import java.util.List;
  * It also checks such a shape, because a solar park is the only kind that is drawn as one.
  */
 public class CustomSolarfarmAddButton implements I_InputDefImplementation {
-    public static final String ID = "customGCSolarfarmAdd";
-
     public static final int MIN_POLYGON_VERTICES = 3;
     public static final String TOO_FEW_CORNERS = "TOO_FEW_CORNERS";
     public static final String LINES_CROSS = "LINES_CROSS";
@@ -45,7 +44,7 @@ public class CustomSolarfarmAddButton implements I_InputDefImplementation {
 
     @Override
     public InputDef getInputDef() {
-        return new InputDef(ID, "Zonnepark", "Solar park", "el_collective", InputType.BUTTON);
+        return new InputDef(CustomGcButtonIds.ADD_SOLARFARM, "Zonnepark", "Solar park", "el_collective", InputType.BUTTON);
     }
 
     /** What a press does. A project changes it by overriding this method in its own button, as it can the two below. */
