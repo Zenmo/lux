@@ -30,9 +30,6 @@ public class GenericCompanyBuilder {
      */
     public RemainingTotalsManager f_createGenericCompanies(EnergyModel energyModel, List<BuildingData> c_companyBuilding_data, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, RemainingTotalsManager remainingTotals, LoaderRandom random) {
         List<GCUtility> generic_company_GCs = new ArrayList<>();
-        // Below a grid node whose measured load is spread, a company gets the shares of all its building rows
-        Map<GridConnection, Double> map_electricityDemand_kwhpa = new HashMap<>();
-        Map<GridConnection, String> map_consumptionProfilePointerID = new HashMap<>();
         List<BuildingData> buildingDataGenericCompanies = c_companyBuilding_data;
         for (BuildingData genericCompany : buildingDataGenericCompanies) {
             GCUtility companyGC = findFirst(generic_company_GCs, GC -> GC.p_gridConnectionID.equals(genericCompany.address_id()));
@@ -93,15 +90,13 @@ public class GenericCompanyBuilder {
                     && (companyGC.p_buildYear <= 0 || bouwjaar < companyGC.p_buildYear)) {
                 companyGC.p_buildYear = bouwjaar;
             }
-            if (genericCompany.consumption_profile_pointer_id() != null) {
-                map_electricityDemand_kwhpa.merge(companyGC, genericCompany.electricity_consumption_kwhpa(), Double::sum);
-                map_consumptionProfilePointerID.put(companyGC, genericCompany.consumption_profile_pointer_id());
-            }
         }
         remainingTotals.finalizeRemainingTotalsDistributionCompanies();
         for (GridConnection GCcompany : generic_company_GCs) {
+            // Below a grid node with a spread measured load, every building row of a company carries the company's share
+            BuildingData companyData = findFirst(buildingDataGenericCompanies, b -> b.address_id().equals(GCcompany.p_gridConnectionID));
             f_iEAGenericCompanies(GCcompany, energyModel, energyAssetCreator, remainingTotals, avgc_data, random,
-                    map_electricityDemand_kwhpa.get(GCcompany), map_consumptionProfilePointerID.get(GCcompany));
+                    companyData.electricity_consumption_kwhpa(), companyData.consumption_profile_pointer_id());
         }
         
         //Return updated remaining totals (although no other class uses it after the companies anymore)

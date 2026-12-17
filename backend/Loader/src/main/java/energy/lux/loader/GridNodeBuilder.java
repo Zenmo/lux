@@ -3,6 +3,7 @@ package energy.lux.loader;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
@@ -438,8 +439,10 @@ public class GridNodeBuilder {
                 usualUse_kWh += f_getUsualHouseElectricityUse_kWh(house, energyModel);
             }
         }
+        Set<String> countedCompanies = new HashSet<>();
         for (BuildingData company : companies) {
-            if (GN.p_gridNodeID.equals(company.gridnode_id())) {
+            //A company can cover several building rows with the same address: it counts once, by its first row
+            if (GN.p_gridNodeID.equals(company.gridnode_id()) && countedCompanies.add(company.address_id())) {
                 usualUse_kWh += f_getUsualCompanyElectricityUse_kWh(company, energyModel);
             }
         }
@@ -456,14 +459,20 @@ public class GridNodeBuilder {
                         .build());
             }
         }
+        Set<String> sharedCompanies = new HashSet<>();
         for (int i = 0; i < companies.size(); i++) {
             BuildingData company = companies.get(i);
-            if (GN.p_gridNodeID.equals(company.gridnode_id())) {
+            if (GN.p_gridNodeID.equals(company.gridnode_id()) && sharedCompanies.add(company.address_id())) {
+                //Every building row of the company gets the share of the whole company
                 double share_kWh = measuredUse_kWh * f_getUsualCompanyElectricityUse_kWh(company, energyModel) / usualUse_kWh;
-                companies.set(i, company.toBuilder()
-                        .electricity_consumption_kwhpa(share_kWh)
-                        .consumption_profile_pointer_id(patternID)
-                        .build());
+                for (int j = i; j < companies.size(); j++) {
+                    if (Objects.equals(company.address_id(), companies.get(j).address_id())) {
+                        companies.set(j, companies.get(j).toBuilder()
+                                .electricity_consumption_kwhpa(share_kWh)
+                                .consumption_profile_pointer_id(patternID)
+                                .build());
+                    }
+                }
             }
         }
     }
