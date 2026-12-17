@@ -1,6 +1,9 @@
 package energy.lux.loader;
 
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
@@ -15,6 +18,7 @@ import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.engine.optionlists.OL_HeatNodeType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
+import energy.lux.engine.optionlists.OL_ProfileUnits;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.DistrictHeatingNodeData;
@@ -281,25 +285,6 @@ public class GridNodeBuilder {
 
 
     protected void f_addGridNodeProfile(GridNode GN, GridNodeData GNData, EnergyAssetCreator energyAssetCreator, DataReader dataReader, EnergyModel energyModel){
-        //Create gridconnection where the profile is attached to
-        GridConnection GC_GridNode_profile = energyModel.add_pop_gridConnections();
-        GC_GridNode_profile.energyModel = energyModel;
-        GC_GridNode_profile.onCreate();   // registers into c_gridConnections; without it attaching the profile fails
-
-        //Set GC id
-        GC_GridNode_profile.p_gridConnectionID = "GridNode " + GN.p_gridNodeID + " profile GC";
-
-        //Set gridnode as parent
-        GC_GridNode_profile.p_parentNodeElectricID = GN.p_gridNodeID;
-
-        //Set capacity same as gridnode
-        GC_GridNode_profile.v_liveConnectionMetaData.setCapacities_kW(GN.p_capacity_kW, GN.p_capacity_kW, GN.p_capacity_kW);
-        GC_GridNode_profile.v_liveConnectionMetaData.setCapacitiesKnown(false, false, false);
-
-        //Set lat lon same as gridnode
-        GC_GridNode_profile.p_latitude = GN.p_latitude; // Get latitude of first building (only used to get nearest trafo)
-        GC_GridNode_profile.p_longitude = GN.p_longitude; // Get longitude of first building (only used to get nearest trafo)
-
         if(GNData.gridnode_profile_timestep_hr() == null){
             throw new RuntimeException("Trying to load in a gridnode profile, without specifying the timestep of the data");
         }
@@ -352,42 +337,158 @@ public class GridNodeBuilder {
 
         GN.p_profileType = GNData.gridNodeProfileLoaderType();
 
-        if (GN.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD){
-            energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, a_yearlyElectricityFeedin_kWh, null, null, energyModel);
-            if (maxFeedin_kWh > 0){
-                double pvPower_kW = 2.5 * (maxFeedin_kWh/energyModel.p_timeParameters.getTimeStep_h()); // Estimation needed for pv power
-                energyAssetCreator.f_createCustomPVAsset(GC_GridNode_profile, a_yearlyElectricityFeedin_kWh, pvPower_kW, energyModel);
+        switch (GN.p_profileType) {
+            case NET_LOAD_ON_VIRTUAL_GC -> {
+                GridConnection GC_GridNode_profile = f_createGridNodeProfileGC(GN, energyModel);
+                energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, a_yearlyElectricityFeedin_kWh, null, null, energyModel);
+                if (maxFeedin_kWh > 0){
+                    double pvPower_kW = 2.5 * (maxFeedin_kWh/energyModel.p_timeParameters.getTimeStep_h()); // Estimation needed for pv power
+                    energyAssetCreator.f_createCustomPVAsset(GC_GridNode_profile, a_yearlyElectricityFeedin_kWh, pvPower_kW, energyModel);
+                }
             }
-        }
-        else { //INCLUDE_PV or EXCLUDE_PV
-            Double pvPower_kW = f_getGNTotalPV_kWp(GN, dataReader);
-            boolean isPvPowerKnownAndPositive = pvPower_kW != null && pvPower_kW != 0;
-            if (maxFeedin_kWh <= 0 && !isPvPowerKnownAndPositive) {
-                energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, null, null, null, null, energyModel);
-            }
-            else if (maxFeedin_kWh > 0 && !isPvPowerKnownAndPositive){
-                if (GN.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV){
-                    pvPower_kW = 2.5 * (maxFeedin_kWh/energyModel.p_timeParameters.getTimeStep_h()); // Estimation needed for pv power
-                    System.out.println("PV Power has been estimated!");
+            case PREPROCESSED_LOAD_ON_VIRTUAL_GC -> {
+                GridConnection GC_GridNode_profile = f_createGridNodeProfileGC(GN, energyModel);
+                Double pvPower_kW = f_getGNTotalPV_kWp(GN, dataReader);
+                boolean isPvPowerKnownAndPositive = pvPower_kW != null && pvPower_kW != 0;
+                if (!isPvPowerKnownAndPositive && maxFeedin_kWh <= 0) {
+                    energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, null, null, null, null, energyModel);
+                }
+                else {
+                    if (!isPvPowerKnownAndPositive) {
+                        pvPower_kW = 2.5 * (maxFeedin_kWh/energyModel.p_timeParameters.getTimeStep_h()); // Estimation needed for pv power
+                        System.out.println("PV Power has been estimated!");
+                    }
+                    else if (maxFeedin_kWh > 4*pvPower_kW){
+                        throw new RuntimeException("Max feed-in of grid node profile is higher than Excel building/solarfarm data!");
+                    }
                     energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, null, pvPower_kW, null, energyModel);
                     energyAssetCreator.f_addPVProductionAsset(GC_GridNode_profile, "Total current Solar on GridNode", pvPower_kW, OL_PVOrientation.SOUTH, energyModel);
-                    //f_addEnergyProduction(GC_GridNode_profile, OL_EnergyAssetType.PHOTOVOLTAIC, "Total current Solar on GridNode", pvPower_kW);
-                }
-                else { //EXCLUDE_PV
-                    throw new RuntimeException("Grid node profile contains feed-in but no PV power is found in Building_data for EXCLUDE_PV. This is not allowed.");
                 }
             }
-            else {
-                if (maxFeedin_kWh > 4*pvPower_kW){
+            case PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS -> {
+                Double pvPower_kW = f_getGNTotalPV_kWp(GN, dataReader);
+                boolean isPvPowerKnownAndPositive = pvPower_kW != null && pvPower_kW != 0;
+                if (!isPvPowerKnownAndPositive && maxFeedin_kWh > 0) {
+                    throw new RuntimeException("Grid node profile contains feed-in but no PV power is found in Building_data for PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS. This is not allowed.");
+                }
+                if (isPvPowerKnownAndPositive && maxFeedin_kWh > 4*pvPower_kW){
                     throw new RuntimeException("Max feed-in of grid node profile is higher than Excel building/solarfarm data!");
                 }
-                energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, null, pvPower_kW, null, energyModel);
-                if (GN.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV){
-                    energyAssetCreator.f_addPVProductionAsset(GC_GridNode_profile, "Total current Solar on GridNode", pvPower_kW, OL_PVOrientation.SOUTH, energyModel);
-                    //f_addEnergyProduction(GC_GridNode_profile, OL_EnergyAssetType.PHOTOVOLTAIC, "Total current Solar on GridNode", pvPower_kW);
+                boolean hasBuildingsBelow = findFirst(dataReader.c_houseBuilding_data, house -> GN.p_gridNodeID.equals(house.gridnode_id())) != null
+                        || findFirst(dataReader.c_companyBuilding_data, company -> GN.p_gridNodeID.equals(company.gridnode_id())) != null;
+                if (hasBuildingsBelow) {
+                    double[] a_gridNodeProfileConsumption_kWh = energyAssetCreator.f_getPreprocessedElectricityConsumption_kWh(a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, null, pvPower_kW, energyModel);
+                    f_distributeGridNodeProfile(GN, a_gridNodeProfileConsumption_kWh, dataReader, energyModel);
+                }
+                else {
+                    GridConnection GC_GridNode_profile = f_createGridNodeProfileGC(GN, energyModel);
+                    energyAssetCreator.f_createPreprocessedElectricityProfile_PV(GC_GridNode_profile, a_yearlyElectricityDelivery_kWh, a_yearlyElectricityFeedin_kWh, null, pvPower_kW, null, energyModel);
                 }
             }
         }
+    }
+
+    //Create gridconnection where the profile is attached to
+    protected GridConnection f_createGridNodeProfileGC(GridNode GN, EnergyModel energyModel){
+        GridConnection GC_GridNode_profile = energyModel.add_pop_gridConnections();
+        GC_GridNode_profile.energyModel = energyModel;
+        GC_GridNode_profile.onCreate();   // registers into c_gridConnections; without it attaching the profile fails
+
+        //Set GC id
+        GC_GridNode_profile.p_gridConnectionID = "GridNode " + GN.p_gridNodeID + " profile GC";
+
+        //Set gridnode as parent
+        GC_GridNode_profile.p_parentNodeElectricID = GN.p_gridNodeID;
+
+        //Set capacity same as gridnode
+        GC_GridNode_profile.v_liveConnectionMetaData.setCapacities_kW(GN.p_capacity_kW, GN.p_capacity_kW, GN.p_capacity_kW);
+        GC_GridNode_profile.v_liveConnectionMetaData.setCapacitiesKnown(false, false, false);
+
+        //Set lat lon same as gridnode
+        GC_GridNode_profile.p_latitude = GN.p_latitude;
+        GC_GridNode_profile.p_longitude = GN.p_longitude;
+
+        return GC_GridNode_profile;
+    }
+
+    /**
+     * Gives every house and company below the grid node a share of the consumption of its grid node profile, in
+     * proportion to its own yearly consumption. Each share follows the pattern of the grid node profile over time.
+     */
+    protected void f_distributeGridNodeProfile(GridNode GN, double[] a_gridNodeProfileConsumption_kWh, DataReader dataReader, EnergyModel energyModel) {
+        //The grid node profile consumption over time as a fraction of its yearly total: one profile for every building below the grid node
+        double timeStep_h = energyModel.p_timeParameters.getTimeStep_h();
+        double gridNodeProfileConsumption_kWh = Arrays.stream(a_gridNodeProfileConsumption_kWh).sum();
+        if (gridNodeProfileConsumption_kWh <= 0) {
+            throw new RuntimeException("Grid node " + GN.p_gridNodeID + " has no consumption in its grid node profile to spread over the buildings below it");
+        }
+        double[] timeAxis_h = new double[a_gridNodeProfileConsumption_kWh.length];
+        double[] profile_fr = new double[a_gridNodeProfileConsumption_kWh.length];
+        for (int i = 0; i < a_gridNodeProfileConsumption_kWh.length; i++) {
+            timeAxis_h[i] = i * timeStep_h;
+            profile_fr[i] = a_gridNodeProfileConsumption_kWh[i] / timeStep_h / gridNodeProfileConsumption_kWh;
+        }
+        String profilePointerID = "GridNode " + GN.p_gridNodeID + " measured electricity demand_fr";
+        EngineProfileBuilder.f_createEngineProfile(energyModel, profilePointerID, timeAxis_h, profile_fr, OL_ProfileUnits.YEARLYTOTALFRACTION);
+
+        List<BuildingData> houses = dataReader.c_houseBuilding_data;
+        List<BuildingData> companies = dataReader.c_companyBuilding_data;
+        double buildingsConsumption_kWh = 0;
+        for (BuildingData house : houses) {
+            if (GN.p_gridNodeID.equals(house.gridnode_id())) {
+                buildingsConsumption_kWh += f_getHouseConsumption_kWh(house, energyModel);
+            }
+        }
+        Set<String> countedCompanies = new HashSet<>();
+        for (BuildingData company : companies) {
+            //A company can cover several building rows with the same address: it counts once, by its first row
+            if (GN.p_gridNodeID.equals(company.gridnode_id()) && countedCompanies.add(company.address_id())) {
+                buildingsConsumption_kWh += f_getCompanyConsumption_kWh(company, energyModel);
+            }
+        }
+        if (buildingsConsumption_kWh <= 0) {
+            throw new RuntimeException("The buildings below grid node " + GN.p_gridNodeID + " have no yearly electricity consumption to divide its grid node profile consumption by");
+        }
+        for (int i = 0; i < houses.size(); i++) {
+            BuildingData house = houses.get(i);
+            if (GN.p_gridNodeID.equals(house.gridnode_id())) {
+                double share_kWh = gridNodeProfileConsumption_kWh * f_getHouseConsumption_kWh(house, energyModel) / buildingsConsumption_kWh;
+                houses.set(i, house.toBuilder()
+                        .electricity_consumption_kwhpa(share_kWh)
+                        .consumption_profile_pointer_id(profilePointerID)
+                        .build());
+            }
+        }
+        Set<String> sharedCompanies = new HashSet<>();
+        for (int i = 0; i < companies.size(); i++) {
+            BuildingData company = companies.get(i);
+            if (GN.p_gridNodeID.equals(company.gridnode_id()) && sharedCompanies.add(company.address_id())) {
+                //Every building row of the company gets the share of the whole company
+                double share_kWh = gridNodeProfileConsumption_kWh * f_getCompanyConsumption_kWh(company, energyModel) / buildingsConsumption_kWh;
+                for (int j = i; j < companies.size(); j++) {
+                    if (Objects.equals(company.address_id(), companies.get(j).address_id())) {
+                        companies.set(j, companies.get(j).toBuilder()
+                                .electricity_consumption_kwhpa(share_kWh)
+                                .consumption_profile_pointer_id(profilePointerID)
+                                .build());
+                    }
+                }
+            }
+        }
+    }
+
+    //The yearly consumption of a house from its data, or else that of an average house
+    protected double f_getHouseConsumption_kWh(BuildingData house, EnergyModel energyModel) {
+        return house.electricity_consumption_kwhpa() != null ? house.electricity_consumption_kwhpa() : energyModel.avgc_data.avgHouseElectricityConsumption_kWh_yr();
+    }
+
+    //The yearly consumption of a company from its data, or else that of an average company of its floor surface
+    protected double f_getCompanyConsumption_kWh(BuildingData company, EnergyModel energyModel) {
+        if (company.electricity_consumption_kwhpa() != null) {
+            return company.electricity_consumption_kwhpa();
+        }
+        double floorSurface_m2 = company.address_floor_surface_m2() != null ? company.address_floor_surface_m2() : 0;
+        return floorSurface_m2 * energyModel.avgc_data.avgCompanyElectricityConsumption_kWhpm2();
     }
 
     protected Double f_getGNTotalPV_kWp(GridNode GN, DataReader dataReader){

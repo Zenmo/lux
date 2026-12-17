@@ -1113,8 +1113,8 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         if (p_parentNodeElectric == null) {
             return false;
         }
-        return p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD
-                || p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV;
+        return p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC
+                || p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC;
     }
 
     public void f_updateFlexAssetFlows(J_EAFlex j_ea, double powerFraction_fr, J_TimeVariables timeVariables) {

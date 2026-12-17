@@ -93,14 +93,18 @@ public class GenericCompanyBuilder {
         }
         remainingTotals.finalizeRemainingTotalsDistributionCompanies();
         for (GridConnection GCcompany : generic_company_GCs) {
-            f_iEAGenericCompanies(GCcompany, energyModel, energyAssetCreator, remainingTotals, avgc_data, random);
+            // Below a grid node with a spread measured load, every building row of a company carries the company's share
+            BuildingData companyData = findFirst(buildingDataGenericCompanies, b -> b.address_id().equals(GCcompany.p_gridConnectionID));
+            f_iEAGenericCompanies(GCcompany, energyModel, energyAssetCreator, remainingTotals, avgc_data, random,
+                    companyData.consumption_profile_pointer_id(), companyData.electricity_consumption_kwhpa());
         }
         
         //Return updated remaining totals (although no other class uses it after the companies anymore)
         return remainingTotals;
     }
 
-    public void f_iEAGenericCompanies(GridConnection companyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,RemainingTotalsManager remainingTotals, J_AVGC_data avgc_data, LoaderRandom random) {
+    public void f_iEAGenericCompanies(GridConnection companyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,RemainingTotalsManager remainingTotals, J_AVGC_data avgc_data, LoaderRandom random,
+                                      String consumptionProfilePointerID, Double electricityDemand_kwhpa) {
         OL_GridNodeProfileLoaderType gridNodeProfileLoaderType = OL_GridNodeProfileLoaderType.NO_PROFILE;
         if (companyGC.p_parentNodeElectricID != null) {
             GridNode gn = findFirst(energyModel.pop_gridNodes, GN -> GN.p_gridNodeID.equals(companyGC.p_parentNodeElectricID));
@@ -121,6 +125,10 @@ public class GenericCompanyBuilder {
         future_scenario_list.setRequestedContractFeedinCapacity_kW(companyGC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW());
         current_scenario_list.setCurrentPhysicalConnectionCapacity_kW(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW());
         future_scenario_list.setRequestedPhysicalConnectionCapacity_kW(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW());
+        if (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS) {
+            // The company's share of the consumption of its grid node profile
+            energyAssetCreator.f_addElectricityDemandProfile(companyGC, electricityDemand_kwhpa, null, false, consumptionProfilePointerID, energyModel);
+        }
         if (companyGC.p_floorSurfaceArea_m2 > 0) {
             if (remainingTotals.getRemainingElectricityDeliveryCompanies_kWh(companyGC) > 0 && gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
                 double Remaining_electricity_demand_kWh_p_m2_yr = remainingTotals.getElectricityDeliveryOfAnonymousCompanies_kWhpm2(companyGC);
@@ -153,7 +161,7 @@ public class GenericCompanyBuilder {
 
         // Production asset (PV): initialPV_kW is 0 for demo companies, so no PV is attached.
         Double pv_installed_kwp = companyGC.v_scenarioMetaData.initialPV_kW;
-        if (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.INCLUDE_PV || gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NET_LOAD) {
+        if (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC || gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC) {
             pv_installed_kwp = 0.0;
         }
         if (pv_installed_kwp != null && pv_installed_kwp > 0) {

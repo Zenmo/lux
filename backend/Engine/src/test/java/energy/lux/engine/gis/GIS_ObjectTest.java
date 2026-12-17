@@ -72,10 +72,10 @@ public class GIS_ObjectTest {
         EnergyModel energyModel = new EnergyModel();
         GIS_Building building = energyModel.add_pop_GIS_Buildings();
         building.c_containedGridConnections.add(
-                connectionWithPVInTheData(energyModel, 4.0, OL_GridNodeProfileLoaderType.NET_LOAD)
+                connectionWithPVInTheData(energyModel, 4.0, OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC)
         );
         building.c_containedGridConnections.add(
-                connectionWithPVInTheData(energyModel, 2.5, OL_GridNodeProfileLoaderType.INCLUDE_PV)
+                connectionWithPVInTheData(energyModel, 2.5, OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC)
         );
 
         assertEquals(6.5, building.f_getInstalledPVPower_kW(), 1e-9);
@@ -90,7 +90,7 @@ public class GIS_ObjectTest {
                 connectionWithPVInTheData(energyModel, 4.0, OL_GridNodeProfileLoaderType.NO_PROFILE)
         );
         building.c_containedGridConnections.add(
-                connectionWithPVInTheData(energyModel, 4.0, OL_GridNodeProfileLoaderType.EXCLUDE_PV)
+                connectionWithPVInTheData(energyModel, 4.0, OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS)
         );
         GridConnection withoutGridNode = connectionWithPV(energyModel, 0.0);
         withoutGridNode.v_scenarioMetaData.initialPV_kW = 4.0;
@@ -104,7 +104,7 @@ public class GIS_ObjectTest {
         EnergyModel energyModel = new EnergyModel();
         GIS_Building building = energyModel.add_pop_GIS_Buildings();
         GridConnection gridConnection =
-                connectionWithPVInTheData(energyModel, 4.0, OL_GridNodeProfileLoaderType.NET_LOAD);
+                connectionWithPVInTheData(energyModel, 4.0, OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC);
         gridConnection.v_liveAssetsMetaData.totalInstalledPVPower_kW = 3.0;
         building.c_containedGridConnections.add(gridConnection);
 

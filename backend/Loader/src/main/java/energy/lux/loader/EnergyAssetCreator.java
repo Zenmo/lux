@@ -58,22 +58,17 @@ public class EnergyAssetCreator {
         }
     }
 
-    public double f_createPreprocessedElectricityProfile_PV(GridConnection parentGC, double[] yearlyElectricityDelivery_kWh, double[] yearlyElectricityFeedin_kWh, double[] yearlyElectricityProduction_kWh, Double pvPower_kW, double[] yearlyHeatPumpElectricityConsumption_kWh, EnergyModel energyModel) {
+    //The electricity consumption behind a measured load per quarter hour: what was taken from the grid plus the solar production used on the spot
+    public double[] f_getPreprocessedElectricityConsumption_kWh(double[] yearlyElectricityDelivery_kWh, double[] yearlyElectricityFeedin_kWh, double[] yearlyElectricityProduction_kWh, Double pvPower_kW, EnergyModel energyModel) {
         double dataTimeStep_h = 0.25;
         double extraConsumption_kWh = 0;
-        double nettDelivery_kWh;
         double[] yearlyElectricityConsumption_kWh = new double[yearlyElectricityDelivery_kWh.length];
-        double[] timeAxis_h = new double[yearlyElectricityDelivery_kWh.length];
-        for (int i = 0; i < yearlyElectricityDelivery_kWh.length; i++) {
-            timeAxis_h[i] = i * dataTimeStep_h;
-        }
         if (yearlyElectricityProduction_kWh != null && yearlyElectricityFeedin_kWh != null) { // delivery + feedin + production all present
             for (int i = 0; i < yearlyElectricityDelivery_kWh.length; i++) {
                 yearlyElectricityConsumption_kWh[i] = yearlyElectricityDelivery_kWh[i] - yearlyElectricityFeedin_kWh[i] + yearlyElectricityProduction_kWh[i];
                 extraConsumption_kWh += -Math.min(yearlyElectricityConsumption_kWh[i], 0);
                 yearlyElectricityConsumption_kWh[i] = Math.max(0, yearlyElectricityConsumption_kWh[i]);
             }
-            nettDelivery_kWh = Arrays.stream(yearlyElectricityDelivery_kWh).sum() - Arrays.stream(yearlyElectricityFeedin_kWh).sum();
         } else if (pvPower_kW != null && pvPower_kW > 0) {
             if (yearlyElectricityFeedin_kWh != null) { // delivery + feedin + pvPower, no production
                 double addedConsumption_kWh = 0;
@@ -98,14 +93,26 @@ public class EnergyAssetCreator {
                     yearlyElectricityConsumption_kWh[i] = Math.max(0, estimatedConsumption_kWh);
                 }
             }
-            nettDelivery_kWh = Arrays.stream(yearlyElectricityDelivery_kWh).sum();
         } else { // No PV production
             yearlyElectricityConsumption_kWh = yearlyElectricityDelivery_kWh;
-            nettDelivery_kWh = Arrays.stream(yearlyElectricityDelivery_kWh).sum();
         }
         if (extraConsumption_kWh > 1) {
             Utilities.traceln("... negative consumption of: %s kWh", extraConsumption_kWh);
             Utilities.traceln("Consumption profile was capped to 0kW");
+        }
+        return yearlyElectricityConsumption_kWh;
+    }
+
+    public double f_createPreprocessedElectricityProfile_PV(GridConnection parentGC, double[] yearlyElectricityDelivery_kWh, double[] yearlyElectricityFeedin_kWh, double[] yearlyElectricityProduction_kWh, Double pvPower_kW, double[] yearlyHeatPumpElectricityConsumption_kWh, EnergyModel energyModel) {
+        double dataTimeStep_h = 0.25;
+        double[] yearlyElectricityConsumption_kWh = f_getPreprocessedElectricityConsumption_kWh(yearlyElectricityDelivery_kWh, yearlyElectricityFeedin_kWh, yearlyElectricityProduction_kWh, pvPower_kW, energyModel);
+        double nettDelivery_kWh = Arrays.stream(yearlyElectricityDelivery_kWh).sum();
+        if (yearlyElectricityProduction_kWh != null && yearlyElectricityFeedin_kWh != null) {
+            nettDelivery_kWh -= Arrays.stream(yearlyElectricityFeedin_kWh).sum();
+        }
+        double[] timeAxis_h = new double[yearlyElectricityDelivery_kWh.length];
+        for (int i = 0; i < yearlyElectricityDelivery_kWh.length; i++) {
+            timeAxis_h[i] = i * dataTimeStep_h;
         }
         if (yearlyHeatPumpElectricityConsumption_kWh != null) {
             for (int i = 0; i < yearlyHeatPumpElectricityConsumption_kWh.length; i++) {
