@@ -102,12 +102,12 @@ public class InputCatalog {
         return out;
     }
 
-    public List<String> currentHidden(EnergyModel em, String coopId) {
+    public Map<String, Boolean> currentShown(EnergyModel em, String coopId) {
         List<GridConnection> gcs = connectionsOf(em, coopId);
-        List<String> out = new ArrayList<>();
+        LinkedHashMap<String, Boolean> out = new LinkedHashMap<>();
         for (InputDef d : getInputObjects()) {
-            if (d.shown() != null && !d.shown().read(em, gcs)) {
-                out.add(d.id());
+            if (d.shown() != null) {
+                out.put(d.id(), d.shown().read(em, gcs));
             }
         }
         return out;

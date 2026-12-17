@@ -53,7 +53,7 @@ public class TransportPagesTest {
         assertEquals(
                 List.of("company_cars_petroleum_pct", "company_cars_electric_pct", "company_cars_hydrogen_pct"),
                 after.get("mob_companies2"),
-                "cars only: the van rows stay hidden");
+                "cars only: the van rows are not shown");
         assertTrue(!after.containsKey("mob_companies3"), "no trucks, so no truck page");
     }
 
@@ -65,7 +65,7 @@ public class TransportPagesTest {
             }
             for (CatalogGroup group : tab.getGroups()) {
                 out.put(group.getId(), group.getSliders().stream()
-                        .filter(slider -> !slider.getHidden())
+                        .filter(CatalogSlider::getShown)
                         .map(CatalogSlider::getId)
                         .toList());
             }

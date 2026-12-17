@@ -3329,7 +3329,7 @@
                                 scenarioUUID={topState.scenario.scenarioUUID}
                                 sliderRanges={topState.inputTabs.sliderRanges}
                                 disabledControls={topState.inputTabs.disabledIds}
-                                hiddenControls={topState.inputTabs.hiddenIds}
+                                shownControls={topState.inputTabs.shownById}
                                 inputTabs={!topState.inputTabs.coopId
                                 && topState.inputTabs.catalogDataset === dataset
                                     ? activeInputTabs
