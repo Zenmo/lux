@@ -51,6 +51,10 @@ public class J_ChargingManagementGridBalancing implements I_ChargingManagement {
         return this.V2GActive;
     }
 
+    public boolean supportsV2G() {
+        return true;
+    }
+
     public void restoreStates() {}
 
     @Override

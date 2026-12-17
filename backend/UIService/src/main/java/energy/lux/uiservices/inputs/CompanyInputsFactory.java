@@ -8,6 +8,7 @@ import energy.lux.uiservices.engineinterfaces.electricity.companydashboard.Dashb
 import energy.lux.uiservices.engineinterfaces.electricity.companydashboard.DashboardPVSlider;
 import energy.lux.uiservices.engineinterfaces.grid.DashboardDeliveryCapacitySlider;
 import energy.lux.uiservices.engineinterfaces.grid.DashboardFeedinCapacitySlider;
+import energy.lux.uiservices.engineinterfaces.grid.DashboardPhysicalCapacitySlider;
 import energy.lux.uiservices.engineinterfaces.heat.companyDashboard.CompanyHeatingSystemsRadioButton;
 import energy.lux.uiservices.engineinterfaces.heat.companyDashboard.DashboardHeatReductionSlider;
 import energy.lux.uiservices.engineinterfaces.mobility.companydashboard.DashboardMobilityReductionSlider;
@@ -30,6 +31,7 @@ public class CompanyInputsFactory {
 
     protected List<InputDef> gridInputs() {
         return List.of(
+                new DashboardPhysicalCapacitySlider().getInputDefWithDescriptions(),
                 new DashboardDeliveryCapacitySlider().getInputDefWithDescriptions(),
                 new DashboardFeedinCapacitySlider().getInputDefWithDescriptions(),
                 new DashboardCurtailmentCheckbox().getInputDefWithDescriptions()

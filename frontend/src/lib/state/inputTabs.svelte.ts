@@ -15,6 +15,36 @@ export function initSliderValues(
     return values
 }
 
+/** The ids of the controls a catalog response serves greyed out. */
+export function initDisabledIds(catalogData: CatalogResponse): string[] {
+    const ids: string[] = []
+    for (const tab of catalogData.tabsArray) {
+        for (const group of tab.groupsArray) {
+            for (const slider of group.slidersArray) {
+                if (slider.disabled) {
+                    ids.push(slider.id)
+                }
+            }
+        }
+    }
+    return ids
+}
+
+/** Whether each control in a catalog response is shown, keyed by slider ID. */
+export function initShownById(
+    catalogData: CatalogResponse,
+): Record<string, boolean> {
+    const shownById: Record<string, boolean> = {}
+    for (const tab of catalogData.tabsArray) {
+        for (const group of tab.groupsArray) {
+            for (const slider of group.slidersArray) {
+                shownById[slider.id] = slider.shown
+            }
+        }
+    }
+    return shownById
+}
+
 /** Read-only view of the input control rail state exposed to components. */
 export type InputTabView = Readonly<
     Pick<
@@ -24,13 +54,15 @@ export type InputTabView = Readonly<
         | "coopId"
         | "sliderValues"
         | "sliderRanges"
+        | "disabledIds"
+        | "shownById"
         | "stagedValues"
     >
 >
 
 /**
  * Hold the state of the input control rail: the loaded catalog, the scope it addresses,
- * current slider values, dynamic bounds, and in-drag staged values.
+ * current slider values, dynamic bounds, the controls greyed out and shown now, and in-drag staged values.
  */
 export class InputTabState {
     #catalog = $state<CatalogResponse | null>(null)
@@ -42,6 +74,10 @@ export class InputTabState {
     #sliderValues = $state<Record<string, number>>({})
     /** Store model-derived [min, max] bounds returned after slider commits, keyed by slider ID. */
     #sliderRanges = $state<Record<string, [number, number]>>({})
+    /** The controls greyed out right now: what the catalog served, then what each committed change reports. */
+    #disabledIds = $state<readonly string[]>([])
+    /** Whether each control is shown right now, kept up to date the same way. */
+    #shownById = $state<Readonly<Record<string, boolean>>>({})
     /** Hold slider values that have been modified locally and have not been committed to the backend yet. */
     #stagedValues = $state<Record<string, number>>({})
 
@@ -55,6 +91,8 @@ export class InputTabState {
         this.#catalogDataset = catalogDataset
         this.#coopId = coopId
         if (catalog) {
+            this.#disabledIds = initDisabledIds(catalog)
+            this.#shownById = initShownById(catalog)
             const baseValues = initSliderValues(catalog)
             if (preservedStagedValues) {
                 this.#sliderValues = {
@@ -88,6 +126,14 @@ export class InputTabState {
         return this.#sliderRanges
     }
 
+    get disabledIds(): readonly string[] {
+        return this.#disabledIds
+    }
+
+    get shownById(): Readonly<Record<string, boolean>> {
+        return this.#shownById
+    }
+
     get stagedValues(): Readonly<Record<string, number>> {
         return this.#stagedValues
     }
@@ -101,7 +147,8 @@ export class InputTabState {
         this.#catalogDataset = datasetId
     }
 
-    /** Apply the slider values and dynamic bounds returned by the engine after a non-recomputing value update. */
+    /** Apply the slider values, dynamic bounds and greyed-out and shown controls the engine returns after a
+      non-recomputing value update. */
     applyStandings = (response: ValuesAppliedResponse): void => {
         this.#sliderValues = {
             ...this.#sliderValues,
@@ -114,6 +161,11 @@ export class InputTabState {
             nextRanges[sliderId] = [bounds[0], bounds[1]]
         }
         this.#sliderRanges = nextRanges
+        this.#disabledIds = [...response.disabledArray]
+        this.#shownById = {
+            ...this.#shownById,
+            ...Object.fromEntries(response.shown.asJsReadonlyMapView()),
+        }
     }
 
     /** Update a control's displayed value and stage it for the next commit. */

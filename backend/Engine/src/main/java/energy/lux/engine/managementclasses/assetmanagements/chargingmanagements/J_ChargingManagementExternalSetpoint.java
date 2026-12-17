@@ -55,6 +55,10 @@ public class J_ChargingManagementExternalSetpoint implements I_ChargingManagemen
         return this.V2GActive;
     }
 
+    public boolean supportsV2G() {
+        return true;
+    }
+
     public void restoreStates() {}
 
     @Override

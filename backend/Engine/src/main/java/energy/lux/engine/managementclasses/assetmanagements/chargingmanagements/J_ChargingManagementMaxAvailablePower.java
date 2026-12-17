@@ -96,6 +96,10 @@ public class J_ChargingManagementMaxAvailablePower implements I_ChargingManageme
         return this.V2GActive;
     }
 
+    public boolean supportsV2G() {
+        return false;
+    }
+
     public void restoreStates() {}
 
     @Override

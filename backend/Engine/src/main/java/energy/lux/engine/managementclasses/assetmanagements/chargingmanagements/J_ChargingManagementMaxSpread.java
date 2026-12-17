@@ -49,6 +49,10 @@ public class J_ChargingManagementMaxSpread implements I_ChargingManagement {
 	public boolean getV2GActive() {
 		return this.V2GActive;
 	}
+
+	public boolean supportsV2G() {
+		return false;
+	}
 	
 	
     //Get parentagent

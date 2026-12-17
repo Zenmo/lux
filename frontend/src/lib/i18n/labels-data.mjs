@@ -2292,6 +2292,10 @@ export const LABELS = {
         nl: "Warmtebuffer",
         en: "Heat buffer",
     },
+    "asset.storageHeatATES": {
+        nl: "WKO",
+        en: "ATES",
+    },
     "asset.hydrogenVehicle": {
         nl: "Waterstof autos",
         en: "Hydrogen cars",
@@ -2381,6 +2385,14 @@ export const LABELS = {
     "flow.batteriesCharging": {
         nl: "Opladen batterijen",
         en: "Battery charging",
+    },
+    "flow.heatIntoATES": {
+        nl: "Warmte naar WKO",
+        en: "Heat into ATES",
+    },
+    "flow.heatOutOfATES": {
+        nl: "Warmte uit WKO",
+        en: "Heat from ATES",
     },
     "flow.batteriesDischarging": {
         nl: "Ontladen batterijen",
@@ -4371,6 +4383,10 @@ export const LABELS = {
         nl: "Warmtebuffer",
         en: "Heat buffer",
     },
+    "capex.asset.storageHeatATES": {
+        nl: "WKO",
+        en: "ATES",
+    },
     "capex.asset.hydrogenVehicle": {
         nl: "Waterstof Auto's",
         en: "Hydrogen cars",
@@ -4602,6 +4618,14 @@ export const LABELS = {
     "map.overlay.bucket.heating.hydrogenBurner": {
         nl: "waterstofketel",
         en: "hydrogen boiler",
+    },
+    "map.overlay.bucket.heating.ironPowderBurner": {
+        nl: "ijzerpoederbrander",
+        en: "iron powder burner",
+    },
+    "map.overlay.bucket.heating.ates": {
+        nl: "WKO",
+        en: "ATES",
     },
     "map.overlay.bucket.heating.custom": {
         nl: "custom systeem",

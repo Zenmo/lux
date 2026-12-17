@@ -14,7 +14,8 @@ public class ScenarioManager {
 
     protected final ScenarioCurrent scenarioCurrent;
     protected final List<I_Scenario> scenarios;
-    protected final UserScenarioRepository userScenarioRepository;
+    // Volatile: sessions check it without their lock, on every request.
+    protected volatile UserScenarioRepository userScenarioRepository;
 
     public ScenarioManager(ScenarioCurrent scenarioCurrent, List<I_Scenario> scenarios, UserScenarioRepository userScenarioRepository){
         this.scenarioCurrent = scenarioCurrent;
@@ -51,6 +52,17 @@ public class ScenarioManager {
         } else {
             scenarios.set(index, newScenario);
         }
+    }
+
+    /**
+     * Save the scenarios of the user of {@code userScenarioRepository} from now on, and add the ones they saved before.
+     * The LUX Orchestrator logs the user in after the model has loaded.
+     */
+    public void logIn(UserScenarioRepository userScenarioRepository, EnergyModel energyModel){
+        List<I_Scenario> savedScenarios = UserSavedScenarioUtil.getStoredUserSavedScenarios(userScenarioRepository);
+        savedScenarios.parallelStream().forEach(scenario -> scenario.initialize(energyModel));
+        this.userScenarioRepository = userScenarioRepository;
+        addScenarios(savedScenarios);
     }
 
     public boolean hasUserScenarioRepository(){

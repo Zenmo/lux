@@ -27,8 +27,8 @@ object CatalogMapper {
      * collective page. The household pages are left out, including "Publieke laadpalen", which is a
      * household page even though it is about public chargers.
      *
-     * Which sliders EXIST is settled once, when the model is loaded. Inputs with a `shown` check can still
-     * drop out per scope, see [toResponse].
+     * Which sliders EXIST is settled once, when the model is loaded. Inputs with a `shown` check are
+     * not shown in every scope, see [toResponse].
      */
     private val ENERGY_HUB_GROUPS = setOf(
         "el_companies",
@@ -89,18 +89,16 @@ object CatalogMapper {
         val groupOrder = if (energyHub) GROUP_ORDER.filter { it.id in ENERGY_HUB_GROUPS } else GROUP_ORDER
         // Bucket the inputs by their group id, preserving first-seen order within a group. Which inputs
         // there ARE was settled when the catalogue was built (f_initializeElectricityPages' "no houses, no
-        // household page"). An input with a `shown` check is left out while it has nothing to act on in
-        // this scope; a group left empty drops out below.
+        // household page"). An input whose `shown` check says no is still served, so the screen can
+        // show it once another input changes that; a group with no shown inputs drops out below.
         val byGroup = LinkedHashMap<String, MutableList<CatalogSlider>>()
         for (d in catalog.inputObjects) {
             if (energyHub && d.group() !in ENERGY_HUB_GROUPS) {
                 continue
             }
-            if (d.shown()?.read(em, gcs) == false) {
-                continue
-            }
             byGroup.getOrPut(d.group()) { ArrayList() }.add(toSlider(d, em, gcs))
         }
+        byGroup.values.removeIf { inputs -> inputs.none { it.shown } }
         // Two groups on the SAME tab with the SAME name are two pages of one thing and get "(i/n)"
         // appended; if only one of them is filled the name stays bare. Only groups that actually
         // received inputs count, so the numbering follows the presence-gating on its own.
@@ -166,8 +164,9 @@ object CatalogMapper {
             },
             options = d.options() ?: emptyList(),
             value = if (raw.isFinite()) raw else d.defaultValue(),
-            disabled = d.disabled(),
+            disabled = d.disabled()?.read(em, gcs) == true,
             disabledReason = d.disabledReason(),
+            shown = d.shown()?.read(em, gcs) != false,
             infoDutch = d.infoDutch(),
             infoEnglish = d.infoEnglish(),
             disabledOptions = d.disabledOptions(),
