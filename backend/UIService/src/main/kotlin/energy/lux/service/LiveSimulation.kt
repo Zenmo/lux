@@ -38,8 +38,7 @@ class LiveSimulation(
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
-    /** Changed under [lock]. Null while paused. */
-    @Volatile
+    /** Guarded by [lock]. Null while paused. */
     private var loop: Job? = null
 
     private val tickCounter = MutableStateFlow(0L)
@@ -115,14 +114,14 @@ class LiveSimulation(
         tickCounter.value++
     }
 
-    /** Does not take [lock], so it also answers during a rapid run, which holds it from start to end. */
-    fun state(): LiveState = LiveState(
-        running = loop != null,
-        timeStamp = model.currentTime,
-        timeStep = model.timeStep,
-        simulationTimePerSecond = speed.simulationTimePerSecond,
-        rapidRunProgress_fr = model.rapidRunProgress_fr,
-    )
+    fun state(): LiveState = lock.withLock {
+        LiveState(
+            running = loop != null,
+            timeStamp = model.currentTime,
+            timeStep = model.timeStep,
+            simulationTimePerSecond = speed.simulationTimePerSecond,
+        )
+    }
 
     private suspend fun CoroutineScope.runLoop() {
         var nextTick = TimeSource.Monotonic.markNow()

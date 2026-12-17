@@ -33,7 +33,7 @@
     // ============================================================================================
     import { uiRoot, watchUiWindowSize } from "../../uiRoot"
     import { client } from "../../client"
-    import { t, tf } from "../../i18n/labels"
+    import { t, tf, type LabelKey } from "../../i18n/labels"
     import type { CalcState, CalcBarViewProps } from "./types"
     import CalcBarPill from "./CalcBarPill.svelte"
 
@@ -41,6 +41,7 @@
         dataset,
         busy = false,
         busyNote = undefined,
+        saved = false,
         staged = 0,
         inline = false,
         blocked = false,
@@ -49,6 +50,7 @@
         dataset: string
         /** The engine is running. */ busy?: boolean
         /** What the busy state says, when the engine is busy with something other than a run. */ busyNote?: string
+        /** The last scenario save went through. */ saved?: boolean
         /** Edits the picture on screen has not been through a year run with. Zero means nothing to do,
          *  and the module draws nothing at all — see `hasSomethingToSay` below. */ staged?: number
         /**
@@ -65,15 +67,22 @@
     // A run that has just finished says so for 1.6 s and then falls back to rest; without that the
     // only difference between "the run just finished" and "nothing is staged" would be a count
     // quietly vanishing, which is not a change anyone watching the map would notice.
-    let calcFlash = $state(false)
+    let calcFlash = $state<LabelKey | null>(null)
     let wasBusy = false
+    let wasRun = false
     let flashTimer = 0
     $effect(() => {
         const b = busy
-        if (wasBusy && !b) {
-            calcFlash = true
+        if (b) {
+            wasRun = !busyNote
+        } else if (wasBusy) {
+            calcFlash = wasRun
+                ? "rc.calc.done"
+                : saved
+                  ? "rc.calc.saved"
+                  : "rc.calc.notSaved"
             clearTimeout(flashTimer)
-            flashTimer = window.setTimeout(() => (calcFlash = false), 1600)
+            flashTimer = window.setTimeout(() => (calcFlash = null), 1600)
         }
         wasBusy = b
         return () => clearTimeout(flashTimer)
@@ -83,12 +92,11 @@
     )
     let progress = $state<number | null>(null)
     $effect(() => {
-        if (!busy) {
+        if (!busy || busyNote) {
             return
         }
         const timer = setInterval(async () => {
-            const live = await client.liveClient.fetchState(dataset)
-            progress = live.rapidRunProgress_fr ?? progress
+            progress = (await client.fetchRapidRunProgress(dataset)) ?? progress
         }, 200)
         return () => {
             clearInterval(timer)
@@ -102,8 +110,8 @@
             ? (busyNote ?? t("rc.calc.busy"))
             : calcState === "stale"
               ? tf("rc.calc.stale", { n: staged })
-              : calcState === "flash"
-                ? t("rc.calc.done")
+              : calcFlash
+                ? t(calcFlash)
                 : t("rc.calc.rest"),
     )
 

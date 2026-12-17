@@ -2976,7 +2976,10 @@
                 busy={topState.busy}
                 busyNote={topState.scenario.loadingScenario
                     ? t("rc.calc.loadingScenario")
-                    : undefined}
+                    : topState.scenario.savingScenario
+                      ? t("controls.saveScenario.busy")
+                      : undefined}
+                saved={topState.scenario.scenarioSaved}
                 staged={topState.unrun}
                 blocked={customGcModeActive}
                 onrun={topState.triggerFullSimulation}

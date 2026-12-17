@@ -115,9 +115,7 @@ function applyLiveState(state: LiveState) {
         liveClock.speed = closestSpeed(speedMinutes)
     }
     liveClock.playing = state.running
-    if (state.rapidRunProgress_fr == null) {
-        applyInstant(liveStateTimeStamp(state))
-    }
+    applyInstant(liveStateTimeStamp(state))
 }
 
 /**
