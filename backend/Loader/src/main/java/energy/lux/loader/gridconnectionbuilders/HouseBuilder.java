@@ -192,7 +192,7 @@ public class HouseBuilder {
             }
             energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr", energyModel);
         } else if (gn.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS) {
-            // The house's share of the measured use of its grid node
+            // The house's share of the consumption of its grid node profile
             energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, consumptionProfilePointerID, energyModel);
         }
 

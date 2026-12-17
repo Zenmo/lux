@@ -58,7 +58,7 @@ public class EnergyAssetCreator {
         }
     }
 
-    //The electricity use behind a measured load per quarter hour: what was taken from the grid plus the solar production used on the spot
+    //The electricity consumption behind a measured load per quarter hour: what was taken from the grid plus the solar production used on the spot
     public double[] f_getPreprocessedElectricityConsumption_kWh(double[] yearlyElectricityDelivery_kWh, double[] yearlyElectricityFeedin_kWh, double[] yearlyElectricityProduction_kWh, Double pvPower_kW, EnergyModel energyModel) {
         double dataTimeStep_h = 0.25;
         double extraConsumption_kWh = 0;

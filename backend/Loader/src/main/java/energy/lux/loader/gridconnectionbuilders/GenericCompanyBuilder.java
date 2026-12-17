@@ -126,7 +126,7 @@ public class GenericCompanyBuilder {
         current_scenario_list.setCurrentPhysicalConnectionCapacity_kW(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW());
         future_scenario_list.setRequestedPhysicalConnectionCapacity_kW(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW());
         if (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS) {
-            // The company's share of the measured use of its grid node
+            // The company's share of the consumption of its grid node profile
             energyAssetCreator.f_addElectricityDemandProfile(companyGC, electricityDemand_kwhpa, null, false, consumptionProfilePointerID, energyModel);
         }
         if (companyGC.p_floorSurfaceArea_m2 > 0) {
