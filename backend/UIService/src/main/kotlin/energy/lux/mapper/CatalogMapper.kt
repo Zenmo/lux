@@ -133,7 +133,7 @@ object CatalogMapper {
             scenarios = catalog.getScenariosMetaDataKotlin().toList(),
             settings = toSettings(catalog, em),
             tabs = tabs,
-            customGcButtons = catalog.mainInterface().electricity().customGcButtons().map { toSlider(it, em, gcs) },
+            customGcButtons = catalog.mainInterface().electricity().customGc().buttons().map { toSlider(it, em, gcs) },
         )
     }
 

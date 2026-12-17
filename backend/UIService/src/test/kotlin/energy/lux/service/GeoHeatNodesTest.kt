@@ -32,6 +32,7 @@ import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindf
 import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil
 import energy.lux.uiservices.engineinterfaces.heat.companyDashboard.CompanyHeatingSystemsRadioButton
 import energy.lux.uiservices.maplayers.HeatGridLayer
+import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.ElectricityInputs
 import energy.lux.uiservices.inputs.ElectricityInputsFactory
 import energy.lux.uiservices.inputs.HeatInputs
@@ -309,8 +310,11 @@ class GeoHeatNodesTest {
         val mainInputs = MainInterfaceInputsFactory.builder()
             .electricityInputs(object : ElectricityInputsFactory() {
                 override fun create(model: EnergyModel): ElectricityInputs = ElectricityInputs(
-                    emptyList(), CustomSolarfarmAddButton(), CustomWindfarmAddButton(), CustomBatteryAddButton(),
-                    CustomGcRemoveButton(), CustomGcRemoveAllButton(), emptyList(), emptyList(), emptyList(),
+                    emptyList(),
+                    CustomGcInputs(
+                        CustomSolarfarmAddButton(), CustomWindfarmAddButton(), CustomBatteryAddButton(),
+                        CustomGcRemoveButton(), CustomGcRemoveAllButton(), emptyList(), emptyList(), emptyList(),
+                    ),
                 )
             })
             .heatInputs(object : HeatInputsFactory() {

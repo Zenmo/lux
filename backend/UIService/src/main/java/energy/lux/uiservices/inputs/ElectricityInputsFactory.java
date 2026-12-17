@@ -53,8 +53,7 @@ public class ElectricityInputsFactory {
         if (!getNeighborhoods(all).isEmpty()) {
             inputObjects.addAll(createRegionInputObjects(regionRng));
         }
-        return new ElectricityInputs(
-                inputObjects,
+        CustomGcInputs customGc = new CustomGcInputs(
                 createCustomSolarfarmAddButton(),
                 createCustomWindfarmAddButton(),
                 createCustomBatteryAddButton(),
@@ -64,6 +63,7 @@ public class ElectricityInputsFactory {
                 createCustomWindfarmInputObjects(),
                 createCustomBatteryInputObjects()
         );
+        return new ElectricityInputs(inputObjects, customGc);
     }
 
     protected List<InputDef> createCollectiveInputObjects() {
