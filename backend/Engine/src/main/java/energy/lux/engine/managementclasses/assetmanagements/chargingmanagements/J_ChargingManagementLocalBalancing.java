@@ -97,9 +97,13 @@ public class J_ChargingManagementLocalBalancing implements I_ChargingManagement 
             double avgPowerDemandTillTrip_kW = chargeNeedForFullBattery_kWh
                     / max(timeParameters.getTimeStep_h(), chargingRequest.getLeaveTime_h() - t_h);
             double chargeSetpoint_kW = 0;
-            if (remainingFlexTime_h <= 0.25 && chargingRequest.getRemainingChargeDemand_kWh() > 0) {
+            double remainingChargeDemand_kWh = chargingRequest.getRemainingChargeDemand_kWh();
+            if (remainingFlexTime_h <= 0 && remainingChargeDemand_kWh > 0) {
                 // Must-charge time at max charging power, only for what the next trip still needs
-                chargeSetpoint_kW = chargePoint.getMaxChargingCapacity_kW(chargingRequest);
+                chargeSetpoint_kW = min(
+                        chargePoint.getMaxChargingCapacity_kW(chargingRequest),
+                        remainingChargeDemand_kWh / timeParameters.getTimeStep_h()
+                );
             } else {
                 double flexGain_r_manual =
                         // 'Optimal' value depends on the relative magnitude of the peaks/dips in the
