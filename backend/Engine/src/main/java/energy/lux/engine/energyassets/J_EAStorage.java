@@ -195,17 +195,13 @@ public class J_EAStorage extends J_EAFlex {
 
     // Setters
     public void setRoundTripEfficiency_r(double roundTripEfficiency_r) {
-        if (roundTripEfficiency_r < 0 || roundTripEfficiency_r > 1) {
-            traceln(
-                    "Infeasible eta_r! Should be larger than 0 and no larger than 1! Setting eta_r=1. Input value is: %s",
-                    roundTripEfficiency_r
+        if (!(roundTripEfficiency_r > 0 && roundTripEfficiency_r <= 1)) {
+            throw new IllegalArgumentException(
+                    "roundTripEfficiency_r must be larger than 0 and no larger than 1, was " + roundTripEfficiency_r
             );
-            this.etaCharge_r = 1;
-            this.etaDischarge_r = 1;
-        } else {
-            this.etaCharge_r = Math.sqrt(roundTripEfficiency_r);
-            this.etaDischarge_r = Math.sqrt(roundTripEfficiency_r);
         }
+        this.etaCharge_r = Math.sqrt(roundTripEfficiency_r);
+        this.etaDischarge_r = Math.sqrt(roundTripEfficiency_r);
     }
 
     // Getters
