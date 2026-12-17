@@ -117,7 +117,7 @@ export class LiveStream {
             }
         } catch (error) {
             if (reading === this.#reading) {
-                console.error("[live] stream ended", error)
+                console.error("[live] stream ended", ...causeChain(error))
             }
         }
     }
@@ -212,4 +212,21 @@ export class LiveStream {
         }
         return next.equals(newest)
     }
+}
+
+/** The error and each of its causes, so the console shows what Ktor wrapped. */
+function causeChain(error: unknown): unknown[] {
+    const chain: unknown[] = []
+    for (
+        let current = error;
+        current != null && chain.length < 10;
+        current = (current as { cause?: unknown }).cause
+    ) {
+        chain.push(
+            current instanceof Error
+                ? `${current.name}: ${current.message}\n${current.stack}`
+                : current,
+        )
+    }
+    return chain
 }
