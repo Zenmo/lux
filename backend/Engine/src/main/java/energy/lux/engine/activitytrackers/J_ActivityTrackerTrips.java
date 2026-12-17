@@ -326,12 +326,12 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     }
 
     /**
-     * The first trip that starts at or after time_h, in hours since the start of the simulation; empty when there is
-     * none left. Distances are not scaled.
+     * The first trip that starts at or after time_h, in hours since the start of the simulation. Past the last trip of
+     * the run it is the first trip after the run when the week repeats, and empty otherwise. Distances are not scaled.
      */
     public Optional<TripRecord> getFirstTripStartingAtOrAfter_h(double time_h) {
         int trip = findFirstTripIndexStartingAtOrAfter(time_h);
-        return trip < this.numberOfTrips ? Optional.of(tripOnTimeline(trip)) : Optional.empty();
+        return hasTrip(trip) ? Optional.of(tripOnTimeline(trip)) : Optional.empty();
     }
 
     /**

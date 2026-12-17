@@ -63,6 +63,7 @@ public class J_ActivityTrackerTripsTest {
         // Monday 2 January 08:00 is hour 32; three whole weeks of four trips fit in the run.
         assertEquals(32.0, weekVehicle.tripStarts_h.get(0));
         assertEquals(12, weekVehicle.tripStarts_h.size());
+        assertEquals(runEnd_h + 32.0, weekTracker.getNextEventStartTime_h());
         assertEquals(weekVehicle.tripStarts_h, runVehicle.tripStarts_h);
         assertEquals(weekVehicle.tripEnds_h, runVehicle.tripEnds_h);
     }
