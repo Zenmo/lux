@@ -31,7 +31,7 @@ import energy.lux.uiservices.scenarios.VehicleScenario
  *
  * ### Which widget a control is drawn with is decided HERE
  *
- * [InputType] describes the VALUE domain — continuous, boolean, or a discrete index into `options`. The
+ * [InputType] describes the VALUE domain — continuous, boolean, a discrete index into `options`, or none for a button. The
  * company screen's `kind` names a WIDGET, and the two are not the same axis: the main interface draws an
  * `ENUM` as a dropdown and this screen draws the same shape as a radio group. So the definition says what a
  * control IS and this file says how it is rendered — which is exactly the split [CatalogMapper] already
