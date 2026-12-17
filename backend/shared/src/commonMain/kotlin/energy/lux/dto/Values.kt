@@ -30,7 +30,9 @@ data class ValuesRequest(
  * Because the year is not recomputed, the response carries the engine's own standing rather than
  * KPI's: [values] is the model's current reading of every slider (which may differ from what was
  * requested — a fleet counts whole vehicles, for instance), and [ranges] holds only the inputs whose
- * range comes from model state, so the frontend can re-bound those controls.
+ * range comes from model state, so the frontend can re-bound those controls. [disabled] lists the inputs
+ * that are greyed out now, which can change with what another input set. So can [shown], which says for each input
+ * that is not always shown whether it is shown now.
  *
  * See [energy.lux.endpoints.ValuesEndpoint] and `SimulationSession.updateValues`.
  */
@@ -40,6 +42,11 @@ data class ValuesAppliedResponse(
     val scenarioUUID: String? = null,
     val values: Map<String, Double> = emptyMap(),
     val ranges: Map<String, List<Double>> = emptyMap(),
+    val disabled: List<String> = emptyList(),
+    val shown: Map<String, Boolean> = emptyMap(),
 ) {
+    /** JS interop */
+    val disabledArray get() = disabled.toTypedArray()
+
     fun toJsonString(): String = encodeDto(serializer())
 }

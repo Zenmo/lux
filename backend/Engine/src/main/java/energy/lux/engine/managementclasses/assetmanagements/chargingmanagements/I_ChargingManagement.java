@@ -25,6 +25,8 @@ public interface I_ChargingManagement extends I_AssetManagement {
 
     public boolean getV2GActive();
 
+    public boolean supportsV2G();
+
     // Get the subManagementInterface type
     default Class<? extends I_AssetManagement> getAssetManagementInterfaceType() {
         return I_ChargingManagement.class;
