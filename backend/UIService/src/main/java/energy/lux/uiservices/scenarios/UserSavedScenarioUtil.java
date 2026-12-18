@@ -10,6 +10,7 @@ import static com.anylogic.engine.Utilities.traceln;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,18 +54,26 @@ public class UserSavedScenarioUtil {
         //Loop over all user saved scenarios
         for (ScenarioSummary scenarioSummary : scenarioList) {
             String scenarioName = scenarioSummary.getName();
-            String energyModelJSON;
-            try(InputStream inputStream = userScenarioRepository.fetchUserScenarioContent(scenarioSummary.getId())){
-                energyModelJSON = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
-                userSavedScenarios.add(new SerializedScenario(userScenarioUUID(scenarioSummary.getId()), userScenarioNameDutch(scenarioName), userScenarioNameEnglish(scenarioName), scenarioInfoForUserSavedScenarioDutch, scenarioInfoForUserSavedScenarioEnglish, energyModelJSON));
-            }
-            catch (IOException e) {
-                System.out.println("Loading user saved scenario has failed.");
-                e.printStackTrace();
-            }
+            String scenarioId = scenarioSummary.getId();
+            userSavedScenarios.add(new SerializedScenario(
+                    userScenarioUUID(scenarioId),
+                    userScenarioNameDutch(scenarioName),
+                    userScenarioNameEnglish(scenarioName),
+                    scenarioInfoForUserSavedScenarioDutch,
+                    scenarioInfoForUserSavedScenarioEnglish,
+                    () -> downloadUserScenario(userScenarioRepository, scenarioId)
+            ));
         }
 
         return userSavedScenarios;
+    }
+
+    private static String downloadUserScenario(UserScenarioRepository userScenarioRepository, String scenarioId) {
+        try (InputStream inputStream = userScenarioRepository.fetchUserScenarioContent(scenarioId)) {
+            return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not download saved scenario " + scenarioId, exception);
+        }
     }
 
     public static SerializedScenario storeUserSavedScenario(String scenarioName, EnergyModel energyModel, ScenarioManager scenarioManager, UserScenarioRepository userScenarioRepository){
