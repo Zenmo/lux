@@ -12,6 +12,8 @@ import energy.lux.engine.datastructures.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.LUXMath;
+import energy.lux.engine.utils.NullUtil;
+
 import java.util.*;
 
 /**
@@ -740,7 +742,7 @@ public class J_RapidRunData {
             double v_currentFinalEnergyConsumption_kW,
             double v_currentPrimaryEnergyProductionHeatpumps_kW,
             double v_currentEnergyCurtailed_kW,
-            double currentStoredEnergyBatteries_MWh,
+            double currentStoredEnergyBatteries_kWh,
             J_TimeVariables timeVariables
     ) {
         // EnergyCarrier import/exports
@@ -833,11 +835,10 @@ public class J_RapidRunData {
                 this.am_assetFlowsSummerWeek_kW.get(AC).addStep(fm_currentAssetFlows_kW.get(AC));
             }
 
-            ts_summerWeekBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_MWh);
-            if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
-                    assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
+            ts_summerWeekBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_kWh / 1000);
+            if (NullUtil.zeroIfNull(assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC)) > 0) {
                 ts_summerWeekBatteriesSOC_fr.addStep(
-                        currentStoredEnergyBatteries_MWh / (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) / 1000.0)
+                        currentStoredEnergyBatteries_kWh / assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC)
                 );
             } else {
                 ts_summerWeekBatteriesSOC_fr.addStep(0);
@@ -870,12 +871,11 @@ public class J_RapidRunData {
                 this.am_assetFlowsWinterWeek_kW.get(AC).addStep(fm_currentAssetFlows_kW.get(AC));
             }
 
-            ts_winterWeekBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_MWh);
+            ts_winterWeekBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_kWh / 1000);
 
-            if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
-                    assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
+            if (NullUtil.zeroIfNull(assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC)) > 0) {
                 ts_winterWeekBatteriesSOC_fr.addStep(
-                        currentStoredEnergyBatteries_MWh / (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) / 1000.0)
+                        currentStoredEnergyBatteries_kWh / assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC)
                 );
             } else {
                 ts_winterWeekBatteriesSOC_fr.addStep(0);
@@ -894,7 +894,7 @@ public class J_RapidRunData {
         acc_totalPrimaryEnergyProductionHeatpumps_kW.addStep(v_currentPrimaryEnergyProductionHeatpumps_kW);
 
         if (this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-            ts_dailyAverageBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_MWh);
+            ts_dailyAverageBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_kWh / 1000);
         }
     }
 
