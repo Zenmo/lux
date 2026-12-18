@@ -776,8 +776,8 @@ public class ZormCompanyBuilder {
             double startOfDay_h = (trip.getDayOfWeek().getValue() - 1) * J_TimeParameters.HOURS_PER_DAY;
             double startTime_h = startOfDay_h + trip.getStartTime().toSecondOfDay() / 3600.0;
             double endTime_h = startOfDay_h + trip.getEndTime().toSecondOfDay() / 3600.0;
-            if (endTime_h <= startTime_h) { // Ends the next day
-                endTime_h += J_TimeParameters.HOURS_PER_DAY;
+            if (endTime_h <= startTime_h) {
+                throw new RuntimeException("Survey drive schedule contains a trip that does not end after it starts: " + trip.getDayOfWeek() + " " + trip.getStartTime() + "-" + trip.getEndTime());
             }
             for (int i = (int) Math.floor(startTime_h / timeStep_h); i < Math.ceil(endTime_h / timeStep_h); i++) {
                 isDriving[i % isDriving.length] = true;

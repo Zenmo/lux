@@ -4,6 +4,7 @@ import static java.time.DayOfWeek.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.zenmo.zummon.companysurvey.Cars;
@@ -81,19 +82,15 @@ public class ZormDriveSchedulesTest {
     }
 
     @Test
-    void aTripThatEndsBeforeItStartsRunsIntoTheNextDay() {
-        List<TripRecord> trips = tripRecords(1_000, trip(TUESDAY, 22, 0, 6, 0), trip(THURSDAY, 18, 0, 0, 0));
-
-        assertEquals(2, trips.size());
-        assertEquals(24 + 22, trips.get(0).startTime_h(), 1e-9);
-        assertEquals(48 + 6, trips.get(0).endTime_h(), 1e-9);
-        assertEquals(3 * 24 + 18, trips.get(1).startTime_h(), 1e-9);
-        assertEquals(4 * 24, trips.get(1).endTime_h(), 1e-9);
+    void aTripThatDoesNotEndAfterItStartsIsRejected() {
+        assertThrows(RuntimeException.class, () -> tripRecords(1_000, trip(TUESDAY, 22, 0, 6, 0)));
+        assertThrows(RuntimeException.class, () -> tripRecords(1_000, trip(THURSDAY, 18, 0, 0, 0)));
+        assertThrows(RuntimeException.class, () -> tripRecords(1_000, trip(MONDAY, 8, 0, 8, 0)));
     }
 
     @Test
     void aTripOverSundayMidnightContinuesOnMonday() {
-        List<TripRecord> trips = tripRecords(8 * WEEKS_PER_YEAR, trip(SUNDAY, 22, 0, 6, 0));
+        List<TripRecord> trips = tripRecords(8 * WEEKS_PER_YEAR, trip(SUNDAY, 22, 0, 23, 59), trip(MONDAY, 0, 0, 6, 0));
 
         assertEquals(2, trips.size());
         assertTrip(0, 6, 6, trips.get(0));
