@@ -135,13 +135,16 @@ object CatalogMapper {
             settings = toSettings(catalog, em),
             tabs = tabs,
             customGcButtons = catalog.mainInterface().electricity().customGc().let { customGc ->
-                customGc.addButtons().map { toButton(it) } + customGc.removeButtons().map { toSlider(it, em, gcs) }
+                customGc.addButtons().map { toButton(it, em, gcs) } + customGc.removeButtons().map { toSlider(it, em, gcs) }
             },
         )
     }
 
-    /** An add button for drawn assets as a row like the remove buttons': in the collective group, holding no value. */
-    private fun toButton(d: CustomInputDef): CatalogSlider = CatalogSlider(
+    /**
+     * The row the screen draws an add button for drawn assets from: its labels, help text and whether it is shown or
+     * greyed out. Like the remove buttons' rows, it sits in the collective group and holds no value.
+     */
+    private fun toButton(d: CustomInputDef, em: EnergyModel, gcs: List<GridConnection>): CatalogSlider = CatalogSlider(
         id = d.id(),
         labelDutch = d.labelDutch(),
         labelEnglish = d.labelEnglish(),
@@ -151,6 +154,9 @@ object CatalogMapper {
         step = 0.0,
         kind = CatalogInputKind.BUTTON,
         value = 0.0,
+        disabled = d.disabled()?.read(em, gcs) == true,
+        disabledReason = d.disabledReason(),
+        shown = d.shown()?.read(em, gcs) != false,
         infoDutch = d.infoDutch(),
         infoEnglish = d.infoEnglish(),
     )

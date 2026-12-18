@@ -10,15 +10,18 @@ public record CustomInputDef(
     String labelDutch,
     String labelEnglish,
     Effect effect,
+    InputDef.Disabled disabled,
+    String disabledReason,
     String infoDutch,
-    String infoEnglish
+    String infoEnglish,
+    InputDef.Shown shown
 ) {
     public CustomInputDef(String id, String labelDutch, String labelEnglish, Effect effect) {
-        this(id, labelDutch, labelEnglish, effect, null, null);
+        this(id, labelDutch, labelEnglish, effect, null, null, null, null, null);
     }
 
     public CustomInputDef withInfo(String infoDutch, String infoEnglish) {
-        return new CustomInputDef(id, labelDutch, labelEnglish, effect, infoDutch, infoEnglish);
+        return new CustomInputDef(id, labelDutch, labelEnglish, effect, disabled, disabledReason, infoDutch, infoEnglish, shown);
     }
 
     /// Makes the drawn asset at the picked place, on the picked transformer. The place is the drawn corners, or the
