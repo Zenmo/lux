@@ -50,7 +50,8 @@ public class J_LiveData {
             double v_currentFinalEnergyConsumption_kW,
             double v_currentPrimaryEnergyProductionHeatpumps_kW,
             double v_currentEnergyCurtailed_kW,
-            double currentStoredEnergyBatteries_MWh
+            double currentStoredEnergyBatteries_kWh,
+            double currentInstalledBatteryCapacity_kWh
     ) {
         // Energy carrier flows
         for (OL_EnergyCarriers EC : activeConsumptionEnergyCarriers) {
@@ -75,12 +76,12 @@ public class J_LiveData {
             dsm_liveAssetFlows_kW.get(AC).add(AnyLogicTime_h, roundToDecimal(assetFlowsMap.get(AC), 3));
         }
         // Batteries
-        this.data_batteryStoredEnergyLiveWeek_MWh.add(AnyLogicTime_h, currentStoredEnergyBatteries_MWh);
-        if (assetsMetaData.totalInstalledBatteryStorageCapacity_MWh > 0) {
+        this.data_batteryStoredEnergyLiveWeek_MWh.add(AnyLogicTime_h, currentStoredEnergyBatteries_kWh / 1000);
+        if (currentInstalledBatteryCapacity_kWh > 0) {
             this.data_batterySOC_fr.add(
                     AnyLogicTime_h,
                     roundToDecimal(
-                            currentStoredEnergyBatteries_MWh / assetsMetaData.totalInstalledBatteryStorageCapacity_MWh,
+                            currentStoredEnergyBatteries_kWh / currentInstalledBatteryCapacity_kWh,
                             3
                     )
             );

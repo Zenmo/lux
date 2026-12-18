@@ -13,6 +13,7 @@ import energy.lux.engine.datastructures.J_FlowsMap;
 import energy.lux.engine.energyassets.J_EAConversionElectrolyser;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
+import energy.lux.engine.utils.LUXMath;
 import java.util.*;
 
 /**
@@ -23,13 +24,13 @@ public class J_ElectrolyserManagementPowerSurplus implements I_ElectrolyserManag
     private J_TimeParameters timeParameters;
     // Management specific
     private Agent target;
-    private List<Double> forecastRES_kW = new ArrayList<>();
+    private List<Double> forecastFixed_kW = new ArrayList<>();
     private List<Double> forecastTargetPowerFlows_kW = new ArrayList<>();
     private DataSet lastWeekTargetPowerFlows_kW = new DataSet(672);
     private boolean b_forecast_lastWeekBased = false;
     // EMS functionality option: Determine forcast based on last weeks power.
     // Storing
-    private List<Double> storedForecastRES_kW = new ArrayList<>();
+    private List<Double> storedForecastFixed_kW = new ArrayList<>();
     private List<Double> storedForecastTargetPowerFlows_kW = new ArrayList<>();
     private DataSet storedLastWeekTargetPowerFlows_kW;
 
@@ -122,15 +123,15 @@ public class J_ElectrolyserManagementPowerSurplus implements I_ElectrolyserManag
         this.target = target;
     }
 
-    public double getTargetTotalInstalledPVPower_kW() {
+    private List<GridConnection> getTargetGridConnections() {
         if (this.target == null) {
-            return 0;
+            return List.of();
         } else if (this.target == this.gc) {
-            return gc.v_liveAssetsMetaData.totalInstalledPVPower_kW;
+            return List.of(gc);
         } else if (this.target instanceof GridNode targetGN) {
-            return targetGN.v_totalInstalledPVPower_kW;
+            return targetGN.f_getAllLowerLVLConnectedGridConnections();
         } else if (this.target instanceof EnergyCoop targetCoop) {
-            return targetCoop.v_liveAssetsMetaData.totalInstalledPVPower_kW;
+            return targetCoop.f_getAllChildMemberGridConnections();
         } else {
             throw new RuntimeException(
                     "Target found for J_ElectrolyserManagementPowerSurplus that is not supported ( " + this.target + " )!"
@@ -138,20 +139,19 @@ public class J_ElectrolyserManagementPowerSurplus implements I_ElectrolyserManag
         }
     }
 
-    public double getTargetTotalInstalledWindPower_kW() {
-        if (this.target == null) {
-            return 0;
-        } else if (this.target == this.gc) {
-            return gc.v_liveAssetsMetaData.totalInstalledWindPower_kW;
-        } else if (this.target instanceof GridNode targetGN) {
-            return targetGN.v_totalInstalledWindPower_kW;
-        } else if (this.target instanceof EnergyCoop targetCoop) {
-            return targetCoop.v_liveAssetsMetaData.totalInstalledWindPower_kW;
-        } else {
-            throw new RuntimeException(
-                    "Target found for J_ElectrolyserManagementPowerSurplus that is not supported ( " + this.target + " )!"
+    private double[] getTargetFixedForecast_kW(double forecastStartTime_h, double forecastEndTime_h) {
+        double[] forecast_kW = new double[roundToInt((forecastEndTime_h - forecastStartTime_h) / timeParameters.getTimeStep_h())];
+        for (GridConnection targetGC : getTargetGridConnections()) {
+            forecast_kW = LUXMath.addArrays(
+                    forecast_kW,
+                    targetGC.f_getFixedAssetForecast(forecastStartTime_h, forecastEndTime_h, OL_EnergyCarriers.ELECTRICITY, timeParameters)
             );
         }
+        return forecast_kW;
+    }
+
+    private double getTargetFixedForecastAt_kW(double time_h) {
+        return getTargetFixedForecast_kW(time_h, time_h + timeParameters.getTimeStep_h())[0];
     }
 
     public double getTargetCurrentPowerFlow_kW() {
@@ -171,7 +171,7 @@ public class J_ElectrolyserManagementPowerSurplus implements I_ElectrolyserManag
     }
 
     public void restoreStates() {
-        this.forecastRES_kW = storedForecastRES_kW;
+        this.forecastFixed_kW = storedForecastFixed_kW;
         this.forecastTargetPowerFlows_kW = this.storedForecastTargetPowerFlows_kW;
         this.lastWeekTargetPowerFlows_kW = this.storedLastWeekTargetPowerFlows_kW;
     }
@@ -188,10 +188,10 @@ public class J_ElectrolyserManagementPowerSurplus implements I_ElectrolyserManag
 
     //// Store and reset states
     public void storeStatesAndReset() {
-        this.storedForecastRES_kW = this.forecastRES_kW;
+        this.storedForecastFixed_kW = this.forecastFixed_kW;
         this.storedForecastTargetPowerFlows_kW = this.forecastTargetPowerFlows_kW;
         this.storedLastWeekTargetPowerFlows_kW = this.lastWeekTargetPowerFlows_kW;
-        this.forecastRES_kW = new ArrayList<>();
+        this.forecastFixed_kW = new ArrayList<>();
         this.forecastTargetPowerFlows_kW = new ArrayList<>();
         this.lastWeekTargetPowerFlows_kW = new DataSet(672);
     }
@@ -203,66 +203,27 @@ public class J_ElectrolyserManagementPowerSurplus implements I_ElectrolyserManag
             J_TimeParameters timeParameters,
             J_TimeVariables timeVariables
     ) {
-        double solar_forecast_kW;
-        double wind_forecast_kW;
-        // Initialize limitation values
-        if (forecastRES_kW.size() == 0) {
-            for (
-                    int i = timeVariables.getTimeStepsElapsed();
-                    i < timeVariables.getTimeStepsElapsed()
-                    + roundToInt(forecast_time_h / timeParameters.getTimeStep_h());
-                    i++) {
-                solar_forecast_kW = -gc.energyModel.pp_PVProduction35DegSouth_fr.getValue(
-                        timeVariables.getT_h() + i * timeParameters.getTimeStep_h()
-                ) * getTargetTotalInstalledPVPower_kW();
-                wind_forecast_kW = -gc.energyModel.pp_windProduction_fr.getValue(
-                        timeVariables.getT_h() + i * timeParameters.getTimeStep_h()
-                ) * getTargetTotalInstalledWindPower_kW();
-                forecastRES_kW.add(solar_forecast_kW + wind_forecast_kW);
-                forecastTargetPowerFlows_kW.add(
-                        currentTargetPowerFlow_kW - forecastRES_kW.get(0) + solar_forecast_kW + wind_forecast_kW
-                );
+        double t_h = timeVariables.getT_h();
+        if (forecastFixed_kW.size() == 0) {
+            for (double fixed_kW : getTargetFixedForecast_kW(t_h, t_h + forecast_time_h)) {
+                forecastFixed_kW.add(fixed_kW);
+                forecastTargetPowerFlows_kW.add(currentTargetPowerFlow_kW - forecastFixed_kW.get(0) + fixed_kW);
             }
         } else if (timeVariables.getTimeStepsElapsed() < (8760 - forecast_time_h) / timeParameters.getTimeStep_h()) {
-            // Get future limitation values
-            // Get current RES production
-            double currentRESProduction_kW = forecastRES_kW.get(0);
-            // Update forecast array RES
-            forecastRES_kW.remove(0);
+            double forecastEndTime_h = t_h + forecast_time_h - timeParameters.getTimeStep_h();
+            double futureFixed_kW = getTargetFixedForecastAt_kW(forecastEndTime_h);
+            forecastFixed_kW.remove(0);
+            forecastFixed_kW.add(futureFixed_kW);
+            double currentFixed_kW = forecastFixed_kW.get(0);
 
-            solar_forecast_kW = -gc.energyModel.pp_PVProduction35DegSouth_fr.getValue(
-                    timeVariables.getT_h() + forecast_time_h
-            ) * getTargetTotalInstalledPVPower_kW();
-            wind_forecast_kW = -gc.energyModel.pp_windProduction_fr.getValue(timeVariables.getT_h() + forecast_time_h) * getTargetTotalInstalledWindPower_kW();
-
-            forecastRES_kW.add(solar_forecast_kW + wind_forecast_kW);
-            // Update forecast array Target power flow
             forecastTargetPowerFlows_kW.remove(0);
-            // Get past target power flow and weather (last week) if last week forecast prediction is
-            // selected.
-            if (b_forecast_lastWeekBased
-                    && lastWeekTargetPowerFlows_kW.size() > 672 - roundToInt(
-                            forecast_time_h / timeParameters.getTimeStep_h()
-            )) {
-                // Use last week to create the forecast
-                double lastWeekTargetPowerFlow_kW =
-                        lastWeekTargetPowerFlows_kW.getY(roundToInt(forecast_time_h / timeParameters.getTimeStep_h()));
-                double solar_lastWeek_kW = -gc.energyModel.pp_PVProduction35DegSouth_fr.getValue(
-                        timeVariables.getT_h() + forecast_time_h - 168
-                ) * getTargetTotalInstalledPVPower_kW();
-                double wind_lastWeek_kW = -gc.energyModel.pp_windProduction_fr.getValue(
-                        timeVariables.getT_h() + forecast_time_h - 168
-                ) * getTargetTotalInstalledWindPower_kW();
-
-                forecastTargetPowerFlows_kW.add(
-                        lastWeekTargetPowerFlow_kW - solar_lastWeek_kW - wind_lastWeek_kW + solar_forecast_kW + wind_forecast_kW
-                );
+            int lastWeekIndex = lastWeekTargetPowerFlows_kW.size() - 1 - roundToInt((t_h - (forecastEndTime_h - 168)) / timeParameters.getTimeStep_h());
+            if (b_forecast_lastWeekBased && lastWeekIndex >= 0) {
+                double lastWeekTargetPowerFlow_kW = lastWeekTargetPowerFlows_kW.getY(lastWeekIndex);
+                double lastWeekFixed_kW = getTargetFixedForecastAt_kW(forecastEndTime_h - 168);
+                forecastTargetPowerFlows_kW.add(lastWeekTargetPowerFlow_kW - lastWeekFixed_kW + futureFixed_kW);
             } else {
-                // use current power flow to predict forecast
-                forecastTargetPowerFlows_kW.add(
-                        currentTargetPowerFlow_kW - currentRESProduction_kW
-                        + forecastRES_kW.get(roundToInt(forecast_time_h / timeParameters.getTimeStep_h()) - 1)
-                );
+                forecastTargetPowerFlows_kW.add(currentTargetPowerFlow_kW - currentFixed_kW + futureFixed_kW);
             }
         }
         // Set state based on current state and forecast.

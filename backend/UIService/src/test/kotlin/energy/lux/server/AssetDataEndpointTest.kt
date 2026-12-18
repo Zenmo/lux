@@ -3,9 +3,17 @@ package energy.lux.server
 import energy.lux.dto.AssetDataResponse
 import energy.lux.dto.dtoJson
 import energy.lux.engine.EnergyModel
+import energy.lux.engine.I_AssetOwner
+import energy.lux.engine.J_ProfilePointer
+import energy.lux.engine.dataclasses.J_TimeParameters
+import energy.lux.engine.energyassets.J_EA
+import energy.lux.engine.energyassets.J_EAProduction
 import energy.lux.engine.gridconnections.GridConnection
+import energy.lux.engine.optionlists.OL_EnergyAssetType
+import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType
+import energy.lux.engine.optionlists.OL_ProfileUnits
 import energy.lux.service.testSessionService
 import org.http4k.core.Method.GET
 import org.http4k.core.Request
@@ -22,13 +30,31 @@ import org.junit.jupiter.api.Test
  */
 class AssetDataEndpointTest {
 
+    /** Lets a PV asset be made without the connection wiring it into the model, which needs a full setup. */
+    private val noOwner = object : I_AssetOwner {
+        override fun f_connectToJ_EA(ea: J_EA, timeParameters: J_TimeParameters?) {}
+        override fun f_removeTheJ_EA(ea: J_EA) {}
+        override fun f_isActive() = true
+    }
+
+    private fun GridConnection.placePV(capacity_kW: Double) {
+        val profile = J_ProfilePointer(null, null, 0.25, 0.0, OL_ProfileUnits.NORMALIZEDPOWER)
+        c_productionAssets.add(
+            J_EAProduction(noOwner, OL_EnergyAssetType.PHOTOVOLTAIC, null, OL_EnergyCarriers.ELECTRICITY, capacity_kW, null, profile)
+        )
+    }
+
     private fun EnergyModel.addConnection(id: String, installedPV_kW: Double, active: Boolean = true): GridConnection =
         add_pop_gridConnections().also {
             it.p_gridConnectionID = id
             it.v_isActive = active
-            it.v_liveAssetsMetaData.totalInstalledPVPower_kW = installedPV_kW
+            if (installedPV_kW > 0) it.placePV(installedPV_kW)
             if (active) c_gridConnections.add(it)
         }
+
+    private fun EnergyModel.underGridNode(connection: GridConnection, profileType: OL_GridNodeProfileLoaderType) {
+        connection.p_parentNodeElectric = add_pop_gridNodes().also { it.p_profileType = profileType }
+    }
 
     private fun EnergyModel.addBuilding(id: String, vararg connections: GridConnection) {
         val building = add_pop_GIS_Buildings()
@@ -97,17 +123,49 @@ class AssetDataEndpointTest {
         // The measured load of the grid node already holds what these panels produce, so the model places no
         // PV on the connection. The map still has to show that the roof has panels.
         val em = EnergyModel()
-        val connection = em.addConnection("GC-1", 0.0)
+        val netLoad = em.addConnection("GC-1", 0.0)
+        netLoad.v_scenarioMetaData.initialPV_kW = 4.0
+        em.underGridNode(netLoad, OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC)
+        val includePv = em.addConnection("GC-2", 0.0)
+        includePv.v_scenarioMetaData.initialPV_kW = 2.5
+        em.underGridNode(includePv, OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC)
+        em.addBuilding("PAND-1", netLoad, includePv)
+
+        val body = get(em)
+
+        assertEquals(6.5, body.buildings[0].installedPVPower_kW, 1e-9)
+        assertEquals(4.0, body.gridConnections.single { it.id == "GC-1" }.installedPVPower_kW, 1e-9)
+    }
+
+    @Test
+    fun placedPvComesOnTopOfThePanelsInsideAMeasuredLoad() {
+        // PV placed later, by a slider for instance, is not in the measured load.
+        val em = EnergyModel()
+        val connection = em.addConnection("GC-1", 3.0)
         connection.v_scenarioMetaData.initialPV_kW = 4.0
-        connection.p_parentNodeElectric = em.add_pop_gridNodes().also {
-            it.p_profileType = OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC
-        }
+        em.underGridNode(connection, OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC)
         em.addBuilding("PAND-1", connection)
 
         val body = get(em)
 
-        assertEquals(4.0, body.buildings[0].installedPVPower_kW, 1e-9)
-        assertEquals(4.0, body.gridConnections.single { it.id == "GC-1" }.installedPVPower_kW, 1e-9)
+        assertEquals(7.0, body.buildings[0].installedPVPower_kW, 1e-9)
+    }
+
+    @Test
+    fun panelsOnlyInTheDataDoNotCountWithoutAMeasuredLoad() {
+        // Without a measured load the model places the panels itself. With none placed, they have been taken away.
+        val em = EnergyModel()
+        val noProfile = em.addConnection("GC-1", 0.0)
+        em.underGridNode(noProfile, OL_GridNodeProfileLoaderType.NO_PROFILE)
+        val excludePv = em.addConnection("GC-2", 0.0)
+        em.underGridNode(excludePv, OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS)
+        val withoutGridNode = em.addConnection("GC-3", 0.0)
+        listOf(noProfile, excludePv, withoutGridNode).forEach { it.v_scenarioMetaData.initialPV_kW = 4.0 }
+        em.addBuilding("PAND-1", noProfile, excludePv, withoutGridNode)
+
+        val body = get(em)
+
+        assertEquals(0.0, body.buildings[0].installedPVPower_kW, 1e-9)
     }
 
     @Test
