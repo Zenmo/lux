@@ -8,6 +8,7 @@ import energy.lux.dto.CatalogSlider
 import energy.lux.dto.CatalogTab
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GridConnection
+import energy.lux.uiservices.inputs.CustomInputDef
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputType
@@ -133,9 +134,26 @@ object CatalogMapper {
             scenarios = catalog.getScenariosMetaDataKotlin().toList(),
             settings = toSettings(catalog, em),
             tabs = tabs,
-            customGcButtons = catalog.mainInterface().electricity().customGc().buttons().map { toSlider(it, em, gcs) },
+            customGcButtons = catalog.mainInterface().electricity().customGc().let { customGc ->
+                customGc.addButtons().map { toButton(it) } + customGc.removeButtons().map { toSlider(it, em, gcs) }
+            },
         )
     }
+
+    /** An add button for drawn assets as a row like the remove buttons': in the collective group, holding no value. */
+    private fun toButton(d: CustomInputDef): CatalogSlider = CatalogSlider(
+        id = d.id(),
+        labelDutch = d.labelDutch(),
+        labelEnglish = d.labelEnglish(),
+        group = "el_collective",
+        min = 0.0,
+        max = 0.0,
+        step = 0.0,
+        kind = CatalogInputKind.BUTTON,
+        value = 0.0,
+        infoDutch = d.infoDutch(),
+        infoEnglish = d.infoEnglish(),
+    )
 
     private fun toSlider(
         d: InputDef,

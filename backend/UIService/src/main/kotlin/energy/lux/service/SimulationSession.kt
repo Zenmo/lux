@@ -25,6 +25,7 @@ import energy.lux.uiservices.charts.RegionScenarioExport
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
 import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmAddButton
 import energy.lux.uiservices.filters.ValueFilters
 import energy.lux.uiservices.inputs.EnergyHubInputs
 import energy.lux.uiservices.inputs.InputCatalog
@@ -604,7 +605,7 @@ open class SimulationSession @JvmOverloads constructor(
         val customGc = catalog.mainInterface().electricity().customGc()
         if (request.action == "check") {
             // Only looks at the drawn shape: the model stays as it is.
-            return@withLock customGcResponse(null).copy(shapeProblem = customGc.solarfarmAddButton().checkShape(ringOf(request)))
+            return@withLock customGcResponse(null).copy(shapeProblem = CustomSolarfarmAddButton.shapeProblem(ringOf(request)))
         }
         var touchedId: String? = null
         var applied: List<String> = emptyList()
@@ -639,9 +640,9 @@ open class SimulationSession @JvmOverloads constructor(
             ?: throw IllegalArgumentException("add needs a gridNodeId — the transformer to connect to")
         val customGc = catalog.mainInterface().electricity().customGc()
         val gridConnection = when (OL_GISObjectType.entries.firstOrNull { it.name == request.kind }) {
-            OL_GISObjectType.SOLARFARM -> customGc.solarfarmAddButton().press(em, ringOf(request), gridNodeId)
-            OL_GISObjectType.WINDFARM -> customGc.windfarmAddButton().press(em, requireLat(request), requireLon(request), gridNodeId)
-            OL_GISObjectType.BATTERY -> customGc.batteryAddButton().press(em, requireLat(request), requireLon(request), gridNodeId)
+            OL_GISObjectType.SOLARFARM -> customGc.solarfarmAddButton().effect().apply(em, ringOf(request), gridNodeId)
+            OL_GISObjectType.WINDFARM -> customGc.windfarmAddButton().effect().apply(em, pointOf(request), gridNodeId)
+            OL_GISObjectType.BATTERY -> customGc.batteryAddButton().effect().apply(em, pointOf(request), gridNodeId)
             else -> throw IllegalArgumentException(
                 "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
             )
@@ -654,6 +655,9 @@ open class SimulationSession @JvmOverloads constructor(
             .filter { it.size >= 2 }
             .flatMap { listOf(it[0], it[1]) }
             .toDoubleArray()
+
+    private fun pointOf(request: CustomGcRequest): DoubleArray =
+        doubleArrayOf(requireLat(request), requireLon(request))
 
     private fun requireLat(request: CustomGcRequest): Double =
         request.lat ?: throw IllegalArgumentException("adding a ${request.kind} needs lat/lon")
@@ -670,7 +674,7 @@ open class SimulationSession @JvmOverloads constructor(
         }
         return CustomGcResponse(
             scenarioUUID = scenarioUUID,
-            minCorners = customGc.solarfarmAddButton().minCorners(),
+            minCorners = CustomSolarfarmAddButton.MIN_POLYGON_VERTICES,
             settings = settings,
         )
     }

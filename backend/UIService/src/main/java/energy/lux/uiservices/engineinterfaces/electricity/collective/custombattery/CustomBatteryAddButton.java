@@ -10,15 +10,14 @@ import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.inputs.CustomGcButtonIds;
-import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.engineinterfaces.I_CustomInputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
-import energy.lux.uiservices.inputs.InputDef;
-import energy.lux.uiservices.inputs.InputType;
+import energy.lux.uiservices.inputs.CustomInputDef;
 
 /**
  * The button that adds a battery: makes one at the point the user clicked, on the transformer they picked.
  */
-public class CustomBatteryAddButton implements I_InputDefImplementation {
+public class CustomBatteryAddButton implements I_CustomInputDefImplementation {
     private static final String OWNER = "Slider battery owner";
 
     private static final double AREA_M2 = 400;
@@ -37,13 +36,13 @@ public class CustomBatteryAddButton implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(CustomGcButtonIds.ADD_BATTERY, "Batterij", "Battery", "el_collective", InputType.BUTTON);
-    }
-
-    /** What a press does. A project changes it by overriding this method in its own button. */
-    public GridConnection press(EnergyModel energyModel, double lat, double lon, String gridNodeId) {
-        return add(energyModel, lat, lon, gridNodeId);
+    public CustomInputDef getCustomInputDef() {
+        return new CustomInputDef(
+                CustomGcButtonIds.ADD_BATTERY,
+                "Batterij",
+                "Battery",
+                (em, place, gridNodeId) -> add(em, place[0], place[1], gridNodeId)
+        );
     }
 
     public static GridConnection add(EnergyModel energyModel, double lat, double lon, String gridNodeId) {

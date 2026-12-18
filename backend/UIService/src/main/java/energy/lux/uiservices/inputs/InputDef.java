@@ -71,10 +71,6 @@ public record InputDef(
         }
         this(id, labelDutch, labelEnglish, group, 0, 0, 0, 0, null, kind, null, effect, null, null, null, null, List.of(), null, null, null, null);
     }
-    /// Constructor for Buttons that do their work in their own class, so they have no effect.
-    public InputDef(String id, String labelDutch, String labelEnglish, String group, InputType kind) {
-        this(id, labelDutch, labelEnglish, group, kind, null);
-    }
 
     public InputDef withInfo(String infoDutch, String infoEnglish) {
         return new InputDef(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,

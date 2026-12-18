@@ -12,10 +12,9 @@ import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.inputs.CustomGcButtonIds;
-import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
+import energy.lux.uiservices.engineinterfaces.I_CustomInputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
-import energy.lux.uiservices.inputs.InputDef;
-import energy.lux.uiservices.inputs.InputType;
+import energy.lux.uiservices.inputs.CustomInputDef;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,7 +22,7 @@ import java.util.List;
  * The button that adds a solar park: makes one from the shape the user drew, on the transformer they picked.
  * It also checks such a shape, because a solar park is the only kind that is drawn as one.
  */
-public class CustomSolarfarmAddButton implements I_InputDefImplementation {
+public class CustomSolarfarmAddButton implements I_CustomInputDefImplementation {
     public static final int MIN_POLYGON_VERTICES = 3;
     public static final String TOO_FEW_CORNERS = "TOO_FEW_CORNERS";
     public static final String LINES_CROSS = "LINES_CROSS";
@@ -43,23 +42,8 @@ public class CustomSolarfarmAddButton implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(CustomGcButtonIds.ADD_SOLARFARM, "Zonnepark", "Solar park", "el_collective", InputType.BUTTON);
-    }
-
-    /** What a press does. A project changes it by overriding this method in its own button, as it can the two below. */
-    public GridConnection press(EnergyModel energyModel, double[] ring, String gridNodeId) {
-        return add(energyModel, ring, gridNodeId);
-    }
-
-    /** The problem with a drawn shape, or null when there is none. */
-    public String checkShape(double[] ring) {
-        return shapeProblem(ring);
-    }
-
-    /** The fewest corners a drawn shape may have. */
-    public int minCorners() {
-        return MIN_POLYGON_VERTICES;
+    public CustomInputDef getCustomInputDef() {
+        return new CustomInputDef(CustomGcButtonIds.ADD_SOLARFARM, "Zonnepark", "Solar park", CustomSolarfarmAddButton::add);
     }
 
     public static GridConnection add(EnergyModel energyModel, double[] ring, String gridNodeId) {

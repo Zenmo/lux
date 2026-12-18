@@ -79,16 +79,16 @@ public class ElectricityInputsFactory {
         );
     }
 
-    protected CustomSolarfarmAddButton createCustomSolarfarmAddButton() {
-        return new CustomSolarfarmAddButton();
+    protected CustomInputDef createCustomSolarfarmAddButton() {
+        return new CustomSolarfarmAddButton().getCustomInputDefWithDescriptions();
     }
 
-    protected CustomWindfarmAddButton createCustomWindfarmAddButton() {
-        return new CustomWindfarmAddButton();
+    protected CustomInputDef createCustomWindfarmAddButton() {
+        return new CustomWindfarmAddButton().getCustomInputDefWithDescriptions();
     }
 
-    protected CustomBatteryAddButton createCustomBatteryAddButton() {
-        return new CustomBatteryAddButton();
+    protected CustomInputDef createCustomBatteryAddButton() {
+        return new CustomBatteryAddButton().getCustomInputDefWithDescriptions();
     }
 
     protected InputDef createCustomGcRemoveButton() {
