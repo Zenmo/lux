@@ -8,7 +8,7 @@ plugins {
 }
 
 application {
-    mainClass.set("energy.lux.LUX_Demo_Model.RunCatalogServer")
+    mainClass.set("energy.lux.LUX_Demo_Model.RunDemo")
 }
 
 //spotless {
@@ -66,7 +66,7 @@ val repoRoot = projectDir.parentFile.parentFile
 // The deployed backend serves the built frontend from its resources (http4k static file server). Vite writes
 // the production bundle to demo/frontend/dist; this task copies it under a generated resources source dir so
 // it lands in the jar / distribution classpath as `public/`. It no-ops when there is no dist yet, so a plain
-// `gradlew runCatalogServer` during frontend development is unaffected.
+// `gradlew runDemo` during frontend development is unaffected.
 val syncFrontendDist = tasks.register<Sync>("syncFrontendDist") {
     group = "build"
     description = "Copy demo/frontend/dist into the backend resources so http4k can serve it."
@@ -118,13 +118,30 @@ tasks.register<JavaExec>("runDataAssemblerBusinessparkModel") {
     classpath = sourceSets["main"].runtimeClasspath
 }
 
-tasks.register<JavaExec>("runCatalogServer") {
+// All demo datasets in one API; the interface switches between them.
+tasks.register<JavaExec>("runDemo") {
     workingDir = repoRoot
     group = "application"
-    mainClass.set("energy.lux.LUX_Demo_Model.RunCatalogServer")
+    mainClass.set("energy.lux.LUX_Demo_Model.RunDemo")
     maxHeapSize = "6g"
     classpath = sourceSets["main"].runtimeClasspath
     standardInput = System.`in`
+}
+
+// The API with only one demo dataset: runDemo_Bedrijventerrein, runDemo_Woonwijk or runDemo_Regio.
+mapOf(
+    "Demo_Bedrijventerrein" to "businesspark",
+    "Demo_Woonwijk" to "woonwijk",
+    "Demo_Regio" to "region",
+).forEach { (dataset, folder) ->
+    tasks.register<JavaExec>("run$dataset") {
+        workingDir = repoRoot
+        group = "application"
+        mainClass.set("energy.lux.LUX_Demo_Model.$folder.Run$dataset")
+        maxHeapSize = "6g"
+        classpath = sourceSets["main"].runtimeClasspath
+        standardInput = System.`in`
+    }
 }
 
 // demo/secrets.env is gitignored and holds the Vallum credentials. Every JavaExec task in this build

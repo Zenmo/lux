@@ -45,10 +45,11 @@ both really answer, and only then opens <http://localhost:5175/>. Press Ctrl-C i
 stop both again. Expect roughly a minute before the browser opens; most of that is the engine loading
 the demo data set, and the first run also installs the frontend packages.
 
-Options: `-NoBrowser`; `-BackendPort 8090` / `-FrontendPort 5190` (or the `LUX_BACKEND_PORT` and
-`LUX_FRONTEND_PORT` environment variables) if those ports are taken; `-Stop` to stop servers left
-running from an earlier start; `-TimeoutSeconds 600` on a slow first run. On Linux and macOS, use the
-manual steps below.
+Options: `-Model Demo_Woonwijk` (or `Demo_Bedrijventerrein`, `Demo_Regio`) to start only that demo
+dataset, without the dataset picker (by default all three start); `-NoBrowser`; `-BackendPort 8090` /
+`-FrontendPort 5190` (or the `LUX_BACKEND_PORT` and `LUX_FRONTEND_PORT` environment variables) if those
+ports are taken; `-Stop` to stop servers left running from an earlier start; `-TimeoutSeconds 600` on a
+slow first run. On Linux and macOS, use the manual steps below.
 
 The manual instructions that follow are the same thing by hand, and stay the reference for anyone who
 wants the two halves separately.
@@ -82,15 +83,18 @@ Linux / Mac OS:
 
 ```bash
 cd demo/backend
-./gradlew :runCatalogServer
+./gradlew :runDemo
 ```
 
 Windows:
 
 ```bat
 cd demo\backend
-.\gradlew.bat :runCatalogServer
+.\gradlew.bat :runDemo
 ```
+
+This serves all three demo datasets. To serve one of them on its own, run `:runDemo_Bedrijventerrein`,
+`:runDemo_Woonwijk` or `:runDemo_Regio` instead.
 
 ### Start frontend
 

@@ -7,19 +7,24 @@
     This is the script behind start-lux.bat. Run the .bat (double-click is fine) unless you want
     to pass options.
 
+    The engine serves all three demo datasets, switched between in the web UI, unless -Model names
+    one of them: Demo_Bedrijventerrein, Demo_Woonwijk or Demo_Regio. The web UI then shows only that one.
+
     What it does, in order:
       1. checks the prerequisites (Java, Node, npm, the project files, the two ports),
       2. compiles the backend AND the shared Kotlin/JS library -- always, and stops on a compile
          error instead of running old classes (running a stale build is the one failure mode that
          silently lies to you),
-      3. starts the engine in its own window       (demo\backend\gradlew.bat runCatalogServer),
+      3. starts the engine in its own window       (demo\backend\gradlew.bat runDemo, or
+         runDemo_Woonwijk and so on for one dataset),
       4. starts the web UI in its own window       (npm run dev in demo\frontend), installing the
          workspace packages first if node_modules is missing,
       5. waits until both really answer, then opens the browser,
       6. stops both cleanly on Ctrl-C or when this window closes.
 
-    WHERE THE TWO HALVES LIVE. The engine's entry point (RunCatalogServer) and its `runCatalogServer`
-    task are declared in demo\backend -- a SEPARATE Gradle build that pulls backend\ in as a composite.
+    WHERE THE TWO HALVES LIVE. The engine's entry points (RunDemo for all datasets, and a Run class
+    per dataset) and their tasks are declared in demo\backend -- a SEPARATE Gradle build that pulls
+    backend\ in as a composite.
     The runnable web app is demo\frontend; the repo-root frontend\ is the component library it consumes
     and has no dev server of its own. Both were wrong here until 20 August 2026, which made this script
     fail on the very first Gradle call.
@@ -29,6 +34,10 @@
 
 .PARAMETER FrontendPort
     Port for the web UI. Default 5175, or the LUX_FRONTEND_PORT environment variable.
+
+.PARAMETER Model
+    The demo dataset to start; the web UI then shows only this one: Demo_Bedrijventerrein,
+    Demo_Woonwijk or Demo_Regio. Default All: every dataset in one engine, switched between in the UI.
 
 .PARAMETER TimeoutSeconds
     How long to wait for the two servers before giving up. Default 300.
@@ -43,6 +52,9 @@
     .\start-lux.bat
 
 .EXAMPLE
+    .\start-lux.bat -Model Demo_Woonwijk
+
+.EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\start-lux.ps1 -BackendPort 8090 -FrontendPort 5190
 
 .EXAMPLE
@@ -52,6 +64,8 @@
 param(
     [int]    $BackendPort    = 0,
     [int]    $FrontendPort   = 0,
+    [ValidateSet('All', 'Demo_Bedrijventerrein', 'Demo_Woonwijk', 'Demo_Regio', IgnoreCase = $false)]
+    [string] $Model          = 'All',
     [int]    $TimeoutSeconds = 300,
     [switch] $NoBrowser,
     [switch] $Stop
@@ -65,7 +79,7 @@ $startedAt = Get-Date
 
 $repoRoot    = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backendDir  = Join-Path $repoRoot 'backend'
-$demoBackend = Join-Path $repoRoot 'demo\backend'    # the composite build that declares runCatalogServer
+$demoBackend = Join-Path $repoRoot 'demo\backend'    # the composite build that declares runDemo
 $frontendDir = Join-Path $repoRoot 'demo\frontend'   # the runnable app; repo-root frontend\ is its library
 $gradlew     = Join-Path $backendDir 'gradlew.bat'
 $demoGradlew = Join-Path $demoBackend 'gradlew.bat'
@@ -122,7 +136,7 @@ function Get-ProcessCommandLine ([int]$ProcessId) {
 function Test-IsLuxProcess ([int]$ProcessId) {
     $cmdLine = Get-ProcessCommandLine $ProcessId
     if (-not $cmdLine) { return $false }
-    return ($cmdLine -match 'RunCatalogServer|energy\.lux|[\\/]vite[\\/]|vite\.js')
+    return ($cmdLine -match 'RunDemo|energy\.lux|[\\/]vite[\\/]|vite\.js')
 }
 
 function Stop-Tree ([int]$ProcessId) {
@@ -177,7 +191,7 @@ if ($Stop) {
 
 Write-Host ""
 Write-Host "LUX energy twin - one-command start" -ForegroundColor White
-Write-Host "engine on http://localhost:$BackendPort  |  web UI on http://localhost:$FrontendPort" -ForegroundColor DarkGray
+Write-Host "dataset $Model  |  engine on http://localhost:$BackendPort  |  web UI on http://localhost:$FrontendPort" -ForegroundColor DarkGray
 
 Write-Step "1/5  Checking prerequisites"
 
@@ -352,12 +366,21 @@ Write-Ok "engine and shared library compiled in $compileSeconds s"
 
 Write-Step "3/5  Starting the engine in its own window"
 
+# Every demo dataset has its own Gradle task: runDemo_Bedrijventerrein, runDemo_Woonwijk or runDemo_Regio.
+# All: every dataset in one engine, which opens on the business park.
+if ($Model -eq 'All') {
+    $engineTask = 'runDemo'
+    $firstDataset = 'Demo_Bedrijventerrein'
+} else {
+    $engineTask = 'run' + $Model
+    $firstDataset = $Model
+}
 $backendCommand = '/c title LUX engine - port ' + $BackendPort +
-                  ' & call "' + $demoGradlew + '" runCatalogServer --args=' + $BackendPort +
+                  ' & call "' + $demoGradlew + '" ' + $engineTask + ' --args=' + $BackendPort +
                   ' & echo. & echo [LUX engine] this window has stopped - the message above says why. & pause'
 $backendWindow = Start-Process -FilePath 'cmd.exe' -ArgumentList $backendCommand `
                                -WorkingDirectory $demoBackend -PassThru
-Write-Info "window opened (pid $($backendWindow.Id)) - it loads the demo data set, which takes a moment"
+Write-Info "window opened (pid $($backendWindow.Id)) - it loads the $firstDataset data set, which takes a moment"
 
 # From here on, anything that goes wrong must take the servers down with it.
 $windowPids = @($backendWindow.Id)
@@ -425,7 +448,7 @@ try {
     while ((Get-Date) -lt $deadline) {
         if (-not $engineUp)    { $engineUp    = Test-Answers "http://localhost:$BackendPort/datasets" 3 }
         if ($engineUp -and -not $engineReady) {
-            $engineReady = Test-Answers "http://localhost:$BackendPort/catalog?dataset=Demo_Bedrijventerrein" 20
+            $engineReady = Test-Answers "http://localhost:$BackendPort/catalog?dataset=$firstDataset" 20
         }
         if (-not $uiUp)        { $uiUp        = Test-Answers "http://localhost:$FrontendPort/" 3 }
 
