@@ -8,8 +8,8 @@ import energy.lux.dto.CatalogSlider
 import energy.lux.dto.CatalogTab
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GridConnection
-import energy.lux.uiservices.inputs.InputDefDrawOnMap
 import energy.lux.uiservices.inputs.InputCatalog
+import energy.lux.uiservices.inputs.InputDef
 import energy.lux.uiservices.inputs.InputDefDefault
 import energy.lux.uiservices.inputs.InputType
 
@@ -134,17 +134,15 @@ object CatalogMapper {
             scenarios = catalog.getScenariosMetaDataKotlin().toList(),
             settings = toSettings(catalog, em),
             tabs = tabs,
-            customGcButtons = catalog.mainInterface().electricity().customGc().let { customGc ->
-                customGc.addButtons().map { toButton(it, em, gcs) } + customGc.removeButtons().map { toSlider(it, em, gcs) }
-            },
+            customGcButtons = catalog.mainInterface().electricity().customGc().buttons().map { toButton(it, em, gcs) },
         )
     }
 
     /**
-     * The row the screen draws an add button for drawn assets from: its labels, help text and whether it is shown or
-     * greyed out. Like the remove buttons' rows, it sits in the collective group and holds no value.
+     * The row the screen draws a button for drawn assets from: its labels, help text and whether it is shown or greyed
+     * out. These buttons sit in the collective group and hold no value.
      */
-    private fun toButton(d: InputDefDrawOnMap, em: EnergyModel, gcs: List<GridConnection>): CatalogSlider = CatalogSlider(
+    private fun toButton(d: InputDef, em: EnergyModel, gcs: List<GridConnection>): CatalogSlider = CatalogSlider(
         id = d.id(),
         labelDutch = d.labelDutch(),
         labelEnglish = d.labelEnglish(),

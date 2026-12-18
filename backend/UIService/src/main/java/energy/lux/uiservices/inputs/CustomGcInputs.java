@@ -57,14 +57,10 @@ public class CustomGcInputs {
         return this.removeAllButton;
     }
 
-    /** The three add buttons, in the order the screen shows them. */
-    public List<InputDefDrawOnMap> addButtons() {
-        return List.of(this.solarfarmAddButton, this.windfarmAddButton, this.batteryAddButton);
-    }
-
-    /** The two remove buttons, which the screen shows after the add buttons. */
-    public List<InputDefDefault> removeButtons() {
-        return List.of(this.removeButton, this.removeAllButton);
+    /** The five buttons, in the order the screen shows them: the three add buttons, then the two remove buttons. */
+    public List<InputDef> buttons() {
+        return List.of(this.solarfarmAddButton, this.windfarmAddButton, this.batteryAddButton, this.removeButton,
+                this.removeAllButton);
     }
 
     /** The controls of one kind of drawn asset, in the order they are shown. A kind that cannot be drawn has none. */
