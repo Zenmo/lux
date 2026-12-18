@@ -32,6 +32,7 @@ import esdl.Transformer;
 import esdl.Transport;
 import esdl.UnitEnum;
 import esdl.WindTurbine;
+import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
@@ -192,6 +193,42 @@ final class EsdlBuilder {
     }
 
     /**
+     * What the use without heating on a node holds. A measured load is in it as the model loads it: cleaned of the
+     * estimated production of the solar panels, or, for a measured net load, what the node took from the grid.
+     */
+    private static String useDescription(OL_GridNodeProfileLoaderType measuredLoad) {
+        if (measuredLoad == null) {
+            return "Everything on the grid connections that uses electricity, except heating: homes, companies, chargers"
+                    + " and the rest, as the model calculates them. Negative where they feed back more than they take.";
+        }
+        if (measuredLoad == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC) {
+            return "Everything on the grid connections that uses electricity, except heating. The load of this grid node"
+                    + " was measured: this holds what it took from the grid, plus what the model adds on top of it. What"
+                    + " it fed back is in the solar production. Negative where they feed back more than they take.";
+        }
+        return "Everything on the grid connections that uses electricity, except heating. The load of this grid node was"
+                + " measured: this is that load cleaned of the estimated production of the solar panels, plus what the"
+                + " model adds on top of it. Negative where they feed back more than they take.";
+    }
+
+    /**
+     * What the power and the production of the solar panels on a node hold. Where the load was measured with the
+     * production of the panels below the node cleaned out, the model holds those panels as one installation on the
+     * node. A measured net load keeps their feed-in, which has no power of its own.
+     */
+    private static String solarDescription(OL_GridNodeProfileLoaderType measuredLoad) {
+        if (measuredLoad == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC) {
+            return "The power is that of the panels on the grid connections. The production also holds what this grid"
+                    + " node fed back in its measured load; the panels behind that are not in the power.";
+        }
+        if (measuredLoad == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC) {
+            return "The power and production of the panels on the grid connections. The panels below this measured grid"
+                    + " node count as one installation facing south.";
+        }
+        return "The power and production of the panels on the grid connections.";
+    }
+
+    /**
      * The totals of the grid connections on a node. Demands and batteries take power from the out port of the grid,
      * producers feed it into its in port.
      */
@@ -203,16 +240,7 @@ final class EsdlBuilder {
                     electricityDemand(
                             id + USE,
                             "Electricity use without heating on " + node.id,
-                            connections.measuredLoad()
-                            ? 
-                            "Everything on the grid connections that uses electricity, except heating. The load of this"
-                            + " grid node was measured: this is that load cleaned of the estimated production of the solar"
-                            + " panels, plus what the model adds on top of it. Negative where they feed back more than they"
-                            + " take."
-                            : 
-                            "Everything on the grid connections that uses electricity, except heating: homes, companies,"
-                            + " chargers and the rest, as the model calculates them. Negative where they feed back more than"
-                            + " they take.",
+                            useDescription(connections.measuredLoad()),
                             node,
                             connections.use_kW(),
                             gridOut
@@ -235,12 +263,7 @@ final class EsdlBuilder {
             PVInstallation solar = ESDL.createPVInstallation();
             solar.setId(id + SOLAR);
             solar.setName("Solar panels on " + node.id);
-            solar.setDescription(
-                    connections.measuredLoad()
-                    ? "The power is that of the panels on the grid connections. The production also holds the measured"
-                    + " feed-in above the estimated production of these panels."
-                    : "The power and production of the panels on the grid connections."
-            );
+            solar.setDescription(solarDescription(connections.measuredLoad()));
             solar.setPower(connections.solarPower_kWp() * 1000);
             solar.setGeometry(point(node.latitude, node.longitude));
             OutPort solarOut = outPort(id + SOLAR + "_out", electricity);

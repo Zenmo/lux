@@ -101,13 +101,15 @@ final class EsdlGrid {
      */
     record Connections(
             int count,
-            boolean measuredLoad,
+            //How the load of the node was measured, or null when it was not
+            OL_GridNodeProfileLoaderType measuredLoad,
             int homes,
             int companies,
             int gridBatteries,
             //Solar parks and wind farms
             int productionSites,
-            //The power of the panels on the connections; the measurement point of a measured load has none of its own
+            //The power of the panels on the connections. Those on the measurement point of a measured load count only
+            //where they are the panels below the node; a measured net load has none of its own
             double solarPower_kWp,
             double windPower_kW,
             double batteryCapacity_kWh,
@@ -244,6 +246,12 @@ final class EsdlGrid {
         int productionSites = 0;
         //A measured load comes in as a grid connection of its own, with this id
         String measurementPoint = "GridNode " + node.p_gridNodeID + " profile GC";
+        OL_GridNodeProfileLoaderType measuredLoad =
+                node.p_profileType == OL_GridNodeProfileLoaderType.NO_PROFILE ? null : node.p_profileType;
+        //The panels on that connection are the panels below the node when the load was measured with their production
+        //cleaned out: the loader puts them there as one installation. With a measured net load, a panel there only plays
+        //back the measured feed-in, with a power that is a guess, so it does not count.
+        boolean panelsOnMeasurementPoint = measuredLoad == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC;
         for (GridConnection gc : node.c_connectedGridConnections) {
             if (!gc.v_isActive) {
                 continue;
@@ -283,7 +291,7 @@ final class EsdlGrid {
                 use[t] += net[t] + pv[t] + windTurbines[t] - forHeating;
                 heat[t] += spaceHeating[t] + hotWater[t];
             }
-            if (!measurementPoint.equals(gc.p_gridConnectionID)) {
+            if (panelsOnMeasurementPoint || !measurementPoint.equals(gc.p_gridConnectionID)) {
                 solarPower_kWp += year.assetsMetaData.getActiveAssetCapacity_kW(OL_EnergyAssetType.PHOTOVOLTAIC);
             }
             windPower_kW += year.assetsMetaData.getActiveAssetCapacity_kW(OL_EnergyAssetType.WINDMILL);
@@ -300,7 +308,7 @@ final class EsdlGrid {
         }
         return new Connections(
                 count,
-                node.p_profileType != null && node.p_profileType != OL_GridNodeProfileLoaderType.NO_PROFILE,
+                measuredLoad,
                 homes,
                 companies,
                 gridBatteries,
