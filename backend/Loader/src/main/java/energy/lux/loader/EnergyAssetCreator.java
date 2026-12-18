@@ -11,6 +11,7 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.J_ProfilePointer;
+import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.dataclasses.J_HeatingPreferences;
 import energy.lux.engine.energyassets.*;
@@ -27,6 +28,7 @@ import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
 import energy.lux.engine.optionlists.OL_VehicleType;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.datarecords.DHWProfileData;
 import energy.lux.loader.temporary.LoaderRandom;
 
@@ -558,6 +560,11 @@ public class EnergyAssetCreator {
      *  (neither runs for BUSINESSPARK — CS1 uses sessions and there are no houses). */
     public J_EAEV f_addElectricVehicle(GridConnection parentGC, OL_VehicleType vehicleType, boolean isDefaultVehicle,
                                               double annualTravelDistance_km, double maxChargingPower_kW, EnergyModel energyModel, J_AVGC_data avgcData) {
+        return f_addElectricVehicle(parentGC, vehicleType, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW, energyModel, avgcData, null);
+    }
+
+    public J_EAEV f_addElectricVehicle(GridConnection parentGC, OL_VehicleType vehicleType, boolean isDefaultVehicle,
+                                              double annualTravelDistance_km, double maxChargingPower_kW, EnergyModel energyModel, J_AVGC_data avgcData, J_ActivityTrackerTrips tripTracker) {
         double storageCapacity_kWh = 0;
         double energyConsumption_kWhpkm = 0;
         double capacityElectricity_kW = 0;
@@ -586,7 +593,7 @@ public class EnergyAssetCreator {
             capacityElectricity_kW = maxChargingPower_kW;
         }
         J_EAEV electricVehicle = new J_EAEV(parentGC, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_fr,
-                energyModel.p_timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, null);
+                energyModel.p_timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, tripTracker);
         if (!isDefaultVehicle && annualTravelDistance_km > avgcData.minAnnualTravelDistanceSurveyVehicle_km()) {
             electricVehicle.getTripTracker().setAnnualDistance_km(annualTravelDistance_km);
         } else if (vehicleType == OL_VehicleType.VAN) {
@@ -612,6 +619,11 @@ public class EnergyAssetCreator {
      */
     public J_EAFuelVehicle f_addFuelVehicle(GridConnection parentGC, OL_VehicleType vehicleType,
                                                    Boolean isDefaultVehicle, double annualTravelDistance_km, OL_EnergyCarriers fuelType, EnergyModel energyModel, J_AVGC_data avgcData, LoaderRandom random) {
+        return f_addFuelVehicle(parentGC, vehicleType, isDefaultVehicle, annualTravelDistance_km, fuelType, energyModel, avgcData, random, null);
+    }
+
+    public J_EAFuelVehicle f_addFuelVehicle(GridConnection parentGC, OL_VehicleType vehicleType,
+                                                   Boolean isDefaultVehicle, double annualTravelDistance_km, OL_EnergyCarriers fuelType, EnergyModel energyModel, J_AVGC_data avgcData, LoaderRandom random, J_ActivityTrackerTrips tripTracker) {
         if (fuelType != OL_EnergyCarriers.PETROLEUM_FUEL && fuelType != OL_EnergyCarriers.HYDROGEN) {
             throw new RuntimeException("Unsupported fuel vehicle carrier: " + fuelType);
         }
@@ -652,7 +664,7 @@ public class EnergyAssetCreator {
 
         // Create EA
         J_EAFuelVehicle fuelVehicle = new J_EAFuelVehicle(parentGC, energyConsumption_kWhpkm,
-                energyModel.p_timeParameters, vehicleScaling, vehicleType, null, fuelType);
+                energyModel.p_timeParameters, vehicleScaling, vehicleType, tripTracker, fuelType);
         // Set annual travel distance
         if (!isDefaultVehicle && annualTravelDistance_km > avgcData.minAnnualTravelDistanceSurveyVehicle_km()) {
             fuelVehicle.getTripTracker().setAnnualDistance_km(annualTravelDistance_km);
@@ -674,7 +686,7 @@ public class EnergyAssetCreator {
      * load before survey-agriculture parity.
      */
     public void f_createPetroleumFuelTractors(GridConnection companyGridConnection, com.zenmo.zummon.companysurvey.Agriculture agricultureSurveyData) {
-        final double annualPetroleumFuel_L = Optional.ofNullable(agricultureSurveyData.getAnnualDieselUsage_L()).orElse(0.0);
+        final double annualPetroleumFuel_L = NullUtil.zeroIfNull(agricultureSurveyData.getAnnualDieselUsage_L());
         final int numTractors = Optional.ofNullable(agricultureSurveyData.getNumTractors()).orElse(annualPetroleumFuel_L > 0.0 ? 1 : 0);
 
         if (numTractors > 0 && annualPetroleumFuel_L <= 0.0) {

@@ -2,6 +2,7 @@ package energy.lux.engine.dataclasses;
 import com.anylogic.engine.Agent;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
+import energy.lux.engine.utils.NullUtil;
 import java.io.Serializable;
 import com.fasterxml.jackson.annotation.JsonIdentityInfo;
 import com.fasterxml.jackson.annotation.ObjectIdGenerators;
@@ -166,10 +167,7 @@ public class J_scenario_Future implements Serializable {
     }
 
     public Integer getPlannedPV_kW() {
-        if (plannedPV_kW == null) {
-            return 0;
-        }
-        return plannedPV_kW;
+        return NullUtil.zeroIfNull(plannedPV_kW);
     }
 
     public Integer getPlannedPV_year() {
@@ -185,17 +183,11 @@ public class J_scenario_Future implements Serializable {
     }
 
     public Float getPlannedBatteryPower_kW() {
-        if (plannedBatteryPower_kW == null) {
-            return 0f;
-        }
-        return plannedBatteryPower_kW;
+        return NullUtil.zeroIfNull(plannedBatteryPower_kW);
     }
 
     public Float getPlannedBatteryCapacity_kWh() {
-        if (plannedBatteryCapacity_kWh == null) {
-            return 0f;
-        }
-        return plannedBatteryCapacity_kWh;
+        return NullUtil.zeroIfNull(plannedBatteryCapacity_kWh);
     }
 
     public double getPlannedTransportSavings_pct() {

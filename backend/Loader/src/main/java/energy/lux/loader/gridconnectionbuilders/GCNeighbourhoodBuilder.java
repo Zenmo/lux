@@ -14,6 +14,7 @@ import energy.lux.engine.managementclasses.assetmanagements.flexprofilemanagemen
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.DoubleCompare;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
@@ -262,7 +263,7 @@ public class GCNeighbourhoodBuilder {
 					//E car settings
 					vehicleType = OL_VehicleType.CAR;
 					tripTrackers = tripTrackersVehiclesEV;
-					vehicleScaling = (orZero(companyCars.nbOfElectric()) + orZero(personalCars.nbOfElectric())) / (double) numberOfEAPerCarType;
+					vehicleScaling = (NullUtil.zeroIfNull(companyCars.nbOfElectric()) + NullUtil.zeroIfNull(personalCars.nbOfElectric())) / (double) numberOfEAPerCarType;
 					if (vehicleScaling < 0) {
 						System.out.println("companyCars+personalCars nbOfElectric()/" + numberOfEAPerCarType + " gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
@@ -277,7 +278,7 @@ public class GCNeighbourhoodBuilder {
 					//E van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansEV;
-					vehicleScaling = orZero(nbhData.vans().nbOfElectric()) / (double) numberOfEAPerVanOrTruckType;
+					vehicleScaling = NullUtil.zeroIfNull(nbhData.vans().nbOfElectric()) / (double) numberOfEAPerVanOrTruckType;
 					if (vehicleScaling < 0) {
 						System.out.println("vans().nbOfElectric()/" + numberOfEAPerVanOrTruckType + " gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
@@ -292,7 +293,7 @@ public class GCNeighbourhoodBuilder {
 					//E truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksEV;
-					vehicleScaling = orZero(nbhData.trucks().nbOfElectric()) / (double) numberOfEAPerVanOrTruckType;
+					vehicleScaling = NullUtil.zeroIfNull(nbhData.trucks().nbOfElectric()) / (double) numberOfEAPerVanOrTruckType;
 					if (vehicleScaling < 0) {
 						System.out.println("trucks().nbOfElectric()/" + numberOfEAPerVanOrTruckType + " gives negative value! " + vehicleScaling);
 						vehicleScaling = 0.0;
@@ -321,7 +322,7 @@ public class GCNeighbourhoodBuilder {
 					//H2 car settings
 					vehicleType = OL_VehicleType.CAR;
 					//tripTrackers = tripTrackersVehiclesHydrogen;
-					vehicleScaling = (orZero(companyCars.nbOfHydrogen()) + orZero(personalCars.nbOfHydrogen())) / (double) numberOfEAPerCarType;
+					vehicleScaling = (NullUtil.zeroIfNull(companyCars.nbOfHydrogen()) + NullUtil.zeroIfNull(personalCars.nbOfHydrogen())) / (double) numberOfEAPerCarType;
 					energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionCar_kWhpkm();
 					//break;
 					continue; // --> So no h2 cars in the model (not needed for now)
@@ -330,7 +331,7 @@ public class GCNeighbourhoodBuilder {
 					//H2 van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansHydrogen;
-					vehicleScaling = orZero(nbhData.vans().nbOfHydrogen()) / (double) numberOfEAPerVanOrTruckType;
+					vehicleScaling = NullUtil.zeroIfNull(nbhData.vans().nbOfHydrogen()) / (double) numberOfEAPerVanOrTruckType;
 					energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionVan_kWhpkm();
 					break;
 
@@ -338,7 +339,7 @@ public class GCNeighbourhoodBuilder {
 					//H2 truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksHydrogen;
-					vehicleScaling = orZero(nbhData.trucks().nbOfHydrogen()) / (double) numberOfEAPerVanOrTruckType;
+					vehicleScaling = NullUtil.zeroIfNull(nbhData.trucks().nbOfHydrogen()) / (double) numberOfEAPerVanOrTruckType;
 					energyConsumption_kWhpkm = avgcData.avgHydrogenConsumptionTruck_kWhpkm();
 					break;
 			}
@@ -357,7 +358,7 @@ public class GCNeighbourhoodBuilder {
 					//Diesel car settings
 					vehicleType = OL_VehicleType.CAR;
 					tripTrackers = tripTrackersVehiclesDiesel;
-					vehicleScaling = (orZero(companyCars.nbOfDiesel()) + orZero(personalCars.nbOfDiesel()) + orZero(companyCars.nbOfGasoline()) + orZero(personalCars.nbOfGasoline()) + orZero(companyCars.nbOfHybrid()) + orZero(personalCars.nbOfHybrid())) / (double) numberOfEAPerCarType;
+					vehicleScaling = (NullUtil.zeroIfNull(companyCars.nbOfDiesel()) + NullUtil.zeroIfNull(personalCars.nbOfDiesel()) + NullUtil.zeroIfNull(companyCars.nbOfGasoline()) + NullUtil.zeroIfNull(personalCars.nbOfGasoline()) + NullUtil.zeroIfNull(companyCars.nbOfHybrid()) + NullUtil.zeroIfNull(personalCars.nbOfHybrid())) / (double) numberOfEAPerCarType;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionCar_kWhpkm();
 					break;
 
@@ -365,7 +366,7 @@ public class GCNeighbourhoodBuilder {
 					//Diesel van settings
 					vehicleType = OL_VehicleType.VAN;
 					tripTrackers = tripTrackersVansDiesel;
-					vehicleScaling = (orZero(nbhData.vans().nbOfDiesel()) + orZero(nbhData.vans().nbOfGasoline()) + orZero(nbhData.vans().nbOfHybrid())) / (double) numberOfEAPerVanOrTruckType;
+					vehicleScaling = (NullUtil.zeroIfNull(nbhData.vans().nbOfDiesel()) + NullUtil.zeroIfNull(nbhData.vans().nbOfGasoline()) + NullUtil.zeroIfNull(nbhData.vans().nbOfHybrid())) / (double) numberOfEAPerVanOrTruckType;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionVan_kWhpkm();
 					break;
 
@@ -373,7 +374,7 @@ public class GCNeighbourhoodBuilder {
 					//Diesel truck settings
 					vehicleType = OL_VehicleType.TRUCK;
 					tripTrackers = tripTrackersTrucksDiesel;
-					vehicleScaling = (orZero(nbhData.trucks().nbOfDiesel()) + orZero(nbhData.trucks().nbOfGasoline()) + orZero(nbhData.trucks().nbOfHybrid())) / (double) numberOfEAPerVanOrTruckType;
+					vehicleScaling = (NullUtil.zeroIfNull(nbhData.trucks().nbOfDiesel()) + NullUtil.zeroIfNull(nbhData.trucks().nbOfGasoline()) + NullUtil.zeroIfNull(nbhData.trucks().nbOfHybrid())) / (double) numberOfEAPerVanOrTruckType;
 					energyConsumption_kWhpkm = avgcData.avgDieselConsumptionTruck_kWhpkm();
 					break;
 			}
@@ -479,7 +480,7 @@ public class GCNeighbourhoodBuilder {
 			double remainder_fr = DoubleCompare.greaterThanZero(1 - total) ? 1 - total : 0;
 			Map<OL_GridConnectionHeatingType, Double> heatingMethodPct = new HashMap<>();
 			for (OL_GridConnectionHeatingType type : supportedTypes){
-				heatingMethodPct.put(type, orZero(fractions.get(type)) * 100);
+				heatingMethodPct.put(type, NullUtil.zeroIfNull(fractions.get(type)) * 100);
 			}
 			heatingMethodPct.merge(OL_GridConnectionHeatingType.GAS_BURNER, remainder_fr * 100, Double::sum);
 			heatingManagement.setHeatingMethodPct(sector, heatingMethodPct);
@@ -496,24 +497,24 @@ public class GCNeighbourhoodBuilder {
 
 	private static Map<OL_GridConnectionHeatingType, Double> heatingFractionMap(Double gasBurner_fr, Double hybridHeatPump_fr, Double electricHeatPump_fr, Double districtHeating_fr, Double lowTempDistrictHeating_fr) {
 		return new HashMap<>(Map.of(
-				OL_GridConnectionHeatingType.GAS_BURNER,        orZero(gasBurner_fr),
-				OL_GridConnectionHeatingType.HYBRID_HEATPUMP,   orZero(hybridHeatPump_fr),
-				OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, orZero(electricHeatPump_fr),
-				OL_GridConnectionHeatingType.DISTRICTHEAT,      orZero(districtHeating_fr),
-				OL_GridConnectionHeatingType.LT_DISTRICTHEAT,   orZero(lowTempDistrictHeating_fr)
+				OL_GridConnectionHeatingType.GAS_BURNER,        NullUtil.zeroIfNull(gasBurner_fr),
+				OL_GridConnectionHeatingType.HYBRID_HEATPUMP,   NullUtil.zeroIfNull(hybridHeatPump_fr),
+				OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, NullUtil.zeroIfNull(electricHeatPump_fr),
+				OL_GridConnectionHeatingType.DISTRICTHEAT,      NullUtil.zeroIfNull(districtHeating_fr),
+				OL_GridConnectionHeatingType.LT_DISTRICTHEAT,   NullUtil.zeroIfNull(lowTempDistrictHeating_fr)
 		));
 	}
 
 	protected void addRooftopPV(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		//Households
-		energyAssetCreator.f_addPVProductionAsset(GCNBH, "Household PV", orZero(nbhData.rooftopSolarInstalledCapacityHouses_kW()), avgcData.defaultPVOrientation(), energyModel);
+		energyAssetCreator.f_addPVProductionAsset(GCNBH, "Household PV", NullUtil.zeroIfNull(nbhData.rooftopSolarInstalledCapacityHouses_kW()), avgcData.defaultPVOrientation(), energyModel);
 		GCNBH.rooftopPVPotentialHouseholds_kW = nbhData.rooftopSolarPotentialHouses_kW() != null ? nbhData.rooftopSolarPotentialHouses_kW() :
-											    Math.max(estimateRooftopPVPotentialHouseholds_kW(nbhData.nbOfHouseholds(), avgcData), orZero(nbhData.rooftopSolarInstalledCapacityHouses_kW()));
+											    Math.max(estimateRooftopPVPotentialHouseholds_kW(nbhData.nbOfHouseholds(), avgcData), NullUtil.zeroIfNull(nbhData.rooftopSolarInstalledCapacityHouses_kW()));
 
 		//Companies
-		energyAssetCreator.f_addPVProductionAsset(GCNBH, "large scale rooftop PV", orZero(nbhData.rooftopSolarInstalledCapacityCompanies_kW()), avgcData.defaultPVOrientation(), energyModel);
+		energyAssetCreator.f_addPVProductionAsset(GCNBH, "large scale rooftop PV", NullUtil.zeroIfNull(nbhData.rooftopSolarInstalledCapacityCompanies_kW()), avgcData.defaultPVOrientation(), energyModel);
 		GCNBH.rooftopPVPotentialCompanies_kW = nbhData.rooftopSolarPotentialCompanies_kW() != null ? nbhData.rooftopSolarPotentialCompanies_kW() :
-											   Math.max(estimateRooftopPVPotentialCompanies_kW(nbhData.nbOfCompanyLocationsTotal(), avgcData), orZero(nbhData.rooftopSolarInstalledCapacityCompanies_kW()));
+											   Math.max(estimateRooftopPVPotentialCompanies_kW(nbhData.nbOfCompanyLocationsTotal(), avgcData), NullUtil.zeroIfNull(nbhData.rooftopSolarInstalledCapacityCompanies_kW()));
 	}
 
 	protected double estimateRooftopPVPotentialHouseholds_kW(int nbOfHouseholds, J_AVGC_data avgcData) {
@@ -551,8 +552,4 @@ public class GCNeighbourhoodBuilder {
 	protected void createCHPPlants(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgcData, EnergyModel energyModel){
 		//Not functional yet.
 	}
-
-	private static int orZero(Integer v) { return v == null ? 0 : v; }
-
-	private static double orZero(Double v) { return v == null ? 0.0 : v; }
 }

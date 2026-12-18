@@ -17,6 +17,7 @@ import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_ResultScope;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.datarecords.BatteryData;
@@ -49,7 +50,7 @@ public class BatteryBuilder {
                         dataBattery.house_letter(), dataBattery.house_addition(), dataBattery.postalcode(), dataBattery.city());
                 double physicalCapacity_kW = dataBattery.connection_capacity_kw();
                 double contractedFeedinCapacity_kW = dataBattery.contracted_feed_in_capacity_kw() != null ? dataBattery.contracted_feed_in_capacity_kw() : physicalCapacity_kW;
-                double contractedDeliveryCapacity_kW = dataBattery.contracted_delivery_capacity_kw() != null ? dataBattery.contracted_delivery_capacity_kw() : 0;
+                double contractedDeliveryCapacity_kW = NullUtil.zeroIfNull(dataBattery.contracted_delivery_capacity_kw());
                 gridbattery.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
                 boolean physicalCapacityKnown = physicalCapacity_kW > 0;
                 boolean contractedFeedinCapacityKnown = dataBattery.contracted_feed_in_capacity_kw() != null;

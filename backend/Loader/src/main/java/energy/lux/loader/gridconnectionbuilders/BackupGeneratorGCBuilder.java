@@ -17,6 +17,7 @@ import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.datarecords.BackupGeneratorData;
 
@@ -43,7 +44,7 @@ public class BackupGeneratorGCBuilder {
 
                 double physicalCapacity_kW = dataBackupGenerator.connection_capacity_kw();
                 double contractedFeedinCapacity_kW = dataBackupGenerator.contracted_feedin_capacity_kw() != null ? dataBackupGenerator.contracted_feedin_capacity_kw() : physicalCapacity_kW;
-                double contractedDeliveryCapacity_kW = dataBackupGenerator.contracted_delivery_capacity_kw() != null ? dataBackupGenerator.contracted_delivery_capacity_kw() : 0;
+                double contractedDeliveryCapacity_kW = NullUtil.zeroIfNull(dataBackupGenerator.contracted_delivery_capacity_kw());
                 backupGeneratorGC.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
 
                 boolean physicalCapacityKnown = physicalCapacity_kW > 0;

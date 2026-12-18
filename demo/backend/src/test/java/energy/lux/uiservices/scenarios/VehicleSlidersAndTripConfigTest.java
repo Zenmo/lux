@@ -144,10 +144,10 @@ public class VehicleSlidersAndTripConfigTest {
         List<J_ActivityTrackerTrips.TripRecord> records = TripConfiguration.tripRecords(m, 300);
 
         assertEquals(2, records.size(), "contiguous driving hours must merge into one trip");
-        assertEquals(1 * 24 + 8, records.get(0).startTime_h(), 1e-9);
-        assertEquals(1 * 24 + 10, records.get(0).endTime_h(), 1e-9);
+        assertEquals(8, records.get(0).startTime_h(), 1e-9);
+        assertEquals(10, records.get(0).endTime_h(), 1e-9);
         assertEquals(200.0, records.get(0).distance_km(), 1e-9);
-        assertEquals(2 * 24 + 8, records.get(1).startTime_h(), 1e-9);
+        assertEquals(1 * 24 + 8, records.get(1).startTime_h(), 1e-9);
         assertEquals(100.0, records.get(1).distance_km(), 1e-9);
         assertEquals(300.0, records.stream().mapToDouble(J_ActivityTrackerTrips.TripRecord::distance_km).sum(), 1e-9,
                 "the whole weekly distance must be accounted for, no more and no less");
@@ -156,7 +156,7 @@ public class VehicleSlidersAndTripConfigTest {
     @Test
     void aTripThatRunsToTheEndOfTheWeekIsClosed() {
         boolean[][] m = new boolean[7][24];
-        m[6][23] = true;
+        m[OL_Days.SUNDAY.ordinal()][23] = true;
         List<J_ActivityTrackerTrips.TripRecord> records = TripConfiguration.tripRecords(m, 50);
         assertEquals(1, records.size());
         assertEquals(7 * 24, records.get(0).endTime_h(), 1e-9, "the last hour of the week must close its trip");
