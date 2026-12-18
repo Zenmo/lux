@@ -50,6 +50,8 @@ public class AVGCDataReader {
         avgcData.avgPVPower_kWpm2(getDouble(avgc, "avgPVPower_kWpm2"));
         avgcData.avgSolarFieldPower_kWppha(getDouble(avgc, "avgSolarFieldPower_kWppha"));
         avgcData.avgRatioBatteryCapacity_v_Power(getDouble(avgc, "avgRatioBatteryCapacity_v_Power"));
+        avgcData.avgRoundTripEfficiencyBattery_fr(getDouble(avgc, "avgRoundTripEfficiencyBattery_fr"));
+        avgcData.avgRoundTripEfficiencyFlowBattery_fr(getDouble(avgc, "avgRoundTripEfficiencyFlowBattery_fr"));
         avgcData.largestWindTurbine_land_MW(getDouble(avgc, "largestWindTurbine_land_MW"));
         avgcData.avgRatioHouseBatteryStorageCapacity_v_PVPower(getDouble(avgc, "avgRatioHouseBatteryStorageCapacity_v_PVPower"));
         avgcData.averageHouseholdBatteryStorageCapacity_kWh(getDouble(avgc, "averageHouseholdBatteryStorageCapacity_kWh"));

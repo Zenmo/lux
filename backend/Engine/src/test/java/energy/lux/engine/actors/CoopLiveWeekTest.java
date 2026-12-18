@@ -125,6 +125,7 @@ class CoopLiveWeekTest {
                 demand_kW,
                 0,
                 0,
+                0,
                 0
         );
     }

@@ -247,13 +247,13 @@ public class GCNBHScenarioSetter {
         J_EAProduction PV_EA_households = findFirst(NBH.c_productionAssets, EA -> EA.getName().equals(RegionHouseholdRooftopPVSlider.HOUSEHOLD_PV_NAME));
 
         //Set the capacity of the asset (houses)
-        PV_EA_households.setCapacityElectric_kW(scenarioSettings.rooftopPV_households_kW(), NBH);
+        PV_EA_households.setCapacityElectric_kW(scenarioSettings.rooftopPV_households_kW());
 
         //Find the correct production asset (companies)
         J_EAProduction PV_EA_companies = findFirst(NBH.c_productionAssets, EA -> EA.getName().equals(RegionCompanyRooftopPVSlider.COMPANY_PV_NAME));
 
         //Set the capacity of the asset (companies)
-        PV_EA_companies.setCapacityElectric_kW(scenarioSettings.rooftopPV_companies_kW(), NBH);
+        PV_EA_companies.setCapacityElectric_kW(scenarioSettings.rooftopPV_companies_kW());
     }
 
     private static void f_setLargeScaleProductionScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings, EnergyModel energyModel) {
@@ -288,7 +288,8 @@ public class GCNBHScenarioSetter {
 
         //Storage: grid battery and home batteries
         double storageCapacity_kWh = scenarioSettings.gridBatteryCapacity_kWh() + RegionHouseholdBatteriesSlider.householdBatteryCapacity_kWh(NBH);
-        GridBattery.setStorageCapacity_kWh(storageCapacity_kWh, NBH);
+        GridBattery.setStorageCapacity_kWh(storageCapacity_kWh);
+        GridBattery.setRoundTripEfficiency_r(scenarioSettings.gridBatteryRoundTripEfficiency_fr());
 
         //Power: grid battery and home batteries as the scenario gives them
         if (scenarioSettings.gridBatteryCapacity_kWh() > 0 && !(scenarioSettings.gridBatteryPower_kW() > 0)) {
@@ -297,7 +298,7 @@ public class GCNBHScenarioSetter {
         double capacityElectric_kW = scenarioSettings.gridBatteryPower_kW() + RegionHouseholdBatteriesSlider.householdBatteryPower_kW(NBH);
         GridBattery.setCapacityElectric_kW(capacityElectric_kW);
 
-        //Flow batteries (flowBatteryCapacity_kWh, flowBatteryPower_kW, flowBatteryOperationMode) are not applied:
+        //Flow batteries (flowBatteryCapacity_kWh, flowBatteryPower_kW, flowBatteryRoundTripEfficiency_fr, flowBatteryOperationMode) are not applied:
         //the engine has no flow battery asset yet, and they do not belong in the neighbourhood battery.
 
         //Set battery management mode

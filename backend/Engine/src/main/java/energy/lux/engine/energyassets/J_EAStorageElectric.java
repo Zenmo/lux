@@ -31,6 +31,7 @@ public class J_EAStorageElectric extends J_EAStorage implements Serializable {
             I_AssetOwner owner,
             double chargeCapacity_kW,
             double storageCapacity_kWh,
+            double roundTripEfficiency_r,
             double stateOfCharge_fr,
             J_TimeParameters timeParameters
     ) {
@@ -41,10 +42,7 @@ public class J_EAStorageElectric extends J_EAStorage implements Serializable {
         this.initialStateOfCharge_fr = stateOfCharge_fr;
         this.stateOfCharge_fr = this.initialStateOfCharge_fr;
         this.energyAssetType = OL_EnergyAssetType.STORAGE_ELECTRIC;
-        // Default cycle efficiency of 90%. Add this as an argument to constructor?
-        double eta_r = 0.9;
-        this.etaCharge_r = Math.sqrt(eta_r);
-        this.etaDischarge_r = Math.sqrt(eta_r);
+        this.setRoundTripEfficiency_r(roundTripEfficiency_r);
         this.activeProductionEnergyCarriers.add(this.storageMedium);
         this.activeConsumptionEnergyCarriers.add(this.storageMedium);
         this.assetFlowCategory = OL_AssetFlowCategories.batteriesChargingPower_kW;
@@ -112,20 +110,6 @@ public class J_EAStorageElectric extends J_EAStorage implements Serializable {
         assetFlowsMap.put(OL_AssetFlowCategories.batteriesDischargingPower_kW, electricityProduction_kW);
     }
 
-    public void setBatteryEfficiency_r(double eta_r) {
-        if (eta_r < 0 || eta_r > 1) {
-            traceln(
-                    "Infeasible eta_r! Should be larger than 0 and no larger than 1! Setting eta_r=1. Input value is: %s",
-                    eta_r
-            );
-            this.etaCharge_r = 1;
-            this.etaDischarge_r = 1;
-        } else {
-            this.etaCharge_r = Math.sqrt(eta_r);
-            this.etaDischarge_r = Math.sqrt(eta_r);
-        }
-    }
-
     public double getCapacityAvailable_kW() {
         double availableCapacity_kW;
         if (stateOfCharge_fr * storageCapacity_kWh > chargeCapacity_kW * timeParameters.getTimeStep_h()) {
@@ -166,12 +150,8 @@ public class J_EAStorageElectric extends J_EAStorage implements Serializable {
         return this.etaDischarge_r;
     }
 
-    public void setStorageCapacity_kWh(double storageCapacity_kWh, GridConnection gc) {
-        double difference_kWh = storageCapacity_kWh - this.storageCapacity_kWh;
+    public void setStorageCapacity_kWh(double storageCapacity_kWh) {
         this.storageCapacity_kWh = storageCapacity_kWh;
-        gc.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh += difference_kWh / 1000;
-        gc.c_parentCoops.forEach(coop -> coop.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh += difference_kWh / 1000);
-        gc.energyModel.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh += difference_kWh / 1000;
     }
 
     public void setCapacityElectric_kW(double capacityElectric_kW) {

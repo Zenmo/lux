@@ -71,7 +71,7 @@ public class CustomSolarfarmCapacitySlider implements I_InputDefImplementation {
         }
         double installedCapacity_kW = capacity_kWpha * CustomGcUtil.solarfarmArea_ha(gc);
         double maxContractedCapacity_kW = Math.ceil(installedCapacity_kW / 10.0) * 10.0;
-        pv.setCapacityElectric_kW(installedCapacity_kW, gc);
+        pv.setCapacityElectric_kW(installedCapacity_kW);
         gc.v_liveConnectionMetaData.setCapacities_kW(0, maxContractedCapacity_kW, maxContractedCapacity_kW);
     }
 }

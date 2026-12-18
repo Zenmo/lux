@@ -10,6 +10,7 @@ import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.engine.optionlists.OL_BatteryOperationMode;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
+import energy.lux.engine.utils.NullUtil;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -234,6 +235,18 @@ public final class ETMScenarioSettingsBuilder {
 		}
 		double householdBatteries = nbh.p_nbHouseholds * dwellingFactor * etm.households_flexibility_p2p_electricity_market_penetration() / 100;
 		double totalHouseholdBatteryCapacity_kWh = householdBatteries * etm.getHouseholdBatteryStorage_kWh();
+		//MV and flow batteries of the ETM, divided over the neighbourhoods by share of households (as in the AnyLogic model).
+		double households_share = shareOf(nbh, scope, x -> x.p_nbHouseholds);
+		double gridBatteryCapacity_kWh = households_share * etm.getMVBatteryStorage_kWh();
+		double gridBatteryPower_kW = households_share * etm.getMVBatteryPower_kW();
+		double gridBatteryRoundTripEfficiency_fr = etm.getMVBatteryRoundTripEfficiency_fr();
+		//The neighbourhood battery holds the MV batteries and the home batteries, and follows the ETM's steering of the MV batteries.
+		//Also without MV batteries, when it holds only home batteries: their own ETM steering is not mapped yet.
+		OL_BatteryOperationMode gridBatteryOperationMode = operationMode(etm.mvBatteriesUseForecast());
+		double flowBatteryCapacity_kWh = households_share * etm.getFlowBatteryStorage_kWh();
+		double flowBatteryPower_kW = households_share * etm.getFlowBatteryPower_kW();
+		double flowBatteryRoundTripEfficiency_fr = etm.getFlowBatteryRoundTripEfficiency_fr();
+		OL_BatteryOperationMode flowBatteryOperationMode = operationMode(etm.flowBatteriesUseForecast());
 		//COP threshold of ETM is too low -> Hardcoded override for now
 		//double hybridHeatPumpCOPThreshold = etm.getHybridHeatPumpCOPCutoff();
 		double hybridHeatPumpCOPThreshold = 2.74;
@@ -244,8 +257,7 @@ public final class ETMScenarioSettingsBuilder {
 		double gridCapacityDelivery_kW = Math.max(minConnectionCapacityDelivery_kW, baseLoad_kW);
 		double gridCapacityFeedIn_kW = gridCapacityFeedIn_kW(nbh, baseLoad_kW, rooftopPV_households_kW, rooftopPV_companies_kW, solarOnLandPower_kW, windPower_kW);
 
-		GCNBHScenarioSettings.GCNBHScenarioSettingsBuilder settings = GCNBHScenarioSettings.builder().scenario(etm.scenarioVariant()).hasValuesSet(true).gridCapacityDelivery_kW(gridCapacityDelivery_kW).gridCapacityFeedIn_kW(gridCapacityFeedIn_kW).gridCapacityDelivery_kW_visual(gridCapacityDelivery_kW).heatSavings_households_fr(heatSavings_households_fr).heatDemandGrowth_households_fr(heatDemandGrowth_households_fr).electricitySavings_households_fr(electricitySavings_households_fr).coolingDemandGrowth_households_fr(householdCoolingRemaining_fr).mobilitySavings_households_fr(mobilitySavings_households_fr).naturalGasBurner_households_fr(naturalGasBurner_households_fr).electricHeatPump_households_fr(electricHeatPump_households_fr).hybridHeatPump_households_fr(hybridHeatPump_households_fr).districtHeating_households_fr(districtHeating_households_fr).electricCars_households_pct(electricCars_households_pct).dieselCars_households_pct(dieselCars_households_pct).rooftopPV_households_kW(rooftopPV_households_kW).heatSavings_agriculture_fr(heatSavings_agriculture_fr).electricitySavings_agriculture_fr(electricitySavings_agriculture_fr).naturalGasBurner_agriculture_fr(naturalGasBurner_agriculture_fr).electricHeatPump_agriculture_fr(electricHeatPump_agriculture_fr).hybridHeatPump_agriculture_fr(hybridHeatPump_agriculture_fr).districtHeating_agriculture_fr(districtHeating_agriculture_fr).heatSavings_industry_fr(heatSavings_industry_fr).heatDemandGrowth_industry_fr(heatDemandGrowth_industry_fr).electricitySavings_industry_fr(electricitySavings_industry_fr).naturalGasBurner_industry_fr(naturalGasBurner_industry_fr).electricHeatPump_industry_fr(electricHeatPump_industry_fr).hybridHeatPump_industry_fr(hybridHeatPump_industry_fr).districtHeating_industry_fr(districtHeating_industry_fr).hydrogenConsumptionFractionOfHeatConsumption_industry_fr(hydrogenConsumptionFractionOfHeatConsumption_industry_fr).heatSavings_services_fr(heatSavings_services_fr).heatDemandGrowth_services_fr(heatDemandGrowth_services_fr).electricitySavings_services_fr(electricitySavings_services_fr).coolingDemandGrowth_services_fr(servicesCoolingRemaining_fr).electricitySavings_ict_fr(electricitySavings_ict_fr).naturalGasBurner_services_fr(naturalGasBurner_services_fr).electricHeatPump_services_fr(electricHeatPump_services_fr).hybridHeatPump_services_fr(hybridHeatPump_services_fr).districtHeating_services_fr(districtHeating_services_fr).mobilitySavings_companies_fr(mobilitySavings_companies_fr).electricVans_companies_pct(electricVans_companies_pct).dieselVans_companies_pct(dieselVans_companies_pct).hydrogenVans_companies_pct(hydrogenVans_companies_pct).electricTrucks_companies_pct(electricTrucks_companies_pct).dieselTrucks_companies_pct(dieselTrucks_companies_pct).hydrogenTrucks_companies_pct(hydrogenTrucks_companies_pct).rooftopPV_companies_kW(rooftopPV_companies_kW).solarOnLandPower_kW(solarOnLandPower_kW).windPower_kW(windPower_kW).curtailment(curtailment).chargingAttitude(chargingAttitude).V2GActive(V2GActive).avgCarsAvailableForV2G_fr(etm.transport_car_using_electricity_availability() / 100.0).avgV2GBatteryCapacityAvailable_fr(1).totalHouseholdBatteryCapacity_kWh(totalHouseholdBatteryCapacity_kWh).batteryStoragePerHousehold_kWh(etm.getHouseholdBatteryStorage_kWh()).batteryPowerPerHousehold_kW(etm.getHouseholdBatteryPower_kW()).hybridHeatPumpCOPThreshold(hybridHeatPumpCOPThreshold);
-		return withGridBatteries(settings, nbh, scope, etm).build();
+		return GCNBHScenarioSettings.builder().scenario(etm.scenarioVariant()).hasValuesSet(true).gridCapacityDelivery_kW(gridCapacityDelivery_kW).gridCapacityFeedIn_kW(gridCapacityFeedIn_kW).gridCapacityDelivery_kW_visual(gridCapacityDelivery_kW).heatSavings_households_fr(heatSavings_households_fr).heatDemandGrowth_households_fr(heatDemandGrowth_households_fr).electricitySavings_households_fr(electricitySavings_households_fr).coolingDemandGrowth_households_fr(householdCoolingRemaining_fr).mobilitySavings_households_fr(mobilitySavings_households_fr).naturalGasBurner_households_fr(naturalGasBurner_households_fr).electricHeatPump_households_fr(electricHeatPump_households_fr).hybridHeatPump_households_fr(hybridHeatPump_households_fr).districtHeating_households_fr(districtHeating_households_fr).electricCars_households_pct(electricCars_households_pct).dieselCars_households_pct(dieselCars_households_pct).rooftopPV_households_kW(rooftopPV_households_kW).heatSavings_agriculture_fr(heatSavings_agriculture_fr).electricitySavings_agriculture_fr(electricitySavings_agriculture_fr).naturalGasBurner_agriculture_fr(naturalGasBurner_agriculture_fr).electricHeatPump_agriculture_fr(electricHeatPump_agriculture_fr).hybridHeatPump_agriculture_fr(hybridHeatPump_agriculture_fr).districtHeating_agriculture_fr(districtHeating_agriculture_fr).heatSavings_industry_fr(heatSavings_industry_fr).heatDemandGrowth_industry_fr(heatDemandGrowth_industry_fr).electricitySavings_industry_fr(electricitySavings_industry_fr).naturalGasBurner_industry_fr(naturalGasBurner_industry_fr).electricHeatPump_industry_fr(electricHeatPump_industry_fr).hybridHeatPump_industry_fr(hybridHeatPump_industry_fr).districtHeating_industry_fr(districtHeating_industry_fr).hydrogenConsumptionFractionOfHeatConsumption_industry_fr(hydrogenConsumptionFractionOfHeatConsumption_industry_fr).heatSavings_services_fr(heatSavings_services_fr).heatDemandGrowth_services_fr(heatDemandGrowth_services_fr).electricitySavings_services_fr(electricitySavings_services_fr).coolingDemandGrowth_services_fr(servicesCoolingRemaining_fr).electricitySavings_ict_fr(electricitySavings_ict_fr).naturalGasBurner_services_fr(naturalGasBurner_services_fr).electricHeatPump_services_fr(electricHeatPump_services_fr).hybridHeatPump_services_fr(hybridHeatPump_services_fr).districtHeating_services_fr(districtHeating_services_fr).mobilitySavings_companies_fr(mobilitySavings_companies_fr).electricVans_companies_pct(electricVans_companies_pct).dieselVans_companies_pct(dieselVans_companies_pct).hydrogenVans_companies_pct(hydrogenVans_companies_pct).electricTrucks_companies_pct(electricTrucks_companies_pct).dieselTrucks_companies_pct(dieselTrucks_companies_pct).hydrogenTrucks_companies_pct(hydrogenTrucks_companies_pct).rooftopPV_companies_kW(rooftopPV_companies_kW).solarOnLandPower_kW(solarOnLandPower_kW).windPower_kW(windPower_kW).curtailment(curtailment).chargingAttitude(chargingAttitude).V2GActive(V2GActive).avgCarsAvailableForV2G_fr(etm.transport_car_using_electricity_availability() / 100.0).avgV2GBatteryCapacityAvailable_fr(1).totalHouseholdBatteryCapacity_kWh(totalHouseholdBatteryCapacity_kWh).batteryStoragePerHousehold_kWh(etm.getHouseholdBatteryStorage_kWh()).batteryPowerPerHousehold_kW(etm.getHouseholdBatteryPower_kW()).householdBatteryRoundTripEfficiency_fr(etm.getHouseholdBatteryRoundTripEfficiency_fr()).gridBatteryCapacity_kWh(gridBatteryCapacity_kWh).gridBatteryPower_kW(gridBatteryPower_kW).gridBatteryRoundTripEfficiency_fr(gridBatteryRoundTripEfficiency_fr).gridBatteryOperationMode(gridBatteryOperationMode).flowBatteryCapacity_kWh(flowBatteryCapacity_kWh).flowBatteryPower_kW(flowBatteryPower_kW).flowBatteryRoundTripEfficiency_fr(flowBatteryRoundTripEfficiency_fr).flowBatteryOperationMode(flowBatteryOperationMode).hybridHeatPumpCOPThreshold(hybridHeatPumpCOPThreshold).build();
 	}
 
 	/** The growth in dwellings of the neighbourhood over the scenario period, as build computes it. */
@@ -275,25 +287,8 @@ public final class ETMScenarioSettingsBuilder {
 		return Math.max(minConnectionCapacityFeedIn_kW, Math.max(totalWindPower_kW * windInfluenceFactor, totalSolarPower_kW * pvInfluenceFactor) - baseLoad_kW);
 	}
 
-	/**
-	 * MV and flow batteries of the ETM, divided over the neighbourhoods by share of households (as in the AnyLogic model).
-	 * The MV batteries go into the neighbourhood battery with their own power; the flow batteries only into their own fields.
-	 */
-	static GCNBHScenarioSettings.GCNBHScenarioSettingsBuilder withGridBatteries(GCNBHScenarioSettings.GCNBHScenarioSettingsBuilder settings, GCNeighborhood nbh, Collection<GCNeighborhood> scope, ETMScenarioData etm) {
-		double households_share = shareOf(nbh, scope, x -> x.p_nbHouseholds);
-		//The neighbourhood battery holds the MV batteries and the home batteries, and follows the ETM's steering of the MV batteries.
-		//Also without MV batteries, when it holds only home batteries: their own ETM steering is not mapped yet.
-		return settings
-				.gridBatteryCapacity_kWh(households_share * etm.getMVBatteryStorage_kWh())
-				.gridBatteryPower_kW(households_share * etm.getMVBatteryPower_kW())
-				.gridBatteryOperationMode(operationMode(etm.mvBatteriesUseForecast()))
-				.flowBatteryCapacity_kWh(households_share * etm.getFlowBatteryStorage_kWh())
-				.flowBatteryPower_kW(households_share * etm.getFlowBatteryPower_kW())
-				.flowBatteryOperationMode(operationMode(etm.flowBatteriesUseForecast()));
-	}
-
 	/** ETM steering on a forecast flattens the residual load: LOCAL_BALANCING. ETM steering on price (merit order): PRICE. */
-	static OL_BatteryOperationMode operationMode(boolean etmUsesForecast) {
+	private static OL_BatteryOperationMode operationMode(boolean etmUsesForecast) {
 		return etmUsesForecast ? OL_BatteryOperationMode.LOCAL_BALANCING : OL_BatteryOperationMode.PRICE;
 	}
 
@@ -340,12 +335,12 @@ public final class ETMScenarioSettingsBuilder {
 
 	static double plannedSolarField_kW(GCNeighborhood nbh) {
 		Double planned_kW = nbh.regionScenarioData.RESPVPlanned_kW();
-		return planned_kW == null ? 0 : planned_kW;
+		return NullUtil.zeroIfNull(planned_kW);
 	}
 
 	static double plannedWind_kW(GCNeighborhood nbh) {
 		Double planned_kW = nbh.regionScenarioData.RESWindPlanned_kW();
-		return planned_kW == null ? 0 : planned_kW;
+		return NullUtil.zeroIfNull(planned_kW);
 	}
 
 	private static double vehicleCount(GCNeighborhood nbh, OL_EnergyAssetType... vehicleTypes) {

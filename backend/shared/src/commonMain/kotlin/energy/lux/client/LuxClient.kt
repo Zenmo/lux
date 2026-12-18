@@ -41,6 +41,8 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlin.js.JsExport
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -287,6 +289,14 @@ abstract class LuxClient<T : AssetDataResult>(
 
     private suspend fun decodeCustomGc(response: HttpResponse): CustomGcResponse {
         return response.decodeOrThrow(CustomGcResponse.serializer())
+    }
+
+    /** See [energy.lux.endpoints.RapidRunProgressEndpoint]. */
+    suspend fun fetchRapidRunProgress(dataset: String): Double? {
+        val response = http.request("$baseUrl/rapid-run/progress") {
+            parameter("dataset", dataset)
+        }
+        return response.decodeOrThrow(Double.serializer().nullable)
     }
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */

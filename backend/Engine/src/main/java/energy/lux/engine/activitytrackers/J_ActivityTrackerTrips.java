@@ -23,9 +23,7 @@ import lombok.Setter;
  */
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public class J_ActivityTrackerTrips extends J_ActivityTracker {
-    private static final double HOURS_PER_DAY = 24;
-    private static final double HOURS_PER_WEEK = 7 * HOURS_PER_DAY;
-    private static final double WEEKS_PER_YEAR = 8760.0 / HOURS_PER_WEEK;
+    private static final double WEEKS_PER_YEAR = J_TimeParameters.HOURS_PER_YEAR / J_TimeParameters.HOURS_PER_WEEK;
 
     private final J_TimeParameters timeParameters;
     @Getter
@@ -347,7 +345,7 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
     }
 
     private double timelineOffset_h(int trip) {
-        return repeatsWeekly ? firstWeekStart_h() + HOURS_PER_WEEK * (trip / tripRecords.size()) : 0;
+        return repeatsWeekly ? firstWeekStart_h() + J_TimeParameters.HOURS_PER_WEEK * (trip / tripRecords.size()) : 0;
     }
 
     private double startTime_h(int trip) {
@@ -359,7 +357,7 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         double endTime_h = record.endTime_h();
         if (repeatsWeekly && endTime_h < record.startTime_h()) {
             // A trip over Sunday midnight ends in the next week.
-            endTime_h += HOURS_PER_WEEK;
+            endTime_h += J_TimeParameters.HOURS_PER_WEEK;
         }
         return timelineOffset_h(trip) + endTime_h;
     }
@@ -431,7 +429,7 @@ public class J_ActivityTrackerTrips extends J_ActivityTracker {
         if (!repeatsWeekly) {
             return tripRecords.size();
         }
-        int numberOfWeeks = (int) ceil((timeParameters.getRunEndTime_h() - firstWeekStart_h()) / HOURS_PER_WEEK);
+        int numberOfWeeks = (int) ceil((timeParameters.getRunEndTime_h() - firstWeekStart_h()) / J_TimeParameters.HOURS_PER_WEEK);
         return numberOfWeeks * tripRecords.size();
     }
 

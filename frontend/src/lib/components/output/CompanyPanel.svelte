@@ -688,7 +688,13 @@
          Bron: gr_simulateYearToCalculateKPIs. -->
         <div class="portal__run">
             {#if simulateCtl?.served}
-                <CalculateBar inline {busy} {staged} onrun={runYear} />
+                <CalculateBar
+                    inline
+                    {dataset}
+                    {busy}
+                    {staged}
+                    onrun={runYear}
+                />
             {/if}
         </div>
 

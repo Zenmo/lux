@@ -637,8 +637,6 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 cumulativeContractedFeedinCapacityKnown,
                 false
         );
-        // Installed PV, wind and battery totals of the active members, like the capacities above
-        f_getTotalInstalledCapacityOfAssets_live();
 
         acc_totalOwnElectricityProduction_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
         acc_totalCustomerDelivery_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
@@ -675,7 +673,8 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 v_currentFinalEnergyConsumption_kW,
                 v_currentPrimaryEnergyProductionHeatpumps_kW,
                 v_currentEnergyCurtailed_kW,
-                v_batteryStoredEnergy_kWh / 1000
+                v_batteryStoredEnergy_kWh,
+                getCurrentInstalledBatteryCapacity_kWh()
         );
     }
 
@@ -815,8 +814,6 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         // am_summerWeekProductionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
         // acc_winterWeekOwnElectricityProduction_kW =
         // am_winterWeekProductionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
-        // Calculate cumulative asset capacities
-        f_getTotalInstalledCapacityOfAssets_rapidRun();
     }
 
     public void f_initializeCustomCoop(List<GridConnection> gcList, J_TimeParameters timeParameters) {
@@ -923,32 +920,6 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 : 0;
     }
 
-    void f_getTotalInstalledCapacityOfAssets_rapidRun() {
-        // Collect rapid run asset totals
-        v_rapidRunData.assetsMetaData.totalInstalledWindPower_kW = 0.0;
-        v_rapidRunData.assetsMetaData.totalInstalledPVPower_kW = 0.0;
-        v_rapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh = 0.0;
-        // Add all battery storage capacities of gc
-        for (GridConnection GC : c_memberGridConnections) {
-            if (GC.v_isActive) {
-                v_rapidRunData.assetsMetaData.totalInstalledWindPower_kW += GC.v_rapidRunData.assetsMetaData.totalInstalledWindPower_kW;
-                v_rapidRunData.assetsMetaData.totalInstalledPVPower_kW += GC.v_rapidRunData.assetsMetaData.totalInstalledPVPower_kW;
-                v_rapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh += GC.v_rapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
-            }
-        }
-        // Do this also for the 'child' coops
-        for (Agent a : c_coopMembers) {
-            // Take 'behind the meter' production and consumption!
-            if (a instanceof EnergyCoop) {
-                EnergyCoop EC = (EnergyCoop) a;
-                EC.f_getTotalInstalledCapacityOfAssets_rapidRun();
-                v_rapidRunData.assetsMetaData.totalInstalledWindPower_kW += EC.v_rapidRunData.assetsMetaData.totalInstalledWindPower_kW;
-                v_rapidRunData.assetsMetaData.totalInstalledPVPower_kW += EC.v_rapidRunData.assetsMetaData.totalInstalledPVPower_kW;
-                v_rapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh += EC.v_rapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
-            }
-        }
-    }
-
     HashSet<GridConnection> f_getAllChildMemberGridConnections_recursion(
             HashSet<GridConnection> allMemberGridConnections
     ) {
@@ -1006,34 +977,8 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         );
     }
 
-    void f_getTotalInstalledCapacityOfAssets_live() {
-        // Collect live asset totals
-        v_liveAssetsMetaData.totalInstalledWindPower_kW = 0.0;
-        v_liveAssetsMetaData.totalInstalledPVPower_kW = 0.0;
-        v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh = 0.0;
-        // Add all battery storage capacities of gc
-        for (GridConnection GC : c_memberGridConnections) {
-            if (GC.v_isActive) {
-                v_liveAssetsMetaData.totalInstalledWindPower_kW += GC.v_liveAssetsMetaData.totalInstalledWindPower_kW;
-                v_liveAssetsMetaData.totalInstalledPVPower_kW += GC.v_liveAssetsMetaData.totalInstalledPVPower_kW;
-                v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh += GC.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
-            }
-        }
-        // Do this also for the 'child' coops
-        for (Agent a : c_coopMembers) {
-            // Take 'behind the meter' production and consumption!
-            if (a instanceof EnergyCoop) {
-                EnergyCoop EC = (EnergyCoop) a;
-                EC.f_getTotalInstalledCapacityOfAssets_live();
-                v_liveAssetsMetaData.totalInstalledWindPower_kW += EC.v_liveAssetsMetaData.totalInstalledWindPower_kW;
-                v_liveAssetsMetaData.totalInstalledPVPower_kW += EC.v_liveAssetsMetaData.totalInstalledPVPower_kW;
-                v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh += EC.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
-            }
-        }
-    }
-
     void f_recalculateSOCDataSet_live() {
-        double totalInstalledBatteryStorageCapacity_MWh = v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
+        double totalInstalledBatteryStorageCapacity_MWh = getTotalInstalledBatteryStorageCapacity_MWh();
 
         double currentSOC = 0;
         int liveWeekSize = v_liveData.data_batteryStoredEnergyLiveWeek_MWh.size();
@@ -1049,6 +994,21 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                     roundToDecimal(currentSOC, 3)
             );
         }
+    }
+
+    double getTotalInstalledBatteryStorageCapacity_MWh() {
+        double installedBatteryStorageCapacity_MWh = 0.0;
+        for (GridConnection gc : c_memberGridConnections) {
+            if (gc.p_batteryAsset != null) {
+                installedBatteryStorageCapacity_MWh += gc.p_batteryAsset.getStorageCapacity_kWh() / 1000.0;
+            }
+        }
+        for (Agent agent : c_coopMembers) {
+            if (agent instanceof EnergyCoop coop) {
+                installedBatteryStorageCapacity_MWh += coop.getTotalInstalledBatteryStorageCapacity_MWh();
+            }
+        }
+        return installedBatteryStorageCapacity_MWh;
     }
 
     void f_createAndInitializeRapidRunDataClass(J_TimeParameters timeParameters) {
@@ -1261,34 +1221,6 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 );
             }
         }
-        // Calculate cumulative asset capacities
-        f_getTotalInstalledCapacityOfAssets_originalRapidRun();
-    }
-
-    void f_getTotalInstalledCapacityOfAssets_originalRapidRun() {
-        // Collect rapid run asset totals
-        v_originalRapidRunData.assetsMetaData.totalInstalledWindPower_kW = 0.0;
-        v_originalRapidRunData.assetsMetaData.totalInstalledPVPower_kW = 0.0;
-        v_originalRapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh = 0.0;
-        // Add all battery storage capacities of gc
-        for (GridConnection GC : c_memberGridConnections) {
-            if (GC.v_isActive) {
-                v_originalRapidRunData.assetsMetaData.totalInstalledWindPower_kW += GC.v_originalRapidRunData.assetsMetaData.totalInstalledWindPower_kW;
-                v_originalRapidRunData.assetsMetaData.totalInstalledPVPower_kW += GC.v_originalRapidRunData.assetsMetaData.totalInstalledPVPower_kW;
-                v_originalRapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh += GC.v_originalRapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
-            }
-        }
-        // Do this also for the 'child' coops
-        for (Agent a : c_coopMembers) {
-            // Take 'behind the meter' production and consumption!
-            if (a instanceof EnergyCoop) {
-                EnergyCoop EC = (EnergyCoop) a;
-                EC.f_getTotalInstalledCapacityOfAssets_rapidRun();
-                v_originalRapidRunData.assetsMetaData.totalInstalledWindPower_kW += EC.v_originalRapidRunData.assetsMetaData.totalInstalledWindPower_kW;
-                v_originalRapidRunData.assetsMetaData.totalInstalledPVPower_kW += EC.v_originalRapidRunData.assetsMetaData.totalInstalledPVPower_kW;
-                v_originalRapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh += EC.v_originalRapidRunData.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
-            }
-        }
     }
 
     void f_createAndInitializeOriginalRapidRunDataClass(J_TimeParameters timeParameters) {
@@ -1372,5 +1304,20 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 }
             }
         }
+    }
+
+    public double getCurrentInstalledBatteryCapacity_kWh() {
+        double currentInstalledBatteryCapacity_kWh = 0.0;
+        for (GridConnection gc : c_memberGridConnections) {
+            if (gc.f_isActive()) {
+                currentInstalledBatteryCapacity_kWh += gc.getCurrentInstalledBatteryCapacity_kWh();
+            }
+        }
+        for (Actor actor : c_coopMembers) {
+            if (actor instanceof EnergyCoop coop) {
+                currentInstalledBatteryCapacity_kWh += coop.getCurrentInstalledBatteryCapacity_kWh();
+            }
+        }
+        return currentInstalledBatteryCapacity_kWh;
     }
 }

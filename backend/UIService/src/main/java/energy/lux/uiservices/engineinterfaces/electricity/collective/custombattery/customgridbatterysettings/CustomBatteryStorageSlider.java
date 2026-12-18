@@ -61,7 +61,7 @@ public class CustomBatteryStorageSlider implements I_InputDefImplementation {
         }
         // Keeps the battery's own power/storage ratio, within the power slider's range.
         double power_MW = storage_MWh * asset.getCapacityElectric_kW() / asset.getStorageCapacity_kWh();
-        asset.setStorageCapacity_kWh(storage_MWh * 1000.0, gc);
+        asset.setStorageCapacity_kWh(storage_MWh * 1000.0);
         double[] powerRange_MW = CustomBatteryPowerSlider.range_MW(em, gc);
         double power_kW = Math.min(Math.max(power_MW, powerRange_MW[0]), powerRange_MW[1]) * 1000.0;
         asset.setCapacityElectric_kW(power_kW);

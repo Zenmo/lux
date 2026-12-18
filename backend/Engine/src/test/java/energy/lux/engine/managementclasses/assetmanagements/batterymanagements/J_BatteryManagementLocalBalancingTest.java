@@ -42,7 +42,7 @@ class J_BatteryManagementLocalBalancingTest {
         connection.p_gridConnectionID = "battery at " + stateOfCharge_fr;
         connection.onCreate();
         connection.v_liveConnectionMetaData.setCapacities_kW(1000.0, 1000.0, 1000.0);
-        new J_EAStorageElectric(connection, chargeCapacity_kW, storageCapacity_kWh, stateOfCharge_fr, timeParameters);
+        new J_EAStorageElectric(connection, chargeCapacity_kW, storageCapacity_kWh, 0.9, stateOfCharge_fr, timeParameters);
 
         new J_BatteryManagementLocalBalancing(connection, timeParameters).manageBattery(energyModel.p_timeVariables);
 

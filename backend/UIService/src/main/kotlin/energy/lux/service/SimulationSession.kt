@@ -90,6 +90,12 @@ open class SimulationSession @JvmOverloads constructor(
      */
     val liveSimulation: LiveSimulation by liveSimulationHolder
 
+    /** 0 to 1, or null when no rapid run is going. Does not take [lock], which the run holds from start to end. */
+    val rapidRunProgress_fr: Double?
+        get() = em.run {
+            if (v_isRapidRun) v_timeStepsElapsed.toDouble() / p_timeParameters.numberOfTimeSteps else null
+        }
+
     /** Overridden in tests, to drive the live simulation without loading a dataset. */
     protected open fun createLiveModel(): LiveModel = EnergyModelLiveModel({ em })
 

@@ -101,7 +101,7 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
                                 OL_AssetFlowCategories.pvProductionElectric_kW
                         ));
 
-                double batteryStorageCapacity_kWh = em.avgc_data.avgRatioHouseBatteryStorageCapacity_v_PVPower() * house.v_liveAssetsMetaData.totalInstalledPVPower_kW;
+                double batteryStorageCapacity_kWh = em.avgc_data.avgRatioHouseBatteryStorageCapacity_v_PVPower() * house.f_getInstalledPVPower_kW();
                 double batteryCapacity_kW = batteryStorageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power();
                 double batteryStateOfCharge = 0.5;
 
@@ -109,6 +109,7 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
                         house,
                         batteryCapacity_kW,
                         batteryStorageCapacity_kWh,
+                        em.avgc_data.avgRoundTripEfficiencyBattery_fr(),
                         batteryStateOfCharge,
                         em.p_timeParameters
                 );

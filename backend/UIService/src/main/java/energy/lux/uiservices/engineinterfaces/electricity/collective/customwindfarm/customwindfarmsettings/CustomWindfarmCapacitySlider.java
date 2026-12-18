@@ -66,7 +66,7 @@ public class CustomWindfarmCapacitySlider implements I_InputDefImplementation {
             return;
         }
         double capacity_kW = capacity_MW * 1000.0;
-        turbine.setCapacityElectric_kW(capacity_kW, gc);
+        turbine.setCapacityElectric_kW(capacity_kW);
         gc.v_liveConnectionMetaData.setCapacities_kW(0, capacity_kW, capacity_kW);
     }
 }
