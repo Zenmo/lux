@@ -673,7 +673,8 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 v_currentFinalEnergyConsumption_kW,
                 v_currentPrimaryEnergyProductionHeatpumps_kW,
                 v_currentEnergyCurtailed_kW,
-                v_batteryStoredEnergy_kWh / 1000
+                v_batteryStoredEnergy_kWh,
+                getCurrentInstalledBatteryCapacity_kWh()
         );
     }
 
@@ -1303,5 +1304,20 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 }
             }
         }
+    }
+
+    public double getCurrentInstalledBatteryCapacity_kWh() {
+        double currentInstalledBatteryCapacity_kWh = 0.0;
+        for (GridConnection gc : c_memberGridConnections) {
+            if (gc.f_isActive()) {
+                currentInstalledBatteryCapacity_kWh += gc.getCurrentInstalledBatteryCapacity_kWh();
+            }
+        }
+        for (Actor actor : c_coopMembers) {
+            if (actor instanceof EnergyCoop coop) {
+                currentInstalledBatteryCapacity_kWh += coop.getCurrentInstalledBatteryCapacity_kWh();
+            }
+        }
+        return currentInstalledBatteryCapacity_kWh;
     }
 }

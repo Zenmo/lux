@@ -1205,7 +1205,8 @@ public class EnergyModel extends Agent implements I_EnergyData {
                 v_currentFinalEnergyConsumption_kW,
                 v_currentPrimaryEnergyProductionHeatpumps_kW,
                 v_currentEnergyCurtailed_kW,
-                v_batteryStoredEnergy_kWh / 1000
+                v_batteryStoredEnergy_kWh,
+                getCurrentInstalledBatteryCapacity_kWh()
         );
     }
 
@@ -1737,5 +1738,15 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
 
         return Collections.unmodifiableList(topGridNodes);
+    }
+
+    public double getCurrentInstalledBatteryCapacity_kWh() {
+        double currentInstalledBatteryCapacity_kWh = 0.0;
+        for (GridConnection gc : c_gridConnections) {
+            if (gc.f_isActive()) {
+                currentInstalledBatteryCapacity_kWh += gc.getCurrentInstalledBatteryCapacity_kWh();
+            }
+        }
+        return currentInstalledBatteryCapacity_kWh;
     }
 }

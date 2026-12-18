@@ -538,7 +538,8 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 v_currentFinalEnergyConsumption_kW,
                 v_currentPrimaryEnergyProductionHeatpumps_kW,
                 v_currentEnergyCurtailed_kW,
-                v_batteryStoredEnergy_kWh / 1000
+                v_batteryStoredEnergy_kWh,
+                getCurrentInstalledBatteryCapacity_kWh()
         );
     }
 
@@ -1057,6 +1058,15 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             return initialPV_kW;
         }
         return 0.0;
+    }
+
+    public double getCurrentInstalledBatteryCapacity_kWh() {
+        if (p_batteryAsset != null) {
+            return p_batteryAsset.getStorageCapacity_kWh();
+        }
+        else {
+            return 0.0;
+        }
     }
 
     public void f_updateFlexAssetFlows(J_EAFlex j_ea, double powerFraction_fr, J_TimeVariables timeVariables) {
