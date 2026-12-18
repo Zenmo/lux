@@ -4,7 +4,7 @@ import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.inputs.HeatSliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveHouses;
 
@@ -26,8 +26,8 @@ public class HouseholdLTDistrictHeatingSlider implements I_InputDefImplementatio
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING,
                 "Woningen op warmtenet (LT)",
                 "Homes on heat network (LT)",

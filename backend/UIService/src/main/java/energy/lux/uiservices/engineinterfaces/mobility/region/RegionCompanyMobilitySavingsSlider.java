@@ -2,7 +2,7 @@ package energy.lux.uiservices.engineinterfaces.mobility.region;
 
 import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveNeighborhoods;
@@ -20,11 +20,11 @@ public class RegionCompanyMobilitySavingsSlider implements I_InputDefImplementat
     }
 
     @Override
-    public InputDef getInputDef() {
+    public InputDefDefault getInputDef() {
         String id = MobilitySliderIds.REGION_COMPANY_MOBILITY_SAVINGS_PCT;
         String labelDutch = "Transportkilometers";
         String labelEnglish = "Transport kilometres";
-        return new InputDef(
+        return new InputDefDefault(
                 id,
                 labelDutch,
                 labelEnglish,

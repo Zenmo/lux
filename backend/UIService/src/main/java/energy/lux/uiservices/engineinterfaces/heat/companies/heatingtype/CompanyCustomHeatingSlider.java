@@ -4,7 +4,7 @@ import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.inputs.HeatSliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveCompanies;
 import java.util.List;
@@ -31,10 +31,10 @@ public class CompanyCustomHeatingSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
+    public InputDefDefault getInputDef() {
         // Read-only: no effect, and disabled so the frontend shows it greyed out instead of letting it be dragged.
         // No disabledReason, so the info button shows the description above, which already says why.
-        return new InputDef(
+        return new InputDefDefault(
                 HeatSliderIds.COMPANY_CUSTOM_HEATING_PCT,
                 "Bedrijven met custom verwarmingssysteem",
                 "Companies with custom heating system",

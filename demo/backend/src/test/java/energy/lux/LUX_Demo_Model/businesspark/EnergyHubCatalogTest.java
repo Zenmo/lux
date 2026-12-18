@@ -29,7 +29,7 @@ import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.inputs.InputCatalogFactory;
 import energy.lux.uiservices.inputs.EnergyHubInputs;
 import energy.lux.uiservices.inputs.GridConnectionFilters;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -55,7 +55,7 @@ import org.junit.jupiter.api.Test;
  *       only the set that may be touched differs. The orders live on the model
  *       ({@code EnergyModel.orderedCollections}), the way the source keeps them on {@code zero_Interface} and
  *       filters them per tab; a second independent ordering would be a silent behaviour change.</li>
- *   <li><b>One input, two scopes.</b> The same {@link InputDef} instance answers a hub reading and an
+ *   <li><b>One input, two scopes.</b> The same {@link InputDefDefault} instance answers a hub reading and an
  *       area-wide reading in succession and neither leaks into the other. That is the claim the single
  *       slider set rests on.</li>
  *   <li><b>It survives the model being replaced.</b> A scenario press deserializes a new {@code EnergyModel},
@@ -227,21 +227,21 @@ public class EnergyHubCatalogTest {
     }
 
     /**
-     * The claim the single slider set rests on: ONE {@link InputDef} instance answers about the hub and about
+     * The claim the single slider set rests on: ONE {@link InputDefDefault} instance answers about the hub and about
      * the whole area in succession, and neither reading leaks into the other.
      *
      * <p>#267 made every input resolve its CONNECTIONS from the model it is handed rather than capture them.
      * This is the same move for WHICH of those connections, and it is what removed the second catalogue: a
      * captured scope would have forced one. Driven at the definition here rather than through the session,
-     * so what is on trial is the {@link InputDef} itself and not the plumbing around it.
+     * so what is on trial is the {@link InputDefDefault} itself and not the plumbing around it.
      */
     @Test
     void oneInputAnswersBothScopesWithoutLeaking() {
         SimulationSession session = session();
         String coopId = session.configureEnergyHub(hubMembers).getCoopId();
 
-        InputDef companyPv = null;
-        for (InputDef d : modelCatalog.getInputObjects()) {
+        InputDefDefault companyPv = null;
+        for (InputDefDefault d : modelCatalog.getInputObjects()) {
             if (ElectricitySliderIds.COMPANY_ROOFTOP_PV_PCT.equals(d.id())) {
                 companyPv = d;
             }

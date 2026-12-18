@@ -10,6 +10,7 @@ import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.uiservices.inputs.InputCatalog
 import energy.lux.uiservices.inputs.InputDef
+import energy.lux.uiservices.inputs.InputDefDefault
 import energy.lux.uiservices.inputs.InputType
 
 /**
@@ -133,11 +134,33 @@ object CatalogMapper {
             scenarios = catalog.getScenariosMetaDataKotlin().toList(),
             settings = toSettings(catalog, em),
             tabs = tabs,
+            customGcButtons = catalog.mainInterface().electricity().customGc().buttons().map { toButton(it, em, gcs) },
         )
     }
 
+    /**
+     * The row the screen draws a button for drawn assets from: its labels, help text and whether it is shown or greyed
+     * out. These buttons sit in the collective group and hold no value.
+     */
+    private fun toButton(d: InputDef, em: EnergyModel, gcs: List<GridConnection>): CatalogSlider = CatalogSlider(
+        id = d.id(),
+        labelDutch = d.labelDutch(),
+        labelEnglish = d.labelEnglish(),
+        group = "el_collective",
+        min = 0.0,
+        max = 0.0,
+        step = 0.0,
+        kind = CatalogInputKind.BUTTON,
+        value = 0.0,
+        disabled = d.disabled()?.read(em, gcs) == true,
+        disabledReason = d.disabledReason(),
+        shown = d.shown()?.read(em, gcs) != false,
+        infoDutch = d.infoDutch(),
+        infoEnglish = d.infoEnglish(),
+    )
+
     private fun toSlider(
-        d: InputDef,
+        d: InputDefDefault,
         em: EnergyModel,
         gcs: List<GridConnection>,
     ): CatalogSlider {
@@ -160,6 +183,7 @@ object CatalogMapper {
                 InputType.SLIDER -> CatalogInputKind.SLIDER
                 InputType.CHECKBOX -> CatalogInputKind.CHECKBOX
                 InputType.ENUM -> CatalogInputKind.ENUM
+                InputType.BUTTON -> CatalogInputKind.BUTTON
                 else -> throw IllegalArgumentException("unknown input kind for ${d.id()}")
             },
             options = d.options() ?: emptyList(),

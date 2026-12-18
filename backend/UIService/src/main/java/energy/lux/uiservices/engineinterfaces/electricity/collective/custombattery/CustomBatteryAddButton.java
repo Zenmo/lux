@@ -9,16 +9,41 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumptionGridNode;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.utils.GISUtil;
+import energy.lux.inputs.CustomGcButtonIds;
+import energy.lux.uiservices.engineinterfaces.I_InputDefDrawOnMapImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
+import energy.lux.uiservices.inputs.InputDefDrawOnMap;
 
 /**
  * The button that adds a battery: makes one at the point the user clicked, on the transformer they picked.
  */
-public final class CustomBatteryAddButton {
+public class CustomBatteryAddButton implements I_InputDefDrawOnMapImplementation {
     private static final String OWNER = "Slider battery owner";
 
     private static final double AREA_M2 = 400;
     private static final double DEFAULT_CAPACITY_KW = 1000;
+
+    @Override
+    public String getDutchDescription() {
+        return "Met deze knop zet je een batterij op de kaart. "
+                + "Kies een locatie en daarna het trafostation waar je de batterij op wilt aansluiten.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With this button you place a battery on the map. "
+                + "Pick a location, then the substation you want to connect the battery to.";
+    }
+
+    @Override
+    public InputDefDrawOnMap getInputDefDrawOnMap() {
+        return new InputDefDrawOnMap(
+                CustomGcButtonIds.ADD_BATTERY,
+                "Batterij",
+                "Battery",
+                (em, place, gridNodeId) -> add(em, place[0], place[1], gridNodeId)
+        );
+    }
 
     public static GridConnection add(EnergyModel energyModel, double lat, double lon, String gridNodeId) {
         GridNode gn = CustomGcUtil.requireGridNode(energyModel, gridNodeId);

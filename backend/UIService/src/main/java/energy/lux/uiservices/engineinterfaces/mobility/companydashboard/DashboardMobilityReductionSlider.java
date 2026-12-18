@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.mobility.companydashboard;
 
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import energy.lux.uiservices.engineinterfaces.mobility.MobilityReductionIncreaseUtil;
@@ -25,8 +25,8 @@ public class DashboardMobilityReductionSlider implements I_InputDefImplementatio
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 "sl_mobilityDemandCompanyReduction",
                 "Besparing transport",
                 "Transport savings",

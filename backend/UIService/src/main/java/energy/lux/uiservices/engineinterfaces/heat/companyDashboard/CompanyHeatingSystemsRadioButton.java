@@ -9,7 +9,7 @@ import energy.lux.engine.optionlists.*;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.heat.HeatReductionIncreaseUtil;
 import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 
 import java.util.Collections;
@@ -51,8 +51,8 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 "rb_heatingTypePrivateUI",
                 "Warmte",
                 "Heating",

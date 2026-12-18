@@ -2,7 +2,7 @@ package energy.lux.uiservices.engineinterfaces.heat.companies.heatingtype;
 
 import energy.lux.inputs.HeatSliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 
@@ -23,8 +23,8 @@ public class CompanyEBoilerSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 HeatSliderIds.COMPANY_EBOILER_PCT,
                 "Bedrijven met e-boiler",
                 "Companies with e-boiler",

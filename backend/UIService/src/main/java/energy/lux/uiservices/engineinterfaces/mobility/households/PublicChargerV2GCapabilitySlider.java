@@ -4,7 +4,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCPublicCharger;
 import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
@@ -23,8 +23,8 @@ public class PublicChargerV2GCapabilitySlider implements I_InputDefImplementatio
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 MobilitySliderIds.HOUSEHOLD_CHARGERS_V2G_PCT,
                 "Laadpalen met V2G",
                 "Charging points with V2G",

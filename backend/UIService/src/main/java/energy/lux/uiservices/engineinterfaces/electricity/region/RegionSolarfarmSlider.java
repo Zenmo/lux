@@ -10,7 +10,7 @@ import energy.lux.engine.utils.DoubleCompare;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 
 import java.util.ArrayList;
@@ -43,8 +43,8 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ElectricitySliderIds.REGION_SOLARFIELDS_HA,
                 "Zon op land",
                 "Solar farms",
