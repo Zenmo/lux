@@ -10,6 +10,7 @@ import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
+import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
@@ -259,7 +260,9 @@ final class EsdlGrid {
             if (gc instanceof GCGridBattery) {
                 add(battery, net);
                 gridBatteries++;
-                batteryCapacity_kWh += valueOf(year.assetsMetaData.totalInstalledBatteryStorageCapacity_MWh) * 1000;
+                batteryCapacity_kWh += year.assetsMetaData.getActiveAssetStorageCapacity_kWh(
+                        OL_EnergyAssetType.STORAGE_ELECTRIC
+                );
                 if (gc.p_batteryAsset != null) {
                     batteryPower_kW += gc.p_batteryAsset.getCapacityElectric_kW();
                 }
@@ -281,9 +284,9 @@ final class EsdlGrid {
                 heat[t] += spaceHeating[t] + hotWater[t];
             }
             if (!measurementPoint.equals(gc.p_gridConnectionID)) {
-                solarPower_kWp += valueOf(year.assetsMetaData.totalInstalledPVPower_kW);
+                solarPower_kWp += year.assetsMetaData.getActiveAssetCapacity_kW(OL_EnergyAssetType.PHOTOVOLTAIC);
             }
-            windPower_kW += valueOf(year.assetsMetaData.totalInstalledWindPower_kW);
+            windPower_kW += year.assetsMetaData.getActiveAssetCapacity_kW(OL_EnergyAssetType.WINDMILL);
             if (gc instanceof GCHouse) {
                 homes++;
             } else if (gc instanceof GCUtility) {
@@ -383,10 +386,6 @@ final class EsdlGrid {
             largest = Math.max(largest, Math.abs(a_kW[t] - b_kW[t]));
         }
         return largest;
-    }
-
-    private static double valueOf(Double value) {
-        return value == null ? 0 : value;
     }
 
     /**
