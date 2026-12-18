@@ -50,7 +50,8 @@ public class HouseholdPrivateEVV2GCapabilitySlider implements I_InputDefImplemen
                         m.orderedCollections.orderedVehiclesPrivateParking
                 ),
                 null
-        );
+        ).withShown((m, gcs) ->
+                HouseholdPrivateEVV2GActivationCheckbox.v2gActivePrivateParking(getActiveHouses(gcs)) == 1.0);
     }
 
     // Reader

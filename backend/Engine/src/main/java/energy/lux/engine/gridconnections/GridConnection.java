@@ -402,19 +402,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             traceln("GC: %s with id %s", this, p_gridConnectionID);
             traceln("GN id %s", p_parentNodeElectricID);
             throw new RuntimeException("Exception: GridConnection not connected to GridNodeElectric!");
-        } else {
-            // Calculate the Wind and PV Installed under the parent gridnode
-            double PV_kW = 0;
-            double Wind_kW = 0;
-            for (J_EAProduction j_ea : c_productionAssets) {
-                if (j_ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
-                    PV_kW += ((J_EAProduction) j_ea).getCapacityElectric_kW();
-                } else if (j_ea.getEAType() == OL_EnergyAssetType.WINDMILL) {
-                    Wind_kW += ((J_EAProduction) j_ea).getCapacityElectric_kW();
-                }
-            }
-            p_parentNodeElectric.v_totalInstalledPVPower_kW += PV_kW;
-            p_parentNodeElectric.v_totalInstalledWindPower_kW += Wind_kW;
         }
 
         f_setOperatingSwitches();
@@ -551,7 +538,8 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 v_currentFinalEnergyConsumption_kW,
                 v_currentPrimaryEnergyProductionHeatpumps_kW,
                 v_currentEnergyCurtailed_kW,
-                v_batteryStoredEnergy_kWh / 1000
+                v_batteryStoredEnergy_kWh,
+                getCurrentInstalledBatteryCapacity_kWh()
         );
     }
 
@@ -590,25 +578,8 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                     obj.gisRegion.setVisible(false);
                 }
             }
-            // update GN parents' wind / solar totals
-            p_parentNodeElectric.f_updateTotalInstalledProductionAssets(
-                    OL_EnergyAssetType.PHOTOVOLTAIC,
-                    v_liveAssetsMetaData.totalInstalledPVPower_kW,
-                    false
-            );
-            p_parentNodeElectric.f_updateTotalInstalledProductionAssets(
-                    OL_EnergyAssetType.WINDMILL,
-                    v_liveAssetsMetaData.totalInstalledWindPower_kW,
-                    false
-            );
-            energyModel.v_liveAssetsMetaData.totalInstalledPVPower_kW -= v_liveAssetsMetaData.totalInstalledPVPower_kW;
-            energyModel.v_liveAssetsMetaData.totalInstalledWindPower_kW -= v_liveAssetsMetaData.totalInstalledWindPower_kW;
-            energyModel.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh -= v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
 
             for (EnergyCoop coop : c_parentCoops) {
-                coop.v_liveAssetsMetaData.totalInstalledPVPower_kW -= v_liveAssetsMetaData.totalInstalledPVPower_kW;
-                coop.v_liveAssetsMetaData.totalInstalledWindPower_kW -= v_liveAssetsMetaData.totalInstalledWindPower_kW;
-                coop.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh -= v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
                 double coopContractDeliveryCapacity_kW =
                         coop.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
                 double coopContractFeedinCapacity_kW = coop.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
@@ -659,27 +630,8 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             v_liveAssetsMetaData.activeAssetFlows.forEach(AFC -> c_parentCoops.forEach(coop -> coop
                 .getLiveData()
                 .addAssetFlowCategory(AFC, energyModel.b_isInitialized, timeParameters, timeVariables)));
-            // update GN parents' wind / solar totals (will be wrong if you changed your totals while
-            // paused)
-            p_parentNodeElectric.f_updateTotalInstalledProductionAssets(
-                    OL_EnergyAssetType.PHOTOVOLTAIC,
-                    v_liveAssetsMetaData.totalInstalledPVPower_kW,
-                    true
-            );
-            p_parentNodeElectric.f_updateTotalInstalledProductionAssets(
-                    OL_EnergyAssetType.WINDMILL,
-                    v_liveAssetsMetaData.totalInstalledWindPower_kW,
-                    true
-            );
-            energyModel.v_liveAssetsMetaData.totalInstalledPVPower_kW += v_liveAssetsMetaData.totalInstalledPVPower_kW;
-            energyModel.v_liveAssetsMetaData.totalInstalledWindPower_kW += v_liveAssetsMetaData.totalInstalledWindPower_kW;
-            energyModel.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh += v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
 
             for (EnergyCoop coop : c_parentCoops) {
-                coop.v_liveAssetsMetaData.totalInstalledPVPower_kW += v_liveAssetsMetaData.totalInstalledPVPower_kW;
-                coop.v_liveAssetsMetaData.totalInstalledWindPower_kW += v_liveAssetsMetaData.totalInstalledWindPower_kW;
-                coop.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh += v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh;
-
                 double coopContractDeliveryCapacity_kW =
                         coop.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
                 double coopContractFeedinCapacity_kW = coop.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
@@ -1086,35 +1038,35 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         return v_isActive;
     }
 
-    /**
-     * How much PV stands on this connection, in kW.
-     *
-     * <p>That is the PV the model has placed on it. One case needs more. A grid node can carry a measured load
-     * that already holds the production of the panels below it. The loader then places no PV on the
-     * connections of that node, so their panels are only known from the project data. Those panels count
-     * here, as long as the model has not placed PV on the connection itself.
-     */
     public double f_getInstalledPVPower_kW() {
-        Double placedPVPower_kW = v_liveAssetsMetaData.totalInstalledPVPower_kW;
-        if (placedPVPower_kW != null && placedPVPower_kW > 0) {
-            return placedPVPower_kW;
+        double installedPV_kW = f_getPVInsideMeasuredLoad_kW();
+        for (J_EAProduction ea : c_productionAssets) {
+            if (ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
+                installedPV_kW += ea.getCapacityElectric_kW();
+            }
         }
+        return installedPV_kW;
+    }
+
+    public double f_getPVInsideMeasuredLoad_kW() {
         Double initialPV_kW = v_scenarioMetaData.initialPV_kW;
-        if (initialPV_kW != null && f_hasPVInsideMeasuredLoad()) {
+        if (initialPV_kW == null || p_parentNodeElectric == null) {
+            return 0.0;
+        }
+        if (p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC
+                || p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC) {
             return initialPV_kW;
         }
         return 0.0;
     }
 
-    /**
-     * Does the measured load of the grid node above this connection already hold what its panels produce?
-     */
-    private boolean f_hasPVInsideMeasuredLoad() {
-        if (p_parentNodeElectric == null) {
-            return false;
+    public double getCurrentInstalledBatteryCapacity_kWh() {
+        if (p_batteryAsset != null) {
+            return p_batteryAsset.getStorageCapacity_kWh();
         }
-        return p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD
-                || p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV;
+        else {
+            return 0.0;
+        }
     }
 
     public void f_updateFlexAssetFlows(J_EAFlex j_ea, double powerFraction_fr, J_TimeVariables timeVariables) {
@@ -1209,10 +1161,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 p_gasBuffer = gasStorage;
             } else if (storageAsset instanceof J_EAStorageElectric battery) {
                 p_batteryAsset = battery;
-                double capacity_MWh = battery.getStorageCapacity_kWh() / 1000;
-                v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh += capacity_MWh;
-                c_parentCoops.forEach(coop -> coop.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh += capacity_MWh);
-                energyModel.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh += capacity_MWh;
             }
         } else if (j_ea instanceof J_EAFlexProfile flexProfileAsset) {
             c_flexProfileAssets.add(flexProfileAsset);
@@ -1296,33 +1244,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 c_consumptionAssets.add(consumptionAsset);
             } else if (profileAsset instanceof J_EAProduction productionAsset) {
                 c_productionAssets.add(productionAsset);
-
-                if (j_ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
-                    double capacity_kW = productionAsset.getCapacityElectric_kW();
-                    v_liveAssetsMetaData.totalInstalledPVPower_kW += capacity_kW;
-                    if (p_parentNodeElectric != null) {
-                        p_parentNodeElectric.f_updateTotalInstalledProductionAssets(
-                                OL_EnergyAssetType.PHOTOVOLTAIC,
-                                capacity_kW,
-                                true
-                        );
-                    }
-                    c_parentCoops.forEach(coop -> coop.v_liveAssetsMetaData.totalInstalledPVPower_kW += capacity_kW);
-                    energyModel.v_liveAssetsMetaData.totalInstalledPVPower_kW += capacity_kW;
-                } else if (productionAsset.getEAType() == OL_EnergyAssetType.WINDMILL) {
-                    double capacity_kW = productionAsset.getCapacityElectric_kW();
-                    v_liveAssetsMetaData.totalInstalledWindPower_kW += capacity_kW;
-                    if (p_parentNodeElectric != null) {
-                        p_parentNodeElectric.f_updateTotalInstalledProductionAssets(
-                                OL_EnergyAssetType.WINDMILL,
-                                capacity_kW,
-                                true
-                        );
-                    }
-                    c_parentCoops.forEach(coop -> coop.v_liveAssetsMetaData.totalInstalledWindPower_kW += capacity_kW);
-                    energyModel.v_liveAssetsMetaData.totalInstalledWindPower_kW += capacity_kW;
-                } else if (productionAsset.getEAType() == OL_EnergyAssetType.PHOTOTHERMAL) {
-                }
             } else if (profileAsset instanceof J_EAPetroleumFuelTractor tractor) {
             }
         } else {
@@ -1366,34 +1287,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 c_consumptionAssets.remove(consumptionAsset);
             } else if (profileAsset instanceof J_EAProduction productionAsset) {
                 c_productionAssets.remove(productionAsset);
-
-                if (j_ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
-                    J_EAProduction otherPV =
-                            findFirst(c_productionAssets, x -> x.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
-                    double capacity_kW = ((J_EAProduction) j_ea).getCapacityElectric_kW();
-                    v_liveAssetsMetaData.totalInstalledPVPower_kW -= capacity_kW;
-                    if (p_parentNodeElectric != null) {
-                        p_parentNodeElectric.f_updateTotalInstalledProductionAssets(
-                                OL_EnergyAssetType.PHOTOVOLTAIC,
-                                capacity_kW,
-                                false
-                        );
-                    }
-                    c_parentCoops.forEach(coop -> coop.v_liveAssetsMetaData.totalInstalledPVPower_kW -= capacity_kW);
-                    energyModel.v_liveAssetsMetaData.totalInstalledPVPower_kW -= capacity_kW;
-                } else if (j_ea.getEAType() == OL_EnergyAssetType.WINDMILL) {
-                    double capacity_kW = ((J_EAProduction) j_ea).getCapacityElectric_kW();
-                    v_liveAssetsMetaData.totalInstalledWindPower_kW -= capacity_kW;
-                    if (p_parentNodeElectric != null) {
-                        p_parentNodeElectric.f_updateTotalInstalledProductionAssets(
-                                OL_EnergyAssetType.WINDMILL,
-                                capacity_kW,
-                                false
-                        );
-                    }
-                    c_parentCoops.forEach(coop -> coop.v_liveAssetsMetaData.totalInstalledWindPower_kW -= capacity_kW);
-                    energyModel.v_liveAssetsMetaData.totalInstalledWindPower_kW -= capacity_kW;
-                }
             }
         }
     }
@@ -1448,10 +1341,6 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 p_gasBuffer = null;
             } else if (j_ea instanceof J_EAStorageElectric) {
                 p_batteryAsset = null;
-                v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh -= ((J_EAStorageElectric) j_ea)
-                    .getStorageCapacity_kWh() / 1000;
-                energyModel.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh -= ((J_EAStorageElectric) j_ea)
-                    .getStorageCapacity_kWh() / 1000;
             }
         } else if (j_ea instanceof J_EAFlexProfile flexProfileAsset) {
             c_flexProfileAssets.remove(flexProfileAsset);

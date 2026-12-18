@@ -97,7 +97,7 @@ public class SolarFieldSlider implements I_InputDefImplementation {
                         gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
                     }
                     double allocatedSolarField_kW = allocatedSolarField_ha * em.avgc_data.avgSolarFieldPower_kWppha();
-                    j_ea.setCapacityElectric_kW(allocatedSolarField_kW, gc);
+                    j_ea.setCapacityElectric_kW(allocatedSolarField_kW);
                     gc.v_liveConnectionMetaData.setCapacities_kW(
                             gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
                             allocatedSolarField_kW,

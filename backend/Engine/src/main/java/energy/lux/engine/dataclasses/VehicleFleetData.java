@@ -1,5 +1,7 @@
 package energy.lux.engine.dataclasses;
 
+import energy.lux.engine.utils.NullUtil;
+
 @lombok.Builder
 @lombok.AllArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 @lombok.NoArgsConstructor(access = lombok.AccessLevel.PRIVATE, force = true)
@@ -15,8 +17,6 @@ public class VehicleFleetData {
 	Integer nbOfHybrid;
 
 	//Derived
-	public int total() { return orZero(nbOfElectric) + orZero(nbOfHydrogen) + orZero(nbOfGasoline) + orZero(nbOfDiesel) + orZero(nbOfHybrid); }
-
-	private static int orZero(Integer v) { return v == null ? 0 : v; }
+	public int total() { return NullUtil.zeroIfNull(nbOfElectric) + NullUtil.zeroIfNull(nbOfHydrogen) + NullUtil.zeroIfNull(nbOfGasoline) + NullUtil.zeroIfNull(nbOfDiesel) + NullUtil.zeroIfNull(nbOfHybrid); }
 
 }

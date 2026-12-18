@@ -278,12 +278,23 @@ enum class AssetFlowCategory(val side: AssetFlowSide, val carrier: EnergyCarrier
     baseloadUtility_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
     baseloadICT_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
     coolingHouseholds_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
-    coolingUtility_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY);
+    coolingUtility_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.ELECTRICITY),
+    heatIntoATES_kW(AssetFlowSide.CONSUMPTION, EnergyCarrier.HEAT),
+    heatOutOfATES_kW(AssetFlowSide.PRODUCTION, EnergyCarrier.HEAT);
 
     companion object {
-        /** What heat is used for, and the heat the sun makes. Heat from a heat network delivers the same heat. */
+        /**
+         * What heat is used for, the heat the sun makes, and the heat an ATES takes in and gives out. Heat from a
+         * heat network delivers the same heat.
+         */
         @JsStatic
-        val HEAT_DEVICES = arrayOf(spaceHeating_kW, hotWaterConsumption_kW, ptProductionHeat_kW)
+        val HEAT_DEVICES = arrayOf(
+            spaceHeating_kW,
+            hotWaterConsumption_kW,
+            ptProductionHeat_kW,
+            // heatIntoATES_kW, // is for now always zero. Enable when fixed.
+            heatOutOfATES_kW,
+        )
     }
 }
 
@@ -854,6 +865,7 @@ enum class CapexMaintenanceAssetType {
     ELECTROLYSER,
     HYDROGEN_STORAGE,
     STORAGE_HEAT,
+    STORAGE_HEAT_ATES,
     STORAGE_GAS,
     FUEL_CELL,
     DIESEL_GENERATOR,

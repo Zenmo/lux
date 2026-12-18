@@ -39,7 +39,7 @@ public class RegionGridBatteriesSlider implements I_InputDefImplementation {
                 null,
                 null,
                 null,
-                true,
+                (m, gcs) -> true,
                 null,
                 List.of(),
                 null,

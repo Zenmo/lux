@@ -4064,12 +4064,16 @@
         } else {
             // The classes and their text come from lib/overlays.ts bucketsFor, the definition App ranks with.
             for (const b of bucketsFor(overlayId)) {
+                const count = counts.get(b.rank) ?? 0
+                if (overlayId === "HEATING_TYPE" && !count) {
+                    continue
+                }
                 rows.push({
                     label: b.label,
                     shape: "square",
                     color: overlayVar(overlayId, b.rank),
                     outline: overlayOwnLineVar(overlayId, b.rank),
-                    count: counts.get(b.rank) ?? 0,
+                    count,
                 })
             }
         }

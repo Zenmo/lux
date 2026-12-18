@@ -2972,10 +2972,14 @@
              fixes itself to the same gap. -->
         {#if showCalcBar}
             <CalculateBar
+                {dataset}
                 busy={topState.busy}
                 busyNote={topState.scenario.loadingScenario
                     ? t("rc.calc.loadingScenario")
-                    : undefined}
+                    : topState.scenario.savingScenario
+                      ? t("controls.saveScenario.busy")
+                      : undefined}
+                saved={topState.scenario.scenarioSaved}
                 staged={topState.unrun}
                 blocked={customGcModeActive}
                 onrun={topState.triggerFullSimulation}
@@ -3328,6 +3332,8 @@
                                 catalog={topState.inputTabs.catalog}
                                 scenarioUUID={topState.scenario.scenarioUUID}
                                 sliderRanges={topState.inputTabs.sliderRanges}
+                                disabledControls={topState.inputTabs.disabledIds}
+                                shownControls={topState.inputTabs.shownById}
                                 inputTabs={!topState.inputTabs.coopId
                                 && topState.inputTabs.catalogDataset === dataset
                                     ? activeInputTabs

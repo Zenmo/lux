@@ -76,6 +76,10 @@ public class J_ChargingManagementOffPeak implements I_ChargingManagement {
         return this.V2GActive;
     }
 
+    public boolean supportsV2G() {
+        return false;
+    }
+
     public void restoreStates() {
         this.GCdemandLowPassed_kW = this.storedGCdemandLowPassed_kW;
     }

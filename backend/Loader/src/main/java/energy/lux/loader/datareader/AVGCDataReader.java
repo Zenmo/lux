@@ -50,6 +50,8 @@ public class AVGCDataReader {
         avgcData.avgPVPower_kWpm2(getDouble(avgc, "avgPVPower_kWpm2"));
         avgcData.avgSolarFieldPower_kWppha(getDouble(avgc, "avgSolarFieldPower_kWppha"));
         avgcData.avgRatioBatteryCapacity_v_Power(getDouble(avgc, "avgRatioBatteryCapacity_v_Power"));
+        avgcData.avgRoundTripEfficiencyBattery_fr(getDouble(avgc, "avgRoundTripEfficiencyBattery_fr"));
+        avgcData.avgRoundTripEfficiencyFlowBattery_fr(getDouble(avgc, "avgRoundTripEfficiencyFlowBattery_fr"));
         avgcData.largestWindTurbine_land_MW(getDouble(avgc, "largestWindTurbine_land_MW"));
         avgcData.avgRatioHouseBatteryStorageCapacity_v_PVPower(getDouble(avgc, "avgRatioHouseBatteryStorageCapacity_v_PVPower"));
         avgcData.averageHouseholdBatteryStorageCapacity_kWh(getDouble(avgc, "averageHouseholdBatteryStorageCapacity_kWh"));
@@ -116,6 +118,7 @@ public class AVGCDataReader {
         avgcData.avgMinHeatBufferTemperature_degC(getDouble(avgc, "avgMinHeatBufferTemperature_degC"));
         avgcData.avgMaxHeatBufferTemperature_degC(getDouble(avgc, "avgMaxHeatBufferTemperature_degC"));
         avgcData.avgHeatBufferWaterVolumePerPTSurface_m3pm2(getDouble(avgc, "avgHeatBufferWaterVolumePerPTSurface_m3pm2"));
+        avgcData.defaultATESTemperature_degC(getDouble(avgc, "defaultATESTemperature_degC"));
         avgcData.waterHeatCapacity_JpkgK(getDouble(avgc, "waterHeatCapacity_JpkgK"));
         avgcData.waterDensity_kgpm3(getDouble(avgc, "waterDensity_kgpm3"));
         avgcData.map_insulationLabel_lossfactorPerFloorSurface_WpKm2(getMap(avgc, "map_insulationLabel_lossfactorPerFloorSurface_WpKm2", new TypeReference<Map<OL_GridConnectionInsulationLabel, Double>>() {}));

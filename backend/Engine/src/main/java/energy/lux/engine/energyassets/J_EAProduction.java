@@ -171,35 +171,8 @@ public class J_EAProduction extends J_EAProfile {
     }
 
     // Setters
-    public void setCapacityElectric_kW(double capacityElectric_kW, GridConnection gc) {
-        // Calculate the difference with the set and the previous capacity to update totals in GC, GN
-        // and EnergyModel
+    public void setCapacityElectric_kW(double capacityElectric_kW) {
         if (energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
-            double difference_kW = capacityElectric_kW - this.profileUnitScaler_r;
-            if (this.energyAssetType == OL_EnergyAssetType.WINDMILL) {
-                gc.v_liveAssetsMetaData.totalInstalledWindPower_kW += difference_kW;
-                if (gc.p_parentNodeElectric != null) {
-                    gc.p_parentNodeElectric.f_updateTotalInstalledProductionAssets(
-                            OL_EnergyAssetType.WINDMILL,
-                            difference_kW,
-                            true
-                    );
-                }
-                gc.c_parentCoops.forEach(coop -> coop.v_liveAssetsMetaData.totalInstalledWindPower_kW += difference_kW);
-                gc.energyModel.v_liveAssetsMetaData.totalInstalledWindPower_kW += difference_kW;
-            } else if (this.energyAssetType == OL_EnergyAssetType.PHOTOVOLTAIC) {
-                gc.v_liveAssetsMetaData.totalInstalledPVPower_kW += difference_kW;
-                if (gc.p_parentNodeElectric != null) {
-                    gc.p_parentNodeElectric.f_updateTotalInstalledProductionAssets(
-                            OL_EnergyAssetType.PHOTOVOLTAIC,
-                            difference_kW,
-                            true
-                    );
-                }
-                gc.c_parentCoops.forEach(coop -> coop.v_liveAssetsMetaData.totalInstalledPVPower_kW += difference_kW);
-                gc.energyModel.v_liveAssetsMetaData.totalInstalledPVPower_kW += difference_kW;
-            }
-
             this.profileUnitScaler_r = capacityElectric_kW;
         } else {
             throw new RuntimeException("Production assets energy carrier is not electricity!");

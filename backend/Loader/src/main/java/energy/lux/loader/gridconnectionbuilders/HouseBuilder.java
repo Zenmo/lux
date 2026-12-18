@@ -9,6 +9,7 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.*;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.temporary.LoaderRandom;
@@ -155,13 +156,13 @@ public class HouseBuilder {
 
             // PV metadata. Woonwijk leaves pv_installed_kwp/pv_potential_kwp null (builder comments them out) ->
             // initialPV_kW = 0, PVPotential_kW = null (backfilled below). No house PV asset is created.
-            GCH.v_scenarioMetaData.initialPV_kW = houseBuildingData.pv_installed_kwp() != null ? houseBuildingData.pv_installed_kwp() : 0;
+            GCH.v_scenarioMetaData.initialPV_kW = NullUtil.zeroIfNull(houseBuildingData.pv_installed_kwp());
             GCH.v_scenarioMetaData.PVPotential_kW = GCH.v_scenarioMetaData.initialPV_kW > 0
                     ? GCH.v_scenarioMetaData.initialPV_kW : houseBuildingData.pv_potential_kwp();
             GCH.v_scenarioMetaData.PVOrientation = houseBuildingData.pv_orientation() != null
                     ? houseBuildingData.pv_orientation() : avgc_data.defaultPVOrientation();
 
-            f_addEnergyAssetsToHouses(GCH, houseBuildingData.electricity_consumption_kwhpa(),
+            f_addEnergyAssetsToHouses(GCH, houseBuildingData.electricity_consumption_kwhpa(), houseBuildingData.consumption_profile_pointer_id(),
                     houseBuildingData.gas_consumption_m3pa(), houseBuildingData.heating_type(), houseBuildingData.cooking_type(),
                     energyModel, energyAssetCreator, avgc_data, random,
                     spaceHeatingAndResidentsLookupTablePBL, DHWAndCookingLookupTablePBL, map_nrOfResidentsToDHWProfiles_data);
@@ -178,14 +179,7 @@ public class HouseBuilder {
         }
     }
 
-    /**
-     * f_addEnergyAssetsToHouses (Functions.java:3504), full source order elec -&gt; heat -&gt; PV -&gt; cars.
-     * Adds the base electricity demand profile (when the parent grid node has NO_PROFILE — true for all Woonwijk
-     * nodes, HAS_PROFILE=false), then the heat/DHW/cooking attach (f_addHeatAssetsToHouses — Phase 2b), then PV
-     * (KEEP), then cars (KEEP, gated on the household-trips CSV). For Woonwijk electricityDemand_kwhpa is
-     * populated per-house from the DB, so the uniform(2479±1000) fallback is not hit (but is ported faithfully).
-     */
-    protected void f_addEnergyAssetsToHouses(GCHouse house, Double electricityDemand_kwhpa, Double gasDemand_m3pa,
+    protected void f_addEnergyAssetsToHouses(GCHouse house, Double electricityDemand_kwhpa, String consumptionProfilePointerID, Double gasDemand_m3pa,
                                           OL_GridConnectionHeatingType heatingType, OL_HouseholdCookingMethod cookingType,
                                           EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,
                                           J_AVGC_data avgc_data, LoaderRandom random,
@@ -198,6 +192,9 @@ public class HouseBuilder {
                 electricityDemand_kwhpa = random.uniform(avgc_data.avgHouseElectricityConsumption_kWh_yr() - electricityOffset_kWhpa, avgc_data.avgHouseElectricityConsumption_kWh_yr() + electricityOffset_kWhpa);
             }
             energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr", energyModel);
+        } else if (gn.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS) {
+            // The house's share of the consumption of its grid node profile
+            energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, consumptionProfilePointerID, energyModel);
         }
 
         // Add heating assets: spaceheating, DHW and cooking (Phase 2b — un-short-circuited). This draws MANY
@@ -212,12 +209,10 @@ public class HouseBuilder {
         f_addCarsToHouses(house, energyModel, energyAssetCreator, avgc_data, random);
     }
 
-    /** f_addPVToHouses (Functions.java:5144). Woonwijk houses have initialPV_kW = 0 (no installed PV), so no PV
-     *  asset is created; ported faithfully (the INCLUDE_PV/NET_LOAD zero-out never bites — NO_PROFILE nodes). */
     protected void f_addPVToHouses(GCHouse house, GridNode gn, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator) {
-        double installedRooftopSolar_kW = house.v_scenarioMetaData.initialPV_kW != null ? house.v_scenarioMetaData.initialPV_kW : 0;
+        double installedRooftopSolar_kW = NullUtil.zeroIfNull(house.v_scenarioMetaData.initialPV_kW);
         OL_PVOrientation pvOrientation = house.v_scenarioMetaData.PVOrientation;
-        if (gn.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV || gn.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD) {
+        if (gn.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC || gn.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC) {
             installedRooftopSolar_kW = 0;
         }
         if (installedRooftopSolar_kW > 0) {

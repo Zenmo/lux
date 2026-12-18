@@ -8,6 +8,7 @@ import energy.lux.mapper.CompanyMapper;
 import energy.lux.uiservices.engineinterfaces.electricity.CompanyPVUtil;
 import energy.lux.uiservices.engineinterfaces.grid.CapacityUtil;
 import energy.lux.uiservices.engineinterfaces.heat.HeatReductionIncreaseUtil;
+import energy.lux.uiservices.engineinterfaces.heat.companyDashboard.CompanyHeatingSystemsRadioButton;
 import energy.lux.uiservices.inputs.CompanyInputs;
 import energy.lux.uiservices.inputs.CompanyInputsFactory;
 import energy.lux.uiservices.inputs.InputDef;
@@ -59,13 +60,14 @@ import org.junit.jupiter.api.*;
 public class CompanyInputsTest {
 
     /**
-     * 42 = the 40 native {@code <Control>} elements of {@code UI_company} plus the two drawn shapes that have
-     * a real click handler. Was 43: {@code gr_GCisPausedScreenText} was counted as an activate/pause control,
-     * but it is the text of the "this connection is paused" popup, whose OK button is {@code button_errorOK}.
+     * 43 = the 40 native {@code <Control>} elements of {@code UI_company}, the two drawn shapes that have a real
+     * click handler, and the physical capacity slider, which {@code UI_company} did not have.
+     * {@code gr_GCisPausedScreenText} is not counted: it is the text of the "this connection is paused" popup,
+     * whose OK button is {@code button_errorOK}.
      */
-    private static final int EXPECT_TOTAL = 42;
+    private static final int EXPECT_TOTAL = 43;
     /** Blocked: only the three AnyLogic-IDE navigation buttons, which have no web equivalent. */
-    private static final int EXPECT_LIVE = 39;
+    private static final int EXPECT_LIVE = 40;
     private static final int EXPECT_BLOCKED = EXPECT_TOTAL - EXPECT_LIVE;
 
     private static final CompanyInputs INPUTS = new CompanyInputsFactory().create();
@@ -340,6 +342,45 @@ public class CompanyInputsTest {
     }
 
     @Test
+    void aCompanyOnCustomHeatingShowsItsHeatingButCannotLeaveIt() {
+        // "Custom" is refused as a choice because the engine can not build it. A company that is on "Custom" can
+        // not leave it either, because it could never come back: the radio is shown, but disabled with the
+        // reason, and every other option is refused. A hydrogen burner is shown as "Custom", and unlike a
+        // loaded custom system it can be built here, so it stands in for one.
+        GridConnection gasHeated = null;
+        for (GCUtility gc : em.UtilityConnections) {
+            if (gc != company && gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.GAS_BURNER
+                    && HeatReductionIncreaseUtil.hasHeatDemand(gc)) {
+                gasHeated = gc;
+                break;
+            }
+        }
+        assertNotNull(gasHeated, "businesspark must hold a gas-heated company with heat demand");
+        GridConnection subject = gasHeated;
+        assertFalse(heatingRadio(subject).getDisabled(), "a company on a buildable option can change it");
+
+        CompanyHeatingSystemsRadioButton.setCompanyHeatingType(em, subject, OL_GridConnectionHeatingType.HYDROGENBURNER);
+        try {
+            CompanyControl radio = heatingRadio(subject);
+            assertEquals(4.0, radio.getValue(), "a hydrogen burner is shown as Custom");
+            assertTrue(radio.getServed(), "the radio is still shown");
+            assertTrue(radio.getDisabled(), "a company on Custom can not change its heating");
+            assertNotNull(radio.getDisabledReason(), "the disabled radio must say why on screen");
+
+            for (int option = 0; option < 4; option++) {
+                double value = option;
+                IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                        () -> INPUTS.applyValue(em, "rb_heatingTypePrivateUI", value, subject));
+                assertTrue(refused.getMessage().contains("can not be changed"), refused.getMessage());
+            }
+            assertEquals(OL_GridConnectionHeatingType.HYDROGENBURNER, subject.f_getCurrentHeatingType(),
+                    "a refused choice must change nothing");
+        } finally {
+            CompanyHeatingSystemsRadioButton.setCompanyHeatingType(em, subject, OL_GridConnectionHeatingType.GAS_BURNER);
+        }
+    }
+
+    @Test
     void aCompanyControlActsOnExactlyOneConnection() {
         InputDef pv = INPUTS.getInputObjects().stream()
                 .filter(d -> "sl_rooftopPVCompany".equals(d.id())).findFirst().orElseThrow();
@@ -393,6 +434,12 @@ public class CompanyInputsTest {
      */
     private static CompanyResponse document() {
         return CompanyMapper.INSTANCE.toResponse(INPUTS, em, company);
+    }
+
+    /** The heating radio on the screen of one connection. */
+    private static CompanyControl heatingRadio(GridConnection gc) {
+        return flatten(CompanyMapper.INSTANCE.toResponse(INPUTS, em, gc)).stream()
+                .filter(c -> "rb_heatingTypePrivateUI".equals(c.getId())).findFirst().orElseThrow();
     }
 
     /** Every control row of the document, flattened out of its groups. */

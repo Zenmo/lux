@@ -14,6 +14,7 @@ import java.util.function.Function;
 import energy.lux.engine.dataclasses.RegionScenarioData;
 import energy.lux.engine.dataclasses.VehicleFleetData;
 import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.LoaderProjectSettings;
 import energy.lux.loader.datarecords.GCNeighbourhoodData;
 import energy.lux.loader.datarecords.SolarfarmData;
@@ -89,8 +90,8 @@ public class GCNeighbourhoodDataReader {
 				.neighbourhoodname(r.getString("neighbourhoodname"))
 				.districtcode(r.getString("districtcode"))
 				.neighbourhoodtype(r.getEnum(OL_GISObjectType.class, "neighbourhoodtype"))
-				.latitude(orZero(r.getDoubleN("latitude")))
-				.longitude(orZero(r.getDoubleN("longitude")))
+				.latitude(NullUtil.zeroIfNull(r.getDoubleN("latitude")))
+				.longitude(NullUtil.zeroIfNull(r.getDoubleN("longitude")))
 				.polygon(r.getString("polygon"))
 				.avg_house_elec_delivery_kwh_p_yr(r.getDoubleN("avg_house_elec_delivery_kwh_p_yr"))
 				.avg_house_gas_delivery_m3_p_yr(r.getDoubleN("avg_house_gas_delivery_m3_p_yr"))
@@ -101,15 +102,15 @@ public class GCNeighbourhoodDataReader {
 				.total_nr_comp_vans(r.getIntN("total_nr_comp_vans"))
 				.total_nr_comp_trucks(r.getIntN("total_nr_comp_trucks"))
 
-				.surfaceAreaTotal_ha(orZero(r.getDoubleN("surfaceareatotal_ha")))
-				.surfaceAreaLand_ha(orZero(r.getDoubleN("surfacearealand_ha")))
-				.surfaceAreaWater_ha(orZero(r.getDoubleN("surfaceareawater_ha")))
+				.surfaceAreaTotal_ha(NullUtil.zeroIfNull(r.getDoubleN("surfaceareatotal_ha")))
+				.surfaceAreaLand_ha(NullUtil.zeroIfNull(r.getDoubleN("surfacearealand_ha")))
+				.surfaceAreaWater_ha(NullUtil.zeroIfNull(r.getDoubleN("surfaceareawater_ha")))
 				.municipalityName(r.getString("municipalityname"))
 				.municipalityCode(r.getString("municipalitycode"))
 				.isBusinessPark(r.getBooleanN("isbusinesspark"))
-				.nbOfHouseholds(orZero(r.getIntN("nbofhouseholds")))
-				.population(orZero(r.getIntN("population")))
-				.housingStock(orZero(r.getIntN("housingstock")))
+				.nbOfHouseholds(NullUtil.zeroIfNull(r.getIntN("nbofhouseholds")))
+				.population(NullUtil.zeroIfNull(r.getIntN("population")))
+				.housingStock(NullUtil.zeroIfNull(r.getIntN("housingstock")))
 
 				.householdNaturalGasBurner_fr(r.getDoubleN("householdnaturalgasburner_fr"))
 				.householdHybridHeatPump_fr(r.getDoubleN("householdhybridheatpump_fr"))
@@ -132,8 +133,8 @@ public class GCNeighbourhoodDataReader {
 				.agricultureDistrictHeating_fr(r.getDoubleN("agriculturedistrictheating_fr"))
 				.agricultureLowTempDistrictHeating_fr(r.getDoubleN("agriculturelowtempdistrictheating_fr"))
 
-				.gridCapacityDelivery_kW(orZero(r.getDoubleN("gridcapacitydelivery_kw")))
-				.gridCapacityFeedIn_kW(orZero(r.getDoubleN("gridcapacityfeedin_kw")))
+				.gridCapacityDelivery_kW(NullUtil.zeroIfNull(r.getDoubleN("gridcapacitydelivery_kw")))
+				.gridCapacityFeedIn_kW(NullUtil.zeroIfNull(r.getDoubleN("gridcapacityfeedin_kw")))
 				.rooftopSolarInstalledCapacityCompanies_kW(r.getDoubleN("rooftopsolarinstalledcapacitycompanies_kw"))
 				.rooftopSolarInstalledCapacityHouses_kW(r.getDoubleN("rooftopsolarinstalledcapacityhouses_kw"))
 				.rooftopSolarPotentialCompanies_kW(r.getDoubleN("rooftopsolarpotentialcompanies_kw"))
@@ -149,40 +150,40 @@ public class GCNeighbourhoodDataReader {
 
 				.regionScenarioData(scenarioData)
 
-				.nbOfMotorcycles(orZero(r.getIntN("nbofmotorcycles")))
+				.nbOfMotorcycles(NullUtil.zeroIfNull(r.getIntN("nbofmotorcycles")))
 				.nbOfPublicChargingPoints(r.getIntN("nbofpublicchargingpoints"))
 				.gridnode_id(r.getString("gridnode_id"))
 
-				.nbOfCompanyLocationsTotal(orZero(r.getIntN("nbofcompanylocationstotal")))
-				.nbOfCompanyLocationsA(orZero(r.getIntN("nbofcompanylocationsa")))
-				.nbOfCompanyLocationsBF(orZero(r.getIntN("nbofcompanylocationsbf")))
-				.nbOfCompanyLocationsGI(orZero(r.getIntN("nbofcompanylocationsgi")))
-				.nbOfCompanyLocationsHJ(orZero(r.getIntN("nbofcompanylocationshj")))
-				.nbOfCompanyLocationsKL(orZero(r.getIntN("nbofcompanylocationskl")))
-				.nbOfCompanyLocationsMN(orZero(r.getIntN("nbofcompanylocationsmn")))
-				.nbOfCompanyLocationsOQ(orZero(r.getIntN("nbofcompanylocationsoq")))
-				.nbOfCompanyLocationsRU(orZero(r.getIntN("nbofcompanylocationsru")))
+				.nbOfCompanyLocationsTotal(NullUtil.zeroIfNull(r.getIntN("nbofcompanylocationstotal")))
+				.nbOfCompanyLocationsA(NullUtil.zeroIfNull(r.getIntN("nbofcompanylocationsa")))
+				.nbOfCompanyLocationsBF(NullUtil.zeroIfNull(r.getIntN("nbofcompanylocationsbf")))
+				.nbOfCompanyLocationsGI(NullUtil.zeroIfNull(r.getIntN("nbofcompanylocationsgi")))
+				.nbOfCompanyLocationsHJ(NullUtil.zeroIfNull(r.getIntN("nbofcompanylocationshj")))
+				.nbOfCompanyLocationsKL(NullUtil.zeroIfNull(r.getIntN("nbofcompanylocationskl")))
+				.nbOfCompanyLocationsMN(NullUtil.zeroIfNull(r.getIntN("nbofcompanylocationsmn")))
+				.nbOfCompanyLocationsOQ(NullUtil.zeroIfNull(r.getIntN("nbofcompanylocationsoq")))
+				.nbOfCompanyLocationsRU(NullUtil.zeroIfNull(r.getIntN("nbofcompanylocationsru")))
 
-				.electricityDemandSectorA_kWh(orZero(r.getDoubleN("electricitydemandsectora_kwh")))
-				.electricityDemandSectorBF_kWh(orZero(r.getDoubleN("electricitydemandsectorbf_kwh")))
-				.electricityDemandSectorGI_kWh(orZero(r.getDoubleN("electricitydemandsectorgi_kwh")))
-				.electricityDemandSectorH_kWh(orZero(r.getDoubleN("electricitydemandsectorh_kwh")))
-				.electricityDemandSectorJ_kWh(orZero(r.getDoubleN("electricitydemandsectorj_kwh")))
-				.electricityDemandSectorKL_kWh(orZero(r.getDoubleN("electricitydemandsectorkl_kwh")))
-				.electricityDemandSectorMN_kWh(orZero(r.getDoubleN("electricitydemandsectormn_kwh")))
-				.electricityDemandSectorOQ_kWh(orZero(r.getDoubleN("electricitydemandsectoroq_kwh")))
-				.electricityDemandSectorRU_kWh(orZero(r.getDoubleN("electricitydemandsectorru_kwh")))
-				.electricityDemandCoolingHouseholds_kWh(orZero(r.getDoubleN("electricitydemandcoolinghouseholds_kwh")))
-				.electricityDemandCoolingServices_kWh(orZero(r.getDoubleN("electricitydemandcoolingservices_kwh")))
-				.gasDemandSectorA_m3(orZero(r.getDoubleN("gasdemandsectora_m3")))
-				.gasDemandSectorBF_m3(orZero(r.getDoubleN("gasdemandsectorbf_m3")))
-				.gasDemandSectorGI_m3(orZero(r.getDoubleN("gasdemandsectorgi_m3")))
-				.gasDemandSectorH_m3(orZero(r.getDoubleN("gasdemandsectorh_m3")))
-				.gasDemandSectorJ_m3(orZero(r.getDoubleN("gasdemandsectorj_m3")))
-				.gasDemandSectorKL_m3(orZero(r.getDoubleN("gasdemandsectorkl_m3")))
-				.gasDemandSectorMN_m3(orZero(r.getDoubleN("gasdemandsectormn_m3")))
-				.gasDemandSectorOQ_m3(orZero(r.getDoubleN("gasdemandsectoroq_m3")))
-				.gasDemandSectorRU_m3(orZero(r.getDoubleN("gasdemandsectorru_m3")))
+				.electricityDemandSectorA_kWh(NullUtil.zeroIfNull(r.getDoubleN("electricitydemandsectora_kwh")))
+				.electricityDemandSectorBF_kWh(NullUtil.zeroIfNull(r.getDoubleN("electricitydemandsectorbf_kwh")))
+				.electricityDemandSectorGI_kWh(NullUtil.zeroIfNull(r.getDoubleN("electricitydemandsectorgi_kwh")))
+				.electricityDemandSectorH_kWh(NullUtil.zeroIfNull(r.getDoubleN("electricitydemandsectorh_kwh")))
+				.electricityDemandSectorJ_kWh(NullUtil.zeroIfNull(r.getDoubleN("electricitydemandsectorj_kwh")))
+				.electricityDemandSectorKL_kWh(NullUtil.zeroIfNull(r.getDoubleN("electricitydemandsectorkl_kwh")))
+				.electricityDemandSectorMN_kWh(NullUtil.zeroIfNull(r.getDoubleN("electricitydemandsectormn_kwh")))
+				.electricityDemandSectorOQ_kWh(NullUtil.zeroIfNull(r.getDoubleN("electricitydemandsectoroq_kwh")))
+				.electricityDemandSectorRU_kWh(NullUtil.zeroIfNull(r.getDoubleN("electricitydemandsectorru_kwh")))
+				.electricityDemandCoolingHouseholds_kWh(NullUtil.zeroIfNull(r.getDoubleN("electricitydemandcoolinghouseholds_kwh")))
+				.electricityDemandCoolingServices_kWh(NullUtil.zeroIfNull(r.getDoubleN("electricitydemandcoolingservices_kwh")))
+				.gasDemandSectorA_m3(NullUtil.zeroIfNull(r.getDoubleN("gasdemandsectora_m3")))
+				.gasDemandSectorBF_m3(NullUtil.zeroIfNull(r.getDoubleN("gasdemandsectorbf_m3")))
+				.gasDemandSectorGI_m3(NullUtil.zeroIfNull(r.getDoubleN("gasdemandsectorgi_m3")))
+				.gasDemandSectorH_m3(NullUtil.zeroIfNull(r.getDoubleN("gasdemandsectorh_m3")))
+				.gasDemandSectorJ_m3(NullUtil.zeroIfNull(r.getDoubleN("gasdemandsectorj_m3")))
+				.gasDemandSectorKL_m3(NullUtil.zeroIfNull(r.getDoubleN("gasdemandsectorkl_m3")))
+				.gasDemandSectorMN_m3(NullUtil.zeroIfNull(r.getDoubleN("gasdemandsectormn_m3")))
+				.gasDemandSectorOQ_m3(NullUtil.zeroIfNull(r.getDoubleN("gasdemandsectoroq_m3")))
+				.gasDemandSectorRU_m3(NullUtil.zeroIfNull(r.getDoubleN("gasdemandsectorru_m3")))
 
 				.build();
 	}
@@ -209,8 +210,4 @@ public class GCNeighbourhoodDataReader {
 	}
 
 	protected static boolean hasNeighbourhood(String code) { return code != null && !code.isEmpty(); }
-
-	private static double orZero(Double v) { return v == null ? 0.0 : v; }
-
-	private static int orZero(Integer v) { return v == null ? 0 : v; }
 }

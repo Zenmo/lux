@@ -14,7 +14,8 @@ import kotlin.time.measureTime
 import kotlin.time.measureTimedValue
 
 /**
- * Logs a short line for every request like "200 GET /geo (40ms)"
+ * Logs a short line for every request like "200 GET /geo (40ms)", except for the rapid run's progress: the
+ * interface asks for that several times a second.
  */
 val accessLogFilter: Filter = Filter { next ->
     { request: Request ->
@@ -22,7 +23,9 @@ val accessLogFilter: Filter = Filter { next ->
             next(request)
         }
 
-        println(createLogMessage(request, response.status, duration))
+        if (request.uri.path != "/rapid-run/progress" || !response.status.successful) {
+            println(createLogMessage(request, response.status, duration))
+        }
         response
     }
 }

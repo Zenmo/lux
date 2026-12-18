@@ -5,7 +5,7 @@ package energy.lux.engine.optionlists;
  */
 public enum OL_GridNodeProfileLoaderType {
     NO_PROFILE,
-    NET_LOAD,
-    INCLUDE_PV,
-    EXCLUDE_PV
+    NET_LOAD_ON_VIRTUAL_GC,
+    PREPROCESSED_LOAD_ON_VIRTUAL_GC,
+    PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS
 }

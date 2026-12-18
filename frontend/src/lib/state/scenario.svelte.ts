@@ -8,6 +8,7 @@ export type ScenarioView = Readonly<
         | "stagedScenario"
         | "loadingScenario"
         | "savingScenario"
+        | "scenarioSaved"
         | "saveScenarioError"
     >
 >
@@ -24,6 +25,8 @@ export class ScenarioState {
     #loadingScenario = $state<boolean>(false)
     /** Indicate that a scenario save request is currently in flight. */
     #savingScenario = $state<boolean>(false)
+    /** Indicate whether the last save request stored the scenario. */
+    #scenarioSaved = $state<boolean>(false)
     /** Store the localization key of the last scenario save failure, if any. */
     #saveScenarioError = $state<LabelKey | null>(null)
 
@@ -47,6 +50,10 @@ export class ScenarioState {
         return this.#savingScenario
     }
 
+    get scenarioSaved(): boolean {
+        return this.#scenarioSaved
+    }
+
     get saveScenarioError(): LabelKey | null {
         return this.#saveScenarioError
     }
@@ -66,6 +73,10 @@ export class ScenarioState {
 
     setSavingScenario = (saving: boolean): void => {
         this.#savingScenario = saving
+    }
+
+    setScenarioSaved = (saved: boolean): void => {
+        this.#scenarioSaved = saved
     }
 
     setSaveError = (errorKey: LabelKey | null): void => {

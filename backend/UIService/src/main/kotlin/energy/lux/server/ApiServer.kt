@@ -1,6 +1,7 @@
 package energy.lux.server
 
 import energy.lux.endpoints.AssetDataEndpoint
+import energy.lux.endpoints.AuthLoginEndpoint
 import energy.lux.endpoints.FilterMatchesEndpoint
 import energy.lux.endpoints.Buildings3dEndpoint
 import energy.lux.endpoints.CapacitySharingGetEndpoint
@@ -21,6 +22,7 @@ import energy.lux.endpoints.live.LivePauseEndpoint
 import energy.lux.endpoints.live.LiveSpeedEndpoint
 import energy.lux.endpoints.live.LiveStartEndpoint
 import energy.lux.endpoints.live.LiveStateEndpoint
+import energy.lux.endpoints.RapidRunProgressEndpoint
 import energy.lux.endpoints.ResultsDataEndpoint
 import energy.lux.endpoints.ScenarioExportClearPostEndpoint
 import energy.lux.endpoints.ScenarioExportPostEndpoint
@@ -160,10 +162,12 @@ private fun httpRoutes(
 ): RoutingHttpHandler {
     return routes(
         createSessionSpecificRouteHandler(sessions, ResultsDataEndpoint()),
+        createSessionSpecificRouteHandler(sessions, RapidRunProgressEndpoint()),
         createSessionSpecificRouteHandler(sessions, ScenarioExportPostEndpoint()),
         createSessionSpecificRouteHandler(sessions, ScenarioExportClearPostEndpoint()),
         DatasetsEndpoint(sessions).route,
         SessionCloseEndpoint(sessions).route,
+        AuthLoginEndpoint(sessions).route,
         createSessionSpecificRouteHandler(sessions, CatalogEndpoint()),
         createSessionSpecificRouteHandler(sessions, ValuesEndpoint()),
         createSessionSpecificRouteHandler(sessions, GeoEndpoint()),

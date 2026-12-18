@@ -50,7 +50,8 @@ public class J_LiveData {
             double v_currentFinalEnergyConsumption_kW,
             double v_currentPrimaryEnergyProductionHeatpumps_kW,
             double v_currentEnergyCurtailed_kW,
-            double currentStoredEnergyBatteries_MWh
+            double currentStoredEnergyBatteries_kWh,
+            double currentInstalledBatteryCapacity_kWh
     ) {
         // Energy carrier flows
         for (OL_EnergyCarriers EC : activeConsumptionEnergyCarriers) {
@@ -75,12 +76,12 @@ public class J_LiveData {
             dsm_liveAssetFlows_kW.get(AC).add(AnyLogicTime_h, roundToDecimal(assetFlowsMap.get(AC), 3));
         }
         // Batteries
-        this.data_batteryStoredEnergyLiveWeek_MWh.add(AnyLogicTime_h, currentStoredEnergyBatteries_MWh);
-        if (assetsMetaData.totalInstalledBatteryStorageCapacity_MWh > 0) {
+        this.data_batteryStoredEnergyLiveWeek_MWh.add(AnyLogicTime_h, currentStoredEnergyBatteries_kWh / 1000);
+        if (currentInstalledBatteryCapacity_kWh > 0) {
             this.data_batterySOC_fr.add(
                     AnyLogicTime_h,
                     roundToDecimal(
-                            currentStoredEnergyBatteries_MWh / assetsMetaData.totalInstalledBatteryStorageCapacity_MWh,
+                            currentStoredEnergyBatteries_kWh / currentInstalledBatteryCapacity_kWh,
                             3
                     )
             );
@@ -152,12 +153,19 @@ public class J_LiveData {
                         DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
                 );
             }
-            // There are currently two exceptional cases in OL_AssetFlowCategories.
-            // Batteries have two AFC per J_EA, EVs can have a second AFC.
+            // There are currently three exceptional cases in OL_AssetFlowCategories.
+            // Batteries and ATES systems have two AFC per J_EA, EVs can have a second AFC.
             if (AFC == OL_AssetFlowCategories.batteriesChargingPower_kW) {
                 this.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.batteriesDischargingPower_kW);
                 this.dsm_liveAssetFlows_kW.put(
                         OL_AssetFlowCategories.batteriesDischargingPower_kW,
+                        DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
+                );
+            }
+            if (AFC == OL_AssetFlowCategories.heatIntoATES_kW) {
+                this.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.heatOutOfATES_kW);
+                this.dsm_liveAssetFlows_kW.put(
+                        OL_AssetFlowCategories.heatOutOfATES_kW,
                         DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
                 );
             }

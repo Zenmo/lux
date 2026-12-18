@@ -56,6 +56,10 @@ public class J_ChargingManagementLocalBalancing implements I_ChargingManagement 
         return this.V2GActive;
     }
 
+    public boolean supportsV2G() {
+        return true;
+    }
+
     public Agent getParentAgent() {
         return this.gc;
     }

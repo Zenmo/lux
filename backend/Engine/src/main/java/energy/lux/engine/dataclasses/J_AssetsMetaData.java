@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
+import energy.lux.engine.utils.NullUtil;
 import java.util.*;
 
 /**
@@ -20,9 +21,6 @@ import java.util.*;
 public class J_AssetsMetaData {
     public Agent parentAgent;
     public EnumSet<OL_AssetFlowCategories> activeAssetFlows = EnumSet.noneOf(OL_AssetFlowCategories.class);
-    public Double totalInstalledPVPower_kW = 0.0;
-    public Double totalInstalledWindPower_kW = 0.0;
-    public Double totalInstalledBatteryStorageCapacity_MWh = 0.0;
     public Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets;
     public Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW;
     public Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh;
@@ -51,6 +49,9 @@ public class J_AssetsMetaData {
         if (activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
             activeAssetFlows.add(OL_AssetFlowCategories.batteriesDischargingPower_kW);
         }
+        if (activeAssetFlows.contains(OL_AssetFlowCategories.heatIntoATES_kW)) {
+            activeAssetFlows.add(OL_AssetFlowCategories.heatOutOfATES_kW);
+        }
         if (activeAssetFlows.contains(OL_AssetFlowCategories.V2GPower_kW)) {
             activeAssetFlows.add(OL_AssetFlowCategories.evChargingPower_kW);
         }
@@ -59,10 +60,6 @@ public class J_AssetsMetaData {
     public J_AssetsMetaData getClone() {
         J_AssetsMetaData clone = new J_AssetsMetaData(this.parentAgent);
         clone.activeAssetFlows = this.activeAssetFlows.clone();
-
-        clone.totalInstalledPVPower_kW = this.totalInstalledPVPower_kW.doubleValue();
-        clone.totalInstalledWindPower_kW = this.totalInstalledWindPower_kW.doubleValue();
-        clone.totalInstalledBatteryStorageCapacity_MWh = this.totalInstalledBatteryStorageCapacity_MWh.doubleValue();
         return clone;
     }
 
@@ -79,16 +76,9 @@ public class J_AssetsMetaData {
             if (GC.v_isActive) {
                 for (J_EA ea : GC.c_energyAssets) {
                     if (ea.getEAType() != null) {
-                        double capacityEA_kW = map_activeAssetsCapacity_kW.get(ea.getEAType()) != null
-                                ? map_activeAssetsCapacity_kW.get(ea.getEAType())
-                                : 0;
-                        double storageCapacityEA_kWh = map_activeAssetsStorageCapacity_kWh.get(ea.getEAType()) != null
-                                ? map_activeAssetsStorageCapacity_kWh.get(ea.getEAType())
-                                : 0;
-                        double numberOfActiveEA =
-                                map_numberOfActiveAssets.get(ea.getEAType()) != null
-                                ? map_numberOfActiveAssets.get(ea.getEAType())
-                                : 0;
+                        double capacityEA_kW = NullUtil.zeroIfNull(map_activeAssetsCapacity_kW.get(ea.getEAType()));
+                        double storageCapacityEA_kWh = NullUtil.zeroIfNull(map_activeAssetsStorageCapacity_kWh.get(ea.getEAType()));
+                        double numberOfActiveEA = NullUtil.zeroIfNull(map_numberOfActiveAssets.get(ea.getEAType()));
                         switch (ea.getEAType()) {
                             case PHOTOVOLTAIC:
                             case WINDMILL:
@@ -125,6 +115,7 @@ public class J_AssetsMetaData {
                                 storageCapacityEA_kWh += ((J_EAStorage) ea).getStorageCapacity_kWh();
                                 break;
                             case STORAGE_HEAT:
+                            case STORAGE_HEAT_ATES:
                                 capacityEA_kW += ((J_EAStorageHeat) ea).getCapacityHeat_kW();
                                 storageCapacityEA_kWh += ((J_EAStorageHeat) ea).getStorageCapacity_kWh();
                                 break;
@@ -164,15 +155,15 @@ public class J_AssetsMetaData {
     }
 
     public double getNumberOfActiveAssets(OL_EnergyAssetType assetType) {
-        return map_numberOfActiveAssets.get(assetType) != null ? map_numberOfActiveAssets.get(assetType) : 0;
+        return NullUtil.zeroIfNull(map_numberOfActiveAssets.get(assetType));
     }
 
     public double getActiveAssetCapacity_kW(OL_EnergyAssetType assetType) {
-        return map_activeAssetsCapacity_kW.get(assetType) != null ? map_activeAssetsCapacity_kW.get(assetType) : 0;
+        return NullUtil.zeroIfNull(map_activeAssetsCapacity_kW.get(assetType));
     }
 
     public double getActiveAssetStorageCapacity_kWh(OL_EnergyAssetType assetType) {
-        return map_activeAssetsStorageCapacity_kWh != null && map_activeAssetsStorageCapacity_kWh.get(assetType) != null ? map_activeAssetsStorageCapacity_kWh.get(assetType) : 0;
+        return map_activeAssetsStorageCapacity_kWh != null ? NullUtil.zeroIfNull(map_activeAssetsStorageCapacity_kWh.get(assetType)) : 0;
     }
 
     public Map<OL_EnergyAssetType, Double> getNumberOfActiveAssetsMap() {
@@ -204,12 +195,6 @@ public class J_AssetsMetaData {
 
     @Override
     public String toString() {
-        return "totalInstalledPVPower_kW: "
-                + totalInstalledPVPower_kW
-                + ", totalInstalledWindPower_kW: "
-                + totalInstalledWindPower_kW
-                + ", totalInstalledBatteryStorageCapacity_MWh: "
-                + totalInstalledBatteryStorageCapacity_MWh
-                + activeAssetFlows.toString();
+        return activeAssetFlows.toString();
     }
 }

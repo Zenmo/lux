@@ -7,6 +7,7 @@ import com.zenmo.vallum.Vallum;
 import com.zenmo.zummon.companysurvey.*;
 
 import energy.lux.engine.*;
+import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.engine.actors.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.*;
@@ -16,6 +17,7 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.*;
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.LUXMath;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.EngineProfileBuilder;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
@@ -446,7 +448,7 @@ public class ZormCompanyBuilder {
                 // no AnyLogic Excel DB, so the ccid<seq>_demand column is never present; v_hasQuarterHourlyValues
                 // stays false and the yearly-total path always runs. [reconstructed-absent]
                 if (companyGC.v_hasQuarterHourlyValues == false) {
-                    double yearlyElectricityDelivery_kWh = (gridConnection.getElectricity().getAnnualElectricityDemandKwh() != null) ? gridConnection.getElectricity().getAnnualElectricityDemandKwh() : 0;
+                    double yearlyElectricityDelivery_kWh = NullUtil.zeroIfNull(gridConnection.getElectricity().getAnnualElectricityDemandKwh());
                     Integer yearlyElectricityFeedin_kWh = gridConnection.getElectricity().getAnnualElectricityFeedIn_kWh();
                     Integer yearlyElectricityProduction_kWh = gridConnection.getElectricity().getAnnualElectricityProduction_kWh();
                     OL_PVOrientation surveyPVOrientation = f_getPVOrientationFromZorm(gridConnection.getSupply().getPvOrientation(), avgc_data);
@@ -481,8 +483,8 @@ public class ZormCompanyBuilder {
         // this phase's regression-safe scope). Grid-expansion scenario setters (Functions.java:2256-2266) below are
         // pure Future-map writes; all fixture GCs have hasRequestAtGridOperator=false -> requested == current.
         if (gridConnection.getElectricity().getGridExpansion().getHasRequestAtGridOperator() != null && gridConnection.getElectricity().getGridExpansion().getHasRequestAtGridOperator()) {
-            future_scenario_list.setRequestedContractDeliveryCapacity_kW(((gridConnection.getElectricity().getGridExpansion().getRequestedKW() != null) ? gridConnection.getElectricity().getGridExpansion().getRequestedKW() : 0) + companyGC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW());
-            future_scenario_list.setRequestedContractFeedinCapacity_kW(((gridConnection.getElectricity().getGridExpansion().getRequestedKW() != null) ? gridConnection.getElectricity().getGridExpansion().getRequestedKW() : 0) + companyGC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW());
+            future_scenario_list.setRequestedContractDeliveryCapacity_kW(NullUtil.zeroIfNull(gridConnection.getElectricity().getGridExpansion().getRequestedKW()) + companyGC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW());
+            future_scenario_list.setRequestedContractFeedinCapacity_kW(NullUtil.zeroIfNull(gridConnection.getElectricity().getGridExpansion().getRequestedKW()) + companyGC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW());
             future_scenario_list.setRequestedPhysicalConnectionCapacity_kW(Math.max(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW(), Math.max(future_scenario_list.getRequestedContractDeliveryCapacity_kW(), future_scenario_list.getRequestedContractFeedinCapacity_kW())));
         } else {
             future_scenario_list.setRequestedContractDeliveryCapacity_kW(companyGC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW());
@@ -533,7 +535,7 @@ public class ZormCompanyBuilder {
         }
         // Planned supply — PV (Functions.java:2330-2337). REAL Current->Future delta for the fixture's PV companies.
         if (gridConnection.getSupply().getPvPlanned() != null && gridConnection.getSupply().getPvPlanned()) {
-            future_scenario_list.setPlannedPV_kW(current_scenario_list.getCurrentPV_kW() + (gridConnection.getSupply().getPvPlannedKwp() != null ? gridConnection.getSupply().getPvPlannedKwp() : 0));
+            future_scenario_list.setPlannedPV_kW(current_scenario_list.getCurrentPV_kW() + NullUtil.zeroIfNull(gridConnection.getSupply().getPvPlannedKwp()));
             future_scenario_list.setPlannedPV_year(gridConnection.getSupply().getPvPlannedYear());
             future_scenario_list.setPlannedPV_orientation(f_getPVOrientationFromZorm(gridConnection.getSupply().getPvPlannedOrientation(), avgc_data));
         } else {
@@ -541,7 +543,7 @@ public class ZormCompanyBuilder {
         }
         // Planned supply — Wind (Functions.java:2340-2346). fixture: windPlannedKw absent -> planned == current.
         if (gridConnection.getSupply().getWindPlannedKw() != null && gridConnection.getSupply().getWindPlannedKw() > 0) {
-            future_scenario_list.setPlannedWind_kW(current_scenario_list.getCurrentWind_kW() + (gridConnection.getSupply().getWindPlannedKw() != null ? gridConnection.getSupply().getWindPlannedKw() : 0));
+            future_scenario_list.setPlannedWind_kW(current_scenario_list.getCurrentWind_kW() + NullUtil.zeroIfNull(gridConnection.getSupply().getWindPlannedKw()));
         } else {
             future_scenario_list.setPlannedWind_kW(current_scenario_list.getCurrentWind_kW());
         }
@@ -579,212 +581,220 @@ public class ZormCompanyBuilder {
         // Thermal storage (Functions.java:2380-2385): body commented-out in source -> no-op.
         // Planned battery (Functions.java:2387-2394)
         if (gridConnection.getStorage().getHasPlannedBattery() != null && gridConnection.getStorage().getHasPlannedBattery()) {
-            future_scenario_list.setPlannedBatteryCapacity_kWh((gridConnection.getStorage().getPlannedBatteryCapacityKwh() != null ? gridConnection.getStorage().getPlannedBatteryCapacityKwh() : 0) + current_scenario_list.getCurrentBatteryCapacity_kWh());
-            future_scenario_list.setPlannedBatteryPower_kW((gridConnection.getStorage().getPlannedBatteryPowerKw() != null ? gridConnection.getStorage().getPlannedBatteryPowerKw() : 0) + current_scenario_list.getCurrentBatteryPower_kW());
+            future_scenario_list.setPlannedBatteryCapacity_kWh(NullUtil.zeroIfNull(gridConnection.getStorage().getPlannedBatteryCapacityKwh()) + current_scenario_list.getCurrentBatteryCapacity_kWh());
+            future_scenario_list.setPlannedBatteryPower_kW(NullUtil.zeroIfNull(gridConnection.getStorage().getPlannedBatteryPowerKw()) + current_scenario_list.getCurrentBatteryPower_kW());
         } else {
             future_scenario_list.setPlannedBatteryCapacity_kWh(current_scenario_list.getCurrentBatteryCapacity_kWh());
             future_scenario_list.setPlannedBatteryPower_kW(current_scenario_list.getCurrentBatteryPower_kW());
         }
 
-        //// Transport (Functions.java:2398). P6: the mobility carrier — runs LAST. RNG-critical creation order is
-        // preserved bit-for-bit (commuter/visitor petroleum CARS -> commuter/visitor EV cars -> business CARS
-        // (petroleum then EV) -> VANS -> TRUCKS -> charging management -> tractors). The ONLY RNG consumer is
-        // f_addFuelVehicle's PETROLEUM_FUEL CAR branch (uniform(0.7,1.3) per petroleum car). All current_/future_
-        // scenario_list setters are client-side UI state and STRIPPED per convention.
-        com.zenmo.zummon.companysurvey.Transport transport = gridConnection.getTransport();
-
-        // Cars of commuters and visitors (Functions.java:2400-2441)
-        int nbDailyCarVisitors_notNull = (transport.getNumDailyCarVisitors() != null) ? transport.getNumDailyCarVisitors() : 0;
-        int nbDailyCarCommuters_notNull = (transport.getNumDailyCarAndVanCommuters() != null) ? transport.getNumDailyCarAndVanCommuters() : 0;
-        if (nbDailyCarCommuters_notNull + nbDailyCarVisitors_notNull > 0) {
-            int nbEVCarsComute = (transport.getNumCommuterAndVisitorChargePoints() != null) ? transport.getNumCommuterAndVisitorChargePoints() : 0;
-            int nbPetroleumFuelCarsComute = Math.max(0, nbDailyCarCommuters_notNull + nbDailyCarVisitors_notNull - nbEVCarsComute);
-
-            boolean isDefaultVehicle = true;
-            double maxChargingPower_kW = avgc_data.avgEVMaxChargePowerCar_kW();
-
-            for (int i = 0; i < nbPetroleumFuelCarsComute; i++) {
-                energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, 0, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
-            }
-
-            // check if charge power is filled in (getPowerPerChargePointKw() is java.lang.Float -> unbox to double)
-            if (nbEVCarsComute > 0 && transport.getCars().getPowerPerChargePointKw() != null) {
-                if (transport.getCars().getPowerPerChargePointKw() <= 0) {
-                    Utilities.traceln("Survey data contains no/negative Car maxChargingPower_kW: %s", transport.getCars().getPowerPerChargePointKw());
-                } else {
-                    maxChargingPower_kW = transport.getCars().getPowerPerChargePointKw();
-                    isDefaultVehicle = false;
-                }
-            }
-
-            if (createElectricEA) { // Check if electric demand EA should be created
-                for (int j = 0; j < nbEVCarsComute; j++) {
-                    energyAssetCreator.f_addElectricVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, 0, maxChargingPower_kW, energyModel, avgc_data);
-                }
-            }
-            // add to scenario: current (Functions.java:2434-2439)
-            current_scenario_list.setCurrentEVCars(nbEVCarsComute);
-            current_scenario_list.setCurrentPetroleumFuelCars(nbPetroleumFuelCarsComute);
-            future_scenario_list.setPlannedEVCars(current_scenario_list.getCurrentEVCars());
-        }
-
-        // Business vehicles (Functions.java:2444-2634)
-        if (transport.getHasVehicles() != null && transport.getHasVehicles()) {
-
-            // Cars (Functions.java:2448-2507)
-            if (transport.getCars().getNumCars() != null && transport.getCars().getNumCars() != 0) {
-                // FAITHFUL BUG: company cars decrement the VAN pool (not CAR) — keep OL_VehicleType.VAN verbatim.
-                p_remainingTotals.adjustRemainingNumberOfVehiclesCompanies(companyGC, OL_VehicleType.VAN, -transport.getCars().getNumCars());
-
-                Integer nbEVCars = transport.getCars().getNumElectricCars();
-                if (nbEVCars == null) {
-                    nbEVCars = 0;
-                }
-                int nbPetroleumFuelCars = transport.getCars().getNumCars() - nbEVCars;
-
-                boolean isDefaultVehicle = true;
-                double annualTravelDistance_km = 0;
-                double maxChargingPower_kW = avgc_data.avgEVMaxChargePowerCar_kW();
-
-                if (transport.getCars().getAnnualTravelDistancePerCarKm() != null) {
-                    annualTravelDistance_km = transport.getCars().getAnnualTravelDistancePerCarKm();
-                    isDefaultVehicle = false;
-                }
-
-                for (int i = 0; i < nbPetroleumFuelCars; i++) {
-                    energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, annualTravelDistance_km, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
-                }
-
-                if (nbEVCars > 0 && transport.getCars().getPowerPerChargePointKw() != null) {
-                    if (transport.getCars().getPowerPerChargePointKw() <= 0) {
-                        Utilities.traceln("Survey data contains no/negative Car maxChargingPower_kW: %s", transport.getCars().getPowerPerChargePointKw());
-                    } else {
-                        maxChargingPower_kW = transport.getCars().getPowerPerChargePointKw();
-                        isDefaultVehicle = false;
-                    }
-                }
-
-                if (createElectricEA) { // Check if electric demand EA should be created
-                    for (int j = 0; j < nbEVCars; j++) {
-                        energyAssetCreator.f_addElectricVehicle(companyGC, OL_VehicleType.CAR, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW, energyModel, avgc_data);
-                    }
-                }
-                // add to scenario: current + planned (Functions.java:2499-2505)
-                current_scenario_list.setCurrentEVCars(((current_scenario_list.getCurrentEVCars() != null) ? current_scenario_list.getCurrentEVCars() : 0) + nbEVCars);
-                current_scenario_list.setCurrentPetroleumFuelCars(((current_scenario_list.getCurrentPetroleumFuelCars() != null) ? current_scenario_list.getCurrentPetroleumFuelCars() : 0) + nbPetroleumFuelCars);
-                current_scenario_list.setCurrentEVCarChargePower_kW(maxChargingPower_kW);
-                future_scenario_list.setPlannedEVCars((transport.getCars().getNumPlannedElectricCars() != null ? transport.getCars().getNumPlannedElectricCars() : 0) + current_scenario_list.getCurrentEVCars());
-                future_scenario_list.setPlannedHydrogenCars((transport.getCars().getNumPlannedHydrogenCars() != null) ? transport.getCars().getNumPlannedHydrogenCars() : 0);
-            }
-
-            // Vans (Functions.java:2511-2567)
-            if (transport.getVans().getNumVans() != null && transport.getVans().getNumVans() != 0) {
-                p_remainingTotals.adjustRemainingNumberOfVehiclesCompanies(companyGC, OL_VehicleType.VAN, -transport.getVans().getNumVans());
-
-                Integer nbEVVans = transport.getVans().getNumElectricVans();
-                if (nbEVVans == null) {
-                    nbEVVans = 0;
-                }
-                int nbPetroleumFuelVans = transport.getVans().getNumVans() - nbEVVans;
-
-                boolean isDefaultVehicle = true;
-                double annualTravelDistance_km = 0;
-                double maxChargingPower_kW = avgc_data.avgEVMaxChargePowerVan_kW();
-
-                if (transport.getVans().getAnnualTravelDistancePerVanKm() != null) {
-                    annualTravelDistance_km = transport.getVans().getAnnualTravelDistancePerVanKm();
-                    isDefaultVehicle = false;
-                }
-
-                for (int i = 0; i < nbPetroleumFuelVans; i++) {
-                    energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.VAN, isDefaultVehicle, annualTravelDistance_km, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
-                }
-
-                // FAITHFUL ASYMMETRY: vans guard on '< 0' (strictly negative), NOT '<= 0' like cars/trucks.
-                if (nbEVVans > 0 && transport.getVans().getPowerPerChargePointKw() != null) {
-                    if (transport.getVans().getPowerPerChargePointKw() < 0) {
-                        Utilities.traceln("Survey data contains no/negative Van maxChargingPower_kW: %s", transport.getVans().getPowerPerChargePointKw());
-                    } else {
-                        maxChargingPower_kW = transport.getVans().getPowerPerChargePointKw();
-                        isDefaultVehicle = false;
-                    }
-                }
-
-                if (createElectricEA) { // Check if electric demand EA should be created
-                    for (int j = 0; j < nbEVVans; j++) {
-                        energyAssetCreator.f_addElectricVehicle(companyGC, OL_VehicleType.VAN, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW, energyModel, avgc_data);
-                    }
-                }
-                // add to scenario: current + planned (Functions.java:2559-2566)
-                current_scenario_list.setCurrentEVVans(nbEVVans);
-                current_scenario_list.setCurrentPetroleumFuelVans(nbPetroleumFuelVans);
-                current_scenario_list.setCurrentEVVanChargePower_kW(maxChargingPower_kW);
-                future_scenario_list.setPlannedEVVans((transport.getVans().getNumPlannedElectricVans() != null ? transport.getVans().getNumPlannedElectricVans() : 0) + current_scenario_list.getCurrentEVVans());
-                future_scenario_list.setPlannedHydrogenVans((transport.getVans().getNumPlannedHydrogenVans() != null) ? transport.getVans().getNumPlannedHydrogenVans() : 0);
-            }
-
-            // Trucks (Functions.java:2572-2628)
-            if (transport.getTrucks().getNumTrucks() != null && transport.getTrucks().getNumTrucks() != 0) {
-                p_remainingTotals.adjustRemainingNumberOfVehiclesCompanies(companyGC, OL_VehicleType.TRUCK, -transport.getTrucks().getNumTrucks());
-
-                Integer nbEVTrucks = transport.getTrucks().getNumElectricTrucks();
-                if (nbEVTrucks == null) {
-                    nbEVTrucks = 0;
-                }
-                int nbPetroleumFuelTrucks = transport.getTrucks().getNumTrucks() - nbEVTrucks;
-
-                boolean isDefaultVehicle = true;
-                double annualTravelDistance_km = 0;
-                double maxChargingPower_kW = avgc_data.avgEVMaxChargePowerTruck_kW();
-
-                if (transport.getTrucks().getAnnualTravelDistancePerTruckKm() != null) {
-                    annualTravelDistance_km = transport.getTrucks().getAnnualTravelDistancePerTruckKm();
-                    isDefaultVehicle = false;
-                }
-
-                for (int i = 0; i < nbPetroleumFuelTrucks; i++) {
-                    energyAssetCreator.f_addFuelVehicle(companyGC, OL_VehicleType.TRUCK, isDefaultVehicle, annualTravelDistance_km, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
-                }
-
-                if (nbEVTrucks > 0 && transport.getTrucks().getPowerPerChargePointKw() != null) {
-                    if (transport.getTrucks().getPowerPerChargePointKw() <= 0) {
-                        Utilities.traceln("Survey data contains no/negative Truck maxChargingPower_kW: %s", transport.getTrucks().getPowerPerChargePointKw());
-                    } else {
-                        maxChargingPower_kW = transport.getTrucks().getPowerPerChargePointKw();
-                        isDefaultVehicle = false;
-                    }
-                }
-
-                if (createElectricEA) { // Check if electric demand EA should be created
-                    for (int j = 0; j < nbEVTrucks; j++) {
-                        energyAssetCreator.f_addElectricVehicle(companyGC, OL_VehicleType.TRUCK, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW, energyModel, avgc_data);
-                    }
-                }
-                // add to scenario: current + planned (Functions.java:2620-2627)
-                current_scenario_list.setCurrentEVTrucks(nbEVTrucks);
-                current_scenario_list.setCurrentPetroleumFuelTrucks(nbPetroleumFuelTrucks);
-                current_scenario_list.setCurrentEVTruckChargePower_kW(maxChargingPower_kW);
-                future_scenario_list.setPlannedEVTrucks((transport.getTrucks().getNumPlannedElectricTrucks() != null ? transport.getTrucks().getNumPlannedElectricTrucks() : 0) + current_scenario_list.getCurrentEVTrucks());
-                future_scenario_list.setPlannedHydrogenTrucks((transport.getTrucks().getNumPlannedHydrogenTrucks() != null) ? transport.getTrucks().getNumPlannedHydrogenTrucks() : 0);
-            }
-
-            // Other (Functions.java:2631-2633): verbatim empty no-op (reads getHasOtherVehicles() only).
-            if (Objects.nonNull(transport.getOtherVehicles().getHasOtherVehicles())) {
-                // Wat doen we hier mee??? -> NO-OP (empty body, source-faithful)
-            }
-        }
-
-        // Set default charging management if EV is present (Functions.java:2636-2639)
-        if (companyGC.c_electricVehicles.size() + companyGC.c_chargingSessions.size() > 0) {
-            companyGC.f_addChargingManagement(OL_ChargingAttitude.SIMPLE);
-        }
-
-        // Add tractors (Functions.java:2642)
-        energyAssetCreator.f_createPetroleumFuelTractors(companyGC, transport.getAgriculture());
+        //// Transport
+        addVehicles(companyGC, gridConnection.getTransport(), createElectricEA, current_scenario_list, future_scenario_list, energyModel, energyAssetCreator, avgc_data, p_remainingTotals, random);
 
         // Save if building is paused at start (Functions.java:2645-2646) — pure Current/Future active-flag writes.
         current_scenario_list.setIsCurrentlyActive(companyGC.v_isActive);
         future_scenario_list.setIsActiveInFuture(companyGC.v_isActive);
+    }
+
+    /**
+     * Creates the vehicles of one survey company: the cars of commuters and visitors, and the company's own cars, vans,
+     * trucks and tractors. The petroleum cars draw random numbers, so the order in which the vehicles are created
+     * matters for reproducible results.
+     */
+    protected void addVehicles(GridConnection companyGC, Transport transport, boolean createElectricEA, J_scenario_Current currentScenario, J_scenario_Future futureScenario, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, RemainingTotalsManager p_remainingTotals, LoaderRandom random) {
+        addCommuterAndVisitorCars(companyGC, transport, createElectricEA, currentScenario, futureScenario, energyModel, energyAssetCreator, avgc_data, random);
+
+        if (Boolean.TRUE.equals(transport.getHasVehicles())) {
+            addCars(companyGC, transport.getCars(), createElectricEA, currentScenario, futureScenario, energyModel, energyAssetCreator, avgc_data, p_remainingTotals, random);
+            addVans(companyGC, transport.getVans(), createElectricEA, currentScenario, futureScenario, energyModel, energyAssetCreator, avgc_data, p_remainingTotals, random);
+            addTrucks(companyGC, transport.getTrucks(), createElectricEA, currentScenario, futureScenario, energyModel, energyAssetCreator, avgc_data, p_remainingTotals, random);
+        }
+
+        energyAssetCreator.f_createPetroleumFuelTractors(companyGC, transport.getAgriculture());
+
+        // Set default charging management if EV is present
+        if (companyGC.c_electricVehicles.size() + companyGC.c_chargingSessions.size() > 0) {
+            companyGC.f_addChargingManagement(OL_ChargingAttitude.SIMPLE);
+        }
+    }
+
+    protected void addCommuterAndVisitorCars(GridConnection companyGC, Transport transport, boolean createElectricEA, J_scenario_Current currentScenario, J_scenario_Future futureScenario, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, LoaderRandom random) {
+        int nbCars = NullUtil.zeroIfNull(transport.getNumDailyCarAndVanCommuters()) + NullUtil.zeroIfNull(transport.getNumDailyCarVisitors());
+        if (nbCars <= 0) {
+            return;
+        }
+        int nbEVCars = NullUtil.zeroIfNull(transport.getNumCommuterAndVisitorChargePoints());
+        int nbPetroleumFuelCars = Math.max(0, nbCars - nbEVCars);
+        double maxChargingPower_kW = getMaxChargingPower_kW(OL_VehicleType.CAR, nbEVCars, transport.getCars().getPowerPerChargePointKw(), avgc_data.avgEVMaxChargePowerCar_kW());
+
+        addVehiclesOfType(companyGC, OL_VehicleType.CAR, nbPetroleumFuelCars, nbEVCars, createElectricEA, null, 0, maxChargingPower_kW, List.of(), energyModel, energyAssetCreator, avgc_data, random);
+
+        currentScenario.setCurrentEVCars(nbEVCars);
+        currentScenario.setCurrentPetroleumFuelCars(nbPetroleumFuelCars);
+        futureScenario.setPlannedEVCars(nbEVCars);
+    }
+
+    protected void addCars(GridConnection companyGC, Cars cars, boolean createElectricEA, J_scenario_Current currentScenario, J_scenario_Future futureScenario, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, RemainingTotalsManager p_remainingTotals, LoaderRandom random) {
+        int nbCars = NullUtil.zeroIfNull(cars.getNumCars());
+        if (nbCars == 0) {
+            return;
+        }
+        p_remainingTotals.adjustRemainingNumberOfVehiclesCompanies(companyGC, OL_VehicleType.CAR, -nbCars);
+
+        int nbEVCars = NullUtil.zeroIfNull(cars.getNumElectricCars());
+        int nbPetroleumFuelCars = nbCars - nbEVCars;
+        double maxChargingPower_kW = getMaxChargingPower_kW(OL_VehicleType.CAR, nbEVCars, cars.getPowerPerChargePointKw(), avgc_data.avgEVMaxChargePowerCar_kW());
+
+        addVehiclesOfType(companyGC, OL_VehicleType.CAR, nbPetroleumFuelCars, nbEVCars, createElectricEA, cars.getAnnualTravelDistancePerCarKm(), avgc_data.avgAnnualTravelDistancePrivateCar_km(), maxChargingPower_kW, cars.getDriveSchedules(), energyModel, energyAssetCreator, avgc_data, random);
+
+        currentScenario.setCurrentEVCars(NullUtil.zeroIfNull(currentScenario.getCurrentEVCars()) + nbEVCars);
+        currentScenario.setCurrentPetroleumFuelCars(NullUtil.zeroIfNull(currentScenario.getCurrentPetroleumFuelCars()) + nbPetroleumFuelCars);
+        currentScenario.setCurrentEVCarChargePower_kW(maxChargingPower_kW);
+        futureScenario.setPlannedEVCars(currentScenario.getCurrentEVCars() + NullUtil.zeroIfNull(cars.getNumPlannedElectricCars()));
+        futureScenario.setPlannedHydrogenCars(NullUtil.zeroIfNull(cars.getNumPlannedHydrogenCars()));
+    }
+
+    protected void addVans(GridConnection companyGC, Vans vans, boolean createElectricEA, J_scenario_Current currentScenario, J_scenario_Future futureScenario, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, RemainingTotalsManager p_remainingTotals, LoaderRandom random) {
+        int nbVans = NullUtil.zeroIfNull(vans.getNumVans());
+        if (nbVans == 0) {
+            return;
+        }
+        p_remainingTotals.adjustRemainingNumberOfVehiclesCompanies(companyGC, OL_VehicleType.VAN, -nbVans);
+
+        int nbEVVans = NullUtil.zeroIfNull(vans.getNumElectricVans());
+        int nbPetroleumFuelVans = nbVans - nbEVVans;
+        double maxChargingPower_kW = getMaxChargingPower_kW(OL_VehicleType.VAN, nbEVVans, vans.getPowerPerChargePointKw(), avgc_data.avgEVMaxChargePowerVan_kW());
+
+        addVehiclesOfType(companyGC, OL_VehicleType.VAN, nbPetroleumFuelVans, nbEVVans, createElectricEA, vans.getAnnualTravelDistancePerVanKm(), avgc_data.avgAnnualTravelDistanceVan_km(), maxChargingPower_kW, vans.getDriveSchedules(), energyModel, energyAssetCreator, avgc_data, random);
+
+        currentScenario.setCurrentEVVans(nbEVVans);
+        currentScenario.setCurrentPetroleumFuelVans(nbPetroleumFuelVans);
+        currentScenario.setCurrentEVVanChargePower_kW(maxChargingPower_kW);
+        futureScenario.setPlannedEVVans(nbEVVans + NullUtil.zeroIfNull(vans.getNumPlannedElectricVans()));
+        futureScenario.setPlannedHydrogenVans(NullUtil.zeroIfNull(vans.getNumPlannedHydrogenVans()));
+    }
+
+    protected void addTrucks(GridConnection companyGC, Trucks trucks, boolean createElectricEA, J_scenario_Current currentScenario, J_scenario_Future futureScenario, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, RemainingTotalsManager p_remainingTotals, LoaderRandom random) {
+        int nbTrucks = NullUtil.zeroIfNull(trucks.getNumTrucks());
+        if (nbTrucks == 0) {
+            return;
+        }
+        p_remainingTotals.adjustRemainingNumberOfVehiclesCompanies(companyGC, OL_VehicleType.TRUCK, -nbTrucks);
+
+        int nbEVTrucks = NullUtil.zeroIfNull(trucks.getNumElectricTrucks());
+        int nbPetroleumFuelTrucks = nbTrucks - nbEVTrucks;
+        double maxChargingPower_kW = getMaxChargingPower_kW(OL_VehicleType.TRUCK, nbEVTrucks, trucks.getPowerPerChargePointKw(), avgc_data.avgEVMaxChargePowerTruck_kW());
+
+        addVehiclesOfType(companyGC, OL_VehicleType.TRUCK, nbPetroleumFuelTrucks, nbEVTrucks, createElectricEA, trucks.getAnnualTravelDistancePerTruckKm(), avgc_data.avgAnnualTravelDistanceTruck_km(), maxChargingPower_kW, trucks.getDriveSchedules(), energyModel, energyAssetCreator, avgc_data, random);
+
+        currentScenario.setCurrentEVTrucks(nbEVTrucks);
+        currentScenario.setCurrentPetroleumFuelTrucks(nbPetroleumFuelTrucks);
+        currentScenario.setCurrentEVTruckChargePower_kW(maxChargingPower_kW);
+        futureScenario.setPlannedEVTrucks(nbEVTrucks + NullUtil.zeroIfNull(trucks.getNumPlannedElectricTrucks()));
+        futureScenario.setPlannedHydrogenTrucks(NullUtil.zeroIfNull(trucks.getNumPlannedHydrogenTrucks()));
+    }
+
+    /**
+     * Creates the petroleum and electric vehicles of one type. The drive schedules of the survey do not say which
+     * vehicles they belong to: the electric vehicles get them first, then the petroleum vehicles. Vehicles that are
+     * left without a schedule get the default trips of their type.
+     */
+    protected void addVehiclesOfType(GridConnection companyGC, OL_VehicleType vehicleType, int nbPetroleumFuelVehicles, int nbEVs, boolean createElectricEA, Integer surveyAnnualTravelDistance_km, double avgAnnualTravelDistance_km, double maxChargingPower_kW, List<DriveSchedule> driveSchedules, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, LoaderRandom random) {
+        double annualTravelDistance_km = NullUtil.zeroIfNull(surveyAnnualTravelDistance_km);
+        double customTripsDistance_km = annualTravelDistance_km > avgc_data.minAnnualTravelDistanceSurveyVehicle_km() ? annualTravelDistance_km : avgAnnualTravelDistance_km;
+
+        Queue<J_ActivityTrackerTrips> customTripTrackers = createCustomTripTrackers(driveSchedules, nbPetroleumFuelVehicles + nbEVs, customTripsDistance_km, energyModel);
+        List<J_ActivityTrackerTrips> evTripTrackers = new ArrayList<>();
+        if (createElectricEA) {
+            for (int i = 0; i < nbEVs; i++) {
+                evTripTrackers.add(customTripTrackers.poll());
+            }
+        }
+
+        for (int i = 0; i < nbPetroleumFuelVehicles; i++) {
+            energyAssetCreator.f_addFuelVehicle(companyGC, vehicleType, false, annualTravelDistance_km, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random, customTripTrackers.poll());
+        }
+        for (J_ActivityTrackerTrips evTripTracker : evTripTrackers) {
+            energyAssetCreator.f_addElectricVehicle(companyGC, vehicleType, false, annualTravelDistance_km, maxChargingPower_kW, energyModel, avgc_data, evTripTracker);
+        }
+    }
+
+    /** One trip tracker per vehicle in the drive schedules, for at most nbVehicles vehicles. */
+    protected Queue<J_ActivityTrackerTrips> createCustomTripTrackers(List<DriveSchedule> driveSchedules, int nbVehicles, double annualTravelDistance_km, EnergyModel energyModel) {
+        Queue<J_ActivityTrackerTrips> tripTrackers = new ArrayDeque<>();
+        for (DriveSchedule driveSchedule : driveSchedules) {
+            if (driveSchedule.getTrips().isEmpty()) {
+                continue;
+            }
+            for (int i = 0; i < driveSchedule.getNVehicles(); i++) {
+                if (tripTrackers.size() >= nbVehicles) {
+                    Utilities.traceln("Survey data contains drive schedules for more than the %s vehicles of the company, the rest is ignored", nbVehicles);
+                    return tripTrackers;
+                }
+                tripTrackers.add(createCustomTripTracker(driveSchedule, annualTravelDistance_km, energyModel));
+            }
+        }
+        return tripTrackers;
+    }
+
+    /**
+     * Turns the weekly drive schedule of the survey into a trip tracker. The survey has no distance per trip, so the
+     * annual distance is spread evenly over the driving hours, like the custom trips of the company dashboard.
+     */
+    protected J_ActivityTrackerTrips createCustomTripTracker(DriveSchedule driveSchedule, double annualTravelDistance_km, EnergyModel energyModel) {
+        double timeStep_h = energyModel.p_timeParameters.getTimeStep_h();
+        boolean[] isDriving = getDrivingTimeStepsOfWeek(driveSchedule.getTrips(), timeStep_h);
+
+        int nbDrivingTimeSteps = 0;
+        for (boolean driving : isDriving) {
+            if (driving) {
+                nbDrivingTimeSteps++;
+            }
+        }
+        double distancePerTimeStep_km = annualTravelDistance_km * J_TimeParameters.HOURS_PER_WEEK / J_TimeParameters.HOURS_PER_YEAR / nbDrivingTimeSteps;
+
+        List<J_ActivityTrackerTrips.TripRecord> tripRecords = new ArrayList<>();
+        int timeStep = 0;
+        while (timeStep < isDriving.length) {
+            if (!isDriving[timeStep]) {
+                timeStep++;
+                continue;
+            }
+            int tripStart = timeStep;
+            while (timeStep < isDriving.length && isDriving[timeStep]) {
+                timeStep++;
+            }
+            tripRecords.add(new J_ActivityTrackerTrips.TripRecord(tripStart * timeStep_h, timeStep * timeStep_h, (timeStep - tripStart) * distancePerTimeStep_km));
+        }
+        return new J_ActivityTrackerTrips(tripRecords, energyModel.p_timeParameters, energyModel.p_timeVariables);
+    }
+
+    /** Which time steps of the week, counted from Monday 00:00, the vehicle is away. Overlapping trips become one. */
+    private static boolean[] getDrivingTimeStepsOfWeek(List<Trip> trips, double timeStep_h) {
+        boolean[] isDriving = new boolean[Utilities.roundToInt(J_TimeParameters.HOURS_PER_WEEK / timeStep_h)];
+        for (Trip trip : trips) {
+            double startOfDay_h = (trip.getDayOfWeek().getValue() - 1) * J_TimeParameters.HOURS_PER_DAY;
+            double startTime_h = startOfDay_h + trip.getStartTime().toSecondOfDay() / 3600.0;
+            double endTime_h = startOfDay_h + trip.getEndTime().toSecondOfDay() / 3600.0;
+            if (endTime_h <= startTime_h) {
+                throw new RuntimeException("Survey drive schedule contains a trip that does not end after it starts: " + trip.getDayOfWeek() + " " + trip.getStartTime() + "-" + trip.getEndTime());
+            }
+            for (int i = (int) Math.floor(startTime_h / timeStep_h); i < Math.ceil(endTime_h / timeStep_h); i++) {
+                isDriving[i % isDriving.length] = true;
+            }
+        }
+        return isDriving;
+    }
+
+    private static double getMaxChargingPower_kW(OL_VehicleType vehicleType, int nbEVs, Float powerPerChargePoint_kW, double avgMaxChargingPower_kW) {
+        if (nbEVs <= 0 || powerPerChargePoint_kW == null) {
+            return avgMaxChargingPower_kW;
+        }
+        if (powerPerChargePoint_kW <= 0) {
+            Utilities.traceln("Survey data contains no/negative %s maxChargingPower_kW: %s", vehicleType, powerPerChargePoint_kW);
+            return avgMaxChargingPower_kW;
+        }
+        return powerPerChargePoint_kW;
     }
 
     /**
@@ -998,9 +1008,8 @@ public class ZormCompanyBuilder {
         }
         double yearlyGasDelivery_m3pa = Arrays.stream(profile_m3pqh).sum();
         String energyAssetName = engineGC.p_ownerID + " custom gas profile";
-        @SuppressWarnings("unused")
-        double[] profile_kW = LUXMath.multiplyArray(profile_m3pqh, avgc_data.gas_kWhpm3()); // computed then DISCARDED (bug, keep faithful)
-        J_ProfilePointer profilePointer = EngineProfileBuilder.f_createEngineProfile(energyModel, energyAssetName, a_arguments_hr, profile_m3pqh, OL_ProfileUnits.KWHPQUARTERHOUR); // passes RAW m3 array, not profile_kW (bug)
+        double[] profile_kWhpqh = LUXMath.multiplyArray(profile_m3pqh, avgc_data.gas_kWhpm3()); // The survey gives m3 per quarter hour, the profile should be in kWh per quarter hour.
+        J_ProfilePointer profilePointer = EngineProfileBuilder.f_createEngineProfile(energyModel, energyAssetName, a_arguments_hr, profile_kWhpqh, OL_ProfileUnits.KWHPQUARTERHOUR);
         J_EAProfile j_ea = new J_EAProfile(engineGC, OL_EnergyCarriers.METHANE, profilePointer, null, energyModel.p_timeParameters);
         j_ea.setEnergyAssetName(energyAssetName);
         p_remainingTotals.adjustRemainingGasDeliveryCompanies_m3(engineGC, -yearlyGasDelivery_m3pa);

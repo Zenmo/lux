@@ -84,7 +84,10 @@ public class J_AVGC_data {
     double avgMinHeatBufferTemperature_degC;
     double avgHeatBufferWaterVolumePerPTSurface_m3pm2;
     double avgHeatBufferWaterVolumePerHPPower_m3pkW;
+    double defaultATESTemperature_degC;
     double avgRatioBatteryCapacity_v_Power;
+    double avgRoundTripEfficiencyBattery_fr;
+    double avgRoundTripEfficiencyFlowBattery_fr;
 
     //Thermal model parameters
     double PBL_HeatingLossFactor_fr;
