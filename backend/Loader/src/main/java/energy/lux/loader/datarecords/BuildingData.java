@@ -60,4 +60,7 @@ public class BuildingData {
 	OL_GridConnectionInsulationLabel insulation_label;
 	Double local_factor;
 	Double regional_climate_correction_factor;
+
+	//Profile of the electricity consumption when it is not the default one, set while loading
+	String consumption_profile_pointer_id;
 }

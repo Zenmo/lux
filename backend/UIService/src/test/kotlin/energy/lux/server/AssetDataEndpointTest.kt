@@ -125,10 +125,10 @@ class AssetDataEndpointTest {
         val em = EnergyModel()
         val netLoad = em.addConnection("GC-1", 0.0)
         netLoad.v_scenarioMetaData.initialPV_kW = 4.0
-        em.underGridNode(netLoad, OL_GridNodeProfileLoaderType.NET_LOAD)
+        em.underGridNode(netLoad, OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC)
         val includePv = em.addConnection("GC-2", 0.0)
         includePv.v_scenarioMetaData.initialPV_kW = 2.5
-        em.underGridNode(includePv, OL_GridNodeProfileLoaderType.INCLUDE_PV)
+        em.underGridNode(includePv, OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC)
         em.addBuilding("PAND-1", netLoad, includePv)
 
         val body = get(em)
@@ -143,7 +143,7 @@ class AssetDataEndpointTest {
         val em = EnergyModel()
         val connection = em.addConnection("GC-1", 3.0)
         connection.v_scenarioMetaData.initialPV_kW = 4.0
-        em.underGridNode(connection, OL_GridNodeProfileLoaderType.NET_LOAD)
+        em.underGridNode(connection, OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC)
         em.addBuilding("PAND-1", connection)
 
         val body = get(em)
@@ -158,7 +158,7 @@ class AssetDataEndpointTest {
         val noProfile = em.addConnection("GC-1", 0.0)
         em.underGridNode(noProfile, OL_GridNodeProfileLoaderType.NO_PROFILE)
         val excludePv = em.addConnection("GC-2", 0.0)
-        em.underGridNode(excludePv, OL_GridNodeProfileLoaderType.EXCLUDE_PV)
+        em.underGridNode(excludePv, OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS)
         val withoutGridNode = em.addConnection("GC-3", 0.0)
         listOf(noProfile, excludePv, withoutGridNode).forEach { it.v_scenarioMetaData.initialPV_kW = 4.0 }
         em.addBuilding("PAND-1", noProfile, excludePv, withoutGridNode)

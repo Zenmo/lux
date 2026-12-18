@@ -11,6 +11,7 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.J_ProfilePointer;
+import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.engine.dataclasses.J_AVGC_data;
 import energy.lux.engine.dataclasses.J_HeatingPreferences;
 import energy.lux.engine.energyassets.*;
@@ -27,6 +28,7 @@ import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
 import energy.lux.engine.optionlists.OL_VehicleType;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.datarecords.DHWProfileData;
 import energy.lux.loader.temporary.LoaderRandom;
 
@@ -58,22 +60,17 @@ public class EnergyAssetCreator {
         }
     }
 
-    public double f_createPreprocessedElectricityProfile_PV(GridConnection parentGC, double[] yearlyElectricityDelivery_kWh, double[] yearlyElectricityFeedin_kWh, double[] yearlyElectricityProduction_kWh, Double pvPower_kW, double[] yearlyHeatPumpElectricityConsumption_kWh, EnergyModel energyModel) {
+    //The electricity consumption behind a measured load per quarter hour: what was taken from the grid plus the solar production used on the spot
+    public double[] f_getPreprocessedElectricityConsumption_kWh(double[] yearlyElectricityDelivery_kWh, double[] yearlyElectricityFeedin_kWh, double[] yearlyElectricityProduction_kWh, Double pvPower_kW, EnergyModel energyModel) {
         double dataTimeStep_h = 0.25;
         double extraConsumption_kWh = 0;
-        double nettDelivery_kWh;
         double[] yearlyElectricityConsumption_kWh = new double[yearlyElectricityDelivery_kWh.length];
-        double[] timeAxis_h = new double[yearlyElectricityDelivery_kWh.length];
-        for (int i = 0; i < yearlyElectricityDelivery_kWh.length; i++) {
-            timeAxis_h[i] = i * dataTimeStep_h;
-        }
         if (yearlyElectricityProduction_kWh != null && yearlyElectricityFeedin_kWh != null) { // delivery + feedin + production all present
             for (int i = 0; i < yearlyElectricityDelivery_kWh.length; i++) {
                 yearlyElectricityConsumption_kWh[i] = yearlyElectricityDelivery_kWh[i] - yearlyElectricityFeedin_kWh[i] + yearlyElectricityProduction_kWh[i];
                 extraConsumption_kWh += -Math.min(yearlyElectricityConsumption_kWh[i], 0);
                 yearlyElectricityConsumption_kWh[i] = Math.max(0, yearlyElectricityConsumption_kWh[i]);
             }
-            nettDelivery_kWh = Arrays.stream(yearlyElectricityDelivery_kWh).sum() - Arrays.stream(yearlyElectricityFeedin_kWh).sum();
         } else if (pvPower_kW != null && pvPower_kW > 0) {
             if (yearlyElectricityFeedin_kWh != null) { // delivery + feedin + pvPower, no production
                 double addedConsumption_kWh = 0;
@@ -98,14 +95,26 @@ public class EnergyAssetCreator {
                     yearlyElectricityConsumption_kWh[i] = Math.max(0, estimatedConsumption_kWh);
                 }
             }
-            nettDelivery_kWh = Arrays.stream(yearlyElectricityDelivery_kWh).sum();
         } else { // No PV production
             yearlyElectricityConsumption_kWh = yearlyElectricityDelivery_kWh;
-            nettDelivery_kWh = Arrays.stream(yearlyElectricityDelivery_kWh).sum();
         }
         if (extraConsumption_kWh > 1) {
             Utilities.traceln("... negative consumption of: %s kWh", extraConsumption_kWh);
             Utilities.traceln("Consumption profile was capped to 0kW");
+        }
+        return yearlyElectricityConsumption_kWh;
+    }
+
+    public double f_createPreprocessedElectricityProfile_PV(GridConnection parentGC, double[] yearlyElectricityDelivery_kWh, double[] yearlyElectricityFeedin_kWh, double[] yearlyElectricityProduction_kWh, Double pvPower_kW, double[] yearlyHeatPumpElectricityConsumption_kWh, EnergyModel energyModel) {
+        double dataTimeStep_h = 0.25;
+        double[] yearlyElectricityConsumption_kWh = f_getPreprocessedElectricityConsumption_kWh(yearlyElectricityDelivery_kWh, yearlyElectricityFeedin_kWh, yearlyElectricityProduction_kWh, pvPower_kW, energyModel);
+        double nettDelivery_kWh = Arrays.stream(yearlyElectricityDelivery_kWh).sum();
+        if (yearlyElectricityProduction_kWh != null && yearlyElectricityFeedin_kWh != null) {
+            nettDelivery_kWh -= Arrays.stream(yearlyElectricityFeedin_kWh).sum();
+        }
+        double[] timeAxis_h = new double[yearlyElectricityDelivery_kWh.length];
+        for (int i = 0; i < yearlyElectricityDelivery_kWh.length; i++) {
+            timeAxis_h[i] = i * dataTimeStep_h;
         }
         if (yearlyHeatPumpElectricityConsumption_kWh != null) {
             for (int i = 0; i < yearlyHeatPumpElectricityConsumption_kWh.length; i++) {
@@ -538,7 +547,7 @@ public class EnergyAssetCreator {
         switch (storageType) {
             case STORAGE_ELECTRIC:
                 double initialStateOfCharge_fr = 0.5;
-                new J_EAStorageElectric(parentGC, storagePower_kw, storageCapacity_kWh, initialStateOfCharge_fr, energyModel.p_timeParameters);
+                new J_EAStorageElectric(parentGC, storagePower_kw, storageCapacity_kWh, energyModel.avgc_data.avgRoundTripEfficiencyBattery_fr(), initialStateOfCharge_fr, energyModel.p_timeParameters);
                 break;
             default:
                 return;
@@ -551,6 +560,11 @@ public class EnergyAssetCreator {
      *  (neither runs for BUSINESSPARK — CS1 uses sessions and there are no houses). */
     public J_EAEV f_addElectricVehicle(GridConnection parentGC, OL_VehicleType vehicleType, boolean isDefaultVehicle,
                                               double annualTravelDistance_km, double maxChargingPower_kW, EnergyModel energyModel, J_AVGC_data avgcData) {
+        return f_addElectricVehicle(parentGC, vehicleType, isDefaultVehicle, annualTravelDistance_km, maxChargingPower_kW, energyModel, avgcData, null);
+    }
+
+    public J_EAEV f_addElectricVehicle(GridConnection parentGC, OL_VehicleType vehicleType, boolean isDefaultVehicle,
+                                              double annualTravelDistance_km, double maxChargingPower_kW, EnergyModel energyModel, J_AVGC_data avgcData, J_ActivityTrackerTrips tripTracker) {
         double storageCapacity_kWh = 0;
         double energyConsumption_kWhpkm = 0;
         double capacityElectricity_kW = 0;
@@ -579,7 +593,7 @@ public class EnergyAssetCreator {
             capacityElectricity_kW = maxChargingPower_kW;
         }
         J_EAEV electricVehicle = new J_EAEV(parentGC, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_fr,
-                energyModel.p_timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, null);
+                energyModel.p_timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, tripTracker);
         if (!isDefaultVehicle && annualTravelDistance_km > avgcData.minAnnualTravelDistanceSurveyVehicle_km()) {
             electricVehicle.getTripTracker().setAnnualDistance_km(annualTravelDistance_km);
         } else if (vehicleType == OL_VehicleType.VAN) {
@@ -605,6 +619,11 @@ public class EnergyAssetCreator {
      */
     public J_EAFuelVehicle f_addFuelVehicle(GridConnection parentGC, OL_VehicleType vehicleType,
                                                    Boolean isDefaultVehicle, double annualTravelDistance_km, OL_EnergyCarriers fuelType, EnergyModel energyModel, J_AVGC_data avgcData, LoaderRandom random) {
+        return f_addFuelVehicle(parentGC, vehicleType, isDefaultVehicle, annualTravelDistance_km, fuelType, energyModel, avgcData, random, null);
+    }
+
+    public J_EAFuelVehicle f_addFuelVehicle(GridConnection parentGC, OL_VehicleType vehicleType,
+                                                   Boolean isDefaultVehicle, double annualTravelDistance_km, OL_EnergyCarriers fuelType, EnergyModel energyModel, J_AVGC_data avgcData, LoaderRandom random, J_ActivityTrackerTrips tripTracker) {
         if (fuelType != OL_EnergyCarriers.PETROLEUM_FUEL && fuelType != OL_EnergyCarriers.HYDROGEN) {
             throw new RuntimeException("Unsupported fuel vehicle carrier: " + fuelType);
         }
@@ -645,7 +664,7 @@ public class EnergyAssetCreator {
 
         // Create EA
         J_EAFuelVehicle fuelVehicle = new J_EAFuelVehicle(parentGC, energyConsumption_kWhpkm,
-                energyModel.p_timeParameters, vehicleScaling, vehicleType, null, fuelType);
+                energyModel.p_timeParameters, vehicleScaling, vehicleType, tripTracker, fuelType);
         // Set annual travel distance
         if (!isDefaultVehicle && annualTravelDistance_km > avgcData.minAnnualTravelDistanceSurveyVehicle_km()) {
             fuelVehicle.getTripTracker().setAnnualDistance_km(annualTravelDistance_km);
@@ -667,7 +686,7 @@ public class EnergyAssetCreator {
      * load before survey-agriculture parity.
      */
     public void f_createPetroleumFuelTractors(GridConnection companyGridConnection, com.zenmo.zummon.companysurvey.Agriculture agricultureSurveyData) {
-        final double annualPetroleumFuel_L = Optional.ofNullable(agricultureSurveyData.getAnnualDieselUsage_L()).orElse(0.0);
+        final double annualPetroleumFuel_L = NullUtil.zeroIfNull(agricultureSurveyData.getAnnualDieselUsage_L());
         final int numTractors = Optional.ofNullable(agricultureSurveyData.getNumTractors()).orElse(annualPetroleumFuel_L > 0.0 ? 1 : 0);
 
         if (numTractors > 0 && annualPetroleumFuel_L <= 0.0) {

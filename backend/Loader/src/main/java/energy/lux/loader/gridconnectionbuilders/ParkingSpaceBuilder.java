@@ -12,6 +12,7 @@ import energy.lux.engine.dataclasses.J_Address;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.datarecords.ParkingSpaceData;
 
@@ -24,7 +25,7 @@ public class ParkingSpaceBuilder {
         List<GCEnergyProduction> carportGCList = new ArrayList<>();
 
         for (ParkingSpaceData dataParkingSpace : c_parkingSpace_data){
-            double pvPotential_kW = dataParkingSpace.pv_potential_kwp() != null ? dataParkingSpace.pv_potential_kwp() : 0;
+            double pvPotential_kW = NullUtil.zeroIfNull(dataParkingSpace.pv_potential_kwp());
 
             //Create parking gis object	
             GIS_Object parkingSpace = gisBuilder.f_createGISObject(dataParkingSpace.parking_id(), dataParkingSpace.latitude(), dataParkingSpace.longitude(), dataParkingSpace.polygon(), OL_GISObjectType.PARKING, energyModel);

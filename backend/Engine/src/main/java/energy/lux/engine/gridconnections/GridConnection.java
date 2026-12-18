@@ -1053,8 +1053,8 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         if (initialPV_kW == null || p_parentNodeElectric == null) {
             return 0.0;
         }
-        if (p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD
-                || p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.INCLUDE_PV) {
+        if (p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC
+                || p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC) {
             return initialPV_kW;
         }
         return 0.0;

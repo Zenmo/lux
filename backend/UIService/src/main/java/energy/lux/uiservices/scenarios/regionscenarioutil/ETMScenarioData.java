@@ -198,15 +198,18 @@ public class ETMScenarioData {
     double transport_car_using_electricity_custom_profile_charging_share;
     double households_flexibility_p2p_electricity_market_penetration;
     double volume_of_households_flexibility_p2p_electricity_h;
+    double efficiency_households_flexibility_p2p_electricity_pct;
     @lombok.Builder.Default double households_flexibility_p2p_electricity_output_capacity_MW = Double.NaN;
     double flexibility_heat_pump_space_heating_cop_cutoff_gas;
 
     //Grid batteries (NaN until read from the ETM, so a missing value gives an error instead of 0)
     @lombok.Builder.Default double capacity_of_energy_flexibility_mv_batteries_electricity_MW = Double.NaN;
     @lombok.Builder.Default double volume_of_energy_flexibility_mv_batteries_electricity_h = Double.NaN;
+    @lombok.Builder.Default double efficiency_energy_flexibility_mv_batteries_electricity_pct = Double.NaN;
     @lombok.Builder.Default double settings_enable_storage_optimisation_energy_flexibility_mv_batteries_electricity = Double.NaN;
     @lombok.Builder.Default double capacity_of_energy_flexibility_flow_batteries_electricity_MW = Double.NaN;
     @lombok.Builder.Default double volume_of_energy_flexibility_flow_batteries_electricity_h = Double.NaN;
+    @lombok.Builder.Default double efficiency_energy_flexibility_flow_batteries_electricity_pct = Double.NaN;
     @lombok.Builder.Default double settings_enable_storage_optimisation_energy_flexibility_flow_batteries_electricity = Double.NaN;
 
     //Demand and savings
@@ -398,6 +401,7 @@ public class ETMScenarioData {
         b.transport_car_using_electricity_custom_profile_charging_share(v.applyAsDouble("transport_car_using_electricity_custom_profile_charging_share"));
         b.households_flexibility_p2p_electricity_market_penetration(v.applyAsDouble("households_flexibility_p2p_electricity_market_penetration"));
         b.volume_of_households_flexibility_p2p_electricity_h(v.applyAsDouble("volume_of_households_flexibility_p2p_electricity"));
+        b.efficiency_households_flexibility_p2p_electricity_pct(v.applyAsDouble("efficiency_households_flexibility_p2p_electricity"));
         b.flexibility_heat_pump_space_heating_cop_cutoff_gas(v.applyAsDouble("flexibility_heat_pump_space_heating_cop_cutoff_gas"));
 
         b.buildings_useful_demand_appliances(v.applyAsDouble("buildings_useful_demand_appliances"));
@@ -477,9 +481,11 @@ public class ETMScenarioData {
     private static void readGridBatteries(ETMScenarioDataBuilder<?, ?> b, JsonNode inputs) {
         b.capacity_of_energy_flexibility_mv_batteries_electricity_MW(inputValueOrNaN(inputs, "capacity_of_energy_flexibility_mv_batteries_electricity"));
         b.volume_of_energy_flexibility_mv_batteries_electricity_h(inputValueOrNaN(inputs, "volume_of_energy_flexibility_mv_batteries_electricity"));
+        b.efficiency_energy_flexibility_mv_batteries_electricity_pct(inputValueOrNaN(inputs, "efficiency_energy_flexibility_mv_batteries_electricity"));
         b.settings_enable_storage_optimisation_energy_flexibility_mv_batteries_electricity(inputValueOrNaN(inputs, "settings_enable_storage_optimisation_energy_flexibility_mv_batteries_electricity"));
         b.capacity_of_energy_flexibility_flow_batteries_electricity_MW(inputValueOrNaN(inputs, "capacity_of_energy_flexibility_flow_batteries_electricity"));
         b.volume_of_energy_flexibility_flow_batteries_electricity_h(inputValueOrNaN(inputs, "volume_of_energy_flexibility_flow_batteries_electricity"));
+        b.efficiency_energy_flexibility_flow_batteries_electricity_pct(inputValueOrNaN(inputs, "efficiency_energy_flexibility_flow_batteries_electricity"));
         b.settings_enable_storage_optimisation_energy_flexibility_flow_batteries_electricity(inputValueOrNaN(inputs, "settings_enable_storage_optimisation_energy_flexibility_flow_batteries_electricity"));
     }
 
@@ -623,6 +629,10 @@ public class ETMScenarioData {
         return getHouseholdBatteryPower_kW() * volume_of_households_flexibility_p2p_electricity_h;
     }
 
+    public double getHouseholdBatteryRoundTripEfficiency_fr() {
+        return roundTripEfficiency_fr(efficiency_households_flexibility_p2p_electricity_pct, "efficiency_households_flexibility_p2p_electricity");
+    }
+
     /** Power of all MV batteries in the area. */
     public double getMVBatteryPower_kW() {
         return gridBatteryPower_kW(capacity_of_energy_flexibility_mv_batteries_electricity_MW, "capacity_of_energy_flexibility_mv_batteries_electricity");
@@ -638,6 +648,10 @@ public class ETMScenarioData {
         return gridBatteryVolume_h(volume_of_energy_flexibility_mv_batteries_electricity_h, "volume_of_energy_flexibility_mv_batteries_electricity");
     }
 
+    public double getMVBatteryRoundTripEfficiency_fr() {
+        return roundTripEfficiency_fr(efficiency_energy_flexibility_mv_batteries_electricity_pct, "efficiency_energy_flexibility_mv_batteries_electricity");
+    }
+
     /** True if the ETM steers the MV batteries on a forecast of the residual load, false if on price (merit order). */
     public boolean mvBatteriesUseForecast() {
         return usesForecast(settings_enable_storage_optimisation_energy_flexibility_mv_batteries_electricity, "settings_enable_storage_optimisation_energy_flexibility_mv_batteries_electricity");
@@ -651,6 +665,10 @@ public class ETMScenarioData {
     /** Storage of all flow batteries in the area: power times the volume in hours. */
     public double getFlowBatteryStorage_kWh() {
         return getFlowBatteryPower_kW() * gridBatteryVolume_h(volume_of_energy_flexibility_flow_batteries_electricity_h, "volume_of_energy_flexibility_flow_batteries_electricity");
+    }
+
+    public double getFlowBatteryRoundTripEfficiency_fr() {
+        return roundTripEfficiency_fr(efficiency_energy_flexibility_flow_batteries_electricity_pct, "efficiency_energy_flexibility_flow_batteries_electricity");
     }
 
     /** True if the ETM steers the flow batteries on a forecast of the residual load, false if on price (merit order). */
@@ -670,6 +688,13 @@ public class ETMScenarioData {
             throw new IllegalStateException("ETM scenario " + scenarioId + " has no valid " + key + " (" + volume_h + " h)");
         }
         return volume_h;
+    }
+
+    private double roundTripEfficiency_fr(double efficiency_pct, String key) {
+        if (!(efficiency_pct > 0 && efficiency_pct <= 100)) {
+            throw new IllegalStateException("ETM scenario " + scenarioId + " has no valid " + key + " (" + efficiency_pct + " %)");
+        }
+        return efficiency_pct / 100;
     }
 
     private boolean usesForecast(double setting, String key) {

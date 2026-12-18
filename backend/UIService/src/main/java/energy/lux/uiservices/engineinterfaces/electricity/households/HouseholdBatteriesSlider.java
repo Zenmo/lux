@@ -109,6 +109,7 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
                         house,
                         batteryCapacity_kW,
                         batteryStorageCapacity_kWh,
+                        em.avgc_data.avgRoundTripEfficiencyBattery_fr(),
                         batteryStateOfCharge,
                         em.p_timeParameters
                 );
