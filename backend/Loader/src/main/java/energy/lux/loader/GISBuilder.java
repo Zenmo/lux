@@ -12,6 +12,7 @@ import energy.lux.engine.gis.GIS_Parcel;
 import energy.lux.engine.gis.RoofSurface;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.CableData;
 import energy.lux.loader.datarecords.NeighbourhoodData;
@@ -75,10 +76,10 @@ public class GISBuilder {
         b.setLatLon(b.p_latitude, b.p_longitude);
 
         // Define roof surface area
-        b.p_roofSurfaceArea_m2 = buildingData.polygon_area_m2() != null ? buildingData.polygon_area_m2() : 0.0;
+        b.p_roofSurfaceArea_m2 = NullUtil.zeroIfNull(buildingData.polygon_area_m2());
 
         // Define floor surface area
-        b.p_floorSurfaceArea_m2 = buildingData.address_floor_surface_m2() != null ? buildingData.address_floor_surface_m2() : 0;
+        b.p_floorSurfaceArea_m2 = NullUtil.zeroIfNull(buildingData.address_floor_surface_m2());
 
         //Add to collections
         b.c_containedGridConnections.add(parentGC);
@@ -200,7 +201,7 @@ public class GISBuilder {
             double[] pts = f_createGISObjectTokens(polygon, OL_GISObjectType.BUILDING);
             return new double[]{ pts[0], pts[1] };
         }
-        return new double[]{ rowLat != null ? rowLat : 0.0, rowLon != null ? rowLon : 0.0 };
+        return new double[]{ NullUtil.zeroIfNull(rowLat), NullUtil.zeroIfNull(rowLon) };
     }
 
     /**

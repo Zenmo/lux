@@ -405,6 +405,7 @@ export class TopState {
         const datasetId = this.#callbacks.getDataset()
         this.#busy = true
         this.#scenario.setSavingScenario(true)
+        this.#scenario.setScenarioSaved(false)
         this.#scenario.setSaveError(null)
         try {
             const response = await client.saveScenario(
@@ -441,6 +442,7 @@ export class TopState {
                 // Keep the existing scenario list when the follow-up catalog read fails.
             }
             this.#scenario.setStagedScenario(null)
+            this.#scenario.setScenarioSaved(true)
             return "saved"
         } catch {
             this.#scenario.setSaveError("controls.saveScenario.failed")

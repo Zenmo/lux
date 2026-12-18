@@ -12,6 +12,12 @@ import java.util.*;
  */
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public final class J_TimeParameters {
+    //// Time constants:
+    public static final double HOURS_PER_DAY = 24;
+    public static final double HOURS_PER_WEEK = 168;
+    public static final double HOURS_PER_YEAR = 8760;
+    public static final double HOURS_PER_LEAP_YEAR = 8784;
+
     //// Time parameters:
     // The engine's hours count from jan 1st 00:00 in the Netherlands.
     // This is an instance field rather than a constant because we might want to configure it differently at some point.

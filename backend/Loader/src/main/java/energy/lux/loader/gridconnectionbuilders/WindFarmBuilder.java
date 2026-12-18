@@ -12,6 +12,7 @@ import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.utils.GISUtil;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.SliderGCBuilder;
@@ -47,7 +48,7 @@ public class WindFarmBuilder {
                 //Grid capacity
                 double physicalCapacity_kW = dataWindfarm.connection_capacity_kw();
                 double contractedFeedinCapacity_kW = dataWindfarm.contracted_feed_in_capacity_kw() != null ? dataWindfarm.contracted_feed_in_capacity_kw() : physicalCapacity_kW;
-                double contractedDeliveryCapacity_kW = dataWindfarm.contracted_delivery_capacity_kw() != null ? dataWindfarm.contracted_delivery_capacity_kw() : 0;
+                double contractedDeliveryCapacity_kW = NullUtil.zeroIfNull(dataWindfarm.contracted_delivery_capacity_kw());
                 windfarm.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
 
                 boolean physicalCapacityKnown = physicalCapacity_kW > 0;

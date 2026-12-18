@@ -20,7 +20,7 @@ public class RegionRooftopPVUtil {
     public static void setRooftopPV_pct(double sliderValue_pct, List<GCNeighborhood> neighborhoods, String assetName, ToDoubleFunction<GCNeighborhood> potential_kW) {
         for (GCNeighborhood NBH : neighborhoods) {
             J_EAProduction PV_EA = findRooftopPV(NBH, assetName);
-            PV_EA.setCapacityElectric_kW(potential_kW.applyAsDouble(NBH) * sliderValue_pct / 100.0, NBH);
+            PV_EA.setCapacityElectric_kW(potential_kW.applyAsDouble(NBH) * sliderValue_pct / 100.0);
         }
     }
 

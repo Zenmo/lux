@@ -2,6 +2,7 @@ package energy.lux.engine.dataclasses;
 import com.anylogic.engine.Agent;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
+import energy.lux.engine.utils.NullUtil;
 import java.io.Serializable;
 import com.fasterxml.jackson.annotation.JsonIdentityInfo;
 import com.fasterxml.jackson.annotation.ObjectIdGenerators;
@@ -150,10 +151,7 @@ public class J_scenario_Current implements Serializable {
     }
 
     public Integer getCurrentPV_kW() {
-        if (currentPV_kW == null) {
-            return 0;
-        }
-        return currentPV_kW;
+        return NullUtil.zeroIfNull(currentPV_kW);
     }
 
     public OL_PVOrientation getCurrentPV_orientation() {

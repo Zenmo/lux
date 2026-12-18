@@ -112,7 +112,7 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
                                 house.v_scenarioMetaData.PVPotential_kW,
                                 pvAsset.getCapacityElectric_kW() + em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()
                         );
-                        pvAsset.setCapacityElectric_kW(newInstalledPVCapacity, house);
+                        pvAsset.setCapacityElectric_kW(newInstalledPVCapacity);
                     }
                 }
                 nbHousesWithPT--;
@@ -138,7 +138,7 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
                                 0,
                                 pvAsset.getCapacityElectric_kW() - em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()
                         );
-                        pvAsset.setCapacityElectric_kW(newInstalledPVCapacity, house);
+                        pvAsset.setCapacityElectric_kW(newInstalledPVCapacity);
                     }
                 }
                 new J_EAProduction(

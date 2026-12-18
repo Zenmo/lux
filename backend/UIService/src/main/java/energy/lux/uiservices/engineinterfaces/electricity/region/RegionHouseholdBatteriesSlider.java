@@ -72,7 +72,7 @@ public class RegionHouseholdBatteriesSlider implements I_InputDefImplementation 
             double gridBatteryCapacity_kWh = RegionGridBatteriesSlider.gridBatteryCapacity_kWh(NBH);
             double gridBatteryPower_kW = Math.max(0.0, GridBattery.getCapacityElectric_kW() - householdBatteryPower_kW(NBH));
             NBH.householdsWithBattery_pct = sliderValue_pct;
-            GridBattery.setStorageCapacity_kWh(gridBatteryCapacity_kWh + householdBatteryCapacity_kWh(NBH), NBH);
+            GridBattery.setStorageCapacity_kWh(gridBatteryCapacity_kWh + householdBatteryCapacity_kWh(NBH));
             GridBattery.setCapacityElectric_kW(gridBatteryPower_kW + householdBatteryPower_kW(NBH));
         }
     }

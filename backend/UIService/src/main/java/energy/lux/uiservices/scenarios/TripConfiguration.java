@@ -82,10 +82,10 @@ public final class TripConfiguration {
     }
 
     /**
-     * {@code J_CustomTripTrackerGenerator.getCustomTripTrackerRecords} — VERBATIM. Total driving hours are
+     * {@code J_CustomTripTrackerGenerator.getCustomTripTrackerRecords}. Total driving hours are
      * counted over the whole grid, the weekly distance is divided evenly over them, and the week is then walked
      * as ONE continuous 168-hour line so contiguous driving hours become a single trip (including one that runs
-     * to the very end of the week).
+     * to the very end of the week). The grid starts on Sunday, the trip records count from Monday 00:00.
      */
     public static List<J_ActivityTrackerTrips.TripRecord> tripRecords(boolean[][] weeklyTravelMatrix,
                                                                      double weeklyTravelDistance_km) {
@@ -105,7 +105,7 @@ public final class TripConfiguration {
         boolean inTrip = false;
         double tripStart_h = 0.0;
         for (int absoluteHour = 0; absoluteHour < DAYS * HOURS; absoluteHour++) {
-            boolean driving = weeklyTravelMatrix[absoluteHour / HOURS][absoluteHour % HOURS];
+            boolean driving = weeklyTravelMatrix[gridDay(absoluteHour)][absoluteHour % HOURS];
             if (driving && !inTrip) {
                 inTrip = true;
                 tripStart_h = absoluteHour;
@@ -243,7 +243,7 @@ public final class TripConfiguration {
         for (J_ActivityTrackerTrips.TripRecord record : custom.getTripRecords()) {
             weeklyTravelDistance_km += record.distance_km();
             for (int absoluteHour = (int) Math.floor(record.startTime_h()); absoluteHour < (int) Math.ceil(record.endTime_h()); absoluteHour++) {
-                if (absoluteHour >= 0 && absoluteHour < DAYS * HOURS) matrix[absoluteHour / HOURS][absoluteHour % HOURS] = true;
+                if (absoluteHour >= 0 && absoluteHour < DAYS * HOURS) matrix[gridDay(absoluteHour)][absoluteHour % HOURS] = true;
             }
         }
 
@@ -289,6 +289,10 @@ public final class TripConfiguration {
             }
         }
         return false;
+    }
+
+    private static int gridDay(int hoursSinceMonday) {
+        return (hoursSinceMonday / HOURS + OL_Days.MONDAY.ordinal()) % DAYS;
     }
 
     private static boolean[][] copyOf(boolean[][] m) {

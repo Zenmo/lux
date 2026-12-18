@@ -3,6 +3,7 @@ package energy.lux.uiservices.maplayers;
 import energy.lux.engine.dataclasses.J_RapidRunData;
 import energy.lux.engine.gis.GIS_Object;
 import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.utils.NullUtil;
 import java.util.function.ToDoubleFunction;
 
 public final class GridImpactLayer {
@@ -39,7 +40,7 @@ public final class GridImpactLayer {
             if (!Double.isFinite(currentPeak_kW) || !Double.isFinite(originalPeak_kW)) {
                 continue;
             }
-            total_kW = (total_kW == null ? 0.0 : total_kW) + (original ? originalPeak_kW : currentPeak_kW);
+            total_kW = NullUtil.zeroIfNull(total_kW) + (original ? originalPeak_kW : currentPeak_kW);
         }
         return total_kW;
     }

@@ -269,6 +269,7 @@ public class RegionScenarioExport {
         double totalHouseholdPV_kW = 0;
         double totalCompanyPV_kW = 0;
         double totalLargeScalePV_kW = 0;
+        double totalWind_kW = 0;
         for (GridConnection GC : gcList) {
             for (J_EAProduction productionAsset : GC.c_productionAssets) {
                 if (productionAsset.getName().equals(RegionHouseholdRooftopPVSlider.HOUSEHOLD_PV_NAME)) {
@@ -278,14 +279,13 @@ public class RegionScenarioExport {
                 } else if (productionAsset.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
                     totalLargeScalePV_kW += productionAsset.getCapacityElectric_kW();
                 }
+                else if (productionAsset.getEAType() == OL_EnergyAssetType.WINDMILL) {
+                    totalWind_kW += productionAsset.getCapacityElectric_kW();
+                }
             }
         }
 
         double totalPVInstalled_kW = totalHouseholdPV_kW + totalCompanyPV_kW + totalLargeScalePV_kW;
-        if (Math.abs(data.assetsMetaData.totalInstalledPVPower_kW - totalPVInstalled_kW) > 0.001) {
-            traceln("WARNING, NOT ALL PV HAS BEEN FOUND, MIGHT BE WRONG SUBDIVISION!! ( " + data.assetsMetaData.totalInstalledPVPower_kW + " != " + totalPVInstalled_kW + " )");
-        }
-
         double householdPVProductionFraction_fr = totalPVInstalled_kW > 0 ? totalHouseholdPV_kW / totalPVInstalled_kW : 0;
         double companyPVProductionFraction_fr = totalPVInstalled_kW > 0 ? totalCompanyPV_kW / totalPVInstalled_kW : 0;
         double largeScalePVProductionFraction_fr = totalPVInstalled_kW > 0 ? totalLargeScalePV_kW / totalPVInstalled_kW : 0;
@@ -297,7 +297,7 @@ public class RegionScenarioExport {
 
         scenarioExport.pv_rooftop_households_kWp = totalHouseholdPV_kW;
         scenarioExport.pv_rooftop_large_scale_kWp = totalCompanyPV_kW;
-        scenarioExport.wind_on_land_kW = data.assetsMetaData.totalInstalledWindPower_kW;
+        scenarioExport.wind_on_land_kW = totalWind_kW;
     }
 
     private static void f_fillExportWithPeakValues(RegionScenarioExportData scenarioExport, J_RapidRunData data) {

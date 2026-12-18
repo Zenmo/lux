@@ -95,7 +95,7 @@ public class WindFarmSlider implements I_InputDefImplementation {
                         gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
                     }
                     double allocatedWindPower_kW = roundToInt(1000 * allocatedWindPower_MW);
-                    j_ea.setCapacityElectric_kW(allocatedWindPower_kW, gc);
+                    j_ea.setCapacityElectric_kW(allocatedWindPower_kW);
                     gc.v_liveConnectionMetaData.setCapacities_kW(
                             gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
                             allocatedWindPower_kW,

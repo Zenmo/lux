@@ -5419,6 +5419,14 @@ export const LABELS = {
         nl: "Bezig met inladen scenario…",
         en: "Loading scenario…",
     },
+    "rc.calc.saved": {
+        nl: "Opgeslagen ✓",
+        en: "Saved ✓",
+    },
+    "rc.calc.notSaved": {
+        nl: "Niet opgeslagen ✕",
+        en: "Not saved ✕",
+    },
     "rc.calc.done": {
         nl: "Gesimuleerd ✓",
         en: "Calculated ✓",

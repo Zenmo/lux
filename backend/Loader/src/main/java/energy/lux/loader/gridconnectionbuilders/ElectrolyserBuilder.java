@@ -18,6 +18,7 @@ import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementE
 import energy.lux.engine.optionlists.OL_ElectrolyserState;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.datarecords.ElectrolyserData;
 
@@ -42,7 +43,7 @@ public class ElectrolyserBuilder {
                     dataElectrolyser.postalcode(), dataElectrolyser.city());
             double physicalCapacity_kW = dataElectrolyser.connection_capacity_kw();
             double contractedFeedinCapacity_kW = dataElectrolyser.contracted_feed_in_capacity_kw() != null ? dataElectrolyser.contracted_feed_in_capacity_kw() : physicalCapacity_kW;
-            double contractedDeliveryCapacity_kW = dataElectrolyser.contracted_delivery_capacity_kw() != null ? dataElectrolyser.contracted_delivery_capacity_kw() : 0;
+            double contractedDeliveryCapacity_kW = NullUtil.zeroIfNull(dataElectrolyser.contracted_delivery_capacity_kw());
             H2Electrolyser.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
             boolean physicalCapacityKnown = physicalCapacity_kW > 0;
             boolean contractedFeedinCapacityKnown = dataElectrolyser.contracted_feed_in_capacity_kw() != null;
