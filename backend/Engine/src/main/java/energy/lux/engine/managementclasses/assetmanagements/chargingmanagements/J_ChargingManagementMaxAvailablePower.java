@@ -59,8 +59,7 @@ public class J_ChargingManagementMaxAvailablePower implements I_ChargingManageme
         ));
 
         for (I_ChargingRequest chargingRequest : copiedChargingRequestList) {
-            double chargeNeedForNextTrip_kWh =
-                    max(0, chargingRequest.getEnergyNeedForNextTrip_kWh() - chargingRequest.getCurrentSOC_kWh());
+            double chargeNeedForNextTrip_kWh = max(0, chargingRequest.getRemainingChargeDemand_kWh());
 
             double chargingSetpoint_kW;
             if (t_h >= chargePoint.getChargeDeadline_h(chargingRequest) && chargeNeedForNextTrip_kWh > 0) {

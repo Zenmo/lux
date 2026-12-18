@@ -172,7 +172,7 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
                     capacityElectricity_kW,
                     storageCapacity_kWh,
                     1,
-                    em.avgc_data.avgRoundTripEfficiencyBattery_fr(),
+                    em.avgc_data.avgChargeEfficiencyEV_fr(),
                     em.p_timeParameters,
                     energyConsumption_kWhpkm,
                     1,

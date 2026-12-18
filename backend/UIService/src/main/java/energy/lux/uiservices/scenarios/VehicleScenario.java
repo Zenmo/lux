@@ -1142,7 +1142,7 @@ public final class VehicleScenario {
             }
 
             //Create EV and connect to GC and selected trip tracker
-            J_EAEV electricVehicle = new J_EAEV(GC, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_fr, em.avgc_data.avgRoundTripEfficiencyBattery_fr(), timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, tripTracker, available);
+            J_EAEV electricVehicle = new J_EAEV(GC, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_fr, em.avgc_data.avgChargeEfficiencyEV_fr(), timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, tripTracker, available);
 
             if (isAdditionalVehicle) {
                 electricVehicle.getTripTracker().setDistanceScaling_fr(1 - mobilityReduction_pct / 100.0);

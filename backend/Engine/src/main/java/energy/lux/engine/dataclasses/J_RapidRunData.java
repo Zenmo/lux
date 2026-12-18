@@ -36,8 +36,7 @@ public class J_RapidRunData {
             new J_AccumulatorMap(OL_EnergyCarriers.class);
     // exclusief warmtepomp
     public ZeroAccumulator acc_totalEnergyCurtailed_kW;
-    private final EnumMap<OL_EnergyAssetType, Double> assetLosses_MWh = new EnumMap<>(OL_EnergyAssetType.class);
-    private double v2gLosses_MWh = 0;
+    public J_AccumulatorMap<OL_EnergyAssetType> am_totalEnergyLosses_kW = new J_AccumulatorMap(OL_EnergyAssetType.class);
     public ZeroAccumulator acc_totalPrimaryEnergyProductionHeatpumps_kW;
     public J_AccumulatorMap<OL_EnergyCarriers> am_dailyAverageConsumptionAccumulators_kW =
             new J_AccumulatorMap(OL_EnergyCarriers.class);
@@ -208,6 +207,7 @@ public class J_RapidRunData {
         acc_dailyAverageFinalEnergyConsumption_kW = new ZeroAccumulator(true, 24.0, simDuration_h);
 
         acc_totalEnergyCurtailed_kW = new ZeroAccumulator(true, 24.0, simDuration_h);
+        am_totalEnergyLosses_kW.createEmptyAccumulators(this.assetsMetaData.activeEnergyAssetTypes, false, timeStep_h, simDuration_h);
         acc_totalPrimaryEnergyProductionHeatpumps_kW = new ZeroAccumulator(true, 24.0, simDuration_h);
         // ========== ASSET FLOWS ==========//
         if (storeTotalAssetFlows) {
@@ -453,8 +453,7 @@ public class J_RapidRunData {
         acc_dailyAverageFinalEnergyConsumption_kW.reset();
 
         acc_totalEnergyCurtailed_kW.reset();
-        assetLosses_MWh.clear();
-        v2gLosses_MWh = 0;
+        am_totalEnergyLosses_kW.reset();
         acc_totalPrimaryEnergyProductionHeatpumps_kW.reset();
 
         if (storeTotalAssetFlows) {
@@ -662,8 +661,7 @@ public class J_RapidRunData {
         clone.am_totalHeatFromEnergyCarrier_kW = this.am_totalHeatFromEnergyCarrier_kW.getClone();
         clone.am_totalConsumptionForHeating_kW = this.am_totalConsumptionForHeating_kW.getClone();
         clone.acc_totalEnergyCurtailed_kW = this.acc_totalEnergyCurtailed_kW.getClone();
-        clone.assetLosses_MWh.putAll(this.assetLosses_MWh);
-        clone.v2gLosses_MWh = this.v2gLosses_MWh;
+        clone.am_totalEnergyLosses_kW = this.am_totalEnergyLosses_kW.getClone();
         clone.acc_totalPrimaryEnergyProductionHeatpumps_kW = this.acc_totalPrimaryEnergyProductionHeatpumps_kW.getClone();
         clone.am_dailyAverageConsumptionAccumulators_kW = this.am_dailyAverageConsumptionAccumulators_kW.getClone();
         clone.am_dailyAverageProductionAccumulators_kW = this.am_dailyAverageProductionAccumulators_kW.getClone();
@@ -742,6 +740,7 @@ public class J_RapidRunData {
             J_FlowsMap fm_heatFromEnergyCarrier_kW,
             J_FlowsMap fm_consumptionForHeating_kW,
             J_ValueMap fm_currentAssetFlows_kW,
+            J_ValueMap<OL_EnergyAssetType> fm_currentEnergyLosses_kW,
             double v_currentPrimaryEnergyProduction_kW,
             double v_currentFinalEnergyConsumption_kW,
             double v_currentPrimaryEnergyProductionHeatpumps_kW,
@@ -895,6 +894,9 @@ public class J_RapidRunData {
         acc_dailyAverageEnergyProduction_kW.addStep(v_currentPrimaryEnergyProduction_kW);
         acc_dailyAverageFinalEnergyConsumption_kW.addStep(v_currentFinalEnergyConsumption_kW);
         acc_totalEnergyCurtailed_kW.addStep(v_currentEnergyCurtailed_kW);
+        for (OL_EnergyAssetType assetType : am_totalEnergyLosses_kW.keySet()) {
+            am_totalEnergyLosses_kW.get(assetType).addStep(fm_currentEnergyLosses_kW.get(assetType));
+        }
         acc_totalPrimaryEnergyProductionHeatpumps_kW.addStep(v_currentPrimaryEnergyProductionHeatpumps_kW);
 
         if (this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
@@ -1110,22 +1112,11 @@ public class J_RapidRunData {
         return acc_totalEnergyCurtailed_kW.getIntegral_MWh();
     }
 
-    public void addAssetLosses_MWh(OL_EnergyAssetType assetType, double losses_MWh) {
-        assetLosses_MWh.merge(assetType, losses_MWh, Double::sum);
-    }
-
-    /** What the batteries or conversions of this type lost over the run. Kept per connection, not for the model or a coop. */
-    public double getAssetLosses_MWh(OL_EnergyAssetType assetType) {
-        return assetLosses_MWh.getOrDefault(assetType, 0.0);
-    }
-
-    public void addV2GLosses_MWh(double losses_MWh) {
-        v2gLosses_MWh += losses_MWh;
-    }
-
-    /** What feeding back to the grid from vehicles lost over the run. Kept per connection, not for the model or a coop. */
-    public double getV2GLosses_MWh() {
-        return v2gLosses_MWh;
+    /**
+     * What the assets of this type lost in conversion or storage over the run.
+     */
+    public double getEnergyLost_MWh(OL_EnergyAssetType assetType) {
+        return am_totalEnergyLosses_kW.keySet().contains(assetType) ? am_totalEnergyLosses_kW.get(assetType).getIntegral_MWh() : 0;
     }
 
     public double getTotalEnergyImport_MWh() {

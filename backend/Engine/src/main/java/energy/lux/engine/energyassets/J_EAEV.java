@@ -45,10 +45,7 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
     private double energyChargedOutsideModelAreaStored_kWh;
     private double charged_kWh = 0;
     private double discharged_kWh = 0;
-    // Round trip of the energy fed back to the grid, as for a battery. The 1 is only for scenarios saved before V2G had
-    // losses: they keep the results they were saved with.
-    private double v2gEfficiency_r = 1;
-    private double v2gLosses_kWh = 0;
+    private double chargeEfficiency_fr = 1;
 
     /**
      * Empty constructor for serialization
@@ -64,7 +61,7 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
             double capacityElectricity_kW,
             double storageCapacity_kWh,
             double stateOfCharge_fr,
-            double v2gEfficiency_r,
+            double chargeEfficiency_fr,
             J_TimeParameters timeParameters,
             double energyConsumption_kWhpkm,
             double vehicleScaling,
@@ -76,7 +73,7 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
                 capacityElectricity_kW,
                 storageCapacity_kWh,
                 stateOfCharge_fr,
-                v2gEfficiency_r,
+                chargeEfficiency_fr,
                 timeParameters,
                 energyConsumption_kWhpkm,
                 vehicleScaling,
@@ -91,7 +88,7 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
             double capacityElectricity_kW,
             double storageCapacity_kWh,
             double stateOfCharge_fr,
-            double v2gEfficiency_r,
+            double chargeEfficiency_fr,
             J_TimeParameters timeParameters,
             double energyConsumption_kWhpkm,
             double vehicleScaling,
@@ -106,7 +103,7 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         this.storageCapacity_kWh = storageCapacity_kWh;
         this.initialstateOfCharge_fr = stateOfCharge_fr;
         this.stateOfCharge_fr = initialstateOfCharge_fr;
-        this.v2gEfficiency_r = v2gEfficiency_r;
+        this.chargeEfficiency_fr = chargeEfficiency_fr;
         this.energyConsumption_kWhpkm = energyConsumption_kWhpkm;
         this.vehicleScaling = vehicleScaling;
         this.vehicleType = vehicleType;
@@ -115,8 +112,8 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         this.tripTracker = tripTracker;
         this.available = available;
         // Validation checks
-        if (!(v2gEfficiency_r > 0 && v2gEfficiency_r <= 1)) {
-            throw new IllegalArgumentException("V2G efficiency should be larger than 0 and no larger than 1, but is " + v2gEfficiency_r);
+        if (!(chargeEfficiency_fr > 0 && chargeEfficiency_fr <= 1)) {
+            throw new IllegalArgumentException("Charge efficiency should be larger than 0 and no larger than 1, but is " + chargeEfficiency_fr);
         }
         if (capacityElectric_kW <= 0 || storageCapacity_kWh <= 0 || energyConsumption_kWhpkm <= 0) {
             throw new RuntimeException(String.format(
@@ -150,25 +147,25 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         chargeSetpoint_kW = ratioOfChargeCapacity_r * this.capacityElectric_kW * vehicleScaling;
         // f_updateAllFlows()!)
         double boundedSOC_fr = min(1, max(0, stateOfCharge_fr));
+        double timeStep_h = this.timeParameters.getTimeStep_h();
         double chargePower_kW = max(
                 min(
                         chargeSetpoint_kW,
-                        (1 - boundedSOC_fr) * storageCapacity_kWh * vehicleScaling / this.timeParameters.getTimeStep_h()
+                        (1 - boundedSOC_fr) * storageCapacity_kWh * vehicleScaling / chargeEfficiency_fr / timeStep_h
                 ),
-                -boundedSOC_fr * storageCapacity_kWh * vehicleScaling * v2gEfficiency_r / this.timeParameters
-                    // Limit charge power to stay within SoC 0-100
-                    .getTimeStep_h()
+                // Limit charge power to stay within SoC 0-100
+                -boundedSOC_fr * storageCapacity_kWh * vehicleScaling * chargeEfficiency_fr / timeStep_h
         );
         // traceln("state of charge: " + stateOfCharge_fr * storageCapacity_kWh + ", charged: " +
         // discharge_kW / 4+ " kWh, charging power kW: " + discharge_kW);
         double electricityProduction_kW = max(-chargePower_kW, 0);
         double electricityConsumption_kW = max(chargePower_kW, 0);
-        // V2G: the battery gives more than reaches the grid; the whole round trip loss is taken here.
-        double v2gLoss_kW = electricityProduction_kW * (1 / v2gEfficiency_r - 1);
-        updateStateOfCharge(chargePower_kW - v2gLoss_kW);
-        v2gLosses_kWh += v2gLoss_kW * this.timeParameters.getTimeStep_h();
-        energyUsed_kWh += v2gLoss_kW * this.timeParameters.getTimeStep_h();
-        energyUse_kW += v2gLoss_kW;
+        double batteryPower_kW = electricityConsumption_kW * chargeEfficiency_fr - electricityProduction_kW / chargeEfficiency_fr;
+        double loss_kW = electricityConsumption_kW - electricityProduction_kW - batteryPower_kW;
+        updateStateOfCharge(batteryPower_kW);
+        energyUse_kW += loss_kW;
+        energyUsed_kWh += loss_kW * timeStep_h;
+        energyLost_kW = loss_kW;
 
         updateChargingHistory(electricityProduction_kW, electricityConsumption_kW);
 
@@ -390,7 +387,11 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
     }
 
     public double getRemainingChargeDemand_kWh() {
-        return max(0, this.getEnergyNeedForNextTrip_kWh() - this.getCurrentSOC_kWh());
+        return max(0, this.getEnergyNeedForNextTrip_kWh() - this.getCurrentSOC_kWh()) / chargeEfficiency_fr;
+    }
+
+    public double getRemainingChargeToFull_kWh() {
+        return (this.getStorageCapacity_kWh() - this.getCurrentSOC_kWh()) / chargeEfficiency_fr;
     }
 
     public double getRemainingAverageChargingDemand_kW(double t_h) {
@@ -406,11 +407,6 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
 
     public double getTotalDischargeAmount_kWh() {
         return this.discharged_kWh;
-    }
-
-    /** What feeding back to the grid lost since the start of the run. */
-    public double getV2GLosses_kWh() {
-        return this.v2gLosses_kWh;
     }
 
     public double getEnergyChargedOutsideModelArea_kWh() {
@@ -440,7 +436,6 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         energyChargedOutsideModelArea_kWh = 0;
         charged_kWh = 0;
         discharged_kWh = 0;
-        v2gLosses_kWh = 0;
         clear();
     }
 
@@ -453,7 +448,6 @@ public class J_EAEV extends J_EAFlex implements I_Vehicle, I_ChargingRequest {
         energyChargedOutsideModelArea_kWh = energyChargedOutsideModelAreaStored_kWh;
         charged_kWh = 0;
         discharged_kWh = 0;
-        v2gLosses_kWh = 0;
     }
 
     @Override

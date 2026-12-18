@@ -34,16 +34,16 @@ public interface I_ChargingRequest {
     // The total energy needed in the battery (SOC) before the leave time
     public double getEnergyNeedForNextTrip_kWh();
 
-    // The remaining energy needed before the leave time
+    // The remaining energy to charge before the leave time, as the charge point delivers it
     public double getRemainingChargeDemand_kWh();
+
+    // The energy to charge to a full battery, as the charge point delivers it
+    public double getRemainingChargeToFull_kWh();
 
     // The remaining average charging needed before the leave time
     public double getRemainingAverageChargingDemand_kW(double t_h);
 
     public double getVehicleScaling_fr();
-
-    // What feeding back to the grid (V2G) lost since the start of the run
-    public double getV2GLosses_kWh();
 
     // Sends the power into the EV/ChargingSession to update the SOC, ChargeDeadline etc...
     public J_FlowPacket f_updateAllFlows(double powerFraction_fr, J_TimeVariables timeVariables);

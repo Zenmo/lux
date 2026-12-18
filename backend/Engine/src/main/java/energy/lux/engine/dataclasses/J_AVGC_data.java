@@ -108,6 +108,7 @@ public class J_AVGC_data {
     double avgEVEnergyConsumptionCar_kWhpkm;
     double avgEVEnergyConsumptionVan_kWhpkm;
     double avgEVEnergyConsumptionTruck_kWhpkm;
+    double avgChargeEfficiencyEV_fr;
     double avgDieselConsumptionCar_kmpl;
     double avgGasolineConsumptionCar_kmpl;
     double avgDieselConsumptionCar_kWhpkm;

@@ -89,10 +89,8 @@ public class J_ChargingManagementLocalBalancing implements I_ChargingManagement 
         GCdemandLowPassed_kW += (currentBalanceBeforeEV_kW - GCdemandLowPassed_kW) * filterDiffGain_r;
 
         for (I_ChargingRequest chargingRequest : chargePoint.getCurrentActiveChargingRequests()) {
-            double chargeNeedForFullBattery_kWh =
-                    chargingRequest.getStorageCapacity_kWh() - chargingRequest
-                // try to charge completely.
-                .getCurrentSOC_kWh();
+            // try to charge completely.
+            double chargeNeedForFullBattery_kWh = chargingRequest.getRemainingChargeToFull_kWh();
             double remainingFlexTime_h = chargePoint
                 // measure of flexiblity left in current charging session. (this relates to
                 .getChargeDeadline_h(chargingRequest) - t_h;

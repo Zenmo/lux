@@ -51,11 +51,8 @@ public class J_ChargingManagementPrice implements I_ChargingManagement {
             if (timeToCharge_h <= 0) {
                 traceln("ChargingRequest starting after endtime! Skipping session! Duration_h: %s", timeToCharge_h);
             }
-            double chargeNeedForNextTrip_kWh =
-                    chargingRequest.getEnergyNeedForNextTrip_kWh() - chargingRequest
-                // Can be negative if recharging is not needed for next
-                .getCurrentSOC_kWh();
-            // trip!
+            // Can be negative if recharging is not needed for next trip!
+            double chargeNeedForNextTrip_kWh = chargingRequest.getRemainingChargeDemand_kWh();
             double remainingFlexTime_h = chargePoint
                 // measure of flexiblity left in current charging session.
                 .getChargeDeadline_h(chargingRequest) - t_h;

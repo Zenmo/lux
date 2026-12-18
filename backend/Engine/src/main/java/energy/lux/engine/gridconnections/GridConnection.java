@@ -57,6 +57,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     public J_ScenarioMetaData v_scenarioMetaData = new J_ScenarioMetaData(this);
     public J_ConnectionMetaData v_liveConnectionMetaData = new J_ConnectionMetaData(this);
     public J_ValueMap fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
+    public J_ValueMap<OL_EnergyAssetType> fm_currentEnergyLosses_kW = new J_ValueMap(OL_EnergyAssetType.class);
     public J_RapidRunData v_originalRapidRunData;
     public J_FlowsMap fm_consumptionForHeating_kW = new J_FlowsMap();
     public J_FlowsMap fm_heatFromEnergyCarrier_kW = new J_FlowsMap();
@@ -249,6 +250,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         fm_currentConsumptionFlows_kW.clear();
         fm_currentBalanceFlows_kW.clear();
         fm_currentAssetFlows_kW.clear();
+        fm_currentEnergyLosses_kW.clear();
 
         fm_heatFromEnergyCarrier_kW.clear();
         fm_consumptionForHeating_kW.clear();
@@ -458,6 +460,9 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         }
 
         fm_currentAssetFlows_kW.addFlows(flowPacket.assetFlowsMap);
+        if (flowPacket.energyLost_kW != 0) {
+            fm_currentEnergyLosses_kW.addFlow(caller.getEAType(), flowPacket.energyLost_kW);
+        }
     }
 
     public void f_removeTheJ_EA(J_EA j_ea) {
@@ -535,6 +540,9 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             v_currentPrimaryEnergyProductionHeatpumps_kW += flowPacket.energyUse_kW;
         }
         fm_currentAssetFlows_kW.removeFlows(flowPacket.assetFlowsMap);
+        if (flowPacket.energyLost_kW != 0) {
+            fm_currentEnergyLosses_kW.addFlow(caller.getEAType(), -flowPacket.energyLost_kW);
+        }
         /*for(var AC : flowPacket.assetFlowsMap.keySet()) {
     	fm_currentAssetFlows_kW.addFlow(AC, -flowPacket.assetFlowsMap.get(AC));
     }*/
@@ -563,6 +571,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 fm_heatFromEnergyCarrier_kW,
                 fm_consumptionForHeating_kW,
                 fm_currentAssetFlows_kW,
+                fm_currentEnergyLosses_kW,
                 v_currentPrimaryEnergyProduction_kW,
                 v_currentFinalEnergyConsumption_kW,
                 v_currentPrimaryEnergyProductionHeatpumps_kW,
@@ -626,6 +635,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             fm_currentConsumptionFlows_kW.clear();
             fm_currentBalanceFlows_kW.clear();
             fm_currentAssetFlows_kW.clear();
+            fm_currentEnergyLosses_kW.clear();
             fm_heatFromEnergyCarrier_kW.clear();
             fm_consumptionForHeating_kW.clear();
 
@@ -730,6 +740,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         fm_currentConsumptionFlows_kW = new J_FlowsMap();
         fm_currentBalanceFlows_kW = new J_FlowsMap();
         fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
+        fm_currentEnergyLosses_kW = new J_ValueMap(OL_EnergyAssetType.class);
         fm_heatFromEnergyCarrier_kW = new J_FlowsMap();
         fm_consumptionForHeating_kW = new J_FlowsMap();
 

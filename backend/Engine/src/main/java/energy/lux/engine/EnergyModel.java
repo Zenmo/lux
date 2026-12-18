@@ -14,7 +14,6 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPeakShaving;
-import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargingRequest;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.I_HeatingManagement;
 import energy.lux.engine.optionlists.*;
 import java.lang.reflect.*;
@@ -327,6 +326,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
     public J_ProfileForecaster pf_PVProduction15DegEastWest_fr;
     public J_ProfileForecaster pf_ambientTemperature_degC;
     public J_ValueMap<OL_AssetFlowCategories> fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
+    public J_ValueMap<OL_EnergyAssetType> fm_currentEnergyLosses_kW = new J_ValueMap(OL_EnergyAssetType.class);
     public double v_batteryStoredEnergy_kWh;
     public J_FlowsMap fm_consumptionForHeating_kW = new J_FlowsMap();
     public J_FlowsMap fm_heatFromEnergyCarrier_kW = new J_FlowsMap();
@@ -599,6 +599,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         fm_heatFromEnergyCarrier_kW.clear();
         fm_consumptionForHeating_kW.clear();
         fm_currentAssetFlows_kW.clear();
+        fm_currentEnergyLosses_kW.clear();
 
         v_currentFinalEnergyConsumption_kW = 0;
         v_currentPrimaryEnergyProduction_kW = 0;
@@ -635,6 +636,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
             fm_heatFromEnergyCarrier_kW.addFlows(gc.fm_heatFromEnergyCarrier_kW);
             fm_consumptionForHeating_kW.addFlows(gc.fm_consumptionForHeating_kW);
             fm_currentAssetFlows_kW.addFlows(gc.fm_currentAssetFlows_kW);
+            fm_currentEnergyLosses_kW.addFlows(gc.fm_currentEnergyLosses_kW);
             v_currentFinalEnergyConsumption_kW += gc.v_currentFinalEnergyConsumption_kW;
             v_currentPrimaryEnergyProduction_kW += gc.v_currentPrimaryEnergyProduction_kW;
             v_currentEnergyCurtailed_kW += gc.v_currentEnergyCurtailed_kW;
@@ -837,6 +839,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
                     fm_heatFromEnergyCarrier_kW,
                     fm_consumptionForHeating_kW,
                     fm_currentAssetFlows_kW,
+                    fm_currentEnergyLosses_kW,
                     v_currentPrimaryEnergyProduction_kW,
                     v_currentFinalEnergyConsumption_kW,
                     v_currentPrimaryEnergyProductionHeatpumps_kW,
@@ -847,7 +850,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
         //// Caclulate KPIs
         double startTime = System.currentTimeMillis();
-        f_storeAssetLosses();
         f_storeOriginalRapidRunData();
         f_calculateKPIs();
         // Perform energy balance check
@@ -880,22 +882,6 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
         c_profiles.forEach(p -> p.updateValue(p_timeVariables.getT_h()));
         c_forecasts.forEach(p -> p.initializeForecast(p_timeVariables.getT_h()));
-    }
-
-    /**
-     * The losses of the batteries, conversions and V2G of each connection, per type of asset. Heat pumps make more heat
-     * than they use electricity, so they have none.
-     */
-    private void f_storeAssetLosses() {
-        for (GridConnection GC : c_gridConnections) {
-            for (J_EA ea : GC.c_energyAssets) {
-                if ((ea instanceof J_EAStorageElectric || ea instanceof J_EAConversion) && !(ea instanceof J_EAConversionHeatPump)) {
-                    GC.v_rapidRunData.addAssetLosses_MWh(ea.getEAType(), ea.getEnergyUsed_kWh() / 1000);
-                } else if (ea instanceof I_ChargingRequest vehicle) {
-                    GC.v_rapidRunData.addV2GLosses_MWh(vehicle.getV2GLosses_kWh() / 1000);
-                }
-            }
-        }
     }
 
     private void f_storeOriginalRapidRunData() {
@@ -1609,6 +1595,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         fm_currentConsumptionFlows_kW = new J_FlowsMap();
         fm_currentBalanceFlows_kW = new J_FlowsMap();
         fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
+        fm_currentEnergyLosses_kW = new J_ValueMap(OL_EnergyAssetType.class);
         fm_heatFromEnergyCarrier_kW = new J_FlowsMap();
         fm_consumptionForHeating_kW = new J_FlowsMap();
         // Reconstruct the LiveData class in the EnergyCoops

@@ -307,7 +307,7 @@ public class GCNeighbourhoodBuilder {
 
 			for (int k = 0; k < tripTrackers.length; k++) {
 				//Create the vehicles
-				J_EAEV EV = new J_EAEV(GC_NBH, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_r, avgcData.avgRoundTripEfficiencyBattery_fr(), timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, tripTrackers[k]);
+				J_EAEV EV = new J_EAEV(GC_NBH, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_r, avgcData.avgChargeEfficiencyEV_fr(), timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, tripTrackers[k]);
 
 			}
 		}

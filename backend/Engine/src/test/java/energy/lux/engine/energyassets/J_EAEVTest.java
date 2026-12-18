@@ -83,22 +83,22 @@ public class J_EAEVTest {
         assertThrows(IllegalStateException.class, () -> ev.getEVTripsStartingBetween(0, 24));
     }
 
-    // V2G: 11 kW for a quarter hour reaches the grid, so 2.75 kWh; at a round trip of 81% the battery gives 2.75 / 0.81.
+    // V2G: 11 kW for a quarter hour reaches the grid, so 2.75 kWh; at a charge efficiency of 90% the battery gives 2.75 / 0.9.
     @Test
-    void v2gTakesTheRoundTripLossFromTheBattery() {
-        J_EAEV ev = new J_EAEV(new StubOwner(), 11, 60, 0.5, 0.81, timeParameters, 0.2, 1, OL_VehicleType.CAR, null);
+    void v2gTakesTheDischargeLossFromTheBattery() {
+        J_EAEV ev = new J_EAEV(new StubOwner(), 11, 60, 0.5, 0.9, timeParameters, 0.2, 1, OL_VehicleType.CAR, null);
         ev.setV2GActive(true);
 
         J_FlowPacket flows = ev.f_updateAllFlows(-1, new J_TimeVariables(0, timeParameters));
 
         assertEquals(-11.0, flows.flowsMap.get(OL_EnergyCarriers.ELECTRICITY), 1e-9);
-        assertEquals(30.0 - 2.75 / 0.81, ev.getCurrentSOC_kWh(), 1e-9);
-        assertEquals(2.75 / 0.81 - 2.75, ev.getV2GLosses_kWh(), 1e-9);
-        assertEquals(11.0 / 0.81 - 11.0, flows.energyUse_kW, 1e-9);
+        assertEquals(30.0 - 2.75 / 0.9, ev.getCurrentSOC_kWh(), 1e-9);
+        assertEquals(11.0 / 0.9 - 11.0, flows.energyLost_kW, 1e-9);
+        assertEquals(11.0 / 0.9 - 11.0, flows.energyUse_kW, 1e-9);
     }
 
     @Test
-    void aV2GEfficiencyAboveOneIsRefused() {
+    void aChargeEfficiencyAboveOneIsRefused() {
         assertThrows(IllegalArgumentException.class,
                 () -> new J_EAEV(new StubOwner(), 11, 60, 0.5, 1.1, timeParameters, 0.2, 1, OL_VehicleType.CAR, null));
     }
