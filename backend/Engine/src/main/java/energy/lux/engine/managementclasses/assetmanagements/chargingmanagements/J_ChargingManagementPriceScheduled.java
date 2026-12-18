@@ -89,6 +89,7 @@ public class J_ChargingManagementPriceScheduled implements I_ChargingManagement 
         double t_h = timeVariables.getT_h();
         double timeStep_h = this.timeParameters.getTimeStep_h();
         List<I_ChargingRequest> currentChargingRequests = chargePoint.getCurrentActiveChargingRequests();
+        abortSessionsWithChangedLeaveTime(currentChargingRequests);
         for (I_ChargingRequest chargingRequest : currentChargingRequests) {
             if (!previousChargingRequests.contains(chargingRequest)) {
                 double duration_h = chargingRequest.getLeaveTime_h() - t_h;
@@ -100,12 +101,11 @@ public class J_ChargingManagementPriceScheduled implements I_ChargingManagement 
                 double chargeNeedForNextTrip_kWh =
                         chargingRequest.getStorageCapacity_kWh() - chargingRequest.getCurrentSOC_kWh();
                 double maxChargePower_kW = chargePoint.getMaxChargingCapacity_kW(chargingRequest);
-                int indexAtCurrentTime = roundToInt(t_h / timeStep_h);
-                double[] priceCurve = Arrays.copyOfRange(
-                        gc.energyModel.pp_dayAheadElectricityPricing_eurpMWh.getAllValues(),
-                        indexAtCurrentTime,
-                        indexAtCurrentTime + length
-                );
+                // getValue repeats the year, for a departure after the last price
+                double[] priceCurve = new double[length];
+                for (int i = 0; i < length; i++) {
+                    priceCurve[i] = gc.energyModel.pp_dayAheadElectricityPricing_eurpMWh.getValue(t_h + i * timeStep_h);
+                }
 
                 // The last three Market arguments are zero: no self consumption saving and no congestion.
                 Market market = new Market(priceCurve, marketFeedback_eurpMWhpkW, 0, 0, 0);
@@ -159,6 +159,16 @@ public class J_ChargingManagementPriceScheduled implements I_ChargingManagement 
         activeSessions.removeIf(session -> session.isFinished);
     }
 
+    // A schedule no longer fits when the leave time changes, for example because the live simulation loops.
+    private void abortSessionsWithChangedLeaveTime(List<I_ChargingRequest> currentChargingRequests) {
+        for (ActiveSession session : new ArrayList<>(activeSessions)) {
+            if (currentChargingRequests.contains(session.chargingRequest)
+                    && session.chargingRequest.getLeaveTime_h() != session.leaveTime_h) {
+                abortSession(session.chargingRequest);
+            }
+        }
+    }
+
     // Get parentagent
     public Agent getParentAgent() {
         return this.gc;
@@ -177,12 +187,14 @@ public class J_ChargingManagementPriceScheduled implements I_ChargingManagement 
     // The schedule of one charging request, executed one timestep per call to charge.
     private static class ActiveSession {
         public final I_ChargingRequest chargingRequest;
+        public final double leaveTime_h;
         public double[] chargeProfile_kW;
         public boolean isFinished = false;
         private int currentIdx = 0;
 
         public ActiveSession(I_ChargingRequest chargingRequest, double[] chargeProfile_kW) {
             this.chargingRequest = chargingRequest;
+            this.leaveTime_h = chargingRequest.getLeaveTime_h();
             this.chargeProfile_kW = chargeProfile_kW;
         }
 
