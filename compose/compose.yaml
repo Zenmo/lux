@@ -71,7 +71,7 @@ services:
         image: lux-dev
         pull_policy: never
         working_dir: /app
-        command: sh demo/backend/gradlew --project-dir demo/backend --console=plain :runCatalogServer
+        command: sh demo/backend/gradlew --project-dir demo/backend --console=plain :runDemo
         env_file:
             -   path: demo/secrets.env
                 required: false
