@@ -144,7 +144,7 @@
         mapLayers = undefined,
         inputTabs = undefined,
         datasetIcons = {},
-        esdlExport = true,
+        esdlExport = false,
         onEndSession = undefined,
     }: LuxRenderOptions & {
         onEndSession?: () => void | Promise<void>
@@ -2695,12 +2695,12 @@
         topState.inputTabs.catalogDataset === dataset
             && topState.inputTabs.catalog?.settings.isPublicModel === true,
     )
-    // The ESDL button, unless the project switches it off for this model. For the same reason as the filter and the
+    // The ESDL button, only where the project switches it on for this model. For the same reason as the filter and the
     // energy hub, a public version has none, nor has a model with companies whose data is hidden: the totals per
     // grid node in the file could single out such a company. The server refuses those too. Like the public version,
     // only the catalog of the model on screen counts, so the button waits while a model loads.
     const esdlExportShown = $derived(
-        resolveOption(esdlExport, optionContext) !== false
+        resolveOption(esdlExport, optionContext) === true
             && !isPublicModel
             && topState.inputTabs.catalogDataset === dataset
             && topState.inputTabs.catalog?.settings.hasHiddenCompanyData !== true,
