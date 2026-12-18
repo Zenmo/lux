@@ -545,7 +545,7 @@ public class EnergyAssetCreator {
         switch (storageType) {
             case STORAGE_ELECTRIC:
                 double initialStateOfCharge_fr = 0.5;
-                new J_EAStorageElectric(parentGC, storagePower_kw, storageCapacity_kWh, initialStateOfCharge_fr, energyModel.p_timeParameters);
+                new J_EAStorageElectric(parentGC, storagePower_kw, storageCapacity_kWh, energyModel.avgc_data.avgRoundTripEfficiencyBattery_fr(), initialStateOfCharge_fr, energyModel.p_timeParameters);
                 break;
             default:
                 return;

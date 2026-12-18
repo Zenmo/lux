@@ -70,6 +70,7 @@ public class CompanyBatterySlider implements I_InputDefImplementation {
                         gc,
                         setBatteryCapacity_kWh * c_rate,
                         setBatteryCapacity_kWh,
+                        em.avgc_data.avgRoundTripEfficiencyBattery_fr(),
                         0.5,
                         em.p_timeParameters
                 );

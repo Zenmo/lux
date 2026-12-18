@@ -38,7 +38,7 @@ public final class CustomBatteryAddButton {
         battery.v_liveConnectionMetaData.setCapacities_kW(DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW);
         battery.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
 
-        new J_EAStorageElectric(battery, DEFAULT_CAPACITY_KW, storageCapacity_kWh, 0.5, energyModel.p_timeParameters);
+        new J_EAStorageElectric(battery, DEFAULT_CAPACITY_KW, storageCapacity_kWh, energyModel.avgc_data.avgRoundTripEfficiencyBattery_fr(), 0.5, energyModel.p_timeParameters);
         battery.f_setBatteryManagement(
                 new J_BatteryManagementSelfConsumptionGridNode(battery, energyModel.p_timeParameters)
         );
