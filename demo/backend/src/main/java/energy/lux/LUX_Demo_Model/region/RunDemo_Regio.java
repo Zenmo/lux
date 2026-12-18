@@ -33,7 +33,7 @@ public final class RunDemo_Regio {
         ApiServerKt.startApiServer(sessions, publicPort, "public");
     }
 
-    /** The region: its settings, its loader and its input catalog. RunCatalogServer serves it next to the other demo datasets. */
+    /** The region: its settings, its loader and its input catalog. RunDemo serves it next to the other demo datasets. */
     public static SessionRegistry.DatasetSpec getDatasetSpec() {
         ProjectSettings region = ProjectSettingsBuilder.getProjectSettings();
         User user = UserBuilder.getUser();

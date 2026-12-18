@@ -83,14 +83,14 @@ Linux / Mac OS:
 
 ```bash
 cd demo/backend
-./gradlew :runCatalogServer
+./gradlew :runDemo
 ```
 
 Windows:
 
 ```bat
 cd demo\backend
-.\gradlew.bat :runCatalogServer
+.\gradlew.bat :runDemo
 ```
 
 This serves all three demo datasets. To serve one of them on its own, run `:runDemo_Bedrijventerrein`,

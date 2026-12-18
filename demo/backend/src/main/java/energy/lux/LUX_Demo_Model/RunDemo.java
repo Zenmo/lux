@@ -17,14 +17,14 @@ import java.util.List;
  *
  * <p>Args: [http4kPort] (default 8080).
  */
-public final class RunCatalogServer {
+public final class RunDemo {
 
     public static void main(String[] args) {
         int publicPort = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
 
         SessionRegistry sessions = createSessionService();
 
-        System.out.println("[RunCatalogServer] http4k on http://localhost:" + publicPort);
+        System.out.println("[RunDemo] http4k on http://localhost:" + publicPort);
 
         ApiServerKt.startApiServer(sessions, publicPort, "public");
     }

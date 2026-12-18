@@ -33,7 +33,7 @@ public final class RunDemo_Woonwijk {
         ApiServerKt.startApiServer(sessions, publicPort, "public");
     }
 
-    /** The neighbourhood: its settings, its loader and its input catalog. RunCatalogServer serves it next to the other demo datasets. */
+    /** The neighbourhood: its settings, its loader and its input catalog. RunDemo serves it next to the other demo datasets. */
     public static SessionRegistry.DatasetSpec getDatasetSpec() {
         ProjectSettings woonwijk = ProjectSettingsBuilder.getProjectSettings();
         User user = UserBuilder.getUser();

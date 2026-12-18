@@ -15,18 +15,18 @@
       2. compiles the backend AND the shared Kotlin/JS library -- always, and stops on a compile
          error instead of running old classes (running a stale build is the one failure mode that
          silently lies to you),
-      3. starts the engine in its own window       (backend\gradlew.bat runCatalogServer, or
+      3. starts the engine in its own window       (backend\gradlew.bat runDemo, or
          runDemo_Woonwijk and so on for one dataset),
       4. starts the web UI in its own window       (npm run dev in frontend), installing the
          workspace packages first if node_modules is missing,
       5. waits until both really answer, then opens the browser,
       6. stops both cleanly on Ctrl-C or when this window closes.
 
-    WHERE THE TWO HALVES LIVE. The engine's entry points (RunCatalogServer for all datasets, and a Run
-    class per dataset) and their tasks are declared in backend\ next to this script -- a SEPARATE Gradle
-    build that pulls the repo-root backend\ in as a composite, which is also how the shared library is
-    built from here. The runnable web app is frontend\ next to this script; npm finds the workspace root
-    above it by itself.
+    WHERE THE TWO HALVES LIVE. The engine's entry points (RunDemo for all datasets, and a Run class per
+    dataset) and their tasks are declared in backend\ next to this script -- a SEPARATE Gradle build that
+    pulls the repo-root backend\ in as a composite, which is also how the shared library is built from
+    here. The runnable web app is frontend\ next to this script; npm finds the workspace root above it by
+    itself.
 
 .PARAMETER BackendPort
     Port for the engine's JSON API. Default 8080, or the LUX_BACKEND_PORT environment variable.
@@ -133,7 +133,7 @@ function Get-ProcessCommandLine ([int]$ProcessId) {
 function Test-IsLuxProcess ([int]$ProcessId) {
     $cmdLine = Get-ProcessCommandLine $ProcessId
     if (-not $cmdLine) { return $false }
-    return ($cmdLine -match 'RunCatalogServer|energy\.lux|[\\/]vite[\\/]|vite\.js')
+    return ($cmdLine -match 'RunDemo|energy\.lux|[\\/]vite[\\/]|vite\.js')
 }
 
 function Stop-Tree ([int]$ProcessId) {
@@ -363,7 +363,7 @@ Write-Step "3/5  Starting the engine in its own window"
 # Every demo dataset has its own Gradle task: runDemo_Bedrijventerrein, runDemo_Woonwijk or runDemo_Regio.
 # All: every dataset in one engine, which opens on the business park.
 if ($Model -eq 'All') {
-    $engineTask = 'runCatalogServer'
+    $engineTask = 'runDemo'
     $firstDataset = 'Demo_Bedrijventerrein'
 } else {
     $engineTask = 'run' + $Model

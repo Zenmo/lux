@@ -33,7 +33,7 @@ public final class RunDemo_Bedrijventerrein {
         ApiServerKt.startApiServer(sessions, publicPort, "public");
     }
 
-    /** The business park: its settings, its loader and its input catalog. RunCatalogServer serves it next to the other demo datasets. */
+    /** The business park: its settings, its loader and its input catalog. RunDemo serves it next to the other demo datasets. */
     public static SessionRegistry.DatasetSpec getDatasetSpec() {
         ProjectSettings businesspark = ProjectSettingsBuilder.getProjectSettings();
         User user = UserBuilder.getUser();
