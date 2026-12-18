@@ -580,6 +580,10 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             }
 
             for (EnergyCoop coop : c_parentCoops) {
+                // A coop behind a connection of its own keeps that connection's capacities
+                if (coop.p_hasOwnConnection) {
+                    continue;
+                }
                 double coopContractDeliveryCapacity_kW =
                         coop.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
                 double coopContractFeedinCapacity_kW = coop.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
@@ -632,6 +636,10 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 .addAssetFlowCategory(AFC, energyModel.b_isInitialized, timeParameters, timeVariables)));
 
             for (EnergyCoop coop : c_parentCoops) {
+                // A coop behind a connection of its own keeps that connection's capacities
+                if (coop.p_hasOwnConnection) {
+                    continue;
+                }
                 double coopContractDeliveryCapacity_kW =
                         coop.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
                 double coopContractFeedinCapacity_kW = coop.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
