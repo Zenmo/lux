@@ -54,6 +54,8 @@ public class RegionScenarioExport {
     private static final String INDUSTRY_ELECTRICITY_DEMAND = "default_industry_other_electricity_demand_fr";
     private static final String AGRICULTURE_ELECTRICITY_DEMAND = "default_agriculture_electricity_demand_fr";
     private static final String ICT_ELECTRICITY_DEMAND = "default_ict_electricity_demand_fr";
+    // Grid losses per net electricity import, as in the ETM
+    private static final double ELECTRICITY_GRID_LOSS_FR = 0.1123;
 
     private final XSSFWorkbook scenarioExportFile = new XSSFWorkbook();
     private int currentExportExcelColumnNumber = RegionScenarioExportData.getFirstScenarioColumn();
@@ -167,9 +169,18 @@ public class RegionScenarioExport {
     private static void f_fillExportWithEngineOutcomeValues(RegionScenarioExportData scenarioExport, J_RapidRunData data, List<GridConnection> gcList) {
         f_fillExportWithSectorSubdividedValues(scenarioExport, data, gcList);
 
-        //Total EC demand
-        scenarioExport.final_demand_of_electricity_PJ = f_convertMWhToPJ(data.getTotalConsumption_MWh(OL_EnergyCarriers.ELECTRICITY));
-        scenarioExport.final_demand_of_heat_from_heat_network_PJ = f_convertMWhToPJ(data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.districtHeatDelivery_kW));
+        //Losses
+        double electricityStorageLosses_MWh = f_assetLosses_MWh(gcList, OL_EnergyAssetType.STORAGE_ELECTRIC) + f_v2gLosses_MWh(gcList);
+        double heatNetworkLosses_MWh = f_assetLosses_MWh(gcList, OL_EnergyAssetType.HEAT_DELIVERY_SET);
+        scenarioExport.electricity_storage_losses_TJ = f_convertMWhToTJ(electricityStorageLosses_MWh);
+        scenarioExport.electricity_curtailment_TJ = f_convertMWhToTJ(data.getTotalEnergyCurtailed_MWh());
+        scenarioExport.heat_network_losses_TJ = f_convertMWhToTJ(heatNetworkLosses_MWh);
+        scenarioExport.gas_boiler_losses_TJ = f_convertMWhToTJ(f_assetLosses_MWh(gcList, OL_EnergyAssetType.GAS_BURNER));
+        scenarioExport.hydrogen_boiler_losses_TJ = f_convertMWhToTJ(f_assetLosses_MWh(gcList, OL_EnergyAssetType.HYDROGEN_BURNER));
+
+        //Total EC demand. As in the ETM, the losses of batteries and heat networks are not final demand; those of boilers are.
+        scenarioExport.final_demand_of_electricity_PJ = f_convertMWhToPJ(data.getTotalConsumption_MWh(OL_EnergyCarriers.ELECTRICITY) - electricityStorageLosses_MWh);
+        scenarioExport.final_demand_of_heat_from_heat_network_PJ = f_convertMWhToPJ(data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.districtHeatDelivery_kW) - heatNetworkLosses_MWh);
         scenarioExport.final_demand_of_hydrogen_PJ = f_convertMWhToPJ(data.getTotalConsumption_MWh(OL_EnergyCarriers.HYDROGEN));
         scenarioExport.final_demand_of_natural_gas_PJ = f_convertMWhToPJ(data.getTotalConsumption_MWh(OL_EnergyCarriers.METHANE));
         scenarioExport.final_demand_of_oil_and_derivatives_PJ = f_convertMWhToPJ(data.getTotalConsumption_MWh(OL_EnergyCarriers.PETROLEUM_FUEL));
@@ -180,6 +191,8 @@ public class RegionScenarioExport {
         //Total EC import and export
         scenarioExport.natural_gas_net_imports_TJ = f_convertMWhToTJ(data.getTotalImport_MWh(OL_EnergyCarriers.METHANE) - data.getTotalExport_MWh(OL_EnergyCarriers.METHANE));
         scenarioExport.electricity_net_imports_TJ = f_convertMWhToTJ(data.getTotalImport_MWh(OL_EnergyCarriers.ELECTRICITY) - data.getTotalExport_MWh(OL_EnergyCarriers.ELECTRICITY));
+        //The model has no grid losses: estimated here from the yearly net import, and in no other value
+        scenarioExport.electricity_grid_losses_TJ = ELECTRICITY_GRID_LOSS_FR * Math.max(0, scenarioExport.electricity_net_imports_TJ);
         scenarioExport.hydrogen_net_imports_TJ = f_convertMWhToTJ(data.getTotalImport_MWh(OL_EnergyCarriers.HYDROGEN) - data.getTotalExport_MWh(OL_EnergyCarriers.HYDROGEN));
         scenarioExport.natural_gas_net_imports_2_TJ = f_convertMWhToTJ(data.getTotalImport_MWh(OL_EnergyCarriers.METHANE) - data.getTotalExport_MWh(OL_EnergyCarriers.METHANE));
         scenarioExport.oil_products_net_imports_TJ = f_convertMWhToTJ(data.getTotalImport_MWh(OL_EnergyCarriers.PETROLEUM_FUEL) - data.getTotalExport_MWh(OL_EnergyCarriers.PETROLEUM_FUEL));
@@ -189,6 +202,14 @@ public class RegionScenarioExport {
         scenarioExport.hydrogen_exports_TJ = f_convertMWhToTJ(data.getTotalExport_MWh(OL_EnergyCarriers.HYDROGEN));
 
         f_fillExportWithPeakValues(scenarioExport, data);
+    }
+
+    private static double f_assetLosses_MWh(List<GridConnection> gcList, OL_EnergyAssetType assetType) {
+        return gcList.stream().mapToDouble(GC -> GC.v_rapidRunData.getAssetLosses_MWh(assetType)).sum();
+    }
+
+    private static double f_v2gLosses_MWh(List<GridConnection> gcList) {
+        return gcList.stream().mapToDouble(GC -> GC.v_rapidRunData.getV2GLosses_MWh()).sum();
     }
 
     private static void f_fillExportWithScenarioSettingValues(RegionScenarioExportData scenarioExport, EnergyModel energyModel, List<GridConnection> gcList) {
@@ -228,7 +249,7 @@ public class RegionScenarioExport {
         scenarioExport.final_demand_of_electricity_ict_TJ = f_convertKWhToTJ(totalElectricityConsumption_ICT_kWh);
         scenarioExport.electricity_used_for_cooling_in_buildings_TJ = f_convertKWhToTJ(totalElectricityForCooling_Services_kWh);
 
-        f_fillExportWithTransportValues(scenarioExport, data);
+        f_fillExportWithTransportValues(scenarioExport, data, gcList);
     }
 
     private static void f_fillExportWithHouseholdSubdividedValues(RegionScenarioExportData scenarioExport, List<GridConnection> gcList) {
@@ -244,7 +265,7 @@ public class RegionScenarioExport {
             if (GC.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
                 householdHeatpumpConsumption_kWh += heatingManagement.getTotalHouseholdElectricityForHeatingConsumption_kWh();
                 householdMethaneConsumption_kWh += heatingManagement.getTotalHouseholdMethaneForHeatingConsumption_kWh();
-                totalHeatDeliveryFromHeatGridForHouses_kWh += heatingManagement.getTotalHouseholdDistrictHeatingImport_kWh();
+                totalHeatDeliveryFromHeatGridForHouses_kWh += heatingManagement.getTotalHouseholdDistrictHeatDelivery_kWh();
             }
         }
 
@@ -255,8 +276,8 @@ public class RegionScenarioExport {
         scenarioExport.final_demand_from_households_PJ = f_convertKWhToPJ(totalElecBaseloadConsumptionHouseholds_kWh + householdHeatpumpConsumption_kWh + householdMethaneConsumption_kWh + totalHeatDeliveryFromHeatGridForHouses_kWh);
     }
 
-    private static void f_fillExportWithTransportValues(RegionScenarioExportData scenarioExport, J_RapidRunData data) {
-        scenarioExport.final_demand_of_electricity_in_transport_TJ = f_convertMWhToTJ(data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.evChargingPower_kW) - data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.V2GPower_kW));
+    private static void f_fillExportWithTransportValues(RegionScenarioExportData scenarioExport, J_RapidRunData data, List<GridConnection> gcList) {
+        scenarioExport.final_demand_of_electricity_in_transport_TJ = f_convertMWhToTJ(data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.evChargingPower_kW) - data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.V2GPower_kW) - f_v2gLosses_MWh(gcList));
         scenarioExport.final_demand_of_oil_and_derivatives_in_transport_TJ = f_convertMWhToTJ(data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.petroleumFuelForTransport_kW));
         scenarioExport.final_demand_of_hydrogen_in_transport_TJ = f_convertMWhToTJ(data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.hydrogenForTransport_kW));
         scenarioExport.final_demand_from_transport_PJ = (scenarioExport.final_demand_of_electricity_in_transport_TJ + scenarioExport.final_demand_of_oil_and_derivatives_in_transport_TJ + scenarioExport.final_demand_of_hydrogen_in_transport_TJ) / 1000.0;

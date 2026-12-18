@@ -35,6 +35,11 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
     // Monitoring
     private double totalCharged_kWh = 0;
     private double totalDischarged_kWh = 0;
+    // Round trip of the energy fed back to the grid, as for a battery. The 1 is only for scenarios saved before V2G had
+    // losses: they keep the results they were saved with.
+    private double v2gEfficiency_r = 1;
+    private double v2gLosses_kWh = 0;
+    private double storedV2GLosses_kWh;
     // Stored live sim values
     private J_ChargingSessionData storedCurrentChargingSessionData;
     private double storedCurrentChargingSessionSOC_kWh;
@@ -56,8 +61,13 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
             I_AssetOwner owner,
             List<J_ChargingSessionData> chargingSessionDataList,
             int socketNb,
+            double v2gEfficiency_r,
             J_TimeParameters timeParameters
     ) {
+        if (!(v2gEfficiency_r > 0 && v2gEfficiency_r <= 1)) {
+            throw new IllegalArgumentException("V2G efficiency should be larger than 0 and no larger than 1, but is " + v2gEfficiency_r);
+        }
+        this.v2gEfficiency_r = v2gEfficiency_r;
         this.setOwner(owner);
         this.timeParameters = timeParameters;
         this.socketNb = socketNb;
@@ -81,7 +91,7 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
                         chargeSetpoint_kW,
                         (this.getStorageCapacity_kWh() - this.getCurrentSOC_kWh()) / this.timeParameters.getTimeStep_h()
                 ),
-                -this.getCurrentSOC_kWh() / this.timeParameters
+                -this.getCurrentSOC_kWh() * v2gEfficiency_r / this.timeParameters
                     // Limit charge power to stay within SoC 0-100
                     .getTimeStep_h()
         );
@@ -90,7 +100,11 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
         // Bookkeeping of energy flows
         double electricityProduction_kW = max(-chargePower_kW, 0);
         double electricityConsumption_kW = max(chargePower_kW, 0);
-        this.currentChargingSessionSOC_kWh += chargePower_kW * this.timeParameters.getTimeStep_h();
+        // V2G: the battery gives more than reaches the grid; the whole round trip loss is taken here. The session
+        // balance stays what the grid gives, so the loss ends up in the energy used at the end of the session.
+        double v2gLoss_kW = electricityProduction_kW * (1 / v2gEfficiency_r - 1);
+        this.currentChargingSessionSOC_kWh += (chargePower_kW - v2gLoss_kW) * this.timeParameters.getTimeStep_h();
+        this.v2gLosses_kWh += v2gLoss_kW * this.timeParameters.getTimeStep_h();
         this.currentSessionChargingBalance_kWh += chargePower_kW * this.timeParameters.getTimeStep_h();
 
         updateChargingHistory(electricityProduction_kW, electricityConsumption_kW);
@@ -244,6 +258,11 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
         return this.totalDischarged_kWh;
     }
 
+    /** What feeding back to the grid lost since the start of the run. */
+    public double getV2GLosses_kWh() {
+        return this.v2gLosses_kWh;
+    }
+
     public void storeStatesAndReset() {
         // Store
         this.energyUsedStored_kWh = this.energyUsed_kWh;
@@ -251,6 +270,7 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
         this.storedCurrentSessionChargingBalance_kWh = this.currentSessionChargingBalance_kWh;
         this.storedTotalCharged_kWh = totalCharged_kWh;
         this.storedTotalDischarged_kWh = totalDischarged_kWh;
+        this.storedV2GLosses_kWh = v2gLosses_kWh;
         this.storedCurrentChargingSessionData = this.currentChargingSessionData;
         this.storedNextSessionIndex = this.nextSessionIndex;
         // Reset
@@ -259,6 +279,7 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
         this.currentSessionChargingBalance_kWh = 0;
         this.totalCharged_kWh = 0;
         this.totalDischarged_kWh = 0;
+        this.v2gLosses_kWh = 0;
         this.currentChargingSessionData = null;
         this.nextSessionIndex = 0;
         clear();
@@ -270,6 +291,7 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
         this.currentSessionChargingBalance_kWh = this.storedCurrentSessionChargingBalance_kWh;
         this.totalCharged_kWh = this.storedTotalCharged_kWh;
         this.totalDischarged_kWh = this.storedTotalDischarged_kWh;
+        this.v2gLosses_kWh = this.storedV2GLosses_kWh;
         this.currentChargingSessionData = this.storedCurrentChargingSessionData;
         this.nextSessionIndex = this.storedNextSessionIndex;
     }

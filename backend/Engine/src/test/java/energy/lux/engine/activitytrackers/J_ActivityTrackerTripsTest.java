@@ -159,7 +159,7 @@ public class J_ActivityTrackerTripsTest {
     @Test
     void anEVWithoutATripLeftIsStillRegisteredAtItsChargePoint() {
         J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(timeParameters, List.of());
-        J_EAEV ev = new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
+        J_EAEV ev = new J_EAEV(new StubOwner(), 11, 60, 0.5, 0.9, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
         List<I_ChargingRequest> registered = new ArrayList<>();
 
         tracker.setStartIndex(ev, new J_TimeVariables(0, timeParameters), recordingChargePoint(registered));
@@ -219,7 +219,7 @@ public class J_ActivityTrackerTripsTest {
     @Test
     void aRestartLeavesAnEVAtHomeRegisteredOnce() {
         J_ActivityTrackerTrips tracker = new J_ActivityTrackerTrips(timeParameters, List.of(new TripRecord(10.0, 11.0, 30)));
-        J_EAEV ev = new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
+        J_EAEV ev = new J_EAEV(new StubOwner(), 11, 60, 0.5, 0.9, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
         List<I_ChargingRequest> registered = new ArrayList<>();
         J_TimeVariables timeVariables = new J_TimeVariables(0, timeParameters);
         tracker.setStartIndex(ev, timeVariables, recordingChargePoint(registered));

@@ -42,6 +42,9 @@ public interface I_ChargingRequest {
 
     public double getVehicleScaling_fr();
 
+    // What feeding back to the grid (V2G) lost since the start of the run
+    public double getV2GLosses_kWh();
+
     // Sends the power into the EV/ChargingSession to update the SOC, ChargeDeadline etc...
     public J_FlowPacket f_updateAllFlows(double powerFraction_fr, J_TimeVariables timeVariables);
 }

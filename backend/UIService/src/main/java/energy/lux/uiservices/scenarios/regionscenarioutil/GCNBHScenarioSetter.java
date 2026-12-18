@@ -289,7 +289,9 @@ public class GCNBHScenarioSetter {
         //Storage: grid battery and home batteries
         double storageCapacity_kWh = scenarioSettings.gridBatteryCapacity_kWh() + RegionHouseholdBatteriesSlider.householdBatteryCapacity_kWh(NBH);
         GridBattery.setStorageCapacity_kWh(storageCapacity_kWh, NBH);
-        GridBattery.setRoundTripEfficiency_r(scenarioSettings.gridBatteryRoundTripEfficiency_fr());
+        //Efficiency: that of the grid batteries and the home batteries, weighed by their storage
+        double gridBatteryShare_fr = storageCapacity_kWh > 0 ? scenarioSettings.gridBatteryCapacity_kWh() / storageCapacity_kWh : 1;
+        GridBattery.setRoundTripEfficiency_r(gridBatteryShare_fr * scenarioSettings.gridBatteryRoundTripEfficiency_fr() + (1 - gridBatteryShare_fr) * scenarioSettings.householdBatteryRoundTripEfficiency_fr());
 
         //Power: grid battery and home batteries as the scenario gives them
         if (scenarioSettings.gridBatteryCapacity_kWh() > 0 && !(scenarioSettings.gridBatteryPower_kW() > 0)) {

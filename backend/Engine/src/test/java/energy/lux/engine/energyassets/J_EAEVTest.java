@@ -6,11 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import energy.lux.engine.I_AssetOwner;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
 import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.TripRecord;
+import energy.lux.engine.dataclasses.J_FlowPacket;
 import energy.lux.engine.dataclasses.J_TimeParameters;
 import energy.lux.engine.dataclasses.J_TimeVariables;
 import energy.lux.engine.energyassets.J_EAEV.EVTrip;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargePointRegistration;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargingRequest;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_VehicleType;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -81,8 +83,28 @@ public class J_EAEVTest {
         assertThrows(IllegalStateException.class, () -> ev.getEVTripsStartingBetween(0, 24));
     }
 
+    // V2G: 11 kW for a quarter hour reaches the grid, so 2.75 kWh; at a round trip of 81% the battery gives 2.75 / 0.81.
+    @Test
+    void v2gTakesTheRoundTripLossFromTheBattery() {
+        J_EAEV ev = new J_EAEV(new StubOwner(), 11, 60, 0.5, 0.81, timeParameters, 0.2, 1, OL_VehicleType.CAR, null);
+        ev.setV2GActive(true);
+
+        J_FlowPacket flows = ev.f_updateAllFlows(-1, new J_TimeVariables(0, timeParameters));
+
+        assertEquals(-11.0, flows.flowsMap.get(OL_EnergyCarriers.ELECTRICITY), 1e-9);
+        assertEquals(30.0 - 2.75 / 0.81, ev.getCurrentSOC_kWh(), 1e-9);
+        assertEquals(2.75 / 0.81 - 2.75, ev.getV2GLosses_kWh(), 1e-9);
+        assertEquals(11.0 / 0.81 - 11.0, flows.energyUse_kW, 1e-9);
+    }
+
+    @Test
+    void aV2GEfficiencyAboveOneIsRefused() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new J_EAEV(new StubOwner(), 11, 60, 0.5, 1.1, timeParameters, 0.2, 1, OL_VehicleType.CAR, null));
+    }
+
     private static J_EAEV createEV(J_ActivityTrackerTrips tracker) {
-        return new J_EAEV(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
+        return new J_EAEV(new StubOwner(), 11, 60, 0.5, 0.9, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
     }
 
     private static final I_ChargePointRegistration noChargePoint = new I_ChargePointRegistration() {

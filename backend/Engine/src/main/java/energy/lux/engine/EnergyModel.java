@@ -14,6 +14,7 @@ import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPeakShaving;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargingRequest;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.I_HeatingManagement;
 import energy.lux.engine.optionlists.*;
 import java.lang.reflect.*;
@@ -846,6 +847,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
         //// Caclulate KPIs
         double startTime = System.currentTimeMillis();
+        f_storeAssetLosses();
         f_storeOriginalRapidRunData();
         f_calculateKPIs();
         // Perform energy balance check
@@ -878,6 +880,22 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
         c_profiles.forEach(p -> p.updateValue(p_timeVariables.getT_h()));
         c_forecasts.forEach(p -> p.initializeForecast(p_timeVariables.getT_h()));
+    }
+
+    /**
+     * The losses of the batteries, conversions and V2G of each connection, per type of asset. Heat pumps make more heat
+     * than they use electricity, so they have none.
+     */
+    private void f_storeAssetLosses() {
+        for (GridConnection GC : c_gridConnections) {
+            for (J_EA ea : GC.c_energyAssets) {
+                if ((ea instanceof J_EAStorageElectric || ea instanceof J_EAConversion) && !(ea instanceof J_EAConversionHeatPump)) {
+                    GC.v_rapidRunData.addAssetLosses_MWh(ea.getEAType(), ea.getEnergyUsed_kWh() / 1000);
+                } else if (ea instanceof I_ChargingRequest vehicle) {
+                    GC.v_rapidRunData.addV2GLosses_MWh(vehicle.getV2GLosses_kWh() / 1000);
+                }
+            }
+        }
     }
 
     private void f_storeOriginalRapidRunData() {
