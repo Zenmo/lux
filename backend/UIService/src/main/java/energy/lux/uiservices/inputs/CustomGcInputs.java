@@ -3,8 +3,6 @@ package energy.lux.uiservices.inputs;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GISObjectType;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcRemoveAllButton;
-import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcRemoveButton;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryAddButton;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmAddButton;
@@ -22,16 +20,16 @@ public class CustomGcInputs {
     protected final CustomSolarfarmAddButton solarfarmAddButton;
     protected final CustomWindfarmAddButton windfarmAddButton;
     protected final CustomBatteryAddButton batteryAddButton;
-    protected final CustomGcRemoveButton removeButton;
-    protected final CustomGcRemoveAllButton removeAllButton;
+    protected final InputDef removeButton;
+    protected final InputDef removeAllButton;
     protected final List<InputDef> buttons;
     protected final List<InputDef> solarfarmInputs;
     protected final List<InputDef> windfarmInputs;
     protected final List<InputDef> batteryInputs;
 
     public CustomGcInputs(CustomSolarfarmAddButton solarfarmAddButton, CustomWindfarmAddButton windfarmAddButton,
-                          CustomBatteryAddButton batteryAddButton, CustomGcRemoveButton removeButton,
-                          CustomGcRemoveAllButton removeAllButton, List<InputDef> solarfarmInputs,
+                          CustomBatteryAddButton batteryAddButton, InputDef removeButton,
+                          InputDef removeAllButton, List<InputDef> solarfarmInputs,
                           List<InputDef> windfarmInputs, List<InputDef> batteryInputs) {
         this.solarfarmAddButton = solarfarmAddButton;
         this.windfarmAddButton = windfarmAddButton;
@@ -42,8 +40,8 @@ public class CustomGcInputs {
                 solarfarmAddButton.getInputDefWithDescriptions(),
                 windfarmAddButton.getInputDefWithDescriptions(),
                 batteryAddButton.getInputDefWithDescriptions(),
-                removeButton.getInputDefWithDescriptions(),
-                removeAllButton.getInputDefWithDescriptions()
+                removeButton,
+                removeAllButton
         );
         this.solarfarmInputs = List.copyOf(solarfarmInputs);
         this.windfarmInputs = List.copyOf(windfarmInputs);
@@ -62,11 +60,11 @@ public class CustomGcInputs {
         return this.batteryAddButton;
     }
 
-    public CustomGcRemoveButton removeButton() {
+    public InputDef removeButton() {
         return this.removeButton;
     }
 
-    public CustomGcRemoveAllButton removeAllButton() {
+    public InputDef removeAllButton() {
         return this.removeAllButton;
     }
 

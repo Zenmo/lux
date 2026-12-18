@@ -91,12 +91,12 @@ public class ElectricityInputsFactory {
         return new CustomBatteryAddButton();
     }
 
-    protected CustomGcRemoveButton createCustomGcRemoveButton() {
-        return new CustomGcRemoveButton();
+    protected InputDef createCustomGcRemoveButton() {
+        return new CustomGcRemoveButton().getInputDefWithDescriptions();
     }
 
-    protected CustomGcRemoveAllButton createCustomGcRemoveAllButton() {
-        return new CustomGcRemoveAllButton();
+    protected InputDef createCustomGcRemoveAllButton() {
+        return new CustomGcRemoveAllButton().getInputDefWithDescriptions();
     }
 
     protected List<InputDef> createCustomSolarfarmInputObjects() {

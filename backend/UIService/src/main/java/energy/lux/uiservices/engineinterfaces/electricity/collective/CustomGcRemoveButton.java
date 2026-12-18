@@ -11,6 +11,7 @@ import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDef;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.ArrayList;
+import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
 
 /**
  * The button that removes one solar park, wind park or battery the user drew: the one they pick on the map.
@@ -30,18 +31,17 @@ public class CustomGcRemoveButton implements I_InputDefImplementation {
 
     @Override
     public InputDef getInputDef() {
-        return new InputDef(CustomGcButtonIds.REMOVE, "Verwijderen", "Remove", "el_collective", InputType.BUTTON);
+        return new InputDef(
+                CustomGcButtonIds.REMOVE,
+                "Verwijderen",
+                "Remove",
+                "el_collective",
+                InputType.BUTTON,
+                (m, v, gcs) -> remove(m, getSingle(gcs).p_gridConnectionID)
+        );
     }
 
-    /**
-     * What a press does. A project changes it by overriding this method in its own button.
-     *
-     * @return false when no drawn asset has this id
-     */
-    public boolean press(EnergyModel energyModel, String gcId) {
-        return remove(energyModel, gcId);
-    }
-
+    /** @return false when no drawn asset has this id */
     public static boolean remove(EnergyModel energyModel, String gcId) {
         GridConnection gc = CustomGcUtil.find(energyModel, gcId);
         if (gc == null) return false;

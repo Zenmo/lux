@@ -37,6 +37,7 @@ import energy.lux.loader.User;
 import energy.lux.mapper.CatalogMapper;
 import energy.lux.mapper.CustomGcMapper;
 import energy.lux.service.SimulationSession;
+import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcRemoveAllButton;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcRemoveButton;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryAddButton;
@@ -100,7 +101,7 @@ public class CustomGcTest {
 
     @AfterEach
     void removeWhatThisTestDrew() {
-        customGc.removeAllButton().press(energyModel, customGc.removeButton());
+        CustomGcRemoveAllButton.removeAll(energyModel, CustomGcUtil.list(energyModel));
     }
 
     @Test
@@ -479,7 +480,7 @@ public class CustomGcTest {
         CustomBatteryAddButton.add(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
         assertEquals(3, CustomGcUtil.list(energyModel).size());
 
-        customGc.removeAllButton().press(energyModel, customGc.removeButton());
+        CustomGcRemoveAllButton.removeAll(energyModel, CustomGcUtil.list(energyModel));
 
         assertTrue(CustomGcUtil.list(energyModel).isEmpty());
         assertEquals(productionSitesBefore, energyModel.EnergyProductionSites.size());

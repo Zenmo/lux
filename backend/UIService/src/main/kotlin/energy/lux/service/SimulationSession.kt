@@ -612,11 +612,11 @@ open class SimulationSession @JvmOverloads constructor(
             "add" -> touchedId = addCustomGc(request)
             "remove" -> {
                 val id = request.id ?: throw IllegalArgumentException("remove needs an id")
-                if (!customGc.removeButton().press(em, id)) {
-                    throw IllegalArgumentException("not a custom energy asset: $id")
-                }
+                val gridConnection = CustomGcUtil.find(em, id)
+                    ?: throw IllegalArgumentException("not a custom energy asset: $id")
+                customGc.removeButton().effect().apply(em, 0.0, listOf(gridConnection))
             }
-            "removeAll" -> customGc.removeAllButton().press(em, customGc.removeButton())
+            "removeAll" -> customGc.removeAllButton().effect().apply(em, 0.0, CustomGcUtil.list(em))
             "apply" -> {
                 val id = request.id ?: throw IllegalArgumentException("apply needs an id")
                 val gridConnection = CustomGcUtil.find(em, id)

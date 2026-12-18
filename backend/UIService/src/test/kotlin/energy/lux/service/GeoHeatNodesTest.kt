@@ -24,15 +24,9 @@ import energy.lux.loader.DefaultHeatingStrategySettings
 import energy.lux.loader.SliderGCBuilder
 import energy.lux.mapper.CatalogMapper
 import energy.lux.uiservices.ProjectSettings
-import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcRemoveAllButton
-import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcRemoveButton
-import energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.CustomBatteryAddButton
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.CustomSolarfarmAddButton
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.CustomWindfarmAddButton
 import energy.lux.uiservices.engineinterfaces.heat.HeatingSystemsUtil
 import energy.lux.uiservices.engineinterfaces.heat.companyDashboard.CompanyHeatingSystemsRadioButton
 import energy.lux.uiservices.maplayers.HeatGridLayer
-import energy.lux.uiservices.inputs.CustomGcInputs
 import energy.lux.uiservices.inputs.ElectricityInputs
 import energy.lux.uiservices.inputs.ElectricityInputsFactory
 import energy.lux.uiservices.inputs.HeatInputs
@@ -309,13 +303,8 @@ class GeoHeatNodesTest {
         )
         val mainInputs = MainInterfaceInputsFactory.builder()
             .electricityInputs(object : ElectricityInputsFactory() {
-                override fun create(model: EnergyModel): ElectricityInputs = ElectricityInputs(
-                    emptyList(),
-                    CustomGcInputs(
-                        CustomSolarfarmAddButton(), CustomWindfarmAddButton(), CustomBatteryAddButton(),
-                        CustomGcRemoveButton(), CustomGcRemoveAllButton(), emptyList(), emptyList(), emptyList(),
-                    ),
-                )
+                override fun create(model: EnergyModel): ElectricityInputs =
+                    ElectricityInputs(emptyList(), createCustomGcInputObjects())
             })
             .heatInputs(object : HeatInputsFactory() {
                 override fun create(model: EnergyModel): HeatInputs = HeatInputs(listOf(warmtenetInput))

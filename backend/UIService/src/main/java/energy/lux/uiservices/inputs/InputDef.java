@@ -63,12 +63,17 @@ public record InputDef(
         this(id, labelDutch, labelEnglish, group, 0, 1, 1, defaultValue, null, kind, reader, effect, null, null, null, null, List.of(), null, null,
                 null, null);
     }
-    /// Constructor for Buttons. A button holds no value, so it has no reader or effect: what a press does is in the button's own class.
-    public InputDef(String id, String labelDutch, String labelEnglish, String group, InputType kind) {
+    /// Constructor for Buttons. A button holds no value, so it has no reader. Its effect is what a press does to the drawn assets
+    /// it is given.
+    public InputDef(String id, String labelDutch, String labelEnglish, String group, InputType kind, Effect effect) {
         if (kind != InputType.BUTTON) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.BUTTON));
         }
-        this(id, labelDutch, labelEnglish, group, 0, 0, 0, 0, null, kind, null, null, null, null, null, null, List.of(), null, null, null, null);
+        this(id, labelDutch, labelEnglish, group, 0, 0, 0, 0, null, kind, null, effect, null, null, null, null, List.of(), null, null, null, null);
+    }
+    /// Constructor for Buttons that do their work in their own class, so they have no effect.
+    public InputDef(String id, String labelDutch, String labelEnglish, String group, InputType kind) {
+        this(id, labelDutch, labelEnglish, group, kind, null);
     }
 
     public InputDef withInfo(String infoDutch, String infoEnglish) {
