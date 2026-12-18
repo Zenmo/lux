@@ -8,6 +8,7 @@ import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.*;
+import energy.lux.engine.utils.NullUtil;
 import energy.lux.loader.EnergyAssetCreator;
 import energy.lux.loader.GISBuilder;
 import energy.lux.loader.RemainingTotalsManager;
@@ -53,7 +54,7 @@ public class GenericCompanyBuilder {
                         genericCompany.house_letter(), genericCompany.house_addition(), genericCompany.postalcode(), genericCompany.city());
                 companyGC.p_latitude = genericCompany.latitude();
                 companyGC.p_longitude = genericCompany.longitude();
-                companyGC.v_scenarioMetaData.initialPV_kW = genericCompany.pv_installed_kwp() != null ? genericCompany.pv_installed_kwp() : 0;
+                companyGC.v_scenarioMetaData.initialPV_kW = NullUtil.zeroIfNull(genericCompany.pv_installed_kwp());
                 companyGC.v_scenarioMetaData.PVPotential_kW = genericCompany.pv_potential_kwp();
                 companyGC.v_scenarioMetaData.PVOrientation = genericCompany.pv_orientation() != null ? genericCompany.pv_orientation() : avgc_data.defaultPVOrientation();
                 // Update remaining totals AFTER lat/lon set (getNBHIdOfGC uses them).

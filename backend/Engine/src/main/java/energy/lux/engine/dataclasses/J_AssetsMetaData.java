@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
+import energy.lux.engine.utils.NullUtil;
 import java.util.*;
 
 /**
@@ -82,16 +83,9 @@ public class J_AssetsMetaData {
             if (GC.v_isActive) {
                 for (J_EA ea : GC.c_energyAssets) {
                     if (ea.getEAType() != null) {
-                        double capacityEA_kW = map_activeAssetsCapacity_kW.get(ea.getEAType()) != null
-                                ? map_activeAssetsCapacity_kW.get(ea.getEAType())
-                                : 0;
-                        double storageCapacityEA_kWh = map_activeAssetsStorageCapacity_kWh.get(ea.getEAType()) != null
-                                ? map_activeAssetsStorageCapacity_kWh.get(ea.getEAType())
-                                : 0;
-                        double numberOfActiveEA =
-                                map_numberOfActiveAssets.get(ea.getEAType()) != null
-                                ? map_numberOfActiveAssets.get(ea.getEAType())
-                                : 0;
+                        double capacityEA_kW = NullUtil.zeroIfNull(map_activeAssetsCapacity_kW.get(ea.getEAType()));
+                        double storageCapacityEA_kWh = NullUtil.zeroIfNull(map_activeAssetsStorageCapacity_kWh.get(ea.getEAType()));
+                        double numberOfActiveEA = NullUtil.zeroIfNull(map_numberOfActiveAssets.get(ea.getEAType()));
                         switch (ea.getEAType()) {
                             case PHOTOVOLTAIC:
                             case WINDMILL:
@@ -168,15 +162,15 @@ public class J_AssetsMetaData {
     }
 
     public double getNumberOfActiveAssets(OL_EnergyAssetType assetType) {
-        return map_numberOfActiveAssets.get(assetType) != null ? map_numberOfActiveAssets.get(assetType) : 0;
+        return NullUtil.zeroIfNull(map_numberOfActiveAssets.get(assetType));
     }
 
     public double getActiveAssetCapacity_kW(OL_EnergyAssetType assetType) {
-        return map_activeAssetsCapacity_kW.get(assetType) != null ? map_activeAssetsCapacity_kW.get(assetType) : 0;
+        return NullUtil.zeroIfNull(map_activeAssetsCapacity_kW.get(assetType));
     }
 
     public double getActiveAssetStorageCapacity_kWh(OL_EnergyAssetType assetType) {
-        return map_activeAssetsStorageCapacity_kWh != null && map_activeAssetsStorageCapacity_kWh.get(assetType) != null ? map_activeAssetsStorageCapacity_kWh.get(assetType) : 0;
+        return map_activeAssetsStorageCapacity_kWh != null ? NullUtil.zeroIfNull(map_activeAssetsStorageCapacity_kWh.get(assetType)) : 0;
     }
 
     public Map<OL_EnergyAssetType, Double> getNumberOfActiveAssetsMap() {

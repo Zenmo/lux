@@ -8,13 +8,14 @@ import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_PVOrientation;
+import energy.lux.engine.utils.NullUtil;
 import java.util.List;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 public class CompanyPVUtil {
     // Reader
     public static double companyPV_kWp(GridConnection gc) {
-        return gc.v_liveAssetsMetaData.totalInstalledPVPower_kW != null ? gc.v_liveAssetsMetaData.totalInstalledPVPower_kW : 0.0;
+        return NullUtil.zeroIfNull(gc.v_liveAssetsMetaData.totalInstalledPVPower_kW);
     }
 
     // Effect
