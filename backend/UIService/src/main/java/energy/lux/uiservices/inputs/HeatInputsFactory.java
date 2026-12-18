@@ -29,7 +29,7 @@ public class HeatInputsFactory {
         LoaderRandom aircoRng = em.Houses.isEmpty() ? null : new LoaderRandom.Seeded(AIRCO_RNG_SEED);
         List<GridConnection> all = em.f_getAllGridConnections();
 
-        List<InputDef> inputObjects = new ArrayList<>();
+        List<InputDefDefault> inputObjects = new ArrayList<>();
         if (!getHouses(all).isEmpty()) {
             inputObjects.addAll(createHouseholdInputObjects(em, aircoRng));
         }
@@ -42,8 +42,8 @@ public class HeatInputsFactory {
         return new HeatInputs(inputObjects);
     }
 
-    protected List<InputDef> createHouseholdInputObjects(EnergyModel em, LoaderRandom aircoRng) {
-        List<InputDef> inputObjects = new ArrayList<>();
+    protected List<InputDefDefault> createHouseholdInputObjects(EnergyModel em, LoaderRandom aircoRng) {
+        List<InputDefDefault> inputObjects = new ArrayList<>();
         inputObjects.addAll(createHouseholdHeatingTypeSliders());
         inputObjects.add(new HouseholdAircoSlider(aircoRng).getInputDefWithDescriptions());
         // PT only exists where the project actually parameterises photothermal panels. The effect sizes the heat
@@ -57,8 +57,8 @@ public class HeatInputsFactory {
         return inputObjects;
     }
 
-    protected List<InputDef> createHouseholdHeatingTypeSliders() {
-        List<InputDef> sliders = new ArrayList<>();
+    protected List<InputDefDefault> createHouseholdHeatingTypeSliders() {
+        List<InputDefDefault> sliders = new ArrayList<>();
         sliders.add(new HouseholdGasBurnerSlider().getInputDefWithDescriptions());
         sliders.add(new HouseholdHeatPumpSlider().getInputDefWithDescriptions());
         sliders.add(new HouseholdHybridHeatPumpSlider().getInputDefWithDescriptions());
@@ -67,15 +67,15 @@ public class HeatInputsFactory {
         return sliders;
     }
 
-    protected List<InputDef> createCompanyInputObjects(EnergyModel em) {
-        List<InputDef> inputObjects = new ArrayList<>();
+    protected List<InputDefDefault> createCompanyInputObjects(EnergyModel em) {
+        List<InputDefDefault> inputObjects = new ArrayList<>();
         inputObjects.addAll(createCompanyHeatingTypeSliders(em));
         inputObjects.add(new CompanyHeatReductionSlider().getInputDefWithDescriptions());
         return inputObjects;
     }
 
-    protected List<InputDef> createCompanyHeatingTypeSliders(EnergyModel em) {
-        List<InputDef> sliders = new ArrayList<>();
+    protected List<InputDefDefault> createCompanyHeatingTypeSliders(EnergyModel em) {
+        List<InputDefDefault> sliders = new ArrayList<>();
         sliders.add(new CompanyGasBurnerSlider().getInputDefWithDescriptions());
         sliders.add(new CompanyHeatPumpSlider().getInputDefWithDescriptions());
         sliders.add(new CompanyHybridHeatPumpSlider().getInputDefWithDescriptions());
@@ -96,8 +96,8 @@ public class HeatInputsFactory {
         return false;
     }
 
-    protected List<InputDef> createRegionInputObjects() {
-        List<InputDef> sliders = new ArrayList<>();
+    protected List<InputDefDefault> createRegionInputObjects() {
+        List<InputDefDefault> sliders = new ArrayList<>();
         // heat reduction
         sliders.add(new RegionHouseholdHeatReductionSlider().getInputDefWithDescriptions());
         sliders.add(new RegionCompanyHeatReductionSlider().getInputDefWithDescriptions());

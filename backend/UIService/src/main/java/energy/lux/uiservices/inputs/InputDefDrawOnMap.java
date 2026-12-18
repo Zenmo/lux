@@ -3,25 +3,25 @@ package energy.lux.uiservices.inputs;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 
-/// The definition of a button that adds a solar park, wind park or battery the user draws on the map. Like an InputDef,
+/// The definition of a button that adds a solar park, wind park or battery the user draws on the map. Like an InputDefDefault,
 /// but its effect gets the place the user picked on the map instead of a value.
-public record CustomInputDef(
+public record InputDefDrawOnMap(
     String id,
     String labelDutch,
     String labelEnglish,
     Effect effect,
-    InputDef.Disabled disabled,
+    InputDefDefault.Disabled disabled,
     String disabledReason,
     String infoDutch,
     String infoEnglish,
-    InputDef.Shown shown
+    InputDefDefault.Shown shown
 ) {
-    public CustomInputDef(String id, String labelDutch, String labelEnglish, Effect effect) {
+    public InputDefDrawOnMap(String id, String labelDutch, String labelEnglish, Effect effect) {
         this(id, labelDutch, labelEnglish, effect, null, null, null, null, null);
     }
 
-    public CustomInputDef withInfo(String infoDutch, String infoEnglish) {
-        return new CustomInputDef(id, labelDutch, labelEnglish, effect, disabled, disabledReason, infoDutch, infoEnglish, shown);
+    public InputDefDrawOnMap withInfo(String infoDutch, String infoEnglish) {
+        return new InputDefDrawOnMap(id, labelDutch, labelEnglish, effect, disabled, disabledReason, infoDutch, infoEnglish, shown);
     }
 
     /// Makes the drawn asset at the picked place, on the picked transformer. The place is the drawn corners, or the

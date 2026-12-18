@@ -8,7 +8,7 @@ import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
@@ -35,8 +35,8 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT,
                 "Welke een batterij hebben",
                 "Of which have a battery",

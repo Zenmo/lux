@@ -11,7 +11,7 @@ import energy.lux.uiservices.engineinterfaces.heat.HeatReductionIncreaseUtil;
 import energy.lux.uiservices.engineinterfaces.heat.companyDashboard.CompanyHeatingSystemsRadioButton;
 import energy.lux.uiservices.inputs.CompanyInputs;
 import energy.lux.uiservices.inputs.CompanyInputsFactory;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -382,7 +382,7 @@ public class CompanyInputsTest {
 
     @Test
     void aCompanyControlActsOnExactlyOneConnection() {
-        InputDef pv = INPUTS.getInputObjects().stream()
+        InputDefDefault pv = INPUTS.getInputObjects().stream()
                 .filter(d -> "sl_rooftopPVCompany".equals(d.id())).findFirst().orElseThrow();
         assertThrows(IllegalArgumentException.class, () -> pv.reader().read(em, List.of()));
         assertThrows(IllegalArgumentException.class, () -> pv.reader().read(em, List.of(company, company)));

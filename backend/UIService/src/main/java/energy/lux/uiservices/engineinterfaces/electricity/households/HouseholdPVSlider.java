@@ -12,7 +12,7 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,8 +38,8 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT,
                 "Huizen met PV",
                 "Homes with PV",

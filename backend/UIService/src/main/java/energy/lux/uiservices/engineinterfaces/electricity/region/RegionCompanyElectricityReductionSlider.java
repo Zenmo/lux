@@ -3,7 +3,7 @@ package energy.lux.uiservices.engineinterfaces.electricity.region;
 import energy.lux.engine.optionlists.OL_Sectors;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveNeighborhoods;
@@ -21,12 +21,12 @@ public class RegionCompanyElectricityReductionSlider implements I_InputDefImplem
     }
 
     @Override
-    public InputDef getInputDef() {
+    public InputDefDefault getInputDef() {
         String id = ElectricitySliderIds.REGION_COMPANY_ELECTRICITY_SAVINGS_PCT;
         String labelDutch = "Bedrijven en instanties";
         String labelEnglish = "Companies and institutions";
         OL_Sectors sector = OL_Sectors.SERVICES;
-        return new InputDef(
+        return new InputDefDefault(
                 id,
                 labelDutch,
                 labelEnglish,

@@ -11,7 +11,7 @@ import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.inputs.HeatSliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,8 +38,8 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 HeatSliderIds.HOUSEHOLD_ROOFTOP_PT_PCT,
                 "Woningen met zonnecollector (PT)",
                 "Homes with solar collector (PT)",

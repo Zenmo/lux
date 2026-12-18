@@ -4,7 +4,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.inputs.CustomGcButtonIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 
@@ -23,8 +23,8 @@ public class CustomGcRemoveAllButton implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 CustomGcButtonIds.REMOVE_ALL,
                 "Verwijder alles",
                 "Remove all",

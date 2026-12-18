@@ -57,7 +57,7 @@ import energy.lux.uiservices.inputs.CustomGcInputs;
 import energy.lux.uiservices.inputs.ElectricityInputsFactory;
 import energy.lux.uiservices.inputs.InputCatalog;
 import energy.lux.uiservices.inputs.InputCatalogFactory;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.scenarios.ScenarioCurrent;
 import energy.lux.uiservices.scenarios.SerializedScenario;
 import energy.lux.uiservices.serialization.SerializerUtil;
@@ -259,7 +259,7 @@ public class CustomGcTest {
         assertTrue(customGc.inputsOf(OL_GISObjectType.REGION).isEmpty(), "a region cannot be drawn, so it has no settings");
 
         for (OL_GISObjectType kind : List.of(OL_GISObjectType.SOLARFARM, OL_GISObjectType.WINDFARM, OL_GISObjectType.BATTERY)) {
-            for (InputDef setting : customGc.inputsOf(kind)) {
+            for (InputDefDefault setting : customGc.inputsOf(kind)) {
                 assertFalse(setting.infoDutch() == null || setting.infoDutch().isBlank(), setting.id() + " has no Dutch info text");
                 assertFalse(setting.infoEnglish() == null || setting.infoEnglish().isBlank(), setting.id() + " has no English info text");
                 assertEquals(kind.toString(), setting.group(), setting.id() + " belongs to the page of its own kind");

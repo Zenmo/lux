@@ -3,7 +3,7 @@ package energy.lux.uiservices.engineinterfaces.electricity.region;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveNeighborhoods;
@@ -26,13 +26,13 @@ public class RegionWindFarmMediumSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
+    public InputDefDefault getInputDef() {
         String id = ElectricitySliderIds.REGION_WIND_MEDIUM_NB;
         String labelDutch = "Middel (45m, 500kW)";
         String labelEnglish = "Medium (45m, 500kW)";
         double max = 200;
         double ratedPower_kW = RegionWindfarmUtil.MEDIUM_SCALE_WIND_POWER_KW;
-        return new InputDef(
+        return new InputDefDefault(
                 id,
                 labelDutch,
                 labelEnglish,

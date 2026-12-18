@@ -3,7 +3,7 @@ package energy.lux.uiservices.engineinterfaces.heat.companies;
 import energy.lux.inputs.HeatSliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.heat.HeatReductionIncreaseUtil;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveCompanies;
 
@@ -27,8 +27,8 @@ public class CompanyHeatReductionSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 HeatSliderIds.COMPANY_HEAT_DEMAND_REDUCTION_PCT,
                 "Besparing warmte (bedrijven)",
                 "Heat savings (companies)",

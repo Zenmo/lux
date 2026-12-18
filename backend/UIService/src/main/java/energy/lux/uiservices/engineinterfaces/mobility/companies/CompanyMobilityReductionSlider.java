@@ -2,7 +2,7 @@ package energy.lux.uiservices.engineinterfaces.mobility.companies;
 
 import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import energy.lux.uiservices.engineinterfaces.mobility.MobilityReductionIncreaseUtil;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveCompanies;
@@ -25,8 +25,8 @@ public class CompanyMobilityReductionSlider implements I_InputDefImplementation 
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 MobilitySliderIds.COMPANY_MOBILITY_DEMAND_REDUCTION_PCT,
                 "Besparing transport",
                 "Transport savings",

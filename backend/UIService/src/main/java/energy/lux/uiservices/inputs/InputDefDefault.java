@@ -5,7 +5,7 @@ import energy.lux.engine.gridconnections.GridConnection;
 
 import java.util.List;
 
-public record InputDef(
+public record InputDefDefault(
     String id,
     String labelDutch,
     String labelEnglish,
@@ -29,7 +29,7 @@ public record InputDef(
     Shown shown
 ) {
     /// Constructor for Sliders
-    public InputDef(String id, String labelDutch, String labelEnglish, String group, double min, double max, double step,
+    public InputDefDefault(String id, String labelDutch, String labelEnglish, String group, double min, double max, double step,
                     double defaultValue, String unit, InputType kind, Reader reader, Effect effect, RangeReader rangeReader) {
         if (kind != InputType.SLIDER) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.SLIDER));
@@ -38,7 +38,7 @@ public record InputDef(
                 null, null, null);
     }
     /// Constructor for Dropdown Menu's
-    public InputDef(String id, String labelDutch, String labelEnglish, String group, double defaultValue, InputType kind, Reader reader, Effect effect,
+    public InputDefDefault(String id, String labelDutch, String labelEnglish, String group, double defaultValue, InputType kind, Reader reader, Effect effect,
                      List<String> options) {
         if (kind != InputType.ENUM) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.ENUM));
@@ -47,7 +47,7 @@ public record InputDef(
                 null, null, null);
     }
     /// Constructor for Dropdown Menu's that DISPLAY an option they cannot apply
-    public InputDef(String id, String labelDutch, String labelEnglish, String group, double defaultValue, InputType kind, Reader reader, Effect effect,
+    public InputDefDefault(String id, String labelDutch, String labelEnglish, String group, double defaultValue, InputType kind, Reader reader, Effect effect,
                      List<String> options, List<Integer> disabledOptions, String optionReason) {
         if (kind != InputType.ENUM) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.ENUM));
@@ -56,7 +56,7 @@ public record InputDef(
                 List.copyOf(disabledOptions), optionReason, null, null, null);
     }
     /// Constructor for Checkboxes
-    public InputDef(String id, String labelDutch, String labelEnglish, String group, double defaultValue, InputType kind, Reader reader, Effect effect) {
+    public InputDefDefault(String id, String labelDutch, String labelEnglish, String group, double defaultValue, InputType kind, Reader reader, Effect effect) {
         if (kind != InputType.CHECKBOX) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.CHECKBOX));
         }
@@ -65,25 +65,25 @@ public record InputDef(
     }
     /// Constructor for Buttons. A button holds no value, so it has no reader. Its effect is what a press does to the drawn assets
     /// it is given.
-    public InputDef(String id, String labelDutch, String labelEnglish, String group, InputType kind, Effect effect) {
+    public InputDefDefault(String id, String labelDutch, String labelEnglish, String group, InputType kind, Effect effect) {
         if (kind != InputType.BUTTON) {
             throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.BUTTON));
         }
         this(id, labelDutch, labelEnglish, group, 0, 0, 0, 0, null, kind, null, effect, null, null, null, null, List.of(), null, null, null, null);
     }
 
-    public InputDef withInfo(String infoDutch, String infoEnglish) {
-        return new InputDef(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
+    public InputDefDefault withInfo(String infoDutch, String infoEnglish) {
+        return new InputDefDefault(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
                 disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown);
     }
 
-    public InputDef withShown(Shown shown) {
-        return new InputDef(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
+    public InputDefDefault withShown(Shown shown) {
+        return new InputDefDefault(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
                 disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown);
     }
 
-    public InputDef withDisabled(Disabled disabled) {
-        return new InputDef(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
+    public InputDefDefault withDisabled(Disabled disabled) {
+        return new InputDefDefault(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
                 disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown);
     }
 

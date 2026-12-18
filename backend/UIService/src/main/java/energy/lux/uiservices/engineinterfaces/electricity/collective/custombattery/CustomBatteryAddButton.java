@@ -10,14 +10,14 @@ import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.inputs.CustomGcButtonIds;
-import energy.lux.uiservices.engineinterfaces.I_CustomInputDefImplementation;
+import energy.lux.uiservices.engineinterfaces.I_InputDefDrawOnMapImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
-import energy.lux.uiservices.inputs.CustomInputDef;
+import energy.lux.uiservices.inputs.InputDefDrawOnMap;
 
 /**
  * The button that adds a battery: makes one at the point the user clicked, on the transformer they picked.
  */
-public class CustomBatteryAddButton implements I_CustomInputDefImplementation {
+public class CustomBatteryAddButton implements I_InputDefDrawOnMapImplementation {
     private static final String OWNER = "Slider battery owner";
 
     private static final double AREA_M2 = 400;
@@ -36,8 +36,8 @@ public class CustomBatteryAddButton implements I_CustomInputDefImplementation {
     }
 
     @Override
-    public CustomInputDef getCustomInputDef() {
-        return new CustomInputDef(
+    public InputDefDrawOnMap getInputDefDrawOnMap() {
+        return new InputDefDrawOnMap(
                 CustomGcButtonIds.ADD_BATTERY,
                 "Batterij",
                 "Battery",

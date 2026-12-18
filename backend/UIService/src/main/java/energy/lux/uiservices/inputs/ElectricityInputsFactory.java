@@ -43,7 +43,7 @@ public class ElectricityInputsFactory {
         LoaderRandom regionRng = em.Neighborhoods.isEmpty() ? null : new LoaderRandom.Seeded(REGION_RNG_SEED);
         List<GridConnection> all = em.f_getAllGridConnections();
 
-        List<InputDef> inputObjects = new ArrayList<>(createCollectiveInputObjects());
+        List<InputDefDefault> inputObjects = new ArrayList<>(createCollectiveInputObjects());
         if (!getHouses(all).isEmpty()) {
             inputObjects.addAll(createHouseholdInputObjects(cookingRng));
         }
@@ -56,8 +56,8 @@ public class ElectricityInputsFactory {
         return new ElectricityInputs(inputObjects, createCustomGcInputObjects());
     }
 
-    protected List<InputDef> createCollectiveInputObjects() {
-        List<InputDef> inputObjects = new ArrayList<>();
+    protected List<InputDefDefault> createCollectiveInputObjects() {
+        List<InputDefDefault> inputObjects = new ArrayList<>();
         inputObjects.add(new SolarFieldSlider().getInputDefWithDescriptions());
         inputObjects.add(new WindFarmSlider().getInputDefWithDescriptions());
         inputObjects.add(new GridBatterySlider().getInputDefWithDescriptions());
@@ -79,28 +79,28 @@ public class ElectricityInputsFactory {
         );
     }
 
-    protected CustomInputDef createCustomSolarfarmAddButton() {
-        return new CustomSolarfarmAddButton().getCustomInputDefWithDescriptions();
+    protected InputDefDrawOnMap createCustomSolarfarmAddButton() {
+        return new CustomSolarfarmAddButton().getInputDefDrawOnMapWithDescriptions();
     }
 
-    protected CustomInputDef createCustomWindfarmAddButton() {
-        return new CustomWindfarmAddButton().getCustomInputDefWithDescriptions();
+    protected InputDefDrawOnMap createCustomWindfarmAddButton() {
+        return new CustomWindfarmAddButton().getInputDefDrawOnMapWithDescriptions();
     }
 
-    protected CustomInputDef createCustomBatteryAddButton() {
-        return new CustomBatteryAddButton().getCustomInputDefWithDescriptions();
+    protected InputDefDrawOnMap createCustomBatteryAddButton() {
+        return new CustomBatteryAddButton().getInputDefDrawOnMapWithDescriptions();
     }
 
-    protected InputDef createCustomGcRemoveButton() {
+    protected InputDefDefault createCustomGcRemoveButton() {
         return new CustomGcRemoveButton().getInputDefWithDescriptions();
     }
 
-    protected InputDef createCustomGcRemoveAllButton() {
+    protected InputDefDefault createCustomGcRemoveAllButton() {
         return new CustomGcRemoveAllButton().getInputDefWithDescriptions();
     }
 
-    protected List<InputDef> createCustomSolarfarmInputObjects() {
-        List<InputDef> inputObjects = new ArrayList<>();
+    protected List<InputDefDefault> createCustomSolarfarmInputObjects() {
+        List<InputDefDefault> inputObjects = new ArrayList<>();
         inputObjects.add(new CustomSolarfarmCapacitySlider().getInputDefWithDescriptions());
         inputObjects.add(new CustomSolarfarmOrientationDropdown().getInputDefWithDescriptions());
         inputObjects.add(new CustomSolarfarmCurtailmentCheckbox().getInputDefWithDescriptions());
@@ -108,24 +108,24 @@ public class ElectricityInputsFactory {
         return inputObjects;
     }
 
-    protected List<InputDef> createCustomWindfarmInputObjects() {
-        List<InputDef> inputObjects = new ArrayList<>();
+    protected List<InputDefDefault> createCustomWindfarmInputObjects() {
+        List<InputDefDefault> inputObjects = new ArrayList<>();
         inputObjects.add(new CustomWindfarmCapacitySlider().getInputDefWithDescriptions());
         inputObjects.add(new CustomWindfarmCurtailmentCheckbox().getInputDefWithDescriptions());
         inputObjects.add(new CustomWindfarmFeedinCapacitySlider().getInputDefWithDescriptions());
         return inputObjects;
     }
 
-    protected List<InputDef> createCustomBatteryInputObjects() {
-        List<InputDef> inputObjects = new ArrayList<>();
+    protected List<InputDefDefault> createCustomBatteryInputObjects() {
+        List<InputDefDefault> inputObjects = new ArrayList<>();
         inputObjects.add(new CustomBatteryStorageSlider().getInputDefWithDescriptions());
         inputObjects.add(new CustomBatteryPowerSlider().getInputDefWithDescriptions());
         inputObjects.add(new CustomBatteryOperationModeDropdown().getInputDefWithDescriptions());
         return inputObjects;
     }
 
-    protected List<InputDef> createHouseholdInputObjects(LoaderRandom cookingRng) {
-        List<InputDef> inputObjects = new ArrayList<>();
+    protected List<InputDefDefault> createHouseholdInputObjects(LoaderRandom cookingRng) {
+        List<InputDefDefault> inputObjects = new ArrayList<>();
         inputObjects.add(new HouseholdPVSlider().getInputDefWithDescriptions());
         inputObjects.add(new HouseholdBatteriesSlider().getInputDefWithDescriptions());
         inputObjects.add(new HouseholdCookingSlider(cookingRng).getInputDefWithDescriptions());
@@ -134,16 +134,16 @@ public class ElectricityInputsFactory {
         return inputObjects;
     }
 
-    protected List<InputDef> createCompanyInputObjects() {
-        List<InputDef> inputObjects = new ArrayList<>();
+    protected List<InputDefDefault> createCompanyInputObjects() {
+        List<InputDefDefault> inputObjects = new ArrayList<>();
         inputObjects.add(new CompanyPVSlider().getInputDefWithDescriptions());
         inputObjects.add(new CompanyElectricityReductionSlider().getInputDefWithDescriptions());
         inputObjects.add(new CompanyCurtailmentCheckbox().getInputDefWithDescriptions());
         return inputObjects;
     }
 
-    protected List<InputDef> createRegionInputObjects(LoaderRandom regionRng) {
-        List<InputDef> inputObjects = new ArrayList<>();
+    protected List<InputDefDefault> createRegionInputObjects(LoaderRandom regionRng) {
+        List<InputDefDefault> inputObjects = new ArrayList<>();
         inputObjects.add(new RegionHouseholdElectricityReductionSlider().getInputDefWithDescriptions());
         inputObjects.add(new RegionCompanyElectricityReductionSlider().getInputDefWithDescriptions());
         inputObjects.add(new RegionIndustryElectricityReduction().getInputDefWithDescriptions());

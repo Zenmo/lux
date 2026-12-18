@@ -4,7 +4,7 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_VehicleType;
 import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import energy.lux.uiservices.engineinterfaces.mobility.VehicleMixUtil;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveCompanies;
@@ -31,8 +31,8 @@ public class CompanyHydrogenCarSlider implements I_InputDefImplementation {
                 + "The minimum value of the slider is set to the amount already present in the current scenario.";
     }
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 MobilitySliderIds.COMPANY_CARS_HYDROGEN_PCT,
                 "Auto's - Waterstof",
                 "Cars - Hydrogen",

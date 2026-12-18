@@ -21,7 +21,7 @@ import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
 public class CompanyInputsFactory {
 
     public CompanyInputs create() {
-        List<InputDef> inputObjects = new ArrayList<>();
+        List<InputDefDefault> inputObjects = new ArrayList<>();
         inputObjects.addAll(gridInputs());
         inputObjects.addAll(electricityInputs());
         inputObjects.addAll(heatInputs());
@@ -29,7 +29,7 @@ public class CompanyInputsFactory {
         return new CompanyInputs(inputObjects);
     }
 
-    protected List<InputDef> gridInputs() {
+    protected List<InputDefDefault> gridInputs() {
         return List.of(
                 new DashboardPhysicalCapacitySlider().getInputDefWithDescriptions(),
                 new DashboardDeliveryCapacitySlider().getInputDefWithDescriptions(),
@@ -38,7 +38,7 @@ public class CompanyInputsFactory {
         );
     }
 
-    protected List<InputDef> electricityInputs() {
+    protected List<InputDefDefault> electricityInputs() {
         return List.of(
                 new DashboardPVSlider().getInputDefWithDescriptions(),
                 new CompanyBatterySlider().getInputDefWithDescriptions(),
@@ -46,20 +46,20 @@ public class CompanyInputsFactory {
         );
     }
 
-    protected List<InputDef> heatInputs() {
+    protected List<InputDefDefault> heatInputs() {
         return List.of(
                 new CompanyHeatingSystemsRadioButton().getInputDefWithDescriptions(),
                 new DashboardHeatReductionSlider().getInputDefWithDescriptions()
         );
     }
 
-    protected List<InputDef> mobilityInputs() {
-        List<InputDef> out = new ArrayList<>();
+    protected List<InputDefDefault> mobilityInputs() {
+        List<InputDefDefault> out = new ArrayList<>();
         out.add(new DashboardMobilityReductionSlider().getInputDefWithDescriptions());
         out.add(new DashboardSmartChargingCheckbox().getInputDefWithDescriptions());
         for (String id : VehicleScenario.companySliderIds()) {
             out.add(
-                    new InputDef(
+                    new InputDefDefault(
                             id,
                             CompanyInputs.VEHICLE_LABELS.get(id).dutch(),
                             CompanyInputs.VEHICLE_LABELS.get(id).english(),

@@ -5,7 +5,7 @@ import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementMaxAvailablePower;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import energy.lux.uiservices.engineinterfaces.mobility.SmartChargingUtil;
@@ -28,8 +28,8 @@ public class DashboardSmartChargingCheckbox implements I_InputDefImplementation 
                 + "so that they can still make their planned trip without causing large peaks.";
     }
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 "cb_smartChargingCompany",
                 "Slim laden",
                 "Smart charging",

@@ -3,7 +3,7 @@ package energy.lux.uiservices.engineinterfaces.electricity.collective.customsola
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.CurtailmentUtil;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
@@ -28,8 +28,8 @@ public class CustomSolarfarmCurtailmentCheckbox implements I_InputDefImplementat
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ID,
                 "Curtailment opwek",
                 "Generation curtailment",

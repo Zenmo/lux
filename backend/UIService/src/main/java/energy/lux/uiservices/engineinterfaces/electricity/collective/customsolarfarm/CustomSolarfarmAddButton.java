@@ -12,9 +12,9 @@ import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.inputs.CustomGcButtonIds;
-import energy.lux.uiservices.engineinterfaces.I_CustomInputDefImplementation;
+import energy.lux.uiservices.engineinterfaces.I_InputDefDrawOnMapImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
-import energy.lux.uiservices.inputs.CustomInputDef;
+import energy.lux.uiservices.inputs.InputDefDrawOnMap;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,7 +22,7 @@ import java.util.List;
  * The button that adds a solar park: makes one from the shape the user drew, on the transformer they picked.
  * It also checks such a shape, because a solar park is the only kind that is drawn as one.
  */
-public class CustomSolarfarmAddButton implements I_CustomInputDefImplementation {
+public class CustomSolarfarmAddButton implements I_InputDefDrawOnMapImplementation {
     public static final int MIN_POLYGON_VERTICES = 3;
     public static final String TOO_FEW_CORNERS = "TOO_FEW_CORNERS";
     public static final String LINES_CROSS = "LINES_CROSS";
@@ -42,8 +42,8 @@ public class CustomSolarfarmAddButton implements I_CustomInputDefImplementation 
     }
 
     @Override
-    public CustomInputDef getCustomInputDef() {
-        return new CustomInputDef(CustomGcButtonIds.ADD_SOLARFARM, "Zonnepark", "Solar park", CustomSolarfarmAddButton::add);
+    public InputDefDrawOnMap getInputDefDrawOnMap() {
+        return new InputDefDrawOnMap(CustomGcButtonIds.ADD_SOLARFARM, "Zonnepark", "Solar park", CustomSolarfarmAddButton::add);
     }
 
     public static GridConnection add(EnergyModel energyModel, double[] ring, String gridNodeId) {

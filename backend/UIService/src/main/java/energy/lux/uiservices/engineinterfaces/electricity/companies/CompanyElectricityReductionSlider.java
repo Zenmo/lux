@@ -3,7 +3,7 @@ package energy.lux.uiservices.engineinterfaces.electricity.companies;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.ElectricityReductionIncreaseUtil;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveCompanies;
 
@@ -29,8 +29,8 @@ public class CompanyElectricityReductionSlider implements I_InputDefImplementati
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ElectricitySliderIds.COMPANY_DEMAND_REDUCTION_PCT,
                 "Besparing elektriciteitsverbruik",
                 "Electricity consumption savings",

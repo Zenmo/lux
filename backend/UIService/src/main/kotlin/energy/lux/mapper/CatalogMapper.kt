@@ -8,9 +8,9 @@ import energy.lux.dto.CatalogSlider
 import energy.lux.dto.CatalogTab
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GridConnection
-import energy.lux.uiservices.inputs.CustomInputDef
+import energy.lux.uiservices.inputs.InputDefDrawOnMap
 import energy.lux.uiservices.inputs.InputCatalog
-import energy.lux.uiservices.inputs.InputDef
+import energy.lux.uiservices.inputs.InputDefDefault
 import energy.lux.uiservices.inputs.InputType
 
 /**
@@ -144,7 +144,7 @@ object CatalogMapper {
      * The row the screen draws an add button for drawn assets from: its labels, help text and whether it is shown or
      * greyed out. Like the remove buttons' rows, it sits in the collective group and holds no value.
      */
-    private fun toButton(d: CustomInputDef, em: EnergyModel, gcs: List<GridConnection>): CatalogSlider = CatalogSlider(
+    private fun toButton(d: InputDefDrawOnMap, em: EnergyModel, gcs: List<GridConnection>): CatalogSlider = CatalogSlider(
         id = d.id(),
         labelDutch = d.labelDutch(),
         labelEnglish = d.labelEnglish(),
@@ -162,7 +162,7 @@ object CatalogMapper {
     )
 
     private fun toSlider(
-        d: InputDef,
+        d: InputDefDefault,
         em: EnergyModel,
         gcs: List<GridConnection>,
     ): CatalogSlider {

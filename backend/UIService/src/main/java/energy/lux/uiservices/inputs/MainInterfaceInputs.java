@@ -7,20 +7,20 @@ public class MainInterfaceInputs {
     protected final ElectricityInputs electricity;
     protected final HeatInputs heat;
     protected final MobilityInputs mobility;
-    protected final List<InputDef> inputObjects;
+    protected final List<InputDefDefault> inputObjects;
 
     public MainInterfaceInputs(ElectricityInputs electricity, HeatInputs heat, MobilityInputs mobility) {
         this.electricity = electricity;
         this.heat = heat;
         this.mobility = mobility;
-        List<InputDef> all = new ArrayList<>();
+        List<InputDefDefault> all = new ArrayList<>();
         all.addAll(electricity.getInputObjects());
         all.addAll(heat.getInputObjects());
         all.addAll(mobility.getInputObjects());
         this.inputObjects = List.copyOf(all);
     }
 
-    public List<InputDef> getInputObjects() {
+    public List<InputDefDefault> getInputObjects() {
         return this.inputObjects;
     }
 

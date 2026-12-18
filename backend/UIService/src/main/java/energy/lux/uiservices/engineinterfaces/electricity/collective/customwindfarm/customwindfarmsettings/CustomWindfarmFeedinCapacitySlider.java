@@ -6,7 +6,7 @@ import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.CurtailmentUtil;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
 import energy.lux.uiservices.engineinterfaces.grid.CapacityUtil;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
@@ -30,8 +30,8 @@ public class CustomWindfarmFeedinCapacitySlider implements I_InputDefImplementat
 
     // Only shown while curtailment is on: without it the contracted capacity limits nothing.
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ID,
                 "Gecontracteerd vermogen",
                 "Contracted capacity",

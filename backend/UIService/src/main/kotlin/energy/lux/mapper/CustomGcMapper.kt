@@ -8,7 +8,7 @@ import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil
 import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.customsolarfarmsettings.CustomSolarfarmCapacitySlider
 import energy.lux.uiservices.inputs.CustomGcInputs
-import energy.lux.uiservices.inputs.InputDef
+import energy.lux.uiservices.inputs.InputDefDefault
 import energy.lux.uiservices.inputs.InputType
 
 /**
@@ -39,7 +39,7 @@ object CustomGcMapper {
         )
     }
 
-    private fun fromDef(d: InputDef, em: EnergyModel, gcs: List<GridConnection>): CustomGcControl {
+    private fun fromDef(d: InputDefDefault, em: EnergyModel, gcs: List<GridConnection>): CustomGcControl {
         val liveRange = d.range()?.read(em, gcs)
         val min = liveRange?.get(0) ?: d.min()
         val raw = d.reader().read(em, gcs)
