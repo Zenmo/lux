@@ -54,6 +54,7 @@
     } from "lux-shared"
     import { client, resolveAssetUrl } from "./client.js"
     import { messagePopup } from "./messagePopup.svelte"
+    import { downloadEsdl } from "./esdlExport.js"
     import { CustomCoop } from "./customCoop.js"
     import { hasNoYearNumbers } from "./state/results.svelte.js"
     import { TopState } from "./state/topState.svelte.js"
@@ -143,6 +144,7 @@
         mapLayers = undefined,
         inputTabs = undefined,
         datasetIcons = {},
+        esdlExport = false,
         onEndSession = undefined,
     }: LuxRenderOptions & {
         onEndSession?: () => void | Promise<void>
@@ -365,6 +367,27 @@
     /** Anything thrown in a catch clause is `unknown`; the messages the app shows are Error messages. */
     const errText = (err: unknown) =>
         err instanceof Error ? err.message : String(err)
+
+    // The ESDL button on the bar: the model and the results of its simulated year as an ESDL file. Settings changed
+    // since the year was last simulated are not in those results, so then a pop-up asks to simulate the year first
+    // and nothing is downloaded.
+    async function exportEsdl() {
+        if (topState.busy) {
+            return
+        }
+        if (topState.unrun > 0 || !topState.results.resultsReady) {
+            messagePopup.show({ key: "app.esdlExport.outOfDate" })
+            return
+        }
+        topState.setBusy(true)
+        try {
+            await downloadEsdl(dataset)
+        } catch (err) {
+            messagePopup.show({ key: "app.esdlExport.failed", vars: { error: errText(err) } })
+        } finally {
+            topState.setBusy(false)
+        }
+    }
 
     /** The buttons of a building pop-up: one per connection that can be selected, by its name. */
     function connectionEntries(connIds: readonly string[]) {
@@ -2672,6 +2695,16 @@
         topState.inputTabs.catalogDataset === dataset
             && topState.inputTabs.catalog?.settings.isPublicModel === true,
     )
+    // The ESDL button, only where the project switches it on for this model. For the same reason as the filter and the
+    // energy hub, a public version has none, nor has a model with companies whose data is hidden: the totals per
+    // grid node in the file could single out such a company. The server refuses those too. Like the public version,
+    // only the catalog of the model on screen counts, so the button waits while a model loads.
+    const esdlExportShown = $derived(
+        resolveOption(esdlExport, optionContext) === true
+            && !isPublicModel
+            && topState.inputTabs.catalogDataset === dataset
+            && topState.inputTabs.catalog?.settings.hasHiddenCompanyData !== true,
+    )
     // The filter or the energy hub may still be open from the model before. A public version closes them.
     $effect(() => {
         if (!isPublicModel) {
@@ -2922,6 +2955,8 @@
             blocked={customGcModeActive}
             publicModel={isPublicModel}
             onendsession={onEndSession}
+            onesdlexport={esdlExportShown ? exportEsdl : undefined}
+            busy={topState.busy}
         />
 
         <!-- The map's own controls, on the map: the building selection top-left beside the scenario rail, and the

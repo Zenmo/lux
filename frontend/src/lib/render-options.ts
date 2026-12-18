@@ -53,6 +53,13 @@ export interface LuxRenderOptions {
      * Hiding `electricity` also hides the buttons to add a solar park, wind farm or battery.
      */
     inputTabs?: Provider<readonly InputTab[]>
+    /**
+     * Whether the bar shows the ESDL button, which downloads the model and the results of its simulated year as an
+     * ESDL file (TNO's Energy System Description Language). Hidden unless this is true, per model if you like:
+     * `({ dataset }) => dataset === "Zandweerd"`. A public version of a model never shows it, nor does a model with
+     * companies whose data is hidden: the totals per grid node in the file could single out such a company.
+     */
+    esdlExport?: Provider<boolean>
 }
 
 /**

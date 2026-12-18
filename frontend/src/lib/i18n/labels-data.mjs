@@ -4243,6 +4243,24 @@ export const LABELS = {
         nl: "Model stoppen",
         en: "Stop the model",
     },
+    /** lux2 — the button on the bar that downloads the model with the results of its year as an ESDL file */
+    "app.esdlExport": {
+        nl: "ESDL",
+        en: "ESDL",
+    },
+    "app.esdlExport.hint": {
+        nl: "Download het model en de resultaten van het gesimuleerde jaar als ESDL-bestand",
+        en: "Download the model and the results of the calculated year as an ESDL file",
+    },
+    /** lux2 — the pop-up when the settings changed since the year was last simulated; nothing is downloaded */
+    "app.esdlExport.outOfDate": {
+        nl: "De instellingen zijn veranderd sinds het jaar voor het laatst is gesimuleerd. Klik eerst op 'Jaar simuleren' en exporteer daarna opnieuw.",
+        en: "The settings have changed since the year was last calculated. First click 'Calculate year', then export again.",
+    },
+    "app.esdlExport.failed": {
+        nl: "Het ESDL-bestand kon niet worden gemaakt: {error}",
+        en: "The ESDL file could not be made: {error}",
+    },
     "app.layers.netLines": {
         nl: "Kabels & lijnen",
         en: "Cables & lines",
