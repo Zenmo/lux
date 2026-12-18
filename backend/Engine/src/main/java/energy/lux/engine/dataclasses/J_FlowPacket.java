@@ -18,14 +18,24 @@ import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 public class J_FlowPacket implements Serializable {
     public J_FlowsMap flowsMap;
     public double energyUse_kW;
+    public double energyLost_kW;
     public J_ValueMap assetFlowsMap;
 
     /**
      * Default constructor
      */
     public J_FlowPacket(J_FlowsMap flowsMap, double energyUse_kW, J_ValueMap assetFlowsMap) {
+        this(flowsMap, energyUse_kW, 0, assetFlowsMap);
+    }
+
+    /**
+     * Constructor for an asset that loses part of the energy it converts or stores: energyLost_kW is part of
+     * energyUse_kW.
+     */
+    public J_FlowPacket(J_FlowsMap flowsMap, double energyUse_kW, double energyLost_kW, J_ValueMap assetFlowsMap) {
         this.flowsMap = flowsMap;
         this.energyUse_kW = energyUse_kW;
+        this.energyLost_kW = energyLost_kW;
         this.assetFlowsMap = assetFlowsMap;
     }
 

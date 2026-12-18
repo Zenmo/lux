@@ -110,6 +110,7 @@ public class J_EAConversionElectrolyser extends J_EAConversion implements Serial
 
         this.energyUse_kW = (electricityConsumption_kW - hydrogenProduction_kW);
         this.energyUsed_kWh += energyUse_kW * this.timeParameters.getTimeStep_h();
+        this.energyLost_kW = energyUse_kW;
 
         flowsMap.put(OL_EnergyCarriers.ELECTRICITY, electricityConsumption_kW);
         flowsMap.put(OL_EnergyCarriers.HYDROGEN, -hydrogenProduction_kW);

@@ -77,6 +77,7 @@ public class J_EAConversionGasCHP extends J_EAConversion implements Serializable
 
         this.energyUse_kW = methaneConsumption_kW - heatProduction_kW - electricityProduction_kW;
         this.energyUsed_kWh += energyUse_kW * this.timeParameters.getTimeStep_h();
+        this.energyLost_kW = energyUse_kW;
         // this.heatProduced_kWh += heatProduction_kW * timestep_h;
         // this.electricityProduced_kWh += electricityProduction_kW * timestep_h;
         flowsMap.put(OL_EnergyCarriers.HEAT, -heatProduction_kW);

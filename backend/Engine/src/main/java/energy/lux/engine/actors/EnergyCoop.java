@@ -92,6 +92,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     public J_AssetsMetaData v_liveAssetsMetaData = new J_AssetsMetaData(this);
     public J_ConnectionMetaData v_liveConnectionMetaData = new J_ConnectionMetaData(this);
     public J_ValueMap fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
+    public J_ValueMap<OL_EnergyAssetType> fm_currentEnergyLosses_kW = new J_ValueMap(OL_EnergyAssetType.class);
     public double v_batteryStoredEnergy_kWh;
     public J_RapidRunData v_originalRapidRunData;
     public double v_cumulativeIndividualPeakFeedinOriginal_kW;
@@ -330,6 +331,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         fm_currentConsumptionFlows_kW = new J_FlowsMap();
         fm_currentBalanceFlows_kW = new J_FlowsMap();
         fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
+        fm_currentEnergyLosses_kW = new J_ValueMap(OL_EnergyAssetType.class);
         fm_heatFromEnergyCarrier_kW = new J_FlowsMap();
         fm_consumptionForHeating_kW = new J_FlowsMap();
 
@@ -490,6 +492,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         fm_currentConsumptionFlows_kW.clear();
         fm_currentBalanceFlows_kW.clear();
         fm_currentAssetFlows_kW.clear();
+        fm_currentEnergyLosses_kW.clear();
         fm_heatFromEnergyCarrier_kW.clear();
         fm_consumptionForHeating_kW.clear();
         v_currentPrimaryEnergyProduction_kW = 0;
@@ -508,6 +511,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 fm_heatFromEnergyCarrier_kW.addFlows(gc.fm_heatFromEnergyCarrier_kW);
                 fm_consumptionForHeating_kW.addFlows(gc.fm_consumptionForHeating_kW);
                 fm_currentAssetFlows_kW.addFlows(gc.fm_currentAssetFlows_kW);
+                fm_currentEnergyLosses_kW.addFlows(gc.fm_currentEnergyLosses_kW);
                 v_currentFinalEnergyConsumption_kW += gc.v_currentFinalEnergyConsumption_kW;
                 v_currentPrimaryEnergyProduction_kW += gc.v_currentPrimaryEnergyProduction_kW;
                 v_currentEnergyCurtailed_kW += gc.v_currentEnergyCurtailed_kW;
@@ -530,6 +534,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 fm_heatFromEnergyCarrier_kW.addFlows(EC.fm_heatFromEnergyCarrier_kW);
                 fm_consumptionForHeating_kW.addFlows(EC.fm_consumptionForHeating_kW);
                 fm_currentAssetFlows_kW.addFlows(EC.fm_currentAssetFlows_kW);
+                fm_currentEnergyLosses_kW.addFlows(EC.fm_currentEnergyLosses_kW);
                 v_currentPrimaryEnergyProduction_kW += EC.v_currentPrimaryEnergyProduction_kW;
                 v_currentFinalEnergyConsumption_kW += EC.v_currentFinalEnergyConsumption_kW;
                 v_currentEnergyCurtailed_kW += EC.v_currentEnergyCurtailed_kW;
@@ -699,6 +704,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                         gc.v_rapidRunData.acc_dailyAverageFinalEnergyConsumption_kW
                 );
                 v_rapidRunData.acc_totalEnergyCurtailed_kW.add(gc.v_rapidRunData.acc_totalEnergyCurtailed_kW);
+                v_rapidRunData.am_totalEnergyLosses_kW.add(gc.v_rapidRunData.am_totalEnergyLosses_kW);
                 v_rapidRunData.acc_totalPrimaryEnergyProductionHeatpumps_kW.add(
                         gc.v_rapidRunData.acc_totalPrimaryEnergyProductionHeatpumps_kW
                 );
@@ -968,6 +974,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 fm_heatFromEnergyCarrier_kW,
                 fm_consumptionForHeating_kW,
                 fm_currentAssetFlows_kW,
+                fm_currentEnergyLosses_kW,
                 v_currentPrimaryEnergyProduction_kW,
                 v_currentFinalEnergyConsumption_kW,
                 v_currentPrimaryEnergyProductionHeatpumps_kW,
@@ -1031,6 +1038,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 activeConsumptionEnergyCarriers_rapidRun.addAll(GC.v_rapidRunData.activeConsumptionEnergyCarriers);
                 activeProductionEnergyCarriers_rapidRun.addAll(GC.v_rapidRunData.activeProductionEnergyCarriers);
                 activeAssetFlows_rapidRun.addAll(GC.v_rapidRunData.assetsMetaData.activeAssetFlows);
+                v_rapidRunData.assetsMetaData.activeEnergyAssetTypes.addAll(GC.v_rapidRunData.assetsMetaData.activeEnergyAssetTypes);
                 GC.v_rapidRunData.assetsMetaData
                     .getNumberOfActiveAssetsMap()
                     .forEach((key, value) -> map_numberOfActiveAssets_rapidRun.merge(key, value, Double::sum));
@@ -1101,6 +1109,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 v_originalRapidRunData.acc_totalEnergyCurtailed_kW.add(
                         gc.v_originalRapidRunData.acc_totalEnergyCurtailed_kW
                 );
+                v_originalRapidRunData.am_totalEnergyLosses_kW.add(gc.v_originalRapidRunData.am_totalEnergyLosses_kW);
                 v_originalRapidRunData.acc_totalPrimaryEnergyProductionHeatpumps_kW.add(
                         gc.v_originalRapidRunData.acc_totalPrimaryEnergyProductionHeatpumps_kW
                 );
@@ -1246,6 +1255,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 );
                 activeProductionEnergyCarriers_rapidRun.addAll(GC.v_originalRapidRunData.activeProductionEnergyCarriers);
                 activeAssetFlows_rapidRun.addAll(GC.v_originalRapidRunData.assetsMetaData.activeAssetFlows);
+                v_originalRapidRunData.assetsMetaData.activeEnergyAssetTypes.addAll(GC.v_originalRapidRunData.assetsMetaData.activeEnergyAssetTypes);
                 GC.v_originalRapidRunData.assetsMetaData
                     .getNumberOfActiveAssetsMap()
                     .forEach((key, value) -> map_numberOfActiveAssets_rapidRun.merge(key, value, Double::sum));

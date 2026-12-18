@@ -21,6 +21,7 @@ import java.util.*;
 public class J_AssetsMetaData {
     public Agent parentAgent;
     public EnumSet<OL_AssetFlowCategories> activeAssetFlows = EnumSet.noneOf(OL_AssetFlowCategories.class);
+    public EnumSet<OL_EnergyAssetType> activeEnergyAssetTypes = EnumSet.noneOf(OL_EnergyAssetType.class);
     public Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets;
     public Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW;
     public Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh;
@@ -76,6 +77,7 @@ public class J_AssetsMetaData {
             if (GC.v_isActive) {
                 for (J_EA ea : GC.c_energyAssets) {
                     if (ea.getEAType() != null) {
+                        activeEnergyAssetTypes.add(ea.getEAType());
                         double capacityEA_kW = NullUtil.zeroIfNull(map_activeAssetsCapacity_kW.get(ea.getEAType()));
                         double storageCapacityEA_kWh = NullUtil.zeroIfNull(map_activeAssetsStorageCapacity_kWh.get(ea.getEAType()));
                         double numberOfActiveEA = NullUtil.zeroIfNull(map_numberOfActiveAssets.get(ea.getEAType()));

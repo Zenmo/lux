@@ -71,7 +71,7 @@ public class ChargingStationBuilder {
                             chargerProfile = f_getChargerProfile(c_chargerProfiles_data, energyModel, random, avgc_data);
                             sessionSocketNr = 0;
                         }
-                        new J_EAChargingSession(chargingStation, chargerProfile, sessionSocketNr, energyModel.p_timeParameters);
+                        new J_EAChargingSession(chargingStation, chargerProfile, sessionSocketNr, avgc_data.avgChargeEfficiencyEV_fr(), energyModel.p_timeParameters);
                         sessionSocketNr++;
                     }
                 } 

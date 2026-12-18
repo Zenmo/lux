@@ -115,6 +115,7 @@ public class J_EAConversion extends J_EAFlex {
     public void operate(double powerFraction_fr, J_TimeVariables timeVariables) {
         this.energyUse_kW = powerFraction_fr * this.inputCapacity_kW * (1 - this.eta_r);
         this.energyUsed_kWh += this.energyUse_kW * this.timeParameters.getTimeStep_h();
+        this.energyLost_kW = this.energyUse_kW;
         this.flowsMap.put(this.energyCarrierConsumed, powerFraction_fr * this.inputCapacity_kW);
         // We don't put here, in case the energy carrier is the same
         this.flowsMap

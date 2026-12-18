@@ -36,6 +36,7 @@ public abstract class J_EA implements Cloneable, I_StoreStatesAndReset {
     protected double energyUsed_kWh = 0.0;
     protected double energyUse_kW = 0.0;
     protected double energyUsedStored_kWh = 0.0;
+    protected double energyLost_kW = 0.0;
     protected boolean isRemoved = false;
 
     /**
@@ -66,6 +67,7 @@ public abstract class J_EA implements Cloneable, I_StoreStatesAndReset {
         flowsMap.clear();
         assetFlowsMap.clear();
         energyUse_kW = 0;
+        energyLost_kW = 0;
     }
 
     public void storeStatesAndReset() {
