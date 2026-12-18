@@ -98,5 +98,6 @@ COPY --from=builder /app/backend/Loader/data/ /app/backend/Loader/data/
 
 EXPOSE 80
 
-# Args: [http4kPort]. The API server serves both the API and the frontend on 80.
+# Args: [http4kPort]. The API server serves both the API and the frontend on 80. The image runs all demo datasets;
+# a dataset alone runs from its own class, e.g. energy.lux.LUX_Demo_Model.woonwijk.RunDemo_Woonwijk (see RunCatalogServer).
 CMD ["/app/bin/lux-demo", "80"]

@@ -118,6 +118,7 @@ tasks.register<JavaExec>("runDataAssemblerBusinessparkModel") {
     classpath = sourceSets["main"].runtimeClasspath
 }
 
+// All demo datasets in one API; the interface switches between them.
 tasks.register<JavaExec>("runCatalogServer") {
     workingDir = repoRoot
     group = "application"
@@ -125,6 +126,22 @@ tasks.register<JavaExec>("runCatalogServer") {
     maxHeapSize = "6g"
     classpath = sourceSets["main"].runtimeClasspath
     standardInput = System.`in`
+}
+
+// The API with only one demo dataset: runDemo_Bedrijventerrein, runDemo_Woonwijk or runDemo_Regio.
+mapOf(
+    "Demo_Bedrijventerrein" to "businesspark",
+    "Demo_Woonwijk" to "woonwijk",
+    "Demo_Regio" to "region",
+).forEach { (dataset, folder) ->
+    tasks.register<JavaExec>("run$dataset") {
+        workingDir = repoRoot
+        group = "application"
+        mainClass.set("energy.lux.LUX_Demo_Model.$folder.Run$dataset")
+        maxHeapSize = "6g"
+        classpath = sourceSets["main"].runtimeClasspath
+        standardInput = System.`in`
+    }
 }
 
 // demo/secrets.env is gitignored and holds the Vallum credentials. Every JavaExec task in this build
