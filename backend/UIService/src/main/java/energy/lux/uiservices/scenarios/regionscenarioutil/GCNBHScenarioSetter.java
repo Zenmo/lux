@@ -247,13 +247,13 @@ public class GCNBHScenarioSetter {
         J_EAProduction PV_EA_households = findFirst(NBH.c_productionAssets, EA -> EA.getName().equals(RegionHouseholdRooftopPVSlider.HOUSEHOLD_PV_NAME));
 
         //Set the capacity of the asset (houses)
-        PV_EA_households.setCapacityElectric_kW(scenarioSettings.rooftopPV_households_kW(), NBH);
+        PV_EA_households.setCapacityElectric_kW(scenarioSettings.rooftopPV_households_kW());
 
         //Find the correct production asset (companies)
         J_EAProduction PV_EA_companies = findFirst(NBH.c_productionAssets, EA -> EA.getName().equals(RegionCompanyRooftopPVSlider.COMPANY_PV_NAME));
 
         //Set the capacity of the asset (companies)
-        PV_EA_companies.setCapacityElectric_kW(scenarioSettings.rooftopPV_companies_kW(), NBH);
+        PV_EA_companies.setCapacityElectric_kW(scenarioSettings.rooftopPV_companies_kW());
     }
 
     private static void f_setLargeScaleProductionScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings, EnergyModel energyModel) {
@@ -288,7 +288,7 @@ public class GCNBHScenarioSetter {
 
         //Storage: grid battery and home batteries
         double storageCapacity_kWh = scenarioSettings.gridBatteryCapacity_kWh() + RegionHouseholdBatteriesSlider.householdBatteryCapacity_kWh(NBH);
-        GridBattery.setStorageCapacity_kWh(storageCapacity_kWh, NBH);
+        GridBattery.setStorageCapacity_kWh(storageCapacity_kWh);
         //Efficiency: that of the grid batteries and the home batteries, weighed by their storage
         double gridBatteryShare_fr = storageCapacity_kWh > 0 ? scenarioSettings.gridBatteryCapacity_kWh() / storageCapacity_kWh : 1;
         GridBattery.setRoundTripEfficiency_r(gridBatteryShare_fr * scenarioSettings.gridBatteryRoundTripEfficiency_fr() + (1 - gridBatteryShare_fr) * scenarioSettings.householdBatteryRoundTripEfficiency_fr());

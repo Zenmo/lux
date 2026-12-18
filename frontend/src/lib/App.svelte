@@ -3344,8 +3344,8 @@
                                 onscenario={topState.pickScenario}
                                 onsavescenario={topState.saveScenario}
                                 savingScenario={topState.scenario.savingScenario}
-                                saveScenarioError={topState.scenario.saveScenarioError}
-                                ondismisssaveerror={topState.clearSaveScenarioError}
+                                scenarioError={topState.scenario.scenarioError}
+                                ondismissscenarioerror={topState.clearScenarioError}
                                 busy={topState.busy}
                                 stagedScenario={topState.scenario.stagedScenario}
                                 onehub={isPublicModel ? undefined : setEHubOpen}

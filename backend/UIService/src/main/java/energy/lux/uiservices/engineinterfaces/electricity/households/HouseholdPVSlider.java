@@ -12,7 +12,7 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,8 +38,8 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ElectricitySliderIds.HOUSEHOLD_ROOFTOP_PV_PCT,
                 "Huizen met PV",
                 "Homes with PV",
@@ -67,13 +67,16 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
         if (nb == 0) {
             return 0;
         }
-        int withPV = (int) houses
-            .stream()
-            .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
-                    OL_AssetFlowCategories.pvProductionElectric_kW
-            ))
-            .count();
+        int withPV = (int) houses.stream().filter(HouseholdPVSlider::hasPV).count();
         return 100.0 * withPV / nb;
+    }
+
+    private static boolean hasPV(GCHouse house) {
+        return hasPVAsset(house) || house.f_getPVInsideMeasuredLoad_kW() > 0;
+    }
+
+    private static boolean hasPVAsset(GCHouse house) {
+        return house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW);
     }
 
     // Effect
@@ -87,18 +90,14 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
                 new ArrayList<GCHouse>(orderedPVSystemsHouses.stream().filter(gcList::contains).toList());
         int nbHouses = houses.size();
         // AnyLogic count(coll, pred) -> stream count (identical semantics; count() is not in the compat shim).
-        int nbHousesWithPV = (int) houses
-            .stream()
-            .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
-                    OL_AssetFlowCategories.pvProductionElectric_kW
-            ))
-            .count();
+        int nbHousesWithPV = (int) houses.stream().filter(HouseholdPVSlider::hasPV).count();
         int nbHousesWithPVGoal = roundToInt(PV_pct / 100.0 * nbHouses);
         while (nbHousesWithPVGoal < nbHousesWithPV) {
-            // remove excess PV systems
-            GCHouse house = findFirst(houses, x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
-                    OL_AssetFlowCategories.pvProductionElectric_kW
-            ));
+            // remove excess PV systems; panels inside a measured load have no asset and stay
+            GCHouse house = findFirst(houses, HouseholdPVSlider::hasPVAsset);
+            if (house == null) {
+                break;
+            }
             J_EA pvAsset = findFirst(house.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
             if (pvAsset != null) {
                 pvAsset.removeEnergyAsset();
@@ -116,9 +115,7 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
         }
 
         while (nbHousesWithPVGoal > nbHousesWithPV) {
-            GCHouse house = findFirst(houses, x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
-                    OL_AssetFlowCategories.pvProductionElectric_kW
-            ) == false);
+            GCHouse house = findFirst(houses, x -> !hasPV(x));
             if (house == null) {
                 // (stripped traceln: "No gridconnection without PV panels found")
                 break;

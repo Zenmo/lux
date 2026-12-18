@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Every control (InputDef) of the company dashboard.
+ * Every control (InputDefDefault) of the company dashboard.
  * Analogue of ElectricityInputs, HeatInputs, MobilityInputs
  *
  * One instance serves every company connection: the definitions hold no connection, the caller passes the
@@ -36,20 +36,20 @@ public class CompanyInputs {
             Map.entry("sl_petroleumFuelTrucksCompany", new VehicleLabel("Trucks — Fossiele brandstof", "Trucks — Fossil fuel"))
     );
 
-    protected final List<InputDef> inputObjects;
-    protected final Map<String, InputDef> byId;
+    protected final List<InputDefDefault> inputObjects;
+    protected final Map<String, InputDefDefault> byId;
 
-    public CompanyInputs(List<InputDef> inputObjects) {
+    public CompanyInputs(List<InputDefDefault> inputObjects) {
         this.inputObjects = List.copyOf(inputObjects);
 
-        LinkedHashMap<String, InputDef> index = new LinkedHashMap<>();
-        for (InputDef d : this.inputObjects) {
+        LinkedHashMap<String, InputDefDefault> index = new LinkedHashMap<>();
+        for (InputDefDefault d : this.inputObjects) {
             index.put(d.id(), d);
         }
         this.byId = Map.copyOf(index);
     }
 
-    public List<InputDef> getInputObjects() {
+    public List<InputDefDefault> getInputObjects() {
         return this.inputObjects;
     }
 
@@ -68,7 +68,7 @@ public class CompanyInputs {
         if (SCENARIO_RADIO_ID.equals(inputId)) {
             applyScenarioRadio(em, gc, value);
         } else {
-            InputDef def = byId.get(inputId);
+            InputDefDefault def = byId.get(inputId);
             if (def == null || def.effect() == null) {
                 return false;
             }
@@ -111,7 +111,7 @@ public class CompanyInputs {
         }
     }
 
-    private static void rejectRefusedOption(InputDef def, double value) {
+    private static void rejectRefusedOption(InputDefDefault def, double value) {
         if (def.kind() != InputType.ENUM) {
             return;
         }
@@ -127,7 +127,7 @@ public class CompanyInputs {
      * loaded with "Custom" heating. The engine can not build that option again, so the connection can not leave
      * it either: the screen shows the control disabled, and {@link #applyValue} refuses any other value.
      */
-    public static boolean isOnRefusedOption(EnergyModel em, InputDef def, List<GridConnection> gcs) {
+    public static boolean isOnRefusedOption(EnergyModel em, InputDefDefault def, List<GridConnection> gcs) {
         if (def.kind() != InputType.ENUM || def.reader() == null || def.disabledOptions().isEmpty()) {
             return false;
         }
@@ -139,7 +139,7 @@ public class CompanyInputs {
         return Double.isFinite(current) && def.disabledOptions().contains((int) Math.round(current));
     }
 
-    private static void rejectLeavingRefusedOption(EnergyModel em, InputDef def, GridConnection gc) {
+    private static void rejectLeavingRefusedOption(EnergyModel em, InputDefDefault def, GridConnection gc) {
         if (isOnRefusedOption(em, def, List.of(gc))) {
             String reason = def.optionReason() != null ? " — " + def.optionReason() : "";
             throw new IllegalArgumentException(def.id() + " can not be changed for " + gc.p_gridConnectionID

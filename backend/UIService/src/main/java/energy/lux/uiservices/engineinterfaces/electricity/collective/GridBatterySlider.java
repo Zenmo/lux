@@ -5,7 +5,7 @@ import energy.lux.engine.energyassets.J_EAStorageElectric;
 import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getGridBatteries;
@@ -28,8 +28,8 @@ public class GridBatterySlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ElectricitySliderIds.GRID_BATTERIES_MWH,
                 "Netbatterij capaciteit",
                 "Grid battery capacity",
@@ -100,7 +100,7 @@ public class GridBatterySlider implements I_InputDefImplementation {
                 allocatedElecticCapacity_kW = allocatedStorageCapacity_kWh * (batteryAsset.getCapacityElectric_kW() / batteryAsset.getStorageCapacity_kWh());
             }
             batteryAsset.setCapacityElectric_kW(allocatedElecticCapacity_kW);
-            batteryAsset.setStorageCapacity_kWh(allocatedStorageCapacity_kWh, gc);
+            batteryAsset.setStorageCapacity_kWh(allocatedStorageCapacity_kWh);
             gc.v_liveConnectionMetaData.setCapacities_kW(
                     allocatedElecticCapacity_kW,
                     allocatedElecticCapacity_kW,

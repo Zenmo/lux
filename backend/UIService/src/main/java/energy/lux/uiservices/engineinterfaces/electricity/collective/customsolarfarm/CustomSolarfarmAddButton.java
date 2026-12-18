@@ -11,7 +11,10 @@ import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_PVOrientation;
 import energy.lux.engine.utils.GISUtil;
+import energy.lux.inputs.CustomGcButtonIds;
+import energy.lux.uiservices.engineinterfaces.I_InputDefDrawOnMapImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
+import energy.lux.uiservices.inputs.InputDefDrawOnMap;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,12 +22,29 @@ import java.util.List;
  * The button that adds a solar park: makes one from the shape the user drew, on the transformer they picked.
  * It also checks such a shape, because a solar park is the only kind that is drawn as one.
  */
-public final class CustomSolarfarmAddButton {
+public class CustomSolarfarmAddButton implements I_InputDefDrawOnMapImplementation {
     public static final int MIN_POLYGON_VERTICES = 3;
     public static final String TOO_FEW_CORNERS = "TOO_FEW_CORNERS";
     public static final String LINES_CROSS = "LINES_CROSS";
 
     private static final String OWNER = "Slider solarfarm owner";
+
+    @Override
+    public String getDutchDescription() {
+        return "Met deze knop teken je een zonnepark op de kaart. "
+                + "Klik de hoekpunten van het terrein aan en kies daarna het trafostation waar je het zonnepark op wilt aansluiten.";
+    }
+
+    @Override
+    public String getEnglishDescription() {
+        return "With this button you draw a solar park on the map. "
+                + "Click the corners of the site, then pick the substation you want to connect the solar park to.";
+    }
+
+    @Override
+    public InputDefDrawOnMap getInputDefDrawOnMap() {
+        return new InputDefDrawOnMap(CustomGcButtonIds.ADD_SOLARFARM, "Zonnepark", "Solar park", CustomSolarfarmAddButton::add);
+    }
 
     public static GridConnection add(EnergyModel energyModel, double[] ring, String gridNodeId) {
         GridNode gn = CustomGcUtil.requireGridNode(energyModel, gridNodeId);

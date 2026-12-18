@@ -10,7 +10,7 @@ import energy.lux.engine.optionlists.OL_HouseholdCookingMethod;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import java.util.function.Predicate;
@@ -37,8 +37,8 @@ public class HouseholdCookingSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ElectricitySliderIds.HOUSEHOLD_ELECTRIC_COOKING_PCT,
                 "Huizen met elektrisch koken",
                 "Homes with electric cooking",

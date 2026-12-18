@@ -9,7 +9,7 @@ export type ScenarioView = Readonly<
         | "loadingScenario"
         | "savingScenario"
         | "scenarioSaved"
-        | "saveScenarioError"
+        | "scenarioError"
     >
 >
 
@@ -27,8 +27,8 @@ export class ScenarioState {
     #savingScenario = $state<boolean>(false)
     /** Indicate whether the last save request stored the scenario. */
     #scenarioSaved = $state<boolean>(false)
-    /** Store the localization key of the last scenario save failure, if any. */
-    #saveScenarioError = $state<LabelKey | null>(null)
+    /** Store the localization key of the last failed scenario pick or save, if any. */
+    #scenarioError = $state<LabelKey | null>(null)
 
     constructor(scenarioUUID: string | null = null) {
         this.#scenarioUUID = scenarioUUID
@@ -54,8 +54,8 @@ export class ScenarioState {
         return this.#scenarioSaved
     }
 
-    get saveScenarioError(): LabelKey | null {
-        return this.#saveScenarioError
+    get scenarioError(): LabelKey | null {
+        return this.#scenarioError
     }
 
     /** Synchronize the active scenario UUID from a catalog, standings, or results response. */
@@ -79,7 +79,7 @@ export class ScenarioState {
         this.#scenarioSaved = saved
     }
 
-    setSaveError = (errorKey: LabelKey | null): void => {
-        this.#saveScenarioError = errorKey
+    setScenarioError = (errorKey: LabelKey | null): void => {
+        this.#scenarioError = errorKey
     }
 }

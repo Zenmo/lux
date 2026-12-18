@@ -6,9 +6,9 @@ import energy.lux.engine.EnergyModel
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil
-import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings.CustomSolarfarmCapacitySlider
+import energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.customsolarfarmsettings.CustomSolarfarmCapacitySlider
 import energy.lux.uiservices.inputs.CustomGcInputs
-import energy.lux.uiservices.inputs.InputDef
+import energy.lux.uiservices.inputs.InputDefDefault
 import energy.lux.uiservices.inputs.InputType
 
 /**
@@ -19,7 +19,7 @@ import energy.lux.uiservices.inputs.InputType
  */
 object CustomGcMapper {
 
-    fun toSettings(em: EnergyModel, gc: GridConnection): CustomGcSettings {
+    fun toSettings(em: EnergyModel, gc: GridConnection, customGc: CustomGcInputs): CustomGcSettings {
         val kind = CustomGcUtil.kindOf(gc)
         val gcs = listOf(gc)
         val readouts = LinkedHashMap<String, Double>()
@@ -33,13 +33,13 @@ object CustomGcMapper {
             name = CustomGcUtil.annotationOf(gc),
             gridNodeId = gc.p_parentNodeElectricID,
             readouts = readouts,
-            controls = CustomGcInputs.inputsOf(kind)
+            controls = customGc.inputsOf(kind)
                 .filter { it.shown()?.read(em, gcs) != false }
                 .map { fromDef(it, em, gcs) },
         )
     }
 
-    private fun fromDef(d: InputDef, em: EnergyModel, gcs: List<GridConnection>): CustomGcControl {
+    private fun fromDef(d: InputDefDefault, em: EnergyModel, gcs: List<GridConnection>): CustomGcControl {
         val liveRange = d.range()?.read(em, gcs)
         val min = liveRange?.get(0) ?: d.min()
         val raw = d.reader().read(em, gcs)

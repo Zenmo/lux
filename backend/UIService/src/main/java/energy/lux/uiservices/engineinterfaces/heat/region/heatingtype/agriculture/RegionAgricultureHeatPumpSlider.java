@@ -5,7 +5,7 @@ import energy.lux.engine.optionlists.OL_Sectors;
 import energy.lux.inputs.HeatSliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.heat.region.heatingtype.RegionHeatingTypeUtil;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveNeighborhoods;
@@ -22,14 +22,14 @@ public class RegionAgricultureHeatPumpSlider implements I_InputDefImplementation
     }
 
     @Override
-    public InputDef getInputDef() {
+    public InputDefDefault getInputDef() {
         String id = HeatSliderIds.REGION_AGRICULTURE_HEAT_PUMP_PCT;
         String labelDutch = "Elek. warmtepomp";
         String labelEnglish = "Electric heat pump";
         String group = "wm_region_agriculture";
         OL_Sectors sector = OL_Sectors.AGRICULTURE;
         OL_GridConnectionHeatingType heatingType = OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP;
-        return new InputDef(
+        return new InputDefDefault(
                 id,
                 labelDutch,
                 labelEnglish,

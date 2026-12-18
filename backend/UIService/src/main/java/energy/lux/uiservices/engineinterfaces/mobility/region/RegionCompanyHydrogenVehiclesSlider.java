@@ -3,7 +3,7 @@ package energy.lux.uiservices.engineinterfaces.mobility.region;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveNeighborhoods;
@@ -21,11 +21,11 @@ public class RegionCompanyHydrogenVehiclesSlider implements I_InputDefImplementa
     }
 
     @Override
-    public InputDef getInputDef() {
+    public InputDefDefault getInputDef() {
         String id = MobilitySliderIds.REGION_COMPANY_VEHICLES_HYDROGEN_PCT;
         String labelDutch = "Waterstof";
         String labelEnglish = "Hydrogen";
-        return new InputDef(
+        return new InputDefDefault(
                 id,
                 labelDutch,
                 labelEnglish,

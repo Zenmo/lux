@@ -1,4 +1,4 @@
-package energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.settings;
+package energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.customsolarfarmsettings;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAProduction;
@@ -7,7 +7,7 @@ import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
 
@@ -29,8 +29,8 @@ public class CustomSolarfarmCapacitySlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ID,
                 "Vermogen per hectare",
                 "Power per hectare",
@@ -71,7 +71,7 @@ public class CustomSolarfarmCapacitySlider implements I_InputDefImplementation {
         }
         double installedCapacity_kW = capacity_kWpha * CustomGcUtil.solarfarmArea_ha(gc);
         double maxContractedCapacity_kW = Math.ceil(installedCapacity_kW / 10.0) * 10.0;
-        pv.setCapacityElectric_kW(installedCapacity_kW, gc);
+        pv.setCapacityElectric_kW(installedCapacity_kW);
         gc.v_liveConnectionMetaData.setCapacities_kW(0, maxContractedCapacity_kW, maxContractedCapacity_kW);
     }
 }

@@ -1,11 +1,11 @@
-package energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.settings;
+package energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.customgridbatterysettings;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAStorageElectric;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
 
@@ -30,8 +30,8 @@ public class CustomBatteryStorageSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ID,
                 "Opslagcapaciteit",
                 "Storage capacity",
@@ -61,7 +61,7 @@ public class CustomBatteryStorageSlider implements I_InputDefImplementation {
         }
         // Keeps the battery's own power/storage ratio, within the power slider's range.
         double power_MW = storage_MWh * asset.getCapacityElectric_kW() / asset.getStorageCapacity_kWh();
-        asset.setStorageCapacity_kWh(storage_MWh * 1000.0, gc);
+        asset.setStorageCapacity_kWh(storage_MWh * 1000.0);
         double[] powerRange_MW = CustomBatteryPowerSlider.range_MW(em, gc);
         double power_kW = Math.min(Math.max(power_MW, powerRange_MW[0]), powerRange_MW[1]) * 1000.0;
         asset.setCapacityElectric_kW(power_kW);

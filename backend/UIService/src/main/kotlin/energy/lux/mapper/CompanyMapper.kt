@@ -12,7 +12,7 @@ import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_Days
 import energy.lux.engine.optionlists.OL_VehicleType
 import energy.lux.uiservices.inputs.CompanyInputs
-import energy.lux.uiservices.inputs.InputDef
+import energy.lux.uiservices.inputs.InputDefDefault
 import energy.lux.uiservices.inputs.InputType
 import energy.lux.uiservices.scenarios.CompanyScenarioRadioButton
 import energy.lux.uiservices.scenarios.TripConfiguration
@@ -31,7 +31,7 @@ import energy.lux.uiservices.scenarios.VehicleScenario
  *
  * ### Which widget a control is drawn with is decided HERE
  *
- * [InputType] describes the VALUE domain — continuous, boolean, or a discrete index into `options`. The
+ * [InputType] describes the VALUE domain — continuous, boolean, a discrete index into `options`, or none for a button. The
  * company screen's `kind` names a WIDGET, and the two are not the same axis: the main interface draws an
  * `ENUM` as a dropdown and this screen draws the same shape as a radio group. So the definition says what a
  * control IS and this file says how it is rendered — which is exactly the split [CatalogMapper] already
@@ -45,7 +45,7 @@ object CompanyMapper {
     private const val NO_PRESET_SELECTED = -1
 
     /** [InputType] (what the value IS) to this screen's `kind` (how it is DRAWN). See the class comment. */
-    private fun widgetFor(d: InputDef): String = when (d.kind()) {
+    private fun widgetFor(d: InputDefDefault): String = when (d.kind()) {
         InputType.SLIDER -> "slider"
         InputType.CHECKBOX -> "checkbox"
         InputType.ENUM -> "radio"
@@ -106,12 +106,12 @@ object CompanyMapper {
      * One writable control, off its definition — this screen's counterpart of `CatalogMapper.toSlider`.
      *
      * The bounds-carrying fields are emitted for sliders only, as the document has always done: a checkbox
-     * has a `min`/`max`/`step` on the definition (0..1) because every [InputDef] does, but sending them would
+     * has a `min`/`max`/`step` on the definition (0..1) because every [InputDefDefault] does, but sending them would
      * be noise the screen has never read. As in [CatalogMapper], the bounds come from the range reader when
      * there is one, and a reader that cannot produce a finite number falls back to the declared default.
      */
     private fun fromDef(
-        d: InputDef,
+        d: InputDefDefault,
         em: EnergyModel,
         gcs: List<GridConnection>,
         vehicleBoundsSource: String,
@@ -141,7 +141,7 @@ object CompanyMapper {
             disabledReason = if (onRefusedOption) d.optionReason() else null,
             infoDutch = d.infoDutch(),
             infoEnglish = d.infoEnglish(),
-            // The one row annotation InputDef has no slot for, and the only one the nine vehicle sliders
+            // The one row annotation InputDefDefault has no slot for, and the only one the nine vehicle sliders
             // share: whether their bounds came from the project's scenario record or from the live fleet.
             boundsSource = if (d.id() in CompanyInputs.vehicleSliderIds()) vehicleBoundsSource else null,
         )
@@ -228,7 +228,7 @@ object CompanyMapper {
     /**
      * The twelve trip-configurator controls. The confirm, cancel and reset buttons and the weekly-distance box
      * are the dialog's own; the engine work behind them is reached through the `tripConfig` key of
-     * `POST /company`, never through `values` — which is why none of them is an [InputDef].
+     * `POST /company`, never through `values` — which is why none of them is an [InputDefDefault].
      */
     private fun tripConfigControls(em: EnergyModel, gc: GridConnection): List<CompanyControl> {
         val out = ArrayList<CompanyControl>()

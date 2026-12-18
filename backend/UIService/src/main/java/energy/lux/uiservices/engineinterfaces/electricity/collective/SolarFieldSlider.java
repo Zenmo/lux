@@ -6,7 +6,7 @@ import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getEnergyProductionSites;
@@ -28,8 +28,8 @@ public class SolarFieldSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ElectricitySliderIds.LARGE_SCALE_PV_HA,
                 "Zon op land",
                 "Ground-mounted solar",
@@ -97,7 +97,7 @@ public class SolarFieldSlider implements I_InputDefImplementation {
                         gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
                     }
                     double allocatedSolarField_kW = allocatedSolarField_ha * em.avgc_data.avgSolarFieldPower_kWppha();
-                    j_ea.setCapacityElectric_kW(allocatedSolarField_kW, gc);
+                    j_ea.setCapacityElectric_kW(allocatedSolarField_kW);
                     gc.v_liveConnectionMetaData.setCapacities_kW(
                             gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
                             allocatedSolarField_kW,

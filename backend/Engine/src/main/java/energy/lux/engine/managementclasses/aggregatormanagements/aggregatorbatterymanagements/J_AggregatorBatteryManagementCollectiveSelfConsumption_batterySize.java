@@ -46,7 +46,7 @@ public class J_AggregatorBatteryManagementCollectiveSelfConsumption_batterySize
                         OL_AssetFlowCategories.batteriesChargingPower_kW
                 ) - GC.fm_currentAssetFlows_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
                 // Get total active usable battery capacity
-                sumOfBatteryCapacities_kWh += (GC.v_liveAssetsMetaData.totalInstalledBatteryStorageCapacity_MWh * 1000);
+                sumOfBatteryCapacities_kWh += GC.p_batteryAsset.getStorageCapacity_kWh();
             }
             collectiveChargeSetpoint_kW -= (GC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric);
         }

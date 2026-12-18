@@ -26,6 +26,7 @@
     import { langState } from "../../i18n/lang.svelte"
     import {
         CatalogInputKind,
+        CustomGcButtonIds as _CustomGcButtonIds,
         ElectricitySliderIds as _ElectricitySliderIds,
         HeatSliderIds as _HeatSliderIds,
         MobilitySliderIds as _MobilitySliderIds,
@@ -50,6 +51,7 @@
         type ControlDefinition,
     } from "../../controlContext"
 
+    const CustomGcButtonIds = _CustomGcButtonIds.getInstance()
     const ElectricitySliderIds = _ElectricitySliderIds.getInstance()
     const HeatSliderIds = _HeatSliderIds.getInstance()
     const MobilitySliderIds = _MobilitySliderIds.getInstance()
@@ -73,8 +75,8 @@
         onscenario,
         onsavescenario = undefined,
         savingScenario = false,
-        saveScenarioError = null,
-        ondismisssaveerror = undefined,
+        scenarioError = null,
+        ondismissscenarioerror = undefined,
         busy = false,
         stagedScenario = null, // picked but not calculated yet: the list shows it, the model has not run it
         // E-hub is a TYPE like the other three: choosing it fills the context card with e-hub content
@@ -124,8 +126,8 @@
             overwrite: boolean,
         ) => Promise<"saved" | "exists" | "failed">
         savingScenario?: boolean
-        saveScenarioError?: LabelKey | null
-        ondismisssaveerror?: () => void
+        scenarioError?: LabelKey | null
+        ondismissscenarioerror?: () => void
         busy?: boolean
         stagedScenario?: string | null
         onehub?: (on: boolean) => void
@@ -175,6 +177,32 @@
     const drawingKind = $derived(
         customGcDrawing?.mode === "ADD" ? customGcDrawing.kind : null,
     )
+
+    // The buttons for assets drawn on the map come from the catalog, with their labels and help text. What a click
+    // starts stays here, by button id: which kind an add button draws, and which buttons remove.
+    const CUSTOM_GC_ADD_KIND: Readonly<Record<string, CustomGcKind>> = {
+        [CustomGcButtonIds.ADD_SOLARFARM]: "SOLARFARM",
+        [CustomGcButtonIds.ADD_WINDFARM]: "WINDFARM",
+        [CustomGcButtonIds.ADD_BATTERY]: "BATTERY",
+    }
+    const CUSTOM_GC_REMOVE_IDS: readonly string[] = [
+        CustomGcButtonIds.REMOVE,
+        CustomGcButtonIds.REMOVE_ALL,
+    ]
+    const customGcAddButtons = $derived(
+        catalog.customGcButtonsArray.filter(
+            (button) => CUSTOM_GC_ADD_KIND[button.id] !== undefined,
+        ),
+    )
+    const customGcRemoveButtons = $derived(
+        catalog.customGcButtonsArray.filter((button) =>
+            CUSTOM_GC_REMOVE_IDS.includes(button.id),
+        ),
+    )
+    const customGcButtonLabel = (button: CatalogSlider) =>
+        langState.current === "en" ? button.labelEnglish : button.labelDutch
+    const customGcButtonInfo = (button: CatalogSlider) =>
+        langState.current === "en" ? button.infoEnglish : button.infoDutch
 
     let customGcValues = $state<Record<string, number>>({})
     $effect(() => {
@@ -709,6 +737,37 @@
     })
 </script>
 
+<!-- The icon of a button for assets drawn on the map, by the button's id. -->
+{#snippet customGcIcon(id: string)}
+    <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        {#if id === CustomGcButtonIds.ADD_SOLARFARM}
+            <path
+                d="M3 17h18l-2.4-9H5.4L3 17ZM9.3 8 8 17M14.7 8 16 17M4.2 12.5h15.6"
+            />
+        {:else if id === CustomGcButtonIds.ADD_WINDFARM}
+            <path d="M12 12V21M12 12 5.5 9M12 12l6-4.5M12 12l1.6 7" />
+            <circle cx="12" cy="12" r="1.6" />
+        {:else if id === CustomGcButtonIds.ADD_BATTERY}
+            <rect x="3" y="8" width="15" height="9" rx="1.6" />
+            <path d="M21 11v3M7 11v3M11 11v3" />
+        {:else if id === CustomGcButtonIds.REMOVE}
+            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+        {:else if id === CustomGcButtonIds.REMOVE_ALL}
+            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />
+        {/if}
+    </svg>
+{/snippet}
+
 <!-- The ⓘ that belongs to one scenario segment. Passed to SegmentedControl as its `after` snippet, so the
      button lands beside its own segment and keeps working exactly as before (same InfoPopover, same text). -->
 {#snippet scenarioInfoBtn(opt: SegOption)}
@@ -751,25 +810,25 @@
         <div class="z1-scenario-head">
             <h2 class="z1-heading">Scenario</h2>
         </div>
-        {#if saveScenarioError}
+        {#if scenarioError}
             <div class="z1-popup-scrim" role="presentation" use:portal>
                 <div
                     class="z1-popup"
                     role="alertdialog"
                     aria-modal="true"
-                    aria-describedby="z1-save-error-text"
-                    data-testid="z1-save-error"
+                    aria-describedby="z1-scenario-error-text"
+                    data-testid="z1-scenario-error"
                 >
-                    <p class="z1-popup-text" id="z1-save-error-text">
-                        {t(saveScenarioError)}
+                    <p class="z1-popup-text" id="z1-scenario-error-text">
+                        {t(scenarioError)}
                     </p>
                     <div class="z1-popup-actions">
                         <button
                             type="button"
                             class="z1-save z1-save--go"
-                            data-testid="z1-save-error-ok"
+                            data-testid="z1-scenario-error-ok"
                             use:focusOnMount
-                            onclick={() => ondismisssaveerror?.()}
+                            onclick={() => ondismissscenarioerror?.()}
                         >
                             {t("common.ok")}
                         </button>
@@ -1064,147 +1123,49 @@
                         aria-label={t("customgc.add.aria")}
                         data-testid="customgc-buttons"
                     >
-                        <button
-                            type="button"
-                            class="z1-local-btn"
-                            class:is-active={drawingKind === "SOLARFARM"}
-                            data-kind="SOLARFARM"
-                            aria-pressed={drawingKind === "SOLARFARM"}
-                            disabled={busy}
-                            data-testid="customgc-add-solarfarm"
-                            onclick={() => onaddcustomgc("SOLARFARM")}
-                        >
-                            <svg
-                                viewBox="0 0 24 24"
-                                width="16"
-                                height="16"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.8"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                aria-hidden="true"
+                        {#each customGcAddButtons as button (button.id)}
+                            {@const kind = CUSTOM_GC_ADD_KIND[button.id]}
+                            <button
+                                type="button"
+                                class="z1-local-btn"
+                                class:is-active={drawingKind === kind}
+                                data-kind={kind}
+                                aria-pressed={drawingKind === kind}
+                                disabled={busy}
+                                title={customGcButtonInfo(button)}
+                                data-testid={`customgc-add-${kind.toLowerCase()}`}
+                                onclick={() => onaddcustomgc(kind)}
                             >
-                                <path
-                                    d="M3 17h18l-2.4-9H5.4L3 17ZM9.3 8 8 17M14.7 8 16 17M4.2 12.5h15.6"
-                                />
-                            </svg>
-                            <span>{t("customgc.add.solarpark")}</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="z1-local-btn"
-                            class:is-active={drawingKind === "WINDFARM"}
-                            data-kind="WINDFARM"
-                            aria-pressed={drawingKind === "WINDFARM"}
-                            disabled={busy}
-                            data-testid="customgc-add-windfarm"
-                            onclick={() => onaddcustomgc("WINDFARM")}
-                        >
-                            <svg
-                                viewBox="0 0 24 24"
-                                width="16"
-                                height="16"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.8"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                aria-hidden="true"
-                            >
-                                <path
-                                    d="M12 12V21M12 12 5.5 9M12 12l6-4.5M12 12l1.6 7"
-                                />
-                                <circle cx="12" cy="12" r="1.6" />
-                            </svg>
-                            <span>{t("customgc.add.windpark")}</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="z1-local-btn"
-                            class:is-active={drawingKind === "BATTERY"}
-                            data-kind="BATTERY"
-                            aria-pressed={drawingKind === "BATTERY"}
-                            disabled={busy}
-                            data-testid="customgc-add-battery"
-                            onclick={() => onaddcustomgc("BATTERY")}
-                        >
-                            <svg
-                                viewBox="0 0 24 24"
-                                width="16"
-                                height="16"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.8"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                aria-hidden="true"
-                            >
-                                <rect
-                                    x="3"
-                                    y="8"
-                                    width="15"
-                                    height="9"
-                                    rx="1.6"
-                                />
-                                <path d="M21 11v3M7 11v3M11 11v3" />
-                            </svg>
-                            <span>{t("customgc.add.battery")}</span>
-                        </button>
+                                {@render customGcIcon(button.id)}
+                                <span>{customGcButtonLabel(button)}</span>
+                            </button>
+                        {/each}
                     </div>
                     {#if hasCustomGcs}
                         <div
                             class="z1-local z1-local--danger"
                             data-testid="customgc-delete-buttons"
                         >
-                            <button
-                                type="button"
-                                class="z1-local-btn is-danger"
-                                disabled={busy}
-                                data-testid="customgc-delete"
-                                onclick={() => onremovecustomgc?.()}
-                            >
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    width="16"
-                                    height="16"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="1.8"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    aria-hidden="true"
+                            {#each customGcRemoveButtons as button (button.id)}
+                                {@const all =
+                                    button.id === CustomGcButtonIds.REMOVE_ALL}
+                                <button
+                                    type="button"
+                                    class="z1-local-btn is-danger"
+                                    disabled={busy}
+                                    title={customGcButtonInfo(button)}
+                                    data-testid={all
+                                        ? "customgc-delete-all"
+                                        : "customgc-delete"}
+                                    onclick={() =>
+                                        all
+                                            ? onremoveallcustomgc?.()
+                                            : onremovecustomgc?.()}
                                 >
-                                    <path
-                                        d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"
-                                    />
-                                </svg>
-                                <span>{t("customgc.delete")}</span>
-                            </button>
-                            <button
-                                type="button"
-                                class="z1-local-btn is-danger"
-                                disabled={busy}
-                                data-testid="customgc-delete-all"
-                                onclick={() => onremoveallcustomgc?.()}
-                            >
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    width="16"
-                                    height="16"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="1.8"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"
-                                    />
-                                </svg>
-                                <span>{t("customgc.deleteAll")}</span>
-                            </button>
+                                    {@render customGcIcon(button.id)}
+                                    <span>{customGcButtonLabel(button)}</span>
+                                </button>
+                            {/each}
                         </div>
                     {/if}
                 {/if}

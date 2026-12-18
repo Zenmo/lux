@@ -1,14 +1,14 @@
 package energy.lux.uiservices.engineinterfaces;
 
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 
 public interface I_InputDefImplementation {
     public String getDutchDescription();
     public String getEnglishDescription();
-    public InputDef getInputDef();
+    public InputDefDefault getInputDef();
 
     // The Inputs classes gather this, not getInputDef(): it is how the descriptions reach the catalog.
-    public default InputDef getInputDefWithDescriptions() {
+    public default InputDefDefault getInputDefWithDescriptions() {
         return getInputDef().withInfo(getDutchDescription(), getEnglishDescription());
     }
 }

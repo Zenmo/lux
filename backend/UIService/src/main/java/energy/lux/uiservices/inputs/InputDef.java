@@ -5,83 +5,61 @@ import energy.lux.engine.gridconnections.GridConnection;
 
 import java.util.List;
 
-public record InputDef(
-    String id,
-    String labelDutch,
-    String labelEnglish,
-    String group,
-    double min,
-    double max,
-    double step,
-    double defaultValue,
-    String unit,
-    InputType kind,
-    Reader reader,
-    Effect effect,
-    List<String> options,
-    RangeReader range,
-    Disabled disabled,
-    String disabledReason,
-    List<Integer> disabledOptions,
-    String optionReason,
-    String infoDutch,
-    String infoEnglish,
-    Shown shown
-) {
-    /// Constructor for Sliders
-    public InputDef(String id, String labelDutch, String labelEnglish, String group, double min, double max, double step,
-                    double defaultValue, String unit, InputType kind, Reader reader, Effect effect, RangeReader rangeReader) {
-        if (kind != InputType.SLIDER) {
-            throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.SLIDER));
-        }
-        this(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, null, rangeReader, null, null, List.of(), null,
-                null, null, null);
-    }
-    /// Constructor for Dropdown Menu's
-    public InputDef(String id, String labelDutch, String labelEnglish, String group, double defaultValue, InputType kind, Reader reader, Effect effect,
-                     List<String> options) {
-        if (kind != InputType.ENUM) {
-            throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.ENUM));
-        }
-        this(id, labelDutch, labelEnglish, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, null, null, List.of(), null,
-                null, null, null);
-    }
-    /// Constructor for Dropdown Menu's that DISPLAY an option they cannot apply
-    public InputDef(String id, String labelDutch, String labelEnglish, String group, double defaultValue, InputType kind, Reader reader, Effect effect,
-                     List<String> options, List<Integer> disabledOptions, String optionReason) {
-        if (kind != InputType.ENUM) {
-            throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.ENUM));
-        }
-        this(id, labelDutch, labelEnglish, group, 0, options.size(), 1, defaultValue, null, kind, reader, effect, options, null, null, null,
-                List.copyOf(disabledOptions), optionReason, null, null, null);
-    }
-    /// Constructor for Checkboxes
-    public InputDef(String id, String labelDutch, String labelEnglish, String group, double defaultValue, InputType kind, Reader reader, Effect effect) {
-        if (kind != InputType.CHECKBOX) {
-            throw new RuntimeException(String.format("Wrong Constructor for InputType: %s. This Constructor is for %s", kind, InputType.CHECKBOX));
-        }
-        this(id, labelDutch, labelEnglish, group, 0, 1, 1, defaultValue, null, kind, reader, effect, null, null, null, null, List.of(), null, null,
-                null, null);
+/// What every input on the screen has: its id, its label and help text in Dutch and English, and whether it is shown
+/// and whether it is greyed out. An InputDefDefault is a slider, checkbox, dropdown or button; an InputDefDrawOnMap is a
+/// button that adds a solar park, wind park or battery the user draws on the map.
+public abstract class InputDef {
+    private final String id;
+    private final String labelDutch;
+    private final String labelEnglish;
+    private final Disabled disabled;
+    private final String disabledReason;
+    private final String infoDutch;
+    private final String infoEnglish;
+    private final Shown shown;
+
+    protected InputDef(String id, String labelDutch, String labelEnglish, Disabled disabled, String disabledReason,
+                       String infoDutch, String infoEnglish, Shown shown) {
+        this.id = id;
+        this.labelDutch = labelDutch;
+        this.labelEnglish = labelEnglish;
+        this.disabled = disabled;
+        this.disabledReason = disabledReason;
+        this.infoDutch = infoDutch;
+        this.infoEnglish = infoEnglish;
+        this.shown = shown;
     }
 
-    public InputDef withInfo(String infoDutch, String infoEnglish) {
-        return new InputDef(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
-                disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown);
+    public String id() {
+        return this.id;
     }
 
-    public InputDef withShown(Shown shown) {
-        return new InputDef(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
-                disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown);
+    public String labelDutch() {
+        return this.labelDutch;
     }
 
-    public InputDef withDisabled(Disabled disabled) {
-        return new InputDef(id, labelDutch, labelEnglish, group, min, max, step, defaultValue, unit, kind, reader, effect, options, range, disabled,
-                disabledReason, disabledOptions, optionReason, infoDutch, infoEnglish, shown);
+    public String labelEnglish() {
+        return this.labelEnglish;
     }
 
-    @FunctionalInterface
-    public interface Reader {
-        double read(EnergyModel em, List<GridConnection> gridConnections);
+    public Disabled disabled() {
+        return this.disabled;
+    }
+
+    public String disabledReason() {
+        return this.disabledReason;
+    }
+
+    public String infoDutch() {
+        return this.infoDutch;
+    }
+
+    public String infoEnglish() {
+        return this.infoEnglish;
+    }
+
+    public Shown shown() {
+        return this.shown;
     }
 
     /// Whether the input is shown in this scope. Asked on every catalog read and after every change, because it can
@@ -97,15 +75,5 @@ public record InputDef(
     @FunctionalInterface
     public interface Disabled {
         boolean read(EnergyModel em, List<GridConnection> gridConnections);
-    }
-
-    @FunctionalInterface
-    public interface Effect {
-        void apply(EnergyModel em, double value, List<GridConnection> gridConnections);
-    }
-
-    @FunctionalInterface
-    public interface RangeReader {
-        double[] read(EnergyModel em, List<GridConnection> gridConnections);
     }
 }

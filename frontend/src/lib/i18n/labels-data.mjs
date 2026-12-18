@@ -4725,14 +4725,6 @@ export const LABELS = {
         nl: "Batterij",
         en: "Battery",
     },
-    "customgc.delete": {
-        nl: "Verwijderen",
-        en: "Remove",
-    },
-    "customgc.deleteAll": {
-        nl: "Verwijder alles",
-        en: "Remove all",
-    },
     "customgc.add.aria": {
         nl: "Een energieasset op de kaart tekenen",
         en: "Draw an energy asset on the map",
@@ -4868,6 +4860,10 @@ export const LABELS = {
     "controls.saveScenario.overwrite": {
         nl: "Overschrijven",
         en: "Overwrite",
+    },
+    "controls.pickScenario.failed": {
+        nl: "Het scenario kon niet worden geladen.",
+        en: "The scenario could not be loaded.",
     },
     "controls.saveScenario.failed": {
         nl: "Het scenario kon niet worden opgeslagen.",

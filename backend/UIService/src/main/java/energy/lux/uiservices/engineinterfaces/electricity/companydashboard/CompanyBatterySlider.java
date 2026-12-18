@@ -5,7 +5,7 @@ import energy.lux.engine.energyassets.J_EAStorageElectric;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumption;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
@@ -26,8 +26,8 @@ public class CompanyBatterySlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 "sl_batteryCompany",
                 "Batterij capaciteit",
                 "Battery capacity",
@@ -78,7 +78,7 @@ public class CompanyBatterySlider implements I_InputDefImplementation {
                 if (batteryAsset.getStorageCapacity_kWh() != 0) {
                     c_rate = batteryAsset.getCapacityElectric_kW() / batteryAsset.getStorageCapacity_kWh();
                 }
-                batteryAsset.setStorageCapacity_kWh(setBatteryCapacity_kWh, gc);
+                batteryAsset.setStorageCapacity_kWh(setBatteryCapacity_kWh);
                 batteryAsset.setCapacityElectric_kW(c_rate * setBatteryCapacity_kWh);
             }
             // Add battery algorithm if it is not present

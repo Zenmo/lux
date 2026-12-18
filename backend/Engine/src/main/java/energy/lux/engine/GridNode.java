@@ -69,9 +69,6 @@ public class GridNode extends Agent {
     public double v_weekendExcessImport_MWh = 0;
     public double v_weekendExcessExport_MWh = 0;
     public ZeroAccumulator acc_annualElectricityBalance_kW;
-    public double v_totalInstalledWindPower_kW = 0;
-    public double v_totalInstalledPVPower_kW = 0;
-    public double v_electricityYieldForecast_fr = 0.0;
     // PHASE2: was `= new ZeroAccumulator(true, energyModel.p_timeStep_h, 8760)` — an eager field
     // initializer
     // that dereferences the container link `energyModel` during `new GridNode()`, before the loader
@@ -479,20 +476,6 @@ public class GridNode extends Agent {
             data_liveCapacitySupply_kW = new DataSet(liveWeekSteps);
             data_liveCapacityDemand_kW = new DataSet(liveWeekSteps);
         }
-        v_totalInstalledWindPower_kW = 0;
-        v_totalInstalledPVPower_kW = 0;
-
-        for (GridConnection GC : c_connectedGridConnections) {
-            if (GC.v_isActive) {
-                v_totalInstalledWindPower_kW += GC.v_liveAssetsMetaData.totalInstalledWindPower_kW;
-                v_totalInstalledPVPower_kW += GC.v_liveAssetsMetaData.totalInstalledPVPower_kW;
-            }
-        }
-
-        for (GridNode GN : c_connectedGridNodes) {
-            v_totalInstalledWindPower_kW += GN.v_totalInstalledWindPower_kW;
-            v_totalInstalledPVPower_kW += GN.v_totalInstalledPVPower_kW;
-        }
 
         p_originalCapacity_kW = p_capacity_kW;
         /*
@@ -508,40 +491,6 @@ public class GridNode extends Agent {
     	energyModel.c_energyAssets.add(p_transportBuffer);
     	energyModel.c_storageAssets.add(p_transportBuffer);
     }*/
-    }
-
-    void f_updateForecasts() {
-        // The ElectricityYieldForecast assumes solar and wind forecasts have the same forecast time
-        if (v_totalInstalledPVPower_kW + v_totalInstalledWindPower_kW > 0) {
-            v_electricityYieldForecast_fr = (energyModel.pf_PVProduction35DegSouth_fr.getForecast() * v_totalInstalledPVPower_kW
-                    + energyModel.pf_windProduction_fr.getForecast() * v_totalInstalledWindPower_kW) / (v_totalInstalledPVPower_kW
-                    + v_totalInstalledWindPower_kW);
-        }
-    }
-
-    public void f_updateTotalInstalledProductionAssets(OL_EnergyAssetType energyAssetType, double power_kw, boolean increase) {
-        if (energyAssetType == OL_EnergyAssetType.WINDMILL) {
-            if (increase) {
-                v_totalInstalledWindPower_kW += power_kw;
-            } else {
-                v_totalInstalledWindPower_kW -= power_kw;
-            }
-        } else if (energyAssetType == OL_EnergyAssetType.PHOTOVOLTAIC) {
-            if (increase) {
-                v_totalInstalledPVPower_kW += power_kw;
-            } else {
-                v_totalInstalledPVPower_kW -= power_kw;
-            }
-        } else {
-            throw new IllegalStateException("Wrong energy asset type");
-        }
-
-        if (p_parentNodeID != null) {
-            GridNode myParentNode = findFirst(energyModel.pop_gridNodes, p -> p.p_gridNodeID.equals(p_parentNodeID));
-            if (myParentNode != null) {
-                myParentNode.f_updateTotalInstalledProductionAssets(energyAssetType, power_kw, increase);
-            }
-        }
     }
 
     public List<GridNode> f_getLowerLVLConnectedGridNodes() {

@@ -46,7 +46,7 @@ public class InputCatalog {
         return this.project;
     }
 
-    public List<InputDef> getInputObjects() {
+    public List<InputDefDefault> getInputObjects() {
         return this.mainInterface.getInputObjects();
     }
 
@@ -73,7 +73,7 @@ public class InputCatalog {
     public Map<String, Double> currentValues(EnergyModel em, String coopId) {
         List<GridConnection> gcs = connectionsOf(em, coopId);
         LinkedHashMap<String, Double> out = new LinkedHashMap<>();
-        for (InputDef d : getInputObjects()) {
+        for (InputDefDefault d : getInputObjects()) {
             double v = d.reader() != null ? d.reader().read(em, gcs) : Double.NaN;
             out.put(d.id(), Double.isFinite(v) ? v : d.defaultValue());
         }
@@ -83,7 +83,7 @@ public class InputCatalog {
     public Map<String, double[]> currentRanges(EnergyModel em, String coopId) {
         List<GridConnection> gcs = connectionsOf(em, coopId);
         LinkedHashMap<String, double[]> out = new LinkedHashMap<>();
-        for (InputDef d : getInputObjects()) {
+        for (InputDefDefault d : getInputObjects()) {
             if (d.range() != null) {
                 out.put(d.id(), d.range().read(em, gcs));
             }
@@ -94,7 +94,7 @@ public class InputCatalog {
     public List<String> currentDisabled(EnergyModel em, String coopId) {
         List<GridConnection> gcs = connectionsOf(em, coopId);
         List<String> out = new ArrayList<>();
-        for (InputDef d : getInputObjects()) {
+        for (InputDefDefault d : getInputObjects()) {
             if (d.disabled() != null && d.disabled().read(em, gcs)) {
                 out.add(d.id());
             }
@@ -105,7 +105,7 @@ public class InputCatalog {
     public Map<String, Boolean> currentShown(EnergyModel em, String coopId) {
         List<GridConnection> gcs = connectionsOf(em, coopId);
         LinkedHashMap<String, Boolean> out = new LinkedHashMap<>();
-        for (InputDef d : getInputObjects()) {
+        for (InputDefDefault d : getInputObjects()) {
             if (d.shown() != null) {
                 out.put(d.id(), d.shown().read(em, gcs));
             }
@@ -114,7 +114,7 @@ public class InputCatalog {
     }
 
     public void applyValue(EnergyModel em, String inputId, double value, String coopId) {
-        InputDef def = byId(inputId);
+        InputDefDefault def = byId(inputId);
         if (def == null || def.effect() == null) {
             return;
         }
@@ -124,8 +124,8 @@ public class InputCatalog {
         em.f_updateActiveAssetsMetaData();
     }
 
-    private InputDef byId(String inputId) {
-        for (InputDef d : getInputObjects()) {
+    private InputDefDefault byId(String inputId) {
+        for (InputDefDefault d : getInputObjects()) {
             if (d.id().equals(inputId)) {
                 return d;
             }

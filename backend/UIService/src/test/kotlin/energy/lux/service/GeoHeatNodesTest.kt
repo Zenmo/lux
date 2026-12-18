@@ -32,7 +32,7 @@ import energy.lux.uiservices.inputs.ElectricityInputsFactory
 import energy.lux.uiservices.inputs.HeatInputs
 import energy.lux.uiservices.inputs.HeatInputsFactory
 import energy.lux.uiservices.inputs.InputCatalogFactory
-import energy.lux.uiservices.inputs.InputDef
+import energy.lux.uiservices.inputs.InputDefDefault
 import energy.lux.uiservices.inputs.InputType
 import energy.lux.uiservices.inputs.MainInterfaceInputsFactory
 import energy.lux.uiservices.inputs.MobilityInputs
@@ -291,19 +291,20 @@ class GeoHeatNodesTest {
         em.p_timeParameters = J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
         em.p_timeVariables = energy.lux.engine.dataclasses.J_TimeVariables(0, em.p_timeParameters)
         val settings = ProjectSettings.builder().build()
-        val warmtenetInput = InputDef(
+        val warmtenetInput = InputDefDefault(
             "cb_dh_test",
             "Zet warmtenet aan",
             "Enable district heating",
             "wm_district_heating",
             0.0,
             InputType.CHECKBOX,
-            InputDef.Reader { _, _ -> 0.0 },
-            InputDef.Effect { _, _, _ -> },
+            InputDefDefault.Reader { _, _ -> 0.0 },
+            InputDefDefault.Effect { _, _, _ -> },
         )
         val mainInputs = MainInterfaceInputsFactory.builder()
             .electricityInputs(object : ElectricityInputsFactory() {
-                override fun create(model: EnergyModel): ElectricityInputs = ElectricityInputs(emptyList())
+                override fun create(model: EnergyModel): ElectricityInputs =
+                    ElectricityInputs(emptyList(), createCustomGcInputObjects())
             })
             .heatInputs(object : HeatInputsFactory() {
                 override fun create(model: EnergyModel): HeatInputs = HeatInputs(listOf(warmtenetInput))

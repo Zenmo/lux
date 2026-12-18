@@ -1,4 +1,4 @@
-package energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.settings;
+package energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.customwindfarmsettings;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.J_EAProduction;
@@ -7,7 +7,7 @@ import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.electricity.collective.CustomGcUtil;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getSingle;
 
@@ -31,8 +31,8 @@ public class CustomWindfarmCapacitySlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ID,
                 "Geïnstalleerd vermogen",
                 "Installed capacity",
@@ -66,7 +66,7 @@ public class CustomWindfarmCapacitySlider implements I_InputDefImplementation {
             return;
         }
         double capacity_kW = capacity_MW * 1000.0;
-        turbine.setCapacityElectric_kW(capacity_kW, gc);
+        turbine.setCapacityElectric_kW(capacity_kW);
         gc.v_liveConnectionMetaData.setCapacities_kW(0, capacity_kW, capacity_kW);
     }
 }

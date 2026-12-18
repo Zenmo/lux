@@ -21,6 +21,9 @@ data class CatalogResponse(
     val tabs: List<CatalogTab>,
     /** Problems the engine ran into while loading the model, which it loaded anyway: codes from [LoadWarnings]. */
     val loadWarnings: List<String> = emptyList(),
+    /** The buttons that add and remove the assets a user draws on the map, in the order the screen shows them.
+     *  They are not in any group: the screen draws them itself, under the collective sliders. */
+    val customGcButtons: List<CatalogSlider> = emptyList(),
 ) {
     /** JS interop */
     val scenariosArray get() = scenarios.toTypedArray()
@@ -30,6 +33,9 @@ data class CatalogResponse(
 
     /** JS interop */
     val loadWarningsArray get() = loadWarnings.toTypedArray()
+
+    /** JS interop */
+    val customGcButtonsArray get() = customGcButtons.toTypedArray()
 
     /** Resolve the localized display name of a scenario UUID from the catalog metadata. */
     fun scenarioNameOf(scenarioUUID: String?, language: String): String? {
@@ -75,18 +81,20 @@ data class CatalogGroup(
     val slidersArray get() = sliders.toTypedArray()
 }
 
-/** The three input kinds the catalog serves (`InputType` on the engine side). */
+/** The input kinds the catalog serves (`InputType` on the engine side). */
 @JsExport
 @Serializable
 enum class CatalogInputKind {
     SLIDER,
     CHECKBOX,
     ENUM,
+    BUTTON,
 }
 
 /**
  * One row of a catalog group. `kind` decides the widget: `SLIDER` reads `min`/`max`/`step`/`unit`,
- * `ENUM` reads `options` (value = selected index), `CHECKBOX` is 0/1.
+ * `ENUM` reads `options` (value = selected index), `CHECKBOX` is 0/1. A `BUTTON` holds no value and only
+ * comes in [CatalogResponse.customGcButtons].
  */
 @JsExport
 @Serializable

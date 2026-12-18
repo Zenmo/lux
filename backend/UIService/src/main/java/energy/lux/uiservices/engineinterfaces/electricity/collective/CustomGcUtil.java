@@ -2,11 +2,8 @@ package energy.lux.uiservices.engineinterfaces.electricity.collective;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.energyassets.J_EA;
 import energy.lux.engine.energyassets.J_EAProduction;
 import energy.lux.engine.gis.GIS_Object;
-import energy.lux.engine.gridconnections.GCEnergyProduction;
-import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -18,8 +15,8 @@ import java.util.List;
 
 /**
  * What the classes of the solar parks, wind parks and batteries a user draws on the map share: finding a drawn
- * asset on the model, the steps every new one goes through, and removing one. How each kind is made, and its
- * settings, are in the folder of that kind next to this class.
+ * asset on the model and the steps every new one goes through. How each kind is made, and its settings, are in
+ * the folder of that kind next to this class; the buttons that remove them are next to this class.
  */
 public final class CustomGcUtil {
 
@@ -52,38 +49,6 @@ public final class CustomGcUtil {
             if (gc.p_gridConnectionID.equals(gcId)) return gc;
         }
         return null;
-    }
-
-    public static boolean remove(EnergyModel energyModel, String gcId) {
-        GridConnection gc = find(energyModel, gcId);
-        if (gc == null) return false;
-
-        gc.f_setActive(false, energyModel.p_timeParameters, energyModel.p_timeVariables);
-
-        for (J_EA ea : new ArrayList<>(gc.c_energyAssets)) {
-            ea.removeEnergyAsset();
-        }
-
-        for (GIS_Object obj : new ArrayList<>(gc.c_connectedGISObjects)) {
-            obj.c_containedGridConnections.remove(gc);
-            energyModel.remove_pop_GIS_Objects(obj);
-        }
-        gc.c_connectedGISObjects.clear();
-
-        energyModel.c_pausedGridConnections.remove(gc);
-        energyModel.c_gridConnections.remove(gc);
-        if (gc instanceof GCEnergyProduction production) {
-            energyModel.remove_EnergyProductionSites(production);
-        } else if (gc instanceof GCGridBattery gridBattery) {
-            energyModel.remove_GridBatteries(gridBattery);
-        }
-        return true;
-    }
-
-    public static void removeAll(EnergyModel energyModel) {
-        for (GridConnection gc : list(energyModel)) {
-            remove(energyModel, gc.p_gridConnectionID);
-        }
     }
 
     /// The steps every new drawn asset goes through

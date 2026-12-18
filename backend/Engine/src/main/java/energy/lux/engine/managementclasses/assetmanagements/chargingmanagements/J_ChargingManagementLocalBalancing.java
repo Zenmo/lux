@@ -79,67 +79,56 @@ public class J_ChargingManagementLocalBalancing implements I_ChargingManagement 
     }
 
     /**
-     * One of the simplest charging algorithms.
+     * Uses the flexibility of the EVs to flatten the local load: charges more when the load is below its average and
+     * less when it is above. The battery does not have to be full at departure, but a setpoint that would
+     * leave too little time to charge for the next trip is raised.
      */
     public void manageCharging(J_ChargePoint chargePoint, J_TimeVariables timeVariables) {
         double t_h = timeVariables.getT_h();
+        double timeStep_h = timeParameters.getTimeStep_h();
         // Use current GC-load (so without EV charging!) as an 'equivalent price' signal, and use EV
         // battery flexibility to make local load flatter.
         double currentBalanceBeforeEV_kW = gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
         GCdemandLowPassed_kW += (currentBalanceBeforeEV_kW - GCdemandLowPassed_kW) * filterDiffGain_r;
 
+        // 'Optimal' value depends on the relative magnitude of the peaks/dips in the GCdemand-before-EV compared to
+        // the total charging volume. Too high flexgain could quickly 'drain' flexiblity, too small would mean that
+        // peaks/valleys are not filled as much as possible.
+        double flexGain_r_manual = 0.2;
+        // Divided by the number of sessions to prevent overcompensation from multiple chargeSessions.
+        double shareOfLocalBalance_r = 1 / (double) max(1, chargePoint.getCurrentNumberOfChargeRequests());
+
         for (I_ChargingRequest chargingRequest : chargePoint.getCurrentActiveChargingRequests()) {
-            // try to charge completely.
-            double chargeNeedForFullBattery_kWh = chargingRequest.getRemainingChargeToFull_kWh();
-            double remainingFlexTime_h = chargePoint
-                // measure of flexiblity left in current charging session. (this relates to
-                .getChargeDeadline_h(chargingRequest) - t_h;
-            // minimum SoC need for next trip, not to a full battery!)
-            double avgPowerDemandTillTrip_kW = chargeNeedForFullBattery_kWh / (chargingRequest
-                // Avg power needed to achieve full battery
-                .getLeaveTime_h() - t_h);
-            double chargeSetpoint_kW = 0;
-            if (remainingFlexTime_h <= 0.25) {
-                // Must-charge time at max charging power
-                chargeSetpoint_kW = chargePoint.getMaxChargingCapacity_kW(chargingRequest);
-            } else {
-                double flexGain_r_manual =
-                        // 'Optimal' value depends on the relative magnitude of the peaks/dips in the
-                0.2;
-                // GCdemand-before-EV compared to the total charging volume. Too high flexgain
-                // could quickly 'drain' flexiblity, too small would mean that peaks/valleys are
-                // not filled as much as possible.
-                int currentNbActiveChargingSessions = chargePoint.getCurrentNumberOfChargeRequests();
-                double flexGain_r =
-                        // how strongly to 'follow'
-                flexGain_r_manual / (double) max(1, currentNbActiveChargingSessions);
-                // currentBalanceBeforeEV_kW
-                chargeSetpoint_kW = max(
-                        0,
-                        avgPowerDemandTillTrip_kW
-                        + (GCdemandLowPassed_kW - currentBalanceBeforeEV_kW) * (min(
-                                1 / (double) currentNbActiveChargingSessions,
-                                // limit 'local-balance-term' to
-                                remainingFlexTime_h * flexGain_r
-                        ))
-                );
-                // 1/currentNbActiveChargingSessions to prevent
-                // overcompensation from multiple chargeSessions.
-                if (this.V2GActive
-                        && chargePoint.getV2GCapable()
-                        && chargingRequest.getV2GCapable()
-                        && remainingFlexTime_h > 1
-                        && chargeSetpoint_kW == 0) {
-                    // Surpluss flexibility
-                    chargeSetpoint_kW = min(
-                            0,
-                            avgPowerDemandTillTrip_kW - (currentBalanceBeforeEV_kW - GCdemandLowPassed_kW) * (min(
-                                    1 / (double) currentNbActiveChargingSessions,
-                                    remainingFlexTime_h * flexGain_r
-                            ))
-                    );
-                }
+            double maxChargingCapacity_kW = chargePoint.getMaxChargingCapacity_kW(chargingRequest);
+            // For the next trip, not for a full battery
+            double remainingChargeDemand_kWh = max(0, chargingRequest.getRemainingChargeDemand_kWh());
+            // Time left before charging at max power has to start
+            double remainingFlexTime_h = chargePoint.getChargeDeadline_h(chargingRequest) - t_h;
+            double timeUntilChargingMustBeDone_h =
+                    remainingFlexTime_h + remainingChargeDemand_kWh / maxChargingCapacity_kW;
+
+            double avgPowerDemandTillTrip_kW =
+                    remainingChargeDemand_kWh / max(timeStep_h, timeUntilChargingMustBeDone_h);
+
+            double chargeSetpoint_kW = avgPowerDemandTillTrip_kW
+                    + (GCdemandLowPassed_kW - currentBalanceBeforeEV_kW)
+                    * shareOfLocalBalance_r * min(1, max(0, remainingFlexTime_h) * flexGain_r_manual);
+
+            boolean canDischarge = this.V2GActive
+                    && chargePoint.getV2GCapable()
+                    && chargingRequest.getV2GCapable()
+                    && remainingFlexTime_h > 1;
+            if (!canDischarge) {
+                chargeSetpoint_kW = max(0, chargeSetpoint_kW);
             }
+
+            // The least power now with which max power from the next timestep on still meets the deadline
+            double minimumSetpoint_kW = min(
+                    min(maxChargingCapacity_kW, remainingChargeDemand_kWh / timeStep_h),
+                    maxChargingCapacity_kW * (1 - remainingFlexTime_h / timeStep_h)
+            );
+            chargeSetpoint_kW = max(chargeSetpoint_kW, minimumSetpoint_kW);
+
             // Send the chargepower setpoint to the chargepoint
             chargePoint.charge(chargingRequest, chargeSetpoint_kW, timeVariables, gc);
         }

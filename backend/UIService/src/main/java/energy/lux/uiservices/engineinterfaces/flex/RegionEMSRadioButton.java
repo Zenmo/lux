@@ -16,7 +16,7 @@ import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementN
 import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementNBHLocalBalanceInternal;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 
 import java.util.HashSet;
@@ -43,8 +43,8 @@ public class RegionEMSRadioButton implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ElectricitySliderIds.REGION_EMS,
                 "Sturing",
                 "Management strategy",

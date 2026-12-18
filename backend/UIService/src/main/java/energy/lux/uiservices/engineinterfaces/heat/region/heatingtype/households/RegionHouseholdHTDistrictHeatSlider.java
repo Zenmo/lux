@@ -5,7 +5,7 @@ import energy.lux.engine.optionlists.OL_Sectors;
 import energy.lux.inputs.HeatSliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.engineinterfaces.heat.region.heatingtype.RegionHeatingTypeUtil;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveNeighborhoods;
@@ -22,14 +22,14 @@ public class RegionHouseholdHTDistrictHeatSlider implements I_InputDefImplementa
     }
 
     @Override
-    public InputDef getInputDef() {
+    public InputDefDefault getInputDef() {
         String id = HeatSliderIds.REGION_HOUSEHOLD_DISTRICT_HEATING_PCT;
         String labelDutch = "Warmtenet";
         String labelEnglish = "Heat grid";
         String group = "wm_region_households";
         OL_Sectors sector = OL_Sectors.HOUSEHOLDS;
         OL_GridConnectionHeatingType heatingType = OL_GridConnectionHeatingType.DISTRICTHEAT;
-        return new InputDef(
+        return new InputDefDefault(
                 id,
                 labelDutch,
                 labelEnglish,

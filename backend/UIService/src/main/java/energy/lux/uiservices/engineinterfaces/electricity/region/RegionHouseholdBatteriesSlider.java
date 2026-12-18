@@ -4,7 +4,7 @@ import energy.lux.engine.energyassets.J_EAStorageElectric;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 
 import java.util.List;
@@ -23,8 +23,8 @@ public class RegionHouseholdBatteriesSlider implements I_InputDefImplementation 
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(ElectricitySliderIds.REGION_HOUSEHOLD_BATTERIES_PCT, "Huizen met batterij", "Houses with a battery", "el_region_flex", 0, 100, 1, 0, "%", InputType.SLIDER, (m, gcs) -> householdBatteries_pct(getActiveNeighborhoods(gcs)), (m, v, gcs) -> setHouseholdBatteries_pct(v, getActiveNeighborhoods(gcs)), null);
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(ElectricitySliderIds.REGION_HOUSEHOLD_BATTERIES_PCT, "Huizen met batterij", "Houses with a battery", "el_region_flex", 0, 100, 1, 0, "%", InputType.SLIDER, (m, gcs) -> householdBatteries_pct(getActiveNeighborhoods(gcs)), (m, v, gcs) -> setHouseholdBatteries_pct(v, getActiveNeighborhoods(gcs)), null);
     }
 
     // Reader
@@ -72,7 +72,7 @@ public class RegionHouseholdBatteriesSlider implements I_InputDefImplementation 
             double gridBatteryCapacity_kWh = RegionGridBatteriesSlider.gridBatteryCapacity_kWh(NBH);
             double gridBatteryPower_kW = Math.max(0.0, GridBattery.getCapacityElectric_kW() - householdBatteryPower_kW(NBH));
             NBH.householdsWithBattery_pct = sliderValue_pct;
-            GridBattery.setStorageCapacity_kWh(gridBatteryCapacity_kWh + householdBatteryCapacity_kWh(NBH), NBH);
+            GridBattery.setStorageCapacity_kWh(gridBatteryCapacity_kWh + householdBatteryCapacity_kWh(NBH));
             GridBattery.setCapacityElectric_kW(gridBatteryPower_kW + householdBatteryPower_kW(NBH));
         }
     }

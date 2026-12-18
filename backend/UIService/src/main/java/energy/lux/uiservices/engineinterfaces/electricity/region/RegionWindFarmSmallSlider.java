@@ -3,7 +3,7 @@ package energy.lux.uiservices.engineinterfaces.electricity.region;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 
 import static energy.lux.uiservices.inputs.GridConnectionFilters.getActiveNeighborhoods;
@@ -26,13 +26,13 @@ public class RegionWindFarmSmallSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
+    public InputDefDefault getInputDef() {
         String id = ElectricitySliderIds.REGION_WIND_SMALL_NB;
         String labelDutch = "Klein (15m, 5kW)";
         String labelEnglish = "Small (15m, 5kW)";
         double max = 1000;
         double ratedPower_kW = RegionWindfarmUtil.SMALL_SCALE_WIND_POWER_KW;
-        return new InputDef(
+        return new InputDefDefault(
                 id,
                 labelDutch,
                 labelEnglish,

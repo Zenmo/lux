@@ -8,7 +8,7 @@ import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import static com.anylogic.engine.Utilities.roundToInt;
@@ -35,8 +35,8 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 ElectricitySliderIds.HOUSEHOLD_BATTERIES_PCT,
                 "Welke een batterij hebben",
                 "Of which have a battery",
@@ -101,7 +101,7 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
                                 OL_AssetFlowCategories.pvProductionElectric_kW
                         ));
 
-                double batteryStorageCapacity_kWh = em.avgc_data.avgRatioHouseBatteryStorageCapacity_v_PVPower() * house.v_liveAssetsMetaData.totalInstalledPVPower_kW;
+                double batteryStorageCapacity_kWh = em.avgc_data.avgRatioHouseBatteryStorageCapacity_v_PVPower() * house.f_getInstalledPVPower_kW();
                 double batteryCapacity_kW = batteryStorageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power();
                 double batteryStateOfCharge = 0.5;
 

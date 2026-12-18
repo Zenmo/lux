@@ -6,7 +6,7 @@ import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.inputs.HeatSliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
-import energy.lux.uiservices.inputs.InputDef;
+import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
 import java.util.List;
 import java.util.function.Predicate;
@@ -33,8 +33,8 @@ public class HouseholdAircoSlider implements I_InputDefImplementation {
     }
 
     @Override
-    public InputDef getInputDef() {
-        return new InputDef(
+    public InputDefDefault getInputDef() {
+        return new InputDefDefault(
                 HeatSliderIds.HOUSEHOLD_AIRCO_PCT,
                 "Woningen met airco",
                 "Homes with air conditioning",
