@@ -5,7 +5,7 @@
    - Gebruik ALTIJD var(--lux-*), nooit hardgecodeerde hex in UI-code.
    - Thema wisselen = data-theme attribuut op een voorouder-element
      (<html data-theme="light"> of een container).
-   - .lux-root zonder attribuut = dark (default voor kaart-app).
+   - .lux-root zonder attribuut = dark; de kaart-app start in light.
    ============================================================ */
 
 @font-face {
@@ -385,7 +385,7 @@
 }
 
 /* ============================================================
-   DARK (default) — kaart-app, viewers
+   DARK — kaart-app, viewers
    ============================================================ */
 .lux-root,
 [data-theme="dark"] {
@@ -646,7 +646,7 @@
 }
 
 /* ============================================================
-   LIGHT — rapporten, dashboards in kantooromgeving
+   LIGHT (default) — kaart-app, rapporten, dashboards in kantooromgeving
    ============================================================ */
 [data-theme="light"] {
     color-scheme: light;
