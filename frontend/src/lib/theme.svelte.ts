@@ -2,21 +2,17 @@
 // DESIGN.md §0.2: every screen works in both.
 
 export const themeState = $state<{ current: "dark" | "light" }>({
-    current: "dark",
+    current: "light",
 })
 
 const KEY = "lux-theme"
 
 export function initTheme() {
-    let initial: "dark" | "light" = "dark"
+    let initial: "dark" | "light" = "light"
     try {
         const saved = localStorage.getItem(KEY)
         if (saved === "dark" || saved === "light") {
             initial = saved
-        } else if (
-            window.matchMedia?.("(prefers-color-scheme: light)").matches
-        ) {
-            initial = "light"
         }
     } catch {
         /* ignore */
