@@ -23,5 +23,6 @@
     buildingOverlays={demoBuildingOverlays}
     mapLayers={demoMapLayers}
     inputTabs={demoInputTabs}
+    esdlExport={true}
     {onEndSession}
 />

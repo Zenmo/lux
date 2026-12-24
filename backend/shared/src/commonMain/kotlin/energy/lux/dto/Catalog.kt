@@ -138,4 +138,6 @@ data class CatalogSettings(
     val simDuration_h: Double,
     val isPublicModel: Boolean,
     val source: Map<String, String>,
+    /** Some companies of the model keep their data hidden, so totals over a few connections could single them out. */
+    val hasHiddenCompanyData: Boolean = false,
 )

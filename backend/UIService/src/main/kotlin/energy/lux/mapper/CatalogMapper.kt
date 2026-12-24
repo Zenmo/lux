@@ -214,7 +214,9 @@ object CatalogMapper {
                 "winterWeekNumber" to "model",
                 "simDuration_h" to "model",
                 "isPublicModel" to "project",
+                "hasHiddenCompanyData" to "model",
             ),
+            hasHiddenCompanyData = em.f_getAllGridConnections().any { it.p_owner?.b_dataIsAccessible == false },
         )
     }
 }
