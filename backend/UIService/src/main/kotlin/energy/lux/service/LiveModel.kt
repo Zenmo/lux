@@ -30,16 +30,16 @@ interface LiveModel {
  */
 internal class EnergyModelLiveModel(private val getEnergyModel: () -> EnergyModel) : LiveModel {
     override fun runTimeStep() {
-        getEnergyModel().f_runTimestep()
+        getEnergyModel().runTimestep()
     }
 
     override val timeStep: Duration
-        get() = getEnergyModel().p_timeParameters.timeStep.toKotlinDuration()
+        get() = getEnergyModel().timeParameters.timeStep.toKotlinDuration()
 
     override val currentTime: Instant
         get() {
             val energyModel = getEnergyModel()
-            // p_timeVariables describes the last tick, so use the step counter, which already points at the next one
-            return energyModel.p_timeParameters.instantOfTimeStep(energyModel.v_timeStepsElapsed).toKotlinInstant()
+            // timeVariables describes the last tick, so use the step counter, which already points at the next one
+            return energyModel.timeParameters.instantOfTimeStep(energyModel.timeStepsElapsed).toKotlinInstant()
         }
 }

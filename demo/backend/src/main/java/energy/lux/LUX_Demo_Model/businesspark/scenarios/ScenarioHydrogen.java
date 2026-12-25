@@ -5,8 +5,8 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static java.lang.Math.ceil;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_scenario_Current;
-import energy.lux.engine.dataclasses.J_scenario_Future;
+import energy.lux.engine.dataclasses.CompanyScenarioCurrent;
+import energy.lux.engine.dataclasses.CompanyScenarioFuture;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.scenarios.I_Scenario;
 import energy.lux.uiservices.scenarios.ScenarioFuturePlansCompanies;
@@ -55,21 +55,21 @@ public class ScenarioHydrogen implements I_Scenario {
 
     //Named-asset toggle
     private void f_projectSpecificScenarioSettings(EnergyModel energyModel) {
-        GridConnection scenarioElectrolyser = findFirst(energyModel.EnergyConversionSites, GC -> GC.p_gridConnectionID.equals("Electrolyser1"));
+        GridConnection scenarioElectrolyser = findFirst(energyModel.energyConversionSites, GC -> GC.gridConnectionID.equals("Electrolyser1"));
 
         //Unpause assets
-        scenarioElectrolyser.f_setActive(true, energyModel.p_timeParameters, energyModel.p_timeVariables);
+        scenarioElectrolyser.setActive(true, energyModel.timeParameters, energyModel.timeVariables);
     }
 
     //EV-truck -> H2 conversion loop
     private void f_convertEVTrucksToHydrogen(EnergyModel energyModel) {
-        if (energyModel.UtilityConnections.isEmpty()) { return; }
-        for (GridConnection GC : energyModel.UtilityConnections) {
-            J_scenario_Current cur = energyModel.c_scenarioMap_Current.get(GC.p_uid);
-            J_scenario_Future fut = energyModel.c_scenarioMap_Future.get(GC.p_uid);
+        if (energyModel.utilityConnections.isEmpty()) { return; }
+        for (GridConnection GC : energyModel.utilityConnections) {
+            CompanyScenarioCurrent cur = energyModel.scenarioMapCurrent.get(GC.uid);
+            CompanyScenarioFuture fut = energyModel.scenarioMapFuture.get(GC.uid);
             if (cur == null || fut == null) { continue; }
 
-            int newEVTrucksFutureScenario = fut.getPlannedEVTrucks() - cur.getCurrentEVTrucks();
+            int newEVTrucksFutureScenario = fut.getPlannedElectricTrucks() - cur.getCurrentElectricTrucks();
             int nrOfETrucksThatShouldBeConvertedIntoH2Trucks = roundToInt(ceil(newEVTrucksFutureScenario / 2.0));
             if (newEVTrucksFutureScenario > 0) {
                 VehicleScenario.convertTrucksToHydrogen(energyModel, GC, cur, nrOfETrucksThatShouldBeConvertedIntoH2Trucks);

@@ -1,8 +1,8 @@
 package energy.lux.loader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
-import energy.lux.engine.dataclasses.J_AVGC_data;
+import energy.lux.engine.dataclasses.AverageGCEconomicData;
+import energy.lux.engine.dataclasses.AverageGCData;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridOperator;
@@ -21,28 +21,28 @@ public class IronPowderAveragesTest {
 
     @Test
     void theAveragesHoldTheIronPowderBurner() {
-        J_AVGC_data averages = averagesFor(2025);
+        AverageGCData averages = averagesFor(2025);
 
-        assertEquals(0.95, averages.avgEfficiencyIronPowderBurner_fr(), TOL);
-        assertEquals(90.0, averages.avgOutputTemperatureIronPowderBurner_degC(), TOL);
+        assertEquals(0.95, averages.averageEfficiencyIronPowderBurner_fr(), TOL);
+        assertEquals(90.0, averages.averageOutputTemperatureIronPowderBurner_degC(), TOL);
         // 200 kW of a 1500 kW burner, kept for managements that hold a burner at its lowest power.
-        assertEquals(200.0 / 1500.0, averages.avgMinimumPowerIronPowderBurner_fr(), TOL);
+        assertEquals(200.0 / 1500.0, averages.averageMinimumPowerIronPowderBurner_fr(), TOL);
     }
 
     @Test
     void ironPowderCountsItsCO2FromWellToWheel() {
-        J_AVGC_data averages = averagesFor(2025);
+        AverageGCData averages = averagesFor(2025);
 
         // Making the iron fuel with grey hydrogen, plus the gas pilot flame of the boiler.
         assertEquals(
                 0.29,
-                (double) averages.map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh().get(OL_EnergyCarriers.IRON_POWDER),
+                (double) averages.averageLifeCycleCO2EmissionOfEnergyCarrierMap_kgpkWh().get(OL_EnergyCarriers.IRON_POWDER),
                 TOL
         );
         // Only the gas pilot flame burns at the boiler itself.
         assertEquals(
                 0.01,
-                (double) averages.map_avgDirectCO2EmissionOfEnergyCarrier_kgpkWh().get(OL_EnergyCarriers.IRON_POWDER),
+                (double) averages.averageDirectCO2EmissionOfEnergyCarrierMap_kgpkWh().get(OL_EnergyCarriers.IRON_POWDER),
                 TOL
         );
     }
@@ -50,11 +50,11 @@ public class IronPowderAveragesTest {
     @Test
     void ironPowderHasAPriceInEveryYearWithPrices() {
         for (int year : new int[] {2023, 2024, 2025}) {
-            J_AVGC_data averages = averagesFor(year);
+            AverageGCData averages = averagesFor(year);
 
             assertEquals(
                     0.069,
-                    averages.economicAVGC().getAvgCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.IRON_POWDER),
+                    averages.economicAverageGC().getAverageCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.IRON_POWDER),
                     TOL
             );
         }
@@ -62,20 +62,20 @@ public class IronPowderAveragesTest {
 
     @Test
     void theIronPowderBurnerHasCosts() {
-        J_AVGC_Economic_data costs = averagesFor(2025).economicAVGC();
+        AverageGCEconomicData costs = averagesFor(2025).economicAverageGC();
         OL_EnergyAssetType burner = OL_EnergyAssetType.IRON_POWDER_BURNER;
 
         // Per kW of iron powder going in: 500 EUR per kW of heat at 95% efficiency, and 2.5% of that each year.
-        assertEquals(475.0, costs.getAvgAssetSizeDependentCAPEX_eurpkW(burner), TOL);
-        assertEquals(11.875, costs.getAvgAssetSizeDependentMaintenance_eurpkWpyr(burner), TOL);
-        assertEquals(20.0, costs.getAvgAssetLifeTime_yr(burner), TOL);
-        assertEquals(0.0, costs.getAvgAssetBaseCAPEX_eur(burner), TOL);
-        assertEquals(0.0, costs.getAvgAssetBaseMaintenance_eurpyr(burner), TOL);
-        assertEquals(0.0, costs.getAvgAssetStorageDependentCAPEX_eurpkWh(burner), TOL);
-        assertEquals(0.0, costs.getAvgAssetStorageDependentMaintenance_eurpkWhpyr(burner), TOL);
+        assertEquals(475.0, costs.getAverageAssetSizeDependentCAPEX_eurpkW(burner), TOL);
+        assertEquals(11.875, costs.getAverageAssetSizeDependentMaintenance_eurpkWpyr(burner), TOL);
+        assertEquals(20.0, costs.getAverageAssetLifeTime_yr(burner), TOL);
+        assertEquals(0.0, costs.getAverageAssetBaseCAPEX_eur(burner), TOL);
+        assertEquals(0.0, costs.getAverageAssetBaseMaintenance_eurpyr(burner), TOL);
+        assertEquals(0.0, costs.getAverageAssetStorageDependentCAPEX_eurpkWh(burner), TOL);
+        assertEquals(0.0, costs.getAverageAssetStorageDependentMaintenance_eurpkWhpyr(burner), TOL);
     }
 
-    private static J_AVGC_data averagesFor(int year) {
+    private static AverageGCData averagesFor(int year) {
         // The reader looks for the averages folder from the repo root, while tests run from the module folder.
         Path genericDir = Files.isDirectory(DataReader.GENERIC_DATA_DIR) ? DataReader.GENERIC_DATA_DIR : Path.of("data");
         AVGCDataReader reader = new AVGCDataReader() {

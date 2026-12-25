@@ -74,37 +74,37 @@ public class Scenario2030Solution implements I_Scenario {
      *
      * <p>Two things the slider catalogue does implicitly and this has to do explicitly. The ORDER is
      * load-bearing: rooftop PV lands before the home batteries, whose denominator is houses-with-PV. And
-     * {@code f_updateActiveAssetsMetaData} runs between the steps, because that denominator is read off
+     * {@code updateActiveAssetsMetaData} runs between the steps, because that denominator is read off
      * {@code activeAssetFlows}, which the PV step has just changed.
      *
      * <p>The two setters that select houses at random draw from a dedicated seeded stream, freshly made here:
      * the same seed and the same first use as the slider's own, so the selection is the slider's selection.
      */
     private void f_projectSpecificScenarioSettings(EnergyModel energyModel) {
-        HouseholdPVSlider.setPVSystemHouses(energyModel, ROOFTOP_PV_PCT, getActiveHouses(energyModel.f_getAllGridConnections()), energyModel.orderedCollections.orderedPVHouses);
-        energyModel.f_updateActiveAssetsMetaData();
+        HouseholdPVSlider.setPVSystemHouses(energyModel, ROOFTOP_PV_PCT, getActiveHouses(energyModel.getAllGridConnections()), energyModel.orderedCollections.orderedPVHouses);
+        energyModel.updateActiveAssetsMetaData();
 
-        HouseholdBatteriesSlider.setHouseholdBatteries(energyModel, HOME_BATTERIES_PCT, getActiveHouses(energyModel.f_getAllGridConnections()));
-        energyModel.f_updateActiveAssetsMetaData();
+        HouseholdBatteriesSlider.setHouseholdBatteries(energyModel, HOME_BATTERIES_PCT, getActiveHouses(energyModel.getAllGridConnections()));
+        energyModel.updateActiveAssetsMetaData();
 
-        HouseholdCookingSlider.setElectricCooking(energyModel, ELECTRIC_COOKING_PCT, getActiveHouses(energyModel.f_getAllGridConnections()), new LoaderRandom.Seeded(COOKING_RNG_SEED));
-        energyModel.f_updateActiveAssetsMetaData();
+        HouseholdCookingSlider.setElectricCooking(energyModel, ELECTRIC_COOKING_PCT, getActiveHouses(energyModel.getAllGridConnections()), new LoaderRandom.Seeded(COOKING_RNG_SEED));
+        energyModel.updateActiveAssetsMetaData();
 
-        HeatingSystemsUtil.setHeatingClamped(energyModel, getActiveHouses(energyModel.f_getAllGridConnections()), energyModel.orderedCollections.orderedHeatingHouses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, HEAT_PUMP_PCT);
-        energyModel.f_updateActiveAssetsMetaData();
+        HeatingSystemsUtil.setHeatingClamped(energyModel, getActiveHouses(energyModel.getAllGridConnections()), energyModel.orderedCollections.orderedHeatingHouses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, HEAT_PUMP_PCT);
+        energyModel.updateActiveAssetsMetaData();
 
-        HouseholdPrivateEVSlider.setVehiclesPrivateParking_pct(energyModel, PRIVATE_EV_PCT, getActiveHouses(energyModel.f_getAllGridConnections()), energyModel.orderedCollections.orderedVehiclesPrivateParking, new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED));
-        energyModel.f_updateActiveAssetsMetaData();
+        HouseholdPrivateEVSlider.setVehiclesPrivateParking_pct(energyModel, PRIVATE_EV_PCT, getActiveHouses(energyModel.getAllGridConnections()), energyModel.orderedCollections.orderedVehiclesPrivateParking, new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED));
+        energyModel.updateActiveAssetsMetaData();
 
-        PublicChargerSlider.setNrOfPublicChargers(energyModel, PublicChargerSlider.nrOfPublicChargersRange(energyModel, getPublicChargers(energyModel.f_getAllGridConnections()))[1], getPublicChargers(energyModel.f_getAllGridConnections()), energyModel.orderedCollections.orderedPublicChargers);
-        energyModel.f_updateActiveAssetsMetaData();
+        PublicChargerSlider.setNrOfPublicChargers(energyModel, PublicChargerSlider.nrOfPublicChargersRange(energyModel, getPublicChargers(energyModel.getAllGridConnections()))[1], getPublicChargers(energyModel.getAllGridConnections()), energyModel.orderedCollections.orderedPublicChargers);
+        energyModel.updateActiveAssetsMetaData();
 
         //Unpause assets
-        GridConnection BatteryB1 = findFirst(energyModel.GridBatteries, bat -> bat.p_gridConnectionID.equals("B1"));
-        GridConnection BatteryB2 = findFirst(energyModel.GridBatteries, bat -> bat.p_gridConnectionID.equals("B2"));
-        GridConnection BatteryB3 = findFirst(energyModel.GridBatteries, bat -> bat.p_gridConnectionID.equals("B3"));
-        BatteryB1.f_setActive(true, energyModel.p_timeParameters, energyModel.p_timeVariables);
-        BatteryB2.f_setActive(true, energyModel.p_timeParameters, energyModel.p_timeVariables);
-        BatteryB3.f_setActive(true, energyModel.p_timeParameters, energyModel.p_timeVariables);
+        GridConnection BatteryB1 = findFirst(energyModel.gridBatteries, bat -> bat.gridConnectionID.equals("B1"));
+        GridConnection BatteryB2 = findFirst(energyModel.gridBatteries, bat -> bat.gridConnectionID.equals("B2"));
+        GridConnection BatteryB3 = findFirst(energyModel.gridBatteries, bat -> bat.gridConnectionID.equals("B3"));
+        BatteryB1.setActive(true, energyModel.timeParameters, energyModel.timeVariables);
+        BatteryB2.setActive(true, energyModel.timeParameters, energyModel.timeVariables);
+        BatteryB3.setActive(true, energyModel.timeParameters, energyModel.timeVariables);
     }
 }

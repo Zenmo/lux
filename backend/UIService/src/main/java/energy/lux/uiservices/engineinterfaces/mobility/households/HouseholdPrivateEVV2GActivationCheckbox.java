@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.mobility.households;
 
 import energy.lux.engine.energyassets.I_Vehicle;
-import energy.lux.engine.energyassets.J_EAEV;
+import energy.lux.engine.energyassets.EAElectricVehicle;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
@@ -46,7 +46,7 @@ public class HouseholdPrivateEVV2GActivationCheckbox implements I_InputDefImplem
     static List<GCHouse> privatelyParkedEVHouses(List<GCHouse> houses) {
         List<GCHouse> out = new ArrayList<>();
         for (GCHouse h : houses) {
-            if (h.v_isActive && h.p_eigenOprit && !h.c_electricVehicles.isEmpty()) {
+            if (h.isActive && h.eigenOprit && !h.electricVehicles.isEmpty()) {
                 out.add(h);
             }
         }
@@ -60,17 +60,17 @@ public class HouseholdPrivateEVV2GActivationCheckbox implements I_InputDefImplem
     public static double v2gActivePrivateParking(List<GCHouse> houses) {
         boolean anyEv = false;
         for (GCHouse h : houses) {
-            if (h.v_isActive && h.p_eigenOprit) {
+            if (h.isActive && h.eigenOprit) {
                 boolean hasEv = false;
-                for (I_Vehicle v : h.c_vehicleAssets) {
-                    if (v instanceof J_EAEV) {
+                for (I_Vehicle v : h.vehicleAssets) {
+                    if (v instanceof EAElectricVehicle) {
                         hasEv = true;
                         break;
                     }
                 }
                 if (hasEv) {
                     anyEv = true;
-                    if (!h.f_getV2GActive()) {
+                    if (!h.getV2GActive()) {
                         return 0.0;
                     }
                 }

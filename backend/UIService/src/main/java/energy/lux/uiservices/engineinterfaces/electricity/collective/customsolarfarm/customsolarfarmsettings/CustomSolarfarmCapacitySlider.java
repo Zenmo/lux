@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.customsolarfarmsettings;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -48,7 +48,7 @@ public class CustomSolarfarmCapacitySlider implements I_InputDefImplementation {
     }
 
     public static double capacity_kW(GridConnection gc) {
-        J_EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+        EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
         return pv != null ? pv.getCapacityElectric_kW() : 0.0;
     }
 
@@ -59,19 +59,19 @@ public class CustomSolarfarmCapacitySlider implements I_InputDefImplementation {
 
     // Range Reader
     public static double[] range_kWpha(EnergyModel em) {
-        double average_kWpha = em.avgc_data.avgSolarFieldPower_kWppha();
+        double average_kWpha = em.averageGCData.averageSolarFieldPower_kWppha();
         return new double[] {(int) (0.8 * average_kWpha), (int) (1.2 * average_kWpha)};
     }
 
     // Effect
     public static void setCapacity_kWpha(GridConnection gc, double capacity_kWpha) {
-        J_EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+        EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
         if (pv == null) {
             return;
         }
         double installedCapacity_kW = capacity_kWpha * CustomGcUtil.solarfarmArea_ha(gc);
         double maxContractedCapacity_kW = Math.ceil(installedCapacity_kW / 10.0) * 10.0;
         pv.setCapacityElectric_kW(installedCapacity_kW);
-        gc.v_liveConnectionMetaData.setCapacities_kW(0, maxContractedCapacity_kW, maxContractedCapacity_kW);
+        gc.liveConnectionMetaData.setCapacities_kW(0, maxContractedCapacity_kW, maxContractedCapacity_kW);
     }
 }

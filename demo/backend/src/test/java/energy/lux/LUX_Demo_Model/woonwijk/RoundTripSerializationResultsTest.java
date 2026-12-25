@@ -15,32 +15,32 @@ public class RoundTripSerializationResultsTest {
     void aDeserialisedModelReproducesTheOriginalRunBitExactly() {
         long t0 = System.currentTimeMillis();
         EnergyModel original = ParityHarness.buildAndRun(ProjectSettingsBuilder.getProjectSettings(), true, AnchorCheck.SCENARIO, null);
-        original.f_runRapidSimulation();
+        original.runRapidSimulation();
         AnchorCheck.report("WOONWIJK original", original, t0);
 
-        double consumed = original.v_totalEnergyConsumed_MWh;
-        double produced = original.v_totalEnergyProduced_MWh;
-        double imported = original.v_totalEnergyImport_MWh;
-        double exported = original.v_totalEnergyExport_MWh;
-        double deltaStored = original.v_totalDeltaStoredEnergy_MWh;
-        int gridConnections = original.c_gridConnections.size();
-        int energyAssets = original.c_energyAssets.size();
+        double consumed = original.totalEnergyConsumed_MWh;
+        double produced = original.totalEnergyProduced_MWh;
+        double imported = original.totalEnergyImport_MWh;
+        double exported = original.totalEnergyExport_MWh;
+        double deltaStored = original.totalDeltaStoredEnergy_MWh;
+        int gridConnections = original.gridConnections.size();
+        int energyAssets = original.energyAssets.size();
 
         String json = SerializerUtil.serialize(original);
         EnergyModel restored = new SerializedScenario("rt", "rt", "rt", "rt", json).applyScenario(original);
 
         long t1 = System.currentTimeMillis();
-        restored.f_runRapidSimulation();
+        restored.runRapidSimulation();
         AnchorCheck.report("WOONWIJK restored", restored, t1);
 
-        assertEquals(gridConnections, restored.c_gridConnections.size(), "gridConnections survived the round trip");
-        assertEquals(energyAssets, restored.c_energyAssets.size(), "energyAssets survived the round trip");
+        assertEquals(gridConnections, restored.gridConnections.size(), "gridConnections survived the round trip");
+        assertEquals(energyAssets, restored.energyAssets.size(), "energyAssets survived the round trip");
 
-        assertEquals(consumed, restored.v_totalEnergyConsumed_MWh, "consumed_MWh after round trip (bit-exact)");
-        assertEquals(produced, restored.v_totalEnergyProduced_MWh, "produced_MWh after round trip (bit-exact)");
-        assertEquals(imported, restored.v_totalEnergyImport_MWh, "import_MWh after round trip (bit-exact)");
-        assertEquals(exported, restored.v_totalEnergyExport_MWh, "export_MWh after round trip (bit-exact)");
-        assertEquals(deltaStored, restored.v_totalDeltaStoredEnergy_MWh, "deltaStored_MWh after round trip (bit-exact)");
+        assertEquals(consumed, restored.totalEnergyConsumed_MWh, "consumed_MWh after round trip (bit-exact)");
+        assertEquals(produced, restored.totalEnergyProduced_MWh, "produced_MWh after round trip (bit-exact)");
+        assertEquals(imported, restored.totalEnergyImport_MWh, "import_MWh after round trip (bit-exact)");
+        assertEquals(exported, restored.totalEnergyExport_MWh, "export_MWh after round trip (bit-exact)");
+        assertEquals(deltaStored, restored.totalDeltaStoredEnergy_MWh, "deltaStored_MWh after round trip (bit-exact)");
 
         AnchorCheck.assertBalanceCloses("WOONWIJK restored", restored);
     }

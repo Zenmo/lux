@@ -7,13 +7,13 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.actors.ConnectionOwner;
-import energy.lux.engine.dataclasses.J_Address;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.dataclasses.Address;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.I_BatteryManagement;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPeakShaving;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPrice;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumptionGridNode;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementPeakShaving;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementPrice;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementSelfConsumptionGridNode;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_ResultScope;
@@ -41,74 +41,74 @@ public class BatteryBuilder {
         for (BatteryData dataBattery : c_battery_data) {
             GCGridBattery gridbattery;
             if (!existing_gridbatteries.contains(dataBattery.gc_id())) {
-                gridbattery = energyModel.add_GridBatteries();
+                gridbattery = energyModel.addGridBattery();
                 gridbattery.energyModel = energyModel;
                 gridbattery.onCreate();
-                gridbattery.p_gridConnectionID = dataBattery.gc_id();
-                gridbattery.p_ownerID = dataBattery.owner_id();
-                gridbattery.p_address = new J_Address(dataBattery.streetname(), dataBattery.house_number(),
+                gridbattery.gridConnectionID = dataBattery.gc_id();
+                gridbattery.ownerID = dataBattery.owner_id();
+                gridbattery.address = new Address(dataBattery.streetname(), dataBattery.house_number(),
                         dataBattery.house_letter(), dataBattery.house_addition(), dataBattery.postalcode(), dataBattery.city());
                 double physicalCapacity_kW = dataBattery.connection_capacity_kw();
                 double contractedFeedinCapacity_kW = dataBattery.contracted_feed_in_capacity_kw() != null ? dataBattery.contracted_feed_in_capacity_kw() : physicalCapacity_kW;
                 double contractedDeliveryCapacity_kW = NullUtil.zeroIfNull(dataBattery.contracted_delivery_capacity_kw());
-                gridbattery.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
+                gridbattery.liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
                 boolean physicalCapacityKnown = physicalCapacity_kW > 0;
                 boolean contractedFeedinCapacityKnown = dataBattery.contracted_feed_in_capacity_kw() != null;
                 boolean contractedDeliveryCapacityKnown = dataBattery.contracted_delivery_capacity_kw() != null;
-                gridbattery.v_liveConnectionMetaData.setCapacitiesKnown(contractedDeliveryCapacityKnown, contractedFeedinCapacityKnown, physicalCapacityKnown);
-                gridbattery.p_parentNodeElectricID = dataBattery.gridnode_id();
+                gridbattery.liveConnectionMetaData.setCapacitiesKnown(contractedDeliveryCapacityKnown, contractedFeedinCapacityKnown, physicalCapacityKnown);
+                gridbattery.parentNodeElectricID = dataBattery.gridnode_id();
 
                 I_BatteryManagement batteryAlgorithm;
                 switch (dataBattery.operation_mode()) {
                     case PRICE:
-                        batteryAlgorithm = new J_BatteryManagementPrice(gridbattery, energyModel.p_timeParameters);
+                        batteryAlgorithm = new BatteryManagementPrice(gridbattery, energyModel.timeParameters);
                         break;
                     case PEAK_SHAVING_PARENT_NODE:
-                        batteryAlgorithm = new J_BatteryManagementPeakShaving(gridbattery, energyModel.p_timeParameters);
-                        GridNode gn = findFirst(energyModel.pop_gridNodes, x -> x.p_gridNodeID.equals(dataBattery.gridnode_id()));
+                        batteryAlgorithm = new BatteryManagementPeakShaving(gridbattery, energyModel.timeParameters);
+                        GridNode gn = findFirst(energyModel.gridNodes, x -> x.gridNodeID.equals(dataBattery.gridnode_id()));
                         if (gn == null) {
-                            throw new RuntimeException("Could not find GridNode with ID: " + gridbattery.p_parentNodeElectricID + " for GCGridBattery");
+                            throw new RuntimeException("Could not find GridNode with ID: " + gridbattery.parentNodeElectricID + " for GCGridBattery");
                         }
-                        ((J_BatteryManagementPeakShaving) batteryAlgorithm).setTarget(gn);
+                        ((BatteryManagementPeakShaving) batteryAlgorithm).setTarget(gn);
                         break;
                     case SELF_CONSUMPTION_PARENT_NODE:
-                        batteryAlgorithm = new J_BatteryManagementSelfConsumptionGridNode(gridbattery, energyModel.p_timeParameters);
+                        batteryAlgorithm = new BatteryManagementSelfConsumptionGridNode(gridbattery, energyModel.timeParameters);
                         break;
                     case PEAK_SHAVING_COOP:
-                        batteryAlgorithm = new J_BatteryManagementPeakShaving(gridbattery, energyModel.p_timeParameters);
-                        ((J_BatteryManagementPeakShaving) batteryAlgorithm).setTargetType(OL_ResultScope.ENERGYCOOP);
+                        batteryAlgorithm = new BatteryManagementPeakShaving(gridbattery, energyModel.timeParameters);
+                        ((BatteryManagementPeakShaving) batteryAlgorithm).setTargetType(OL_ResultScope.ENERGYCOOP);
                         break;
                     default:
                         throw new RuntimeException("Battery Operation Mode: " + dataBattery.operation_mode() + " is not supported for GCGridBattery.");
                 }
-                gridbattery.f_setBatteryManagement(batteryAlgorithm);
-                gridbattery.v_isActive = dataBattery.initially_active();
+                gridbattery.setBatteryManagement(batteryAlgorithm);
+                gridbattery.isActive = dataBattery.initially_active();
                 energyAssetCreator.f_addStorage(gridbattery, dataBattery.capacity_electric_kw(), dataBattery.storage_capacity_kwh(), OL_EnergyAssetType.STORAGE_ELECTRIC, energyModel);
 
                 ConnectionOwner owner;
-                if (!existing_actors.contains(gridbattery.p_ownerID)) {
-                    owner = energyModel.add_pop_connectionOwners();
+                if (!existing_actors.contains(gridbattery.ownerID)) {
+                    owner = energyModel.addConnectionOwner();
                     owner.energyModel = energyModel;
                     owner.onCreate();
-                    owner.p_actorID = gridbattery.p_ownerID;
-                    owner.b_dataSharingAgreed = true;
-                    existing_actors.add(gridbattery.p_ownerID);
+                    owner.actorID = gridbattery.ownerID;
+                    owner.dataSharingAgreed = true;
+                    existing_actors.add(gridbattery.ownerID);
                 } else {
-                    owner = findFirst(energyModel.f_getConnectionOwners(), p -> p.p_actorID.equals(dataBattery.owner_id()));
+                    owner = findFirst(energyModel.getConnectionOwners(), p -> p.actorID.equals(dataBattery.owner_id()));
                 }
-                gridbattery.p_owner = owner;
-                existing_gridbatteries.add(gridbattery.p_gridConnectionID);
+                gridbattery.owner = owner;
+                existing_gridbatteries.add(gridbattery.gridConnectionID);
             } else {
-                gridbattery = findFirst(energyModel.GridBatteries, p -> p.p_gridConnectionID.equals(dataBattery.gc_id()));
+                gridbattery = findFirst(energyModel.gridBatteries, p -> p.gridConnectionID.equals(dataBattery.gc_id()));
             }
             
             if (dataBattery.polygon() != null) {
                 //Create gis object for the battery
-                GIS_Object gisObject =  gisBuilder.f_createGISObject( dataBattery.gc_name(), dataBattery.latitude(), dataBattery.longitude(), dataBattery.polygon(), OL_GISObjectType.BATTERY, energyModel);
+                GISObject gisObject =  gisBuilder.f_createGISObject( dataBattery.gc_name(), dataBattery.latitude(), dataBattery.longitude(), dataBattery.polygon(), OL_GISObjectType.BATTERY, energyModel);
 
                 //Add to collections
-                gridbattery.c_connectedGISObjects.add(gisObject);
-                gisObject.c_containedGridConnections.add(gridbattery);
+                gridbattery.connectedGISObjects.add(gisObject);
+                gisObject.containedGridConnections.add(gridbattery);
             }
         }
     }

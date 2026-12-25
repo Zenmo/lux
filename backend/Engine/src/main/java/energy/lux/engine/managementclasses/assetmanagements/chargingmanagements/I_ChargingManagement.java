@@ -7,7 +7,7 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.engine.managementclasses.assetmanagements.I_AssetManagement;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
 
@@ -32,5 +32,5 @@ public interface I_ChargingManagement extends I_AssetManagement {
         return I_ChargingManagement.class;
     }
 
-    void manageCharging(J_ChargePoint chargePoint, J_TimeVariables timeVariables);
+    void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables);
 }

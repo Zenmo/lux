@@ -1,7 +1,7 @@
 package energy.lux.uiservices.maplayers;
 
 import energy.lux.dto.ParkingSpaceType;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GridConnection;
 
@@ -17,13 +17,13 @@ public final class ParkingTypeLayer {
      * One house without a driveway of its own makes the whole building public parking. A building whose
      * houses all have one is private parking. Empty when no house in it is switched on.
      */
-    public static ParkingSpaceType of(GIS_Object building) {
+    public static ParkingSpaceType of(GISObject building) {
         boolean hasHouse = false;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (!gridConnection.v_isActive || !(gridConnection instanceof GCHouse house)) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            if (!gridConnection.isActive || !(gridConnection instanceof GCHouse house)) {
                 continue;
             }
-            if (!house.p_eigenOprit) {
+            if (!house.eigenOprit) {
                 return ParkingSpaceType.PUBLIC;
             }
             hasHouse = true;

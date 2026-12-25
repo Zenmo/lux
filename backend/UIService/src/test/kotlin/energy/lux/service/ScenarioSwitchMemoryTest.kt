@@ -2,12 +2,12 @@ package energy.lux.service
 
 import com.anylogic.engine.Agent
 import energy.lux.engine.EnergyModel
-import energy.lux.engine.J_ProfilePointer
-import energy.lux.engine.dataclasses.J_AssetsMetaData
-import energy.lux.engine.dataclasses.J_ConnectionMetaData
-import energy.lux.engine.dataclasses.J_RapidRunData
-import energy.lux.engine.dataclasses.J_TimeParameters
-import energy.lux.engine.dataclasses.J_TimeVariables
+import energy.lux.engine.ProfilePointer
+import energy.lux.engine.dataclasses.AssetsMetaData
+import energy.lux.engine.dataclasses.ConnectionMetaData
+import energy.lux.engine.dataclasses.RapidRunData
+import energy.lux.engine.dataclasses.TimeParameters
+import energy.lux.engine.dataclasses.TimeVariables
 import energy.lux.engine.gridconnections.GCUtility
 import energy.lux.engine.optionlists.OL_ProfileUnits
 import energy.lux.uiservices.scenarios.ScenarioCurrent
@@ -55,33 +55,33 @@ class ScenarioSwitchMemoryTest {
     /** Made in a function of its own, so no variable of the test keeps the first model alive. */
     private fun picksOnAModelWithBallast(): Pair<Picks, WeakReference<EnergyModel>> {
         val model = EnergyModel()
-        model.p_timeParameters = J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
-        model.p_timeVariables = J_TimeVariables()
+        model.timeParameters = TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
+        model.timeVariables = TimeVariables()
         // A restored model makes its forecasts from these, so a model that is to be restored needs them.
-        model.pp_ambientTemperature_degC = flatYear("temperature", OL_ProfileUnits.TEMPERATURE_DEGC)
-        model.pp_PVProduction35DegSouth_fr = flatYear("solar south", OL_ProfileUnits.NORMALIZEDPOWER)
-        model.pp_PVProduction15DegEastWest_fr = flatYear("solar east west", OL_ProfileUnits.NORMALIZEDPOWER)
-        model.pp_windProduction_fr = flatYear("wind", OL_ProfileUnits.NORMALIZEDPOWER)
-        model.pp_dayAheadElectricityPricing_eurpMWh = flatYear("price", OL_ProfileUnits.PRICE_EURPMWH)
-        model.pp_CO2EmissionFactorElectricityImport_kgpkWh = flatYear("co2", OL_ProfileUnits.NORMALIZEDPOWER)
-        val connection = GCUtility().apply { p_gridConnectionID = "company" }
-        model.c_gridConnections.add(connection)
+        model.ambientTemperatureProfilePointer_degC = flatYear("temperature", OL_ProfileUnits.TEMPERATURE_DEGC)
+        model.pvProduction35DegreesSouthProfilePointer_fr = flatYear("solar south", OL_ProfileUnits.NORMALIZEDPOWER)
+        model.pvProduction15DegreesEastWestProfilePointer_fr = flatYear("solar east west", OL_ProfileUnits.NORMALIZEDPOWER)
+        model.windProductionProfilePointer_fr = flatYear("wind", OL_ProfileUnits.NORMALIZEDPOWER)
+        model.dayAheadElectricityPricingProfilePointer_eurpMWh = flatYear("price", OL_ProfileUnits.PRICE_EURPMWH)
+        model.co2EmissionFactorElectricityImportProfilePointer_kgpkWh = flatYear("co2", OL_ProfileUnits.NORMALIZEDPOWER)
+        val connection = GCUtility().apply { gridConnectionID = "company" }
+        model.gridConnections.add(connection)
         // Stores the start situation, which the picks go back to.
         val picks = Picks(model)
 
         // Results the way a year run leaves them: each knows whose results they are.
-        connection.v_rapidRunData = resultsOf(connection, model.p_timeParameters)
-        model.v_rapidRunData = resultsOf(model, model.p_timeParameters)
+        connection.rapidRunData = resultsOf(connection, model.timeParameters)
+        model.rapidRunData = resultsOf(model, model.timeParameters)
         // Added after the start situation was stored, so only this first model holds the ballast.
-        connection.c_energyAssets.add(BallastAsset())
+        connection.energyAssets.add(BallastAsset())
         return picks to WeakReference(model)
     }
 
-    private fun flatYear(name: String, units: OL_ProfileUnits) = J_ProfilePointer(name, DoubleArray(8760), 1.0, 0.0, units)
+    private fun flatYear(name: String, units: OL_ProfileUnits) = ProfilePointer(name, DoubleArray(8760), 1.0, 0.0, units)
 
-    private fun resultsOf(owner: Agent, timeParameters: J_TimeParameters): J_RapidRunData =
-        J_RapidRunData(timeParameters, true).apply {
-            assetsMetaData = J_AssetsMetaData(owner)
-            connectionMetaData = J_ConnectionMetaData(owner)
+    private fun resultsOf(owner: Agent, timeParameters: TimeParameters): RapidRunData =
+        RapidRunData(timeParameters, true).apply {
+            assetsMetaData = AssetsMetaData(owner)
+            connectionMetaData = ConnectionMetaData(owner)
         }
 }

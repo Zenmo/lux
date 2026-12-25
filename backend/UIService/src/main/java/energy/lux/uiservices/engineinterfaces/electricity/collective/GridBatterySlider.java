@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.electricity.collective;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAStorageElectric;
+import energy.lux.engine.energyassets.EAStorageElectric;
 import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
@@ -53,10 +53,10 @@ public class GridBatterySlider implements I_InputDefImplementation {
     }
 
     public static double capacity_MWh(GCGridBattery gc) {
-        if (gc == null || gc.p_batteryAsset == null) {
+        if (gc == null || gc.batteryAsset == null) {
             return 0.0;
         }
-        return gc.p_batteryAsset.getStorageCapacity_kWh() / 1000.0;
+        return gc.batteryAsset.getStorageCapacity_kWh() / 1000.0;
     }
 
     // Range Reader
@@ -71,7 +71,7 @@ public class GridBatterySlider implements I_InputDefImplementation {
     ) {
         double total_MWh = 0;
         for (GCGridBattery gc : gridBatteries) {
-            if (gc != sliderGC && gc.f_isActive()) {
+            if (gc != sliderGC && gc.isActive()) {
                 total_MWh += capacity_MWh(gc);
             }
         }
@@ -85,30 +85,30 @@ public class GridBatterySlider implements I_InputDefImplementation {
             List<GCGridBattery> gcListGridBatteries
     ) {
         for (GCGridBattery gc : gcListGridBatteries) {
-            if (gc.p_batteryAsset == null) {
-                throw new RuntimeException("GCGridBattery found without p_batteryAsset");
+            if (gc.batteryAsset == null) {
+                throw new RuntimeException("GCGridBattery found without batteryAsset");
             }
-            J_EAStorageElectric batteryAsset = gc.p_batteryAsset;
-            if (!gc.f_isActive()) {
-                gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
+            EAStorageElectric batteryAsset = gc.batteryAsset;
+            if (!gc.isActive()) {
+                gc.setActive(true, em.timeParameters, em.timeVariables);
             }
 
             double allocatedElecticCapacity_kW =
-                    allocatedStorageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power();
+                    allocatedStorageCapacity_kWh / em.averageGCData.averageRatioBatteryCapacityVersusPower();
             if (batteryAsset.getCapacityElectric_kW() > 0 && batteryAsset.getStorageCapacity_kWh() > 0) {
                 // keep power/storage ratio
                 allocatedElecticCapacity_kW = allocatedStorageCapacity_kWh * (batteryAsset.getCapacityElectric_kW() / batteryAsset.getStorageCapacity_kWh());
             }
             batteryAsset.setCapacityElectric_kW(allocatedElecticCapacity_kW);
             batteryAsset.setStorageCapacity_kWh(allocatedStorageCapacity_kWh);
-            gc.v_liveConnectionMetaData.setCapacities_kW(
+            gc.liveConnectionMetaData.setCapacities_kW(
                     allocatedElecticCapacity_kW,
                     allocatedElecticCapacity_kW,
                     allocatedElecticCapacity_kW
             );
 
             if (allocatedStorageCapacity_kWh == 0) {
-                gc.f_setActive(false, em.p_timeParameters, em.p_timeVariables);
+                gc.setActive(false, em.timeParameters, em.timeVariables);
             }
         }
     }

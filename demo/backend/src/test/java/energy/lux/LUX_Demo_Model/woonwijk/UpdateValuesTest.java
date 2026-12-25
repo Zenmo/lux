@@ -101,12 +101,12 @@ public class UpdateValuesTest {
         assertNotSame(em, after, "a scenario press deserializes a new model");
         int active = 0;
         int withPv = 0;
-        for (GCHouse house : after.Houses) {
-            if (!house.f_isActive()) {
+        for (GCHouse house : after.houses) {
+            if (!house.isActive()) {
                 continue;
             }
             active++;
-            if (house.v_liveAssetsMetaData.activeAssetFlows.contains(
+            if (house.liveAssetsMetaData.activeAssetFlows.contains(
                     OL_AssetFlowCategories.pvProductionElectric_kW)) {
                 withPv++;
             }
@@ -117,8 +117,8 @@ public class UpdateValuesTest {
 
     private static int activeHouses() {
         int count = 0;
-        for (GCHouse house : em.Houses) {
-            if (house.f_isActive()) {
+        for (GCHouse house : em.houses) {
+            if (house.isActive()) {
                 count++;
             }
         }
@@ -127,8 +127,8 @@ public class UpdateValuesTest {
 
     private static int housesWith(OL_AssetFlowCategories flow) {
         int count = 0;
-        for (GCHouse house : em.Houses) {
-            if (house.f_isActive() && house.v_liveAssetsMetaData.activeAssetFlows.contains(flow)) {
+        for (GCHouse house : em.houses) {
+            if (house.isActive() && house.liveAssetsMetaData.activeAssetFlows.contains(flow)) {
                 count++;
             }
         }
@@ -137,8 +137,8 @@ public class UpdateValuesTest {
 
     private static int housesWithBattery() {
         int count = 0;
-        for (GCHouse house : em.Houses) {
-            if (house.f_isActive() && house.p_batteryAsset != null) {
+        for (GCHouse house : em.houses) {
+            if (house.isActive() && house.batteryAsset != null) {
                 count++;
             }
         }

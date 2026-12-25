@@ -79,7 +79,7 @@ public class RngResetOrderIndependenceTest {
         AnchorCheck.assertAnchors(project, em, expectedConsumed, expectedProduced);
         AnchorCheck.assertBalanceCloses(project, em);
 
-        return new double[]{em.v_totalEnergyConsumed_MWh, em.v_totalEnergyProduced_MWh,
-                em.v_totalEnergyImport_MWh, em.v_totalEnergyExport_MWh};
+        return new double[]{em.totalEnergyConsumed_MWh, em.totalEnergyProduced_MWh,
+                em.totalEnergyImport_MWh, em.totalEnergyExport_MWh};
     }
 }

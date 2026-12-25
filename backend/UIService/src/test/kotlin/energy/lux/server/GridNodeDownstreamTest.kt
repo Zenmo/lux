@@ -23,24 +23,24 @@ import org.junit.jupiter.api.Test
 class GridNodeDownstreamTest {
 
     private fun EnergyModel.node(id: String, type: OL_GridNodeType, parent: GridNode? = null): GridNode =
-        add_pop_gridNodes().also {
+        addGridNode().also {
             it.energyModel = this
-            it.p_gridNodeID = id
-            it.p_nodeType = type
-            it.p_energyCarrier = OL_EnergyCarriers.ELECTRICITY
-            it.p_parentNodeID = parent?.p_gridNodeID
-            parent?.f_connectToChild(it)
+            it.gridNodeID = id
+            it.nodeType = type
+            it.energyCarrier = OL_EnergyCarriers.ELECTRICITY
+            it.parentNodeID = parent?.gridNodeID
+            parent?.connectToChild(it)
         }
 
     private fun EnergyModel.connection(id: String, parent: GridNode, active: Boolean = true): GridConnection =
-        add_pop_gridConnections().also {
-            it.p_gridConnectionID = id
-            it.v_isActive = active
-            parent.f_connectToChild(it)
+        addGridConnection().also {
+            it.gridConnectionID = id
+            it.isActive = active
+            parent.connectToChild(it)
         }
 
     private fun scopeOf(em: EnergyModel, gridNodeId: String): ResultsScope.NodeScope {
-        em.b_isInitialized = true
+        em.isInitialized = true
         val response = createHandler(testSessionService(em))(
             Request(GET, "/results-data?dataset=businesspark&scope=node&id=$gridNodeId"),
         )

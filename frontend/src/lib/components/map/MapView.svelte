@@ -642,8 +642,8 @@
     // property travels with the data (162 and 658 features respectively — negligible).
     //
     // `pandid` AND `conn_ids` STILL CARRY THOSE NAMES, but now come from `/geo`: `b.id` is the same BAG
-    // building id the geojson carried (`GIS_Building.p_id`), and `b.gridConnectionIds` is
-    // `c_containedGridConnections` — the link App has used as its primary source since G3-U5. The NAMES stay
+    // building id the geojson carried (`GISBuilding.id`), and `b.gridConnectionIds` is
+    // `containedGridConnections` — the link App has used as its primary source since G3-U5. The NAMES stay
     // because the whole app calls this thing a pandid (selection.pandid, overlayPaint.ranks, GcPicker); only
     // the SOURCE changed. So a pandid the engine spells differently from the old geojson now wins — which
     // was the intention.

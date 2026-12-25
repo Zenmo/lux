@@ -51,14 +51,14 @@ public class HouseholdPrivateEVChargingAttitudeDropdown implements I_InputDefImp
     ) {
         List<GCHouse> housesWithPrivateParking = new ArrayList<>();
         for (GCHouse h : houses) {
-            if (h.v_isActive && h.p_eigenOprit) {
+            if (h.isActive && h.eigenOprit) {
                 housesWithPrivateParking.add(h);
             }
         }
         OL_ChargingAttitude cur = null;
         for (GCHouse h : housesWithPrivateParking) {
-            if (!h.c_electricVehicles.isEmpty()) {
-                cur = h.f_getCurrentChargingType();
+            if (!h.electricVehicles.isEmpty()) {
+                cur = h.getCurrentChargingType();
                 break;
             }
         }
@@ -66,9 +66,9 @@ public class HouseholdPrivateEVChargingAttitudeDropdown implements I_InputDefImp
             cur = OL_ChargingAttitude.SIMPLE;
         }
         for (GCHouse h : housesWithPrivateParking) {
-            if (!h.c_electricVehicles.isEmpty()
+            if (!h.electricVehicles.isEmpty()
                     && cur != OL_ChargingAttitude.CUSTOM
-                    && h.f_getCurrentChargingType() != cur) {
+                    && h.getCurrentChargingType() != cur) {
                 cur = OL_ChargingAttitude.CUSTOM;
             }
         }

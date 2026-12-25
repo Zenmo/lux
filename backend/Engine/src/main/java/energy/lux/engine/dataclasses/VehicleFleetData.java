@@ -10,13 +10,13 @@ import energy.lux.engine.utils.NullUtil;
 public class VehicleFleetData {
 
 	//Vehicles per fuel type
-	Integer nbOfElectric;
-	Integer nbOfHydrogen;
-	Integer nbOfGasoline;
-	Integer nbOfDiesel;
-	Integer nbOfHybrid;
+	Integer numberOfElectric;
+	Integer numberOfHydrogen;
+	Integer numberOfGasoline;
+	Integer numberOfDiesel;
+	Integer numberOfHybrid;
 
 	//Derived
-	public int total() { return NullUtil.zeroIfNull(nbOfElectric) + NullUtil.zeroIfNull(nbOfHydrogen) + NullUtil.zeroIfNull(nbOfGasoline) + NullUtil.zeroIfNull(nbOfDiesel) + NullUtil.zeroIfNull(nbOfHybrid); }
+	public int total() { return NullUtil.zeroIfNull(numberOfElectric) + NullUtil.zeroIfNull(numberOfHydrogen) + NullUtil.zeroIfNull(numberOfGasoline) + NullUtil.zeroIfNull(numberOfDiesel) + NullUtil.zeroIfNull(numberOfHybrid); }
 
 }

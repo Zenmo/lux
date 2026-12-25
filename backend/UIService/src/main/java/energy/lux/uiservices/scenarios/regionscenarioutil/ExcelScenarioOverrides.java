@@ -64,7 +64,7 @@ public final class ExcelScenarioOverrides {
         this.byMunicipality = new HashMap<>(byMunicipality);
         this.total = total;
         for (GCNeighborhood nbh : neighborhoods) {
-            neighborhoodsByMunicipality.computeIfAbsent(nbh.p_municipalityCode, code -> new ArrayList<>()).add(nbh);
+            neighborhoodsByMunicipality.computeIfAbsent(nbh.municipalityCode, code -> new ArrayList<>()).add(nbh);
         }
         for (String municipalityCode : byMunicipality.keySet()) {
             if (!neighborhoodsByMunicipality.containsKey(municipalityCode)) {
@@ -80,12 +80,12 @@ public final class ExcelScenarioOverrides {
         spreadToPlannedThenByLand("solarOnLandPower_kW", ETMScenarioSettingsBuilder::existingSolarField_kW, ETMScenarioSettingsBuilder::plannedSolarField_kW);
         spreadToPlannedThenByLand("windPower_kW", ETMScenarioSettingsBuilder::existingWind_kW, ETMScenarioSettingsBuilder::plannedWind_kW);
         spreadByShare("gridBatteryCapacity_kWh", ExcelScenarioOverrides::baseLoad_kW);
-        spreadByShare("totalHouseholdBatteryCapacity_kWh", nbh -> nbh.p_nbHouseholds);
+        spreadByShare("totalHouseholdBatteryCapacity_kWh", nbh -> nbh.numberOfHouseholds);
     }
 
     /** The ETM settings of one neighbourhood, with every value the sheet fills in for it put in their place. */
     public GCNBHScenarioSettings apply(GCNeighborhood nbh, GCNBHScenarioSettings etmSettings, ETMScenarioData etm) {
-        MunicipalityColumn municipality = byMunicipality.get(nbh.p_municipalityCode);
+        MunicipalityColumn municipality = byMunicipality.get(nbh.municipalityCode);
         MunicipalityColumn c = municipality == null ? total : municipality.withFallback(total);
         if (c == null) {
             return etmSettings;
@@ -279,8 +279,8 @@ public final class ExcelScenarioOverrides {
         GCNBHScenarioSettings s = b.build();
 
         //The shares the sheet changes must still add up to 100%, like the builder checks ETM's
-        String where = " of " + nbh.p_municipalityCode + " with Excel overrides";
-        String once = nbh.p_municipalityCode + "/" + etm.scenarioId() + "/";
+        String where = " of " + nbh.municipalityCode + " with Excel overrides";
+        String once = nbh.municipalityCode + "/" + etm.scenarioId() + "/";
         if (anyFilledIn(naturalGasBurner_households_fr, electricHeatPump_households_fr, hybridHeatPump_households_fr, districtHeating_households_fr, lowTempHeatgrid_households_fr) && checkedShares.add(once + "households")) {
             ETMScenarioSettingsBuilder.checkFractionsSumTo100("heating methods for households" + where, s.naturalGasBurner_households_fr(), s.hybridHeatPump_households_fr(), s.electricHeatPump_households_fr(), s.districtHeating_households_fr(), s.lowTempHeatgrid_households_fr());
         }
@@ -348,7 +348,7 @@ public final class ExcelScenarioOverrides {
     }
 
     private Double spreadValue(String rowName, GCNeighborhood nbh) {
-        return spreadByRowName.get(rowName).get(nbh.p_gridConnectionID);
+        return spreadByRowName.get(rowName).get(nbh.gridConnectionID);
     }
 
     private void spreadByShare(String rowName, ToDoubleFunction<GCNeighborhood> measure) {
@@ -356,7 +356,7 @@ public final class ExcelScenarioOverrides {
             double measureTotal = sum(group, measure);
             Map<String, Double> values = new HashMap<>();
             for (GCNeighborhood nbh : group) {
-                values.put(nbh.p_gridConnectionID, total_kW * share(nbh, group, measure, measureTotal));
+                values.put(nbh.gridConnectionID, total_kW * share(nbh, group, measure, measureTotal));
             }
             return values;
         });
@@ -386,7 +386,7 @@ public final class ExcelScenarioOverrides {
                 } else {
                     value_kW = planned.applyAsDouble(nbh) + share(nbh, group, LAND_AREA_HA, land_ha) * (extra_kW - planned_kW);
                 }
-                values.put(nbh.p_gridConnectionID, value_kW);
+                values.put(nbh.gridConnectionID, value_kW);
             }
             return values;
         });

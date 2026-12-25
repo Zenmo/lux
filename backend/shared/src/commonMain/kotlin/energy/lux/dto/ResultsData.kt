@@ -118,7 +118,7 @@ sealed interface ResultsScope {
             is ModelScope -> arrayOf("groupContract")
             is ConnectionScope -> arrayOf("gridConnections", "gridNodes", "buildings", "groupContract")
             is CoopScope -> arrayOf("gridConnections", "gridNodes", "buildings")
-            // A grid node has no J_RapidRunData, only its own year balance and what is read off it.
+            // A grid node has no RapidRunData, only its own year balance and what is read off it.
             is NodeScope -> arrayOf(
                 "totals", "sankey", "costs",
                 "gridConnections", "gridNodes", "buildings", "connectionCosts", "totalCosts", "groupContract",
@@ -191,7 +191,7 @@ data class ResultsTimeParameters(
     val startYear: Int? = null,
 )
 
-/** The model-scope headline numbers (`f_calculateKPIs`). Null where the engine produced a non-finite value. */
+/** The model-scope headline numbers (`calculateKeyPerformanceIndicators`). Null where the engine produced a non-finite value. */
 @JsExport
 @Serializable
 data class ResultsKpis(

@@ -12,36 +12,31 @@ import energy.lux.engine.optionlists.*;
 public class GCHouse extends GridConnection {
     // PHASE2B port-gap fix: removed the extractor's shadow of GridConnection.energyModel/connections
     // (kept the subtype-specific fields below).
-    public boolean p_eigenOprit;
-    public OL_HouseholdCookingMethod p_cookingMethod;
-    public J_PBLParameters p_PBLParameters;
+    public boolean eigenOprit;
+    public OL_HouseholdCookingMethod cookingMethod;
+    public PBLParameters pblParameters;
 
     // ---- AdditionalClassCode ----
     @Override
-    public void f_operateFlexAssets(J_TimeVariables timeVariables) {
-        f_operateFlexAssets_overwrite(timeVariables);
+    public void operateFlexAssets(TimeVariables timeVariables) {
+        manageCookingTracker(timeVariables);
+        // manageAirConditioner(timeVariables);
+        super.operateFlexAssets(timeVariables);
     }
 
-    // ---- Functions ----
-    public void f_operateFlexAssets_overwrite(J_TimeVariables timeVariables) {
-        f_manageCookingTracker(timeVariables);
-        // f_manageAirco(timeVariables);
-        super.f_operateFlexAssets(timeVariables);
-    }
-
-    protected void f_manageCookingTracker(J_TimeVariables timeVariables) {
+    protected void manageCookingTracker(TimeVariables timeVariables) {
         // Add heat from cooking assets to house
-        if (p_cookingTracker != null) {
+        if (cookingTracker != null) {
             // check for presence of cooking asset
-            // also calls f_updateAllFlows in HOB asset
-            p_cookingTracker.manageActivities(timeVariables);
+            // also calls updateAllFlows in HOB asset
+            cookingTracker.manageActivities(timeVariables);
 
-            double residualHeatGasPit_kW = -p_cookingTracker.getHob().getLastFlows().get(OL_EnergyCarriers.HEAT);
+            double residualHeatGasPit_kW = -cookingTracker.getHob().getLastFlows().get(OL_EnergyCarriers.HEAT);
             throw new RuntimeException(
                     "Cooking trackers and HOBs are not properly integrated with current heating management!"
             );
-            /*if (p_BuildingThermalAsset != null) {
-      	p_BuildingThermalAsset.v_powerFraction_fr += residualHeatGasPit_kW / p_BuildingThermalAsset.getCapacityHeat_kW(); // Does this work out correctly with new heatingManagement structure??
+            /*if (buildingThermalAsset != null) {
+      	buildingThermalAsset.powerFraction_fr += residualHeatGasPit_kW / buildingThermalAsset.getCapacityHeat_kW(); // Does this work out correctly with new heatingManagement structure??
       }*/
         }
     }

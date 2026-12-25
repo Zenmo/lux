@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.customgridbatterysettings;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAStorageElectric;
+import energy.lux.engine.energyassets.EAStorageElectric;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
@@ -47,13 +47,13 @@ public class CustomBatteryPowerSlider implements I_InputDefImplementation {
     }
 
     public static double power_MW(GridConnection gc) {
-        J_EAStorageElectric asset = gc.p_batteryAsset;
+        EAStorageElectric asset = gc.batteryAsset;
         return asset != null ? asset.getCapacityElectric_kW() / 1000.0 : 0.0;
     }
 
     // Range Reader
     public static double[] range_MW(EnergyModel em, GridConnection gc) {
-        double ratio = em.avgc_data.avgRatioBatteryCapacity_v_Power();
+        double ratio = em.averageGCData.averageRatioBatteryCapacityVersusPower();
         return new double[] {
             CustomBatteryStorageSlider.MIN_STORAGE_MWH / ratio / 2,
             CustomBatteryStorageSlider.storage_MWh(gc) / ratio + CustomGcUtil.SLIDER_FP_EPSILON
@@ -62,12 +62,12 @@ public class CustomBatteryPowerSlider implements I_InputDefImplementation {
 
     // Effect
     public static void setPower_MW(GridConnection gc, double power_MW) {
-        J_EAStorageElectric asset = gc.p_batteryAsset;
+        EAStorageElectric asset = gc.batteryAsset;
         if (asset == null) {
             return;
         }
         double power_kW = power_MW * 1000.0;
         asset.setCapacityElectric_kW(power_kW);
-        gc.v_liveConnectionMetaData.setCapacities_kW(power_kW, power_kW, power_kW);
+        gc.liveConnectionMetaData.setCapacities_kW(power_kW, power_kW, power_kW);
     }
 }

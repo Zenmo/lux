@@ -9,10 +9,10 @@ import energy.lux.dto.LiveDataScope
 import energy.lux.dto.TimeSeriesMeta
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.actors.EnergyCoop
-import energy.lux.engine.dataclasses.J_LiveData
-import energy.lux.engine.dataclasses.J_TimeVariables
-import energy.lux.engine.datastructures.J_FlowsMap
-import energy.lux.engine.datastructures.J_ValueMap
+import energy.lux.engine.dataclasses.LiveData
+import energy.lux.engine.dataclasses.TimeVariables
+import energy.lux.engine.datastructures.FlowsMap
+import energy.lux.engine.datastructures.ValueMap
 import energy.lux.engine.gridconnections.GCUtility
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
@@ -94,7 +94,7 @@ class LiveDataStreamTest {
         val replacement = preparedLiveModel()
         val replacementAppending = AppendingLiveModel(replacement)
         repeat(4) { replacementAppending.runTimeStep() }
-        replacement.p_timeVariables.updateTimeVariables(4, replacement.p_timeParameters)
+        replacement.timeVariables.updateTimeVariables(4, replacement.timeParameters)
         session.em = replacement
         live.tickOnce()
         awaitUntil { session.liveSimulation.tickSubscriptions.value > 0 }
@@ -147,12 +147,12 @@ class LiveDataStreamTest {
         val garage = connection(model, "garage")
         listOf(10.0, 12.0, 8.0, 9.0).zip(listOf(3.0, 0.0, 0.0, 0.0)).forEachIndexed { step, (bakery_kW, garage_kW) ->
             moveClockTo(model, step)
-            log(model, bakery.v_liveData, bakery_kW)
-            log(model, garage.v_liveData, garage_kW)
+            log(model, bakery.liveData, bakery_kW)
+            log(model, garage.liveData, garage_kW)
         }
 
         val coop = group(model, bakery, garage)
-        val total = firstEvent(session, coopRequest(coop.p_uid))
+        val total = firstEvent(session, coopRequest(coop.uid))
 
         // The whole past week at once, read from the group's own live data.
         assertEquals(janFirst, total.timeStamp)
@@ -168,10 +168,10 @@ class LiveDataStreamTest {
         val battery = connection(model, "battery")
         switchOff(model, battery)
         moveClockTo(model, 0)
-        log(model, bakery.v_liveData, 10.0)
+        log(model, bakery.liveData, 10.0)
 
         val coop = group(model, bakery, battery)
-        val perConnection = firstEvent(session, coopRequest(coop.p_uid, perConnection = true))
+        val perConnection = firstEvent(session, coopRequest(coop.uid, perConnection = true))
 
         assertEquals(
             listOf("bakery"),
@@ -186,17 +186,17 @@ class LiveDataStreamTest {
         val bakery = connection(model, "bakery")
         val battery = connection(model, "battery")
         moveClockTo(model, 0)
-        log(model, bakery.v_liveData, 10.0)
-        log(model, battery.v_liveData, 2.0)
+        log(model, bakery.liveData, 10.0)
+        log(model, battery.liveData, 2.0)
         val coop = group(model, bakery, battery)
         val events = Collections.synchronizedList(ArrayList<LiveDataEvent>())
-        val collecting = background.launch { session.liveData(coopRequest(coop.p_uid)).collect { events.add(it) } }
+        val collecting = background.launch { session.liveData(coopRequest(coop.uid)).collect { events.add(it) } }
         awaitUntil { events.size == 1 }
 
         // The battery's slider goes back to zero, and the group writes down its next moment without it.
         switchOff(model, battery)
         moveClockTo(model, 1)
-        log(model, coop.v_liveData, 11.0)
+        log(model, coop.liveData, 11.0)
         session.liveSimulation.tickOnce()
 
         awaitUntil { events.size == 2 }
@@ -221,30 +221,30 @@ class LiveDataStreamTest {
     private fun connection(model: EnergyModel, id: String): GCUtility =
         GCUtility().apply {
             energyModel = model
-            p_gridConnectionID = id
+            gridConnectionID = id
             onCreate()
-            v_liveData.createNewLiveDataSets(model.p_timeParameters, model.p_timeVariables)
+            liveData.createNewLiveDataSets(model.timeParameters, model.timeVariables)
         }
 
     /** A group of [members] made the way the session makes one for an energy hub or a map filter. */
     private fun group(model: EnergyModel, vararg members: GridConnection): EnergyCoop =
-        model.f_addEnergyCoop(arrayListOf(*members), model.p_timeParameters, "group")
+        model.addEnergyCoop(arrayListOf(*members), model.timeParameters, "group")
 
     /** The clock as a step leaves it: the time variables describe that step, the step counter points at the next. */
     private fun moveClockTo(model: EnergyModel, step: Int) {
-        model.p_timeVariables = J_TimeVariables(step, model.p_timeParameters)
-        model.v_timeStepsElapsed = step + 1
+        model.timeVariables = TimeVariables(step, model.timeParameters)
+        model.timeStepsElapsed = step + 1
     }
 
     /** What [liveData] writes down at the model's current moment: [demand_kW] of electricity used. */
-    private fun log(model: EnergyModel, liveData: J_LiveData, demand_kW: Double) {
-        val demand = J_FlowsMap().addFlow(OL_EnergyCarriers.ELECTRICITY, demand_kW)
+    private fun log(model: EnergyModel, liveData: LiveData, demand_kW: Double) {
+        val demand = FlowsMap().addFlow(OL_EnergyCarriers.ELECTRICITY, demand_kW)
         liveData.addTimeStep(
-            model.p_timeVariables.anyLogicTime_h,
+            model.timeVariables.simulationTime_h,
             demand,
             demand,
-            J_FlowsMap(),
-            J_ValueMap(OL_AssetFlowCategories::class.java),
+            FlowsMap(),
+            ValueMap(OL_AssetFlowCategories::class.java),
             0.0,
             demand_kW,
             0.0,
@@ -255,9 +255,9 @@ class LiveDataStreamTest {
     }
 
     private fun switchOff(model: EnergyModel, gridConnection: GridConnection) {
-        gridConnection.v_isActive = false
-        model.c_gridConnections.remove(gridConnection)
-        model.c_pausedGridConnections.add(gridConnection)
+        gridConnection.isActive = false
+        model.gridConnections.remove(gridConnection)
+        model.pausedGridConnections.add(gridConnection)
     }
 
     private fun awaitUntil(condition: () -> Boolean) {

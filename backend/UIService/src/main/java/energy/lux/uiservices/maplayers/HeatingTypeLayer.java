@@ -2,9 +2,9 @@ package energy.lux.uiservices.maplayers;
 
 import energy.lux.dto.HeatingType;
 import energy.lux.engine.energyassets.I_ProfileAsset;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_Sectors;
 import java.util.EnumMap;
@@ -19,11 +19,11 @@ public final class HeatingTypeLayer {
     private HeatingTypeLayer() {
     }
 
-    public static HeatingType of(GIS_Object building) {
+    public static HeatingType of(GISObject building) {
         boolean hasNone = false;
         HeatingType heated = null;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (!gridConnection.v_isActive) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            if (!gridConnection.isActive) {
                 continue;
             }
             HeatingType type = of(gridConnection);
@@ -46,13 +46,13 @@ public final class HeatingTypeLayer {
     }
 
     private static HeatingType of(GridConnection gridConnection) {
-        if (gridConnection.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood neighbourhood) {
+        if (gridConnection.getHeatingManagement() instanceof HeatingManagementNeighborhood neighbourhood) {
             return dominantOf(neighbourhood);
         }
-        return fromEngine(gridConnection.f_getCurrentHeatingType());
+        return fromEngine(gridConnection.getCurrentHeatingType());
     }
 
-    private static HeatingType dominantOf(J_HeatingManagementNeighborhood neighbourhood) {
+    private static HeatingType dominantOf(HeatingManagementNeighborhood neighbourhood) {
         Map<OL_GridConnectionHeatingType, Double> heat_kWh = new EnumMap<>(OL_GridConnectionHeatingType.class);
         double total_kWh = 0.0;
         for (OL_Sectors sector : NEIGHBOURHOOD_SECTORS) {

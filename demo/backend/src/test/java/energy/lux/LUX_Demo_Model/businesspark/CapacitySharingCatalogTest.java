@@ -55,11 +55,11 @@ public class CapacitySharingCatalogTest {
     static void loadBusinesspark() {
         SurveyProvider.assertFixture();
         em = Loader.builder().project(ProjectSettingsBuilder.getProjectSettings()).user(User.builder().build()).db(new DataReaderBusinesspark()).zormCompanyBuilder(new ZormCompanyBuilderBusinesspark()).build().loadAndBuild();
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         // Two distinct active company connections with room to move capacity around.
         List<GridConnection> candidates = new ArrayList<>();
-        for (GCUtility gc : em.UtilityConnections) {
-            if (gc.v_isActive && gc.v_liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW() > 200) {
+        for (GCUtility gc : em.utilityConnections) {
+            if (gc.isActive && gc.liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW() > 200) {
                 candidates.add(gc);
             }
             if (candidates.size() == 2) break;
@@ -102,8 +102,8 @@ public class CapacitySharingCatalogTest {
     @Test
     void aContractMovesCapacityFromTheSenderToTheReceiver() {
         try {
-            double receiverOwn = receiving.v_liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW();
-            double senderOwn = sending.v_liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW();
+            double receiverOwn = receiving.liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW();
+            double senderOwn = sending.liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW();
             double shared = 150;
 
             // A 24-hour window, so the "current hour" of the model is always inside it and the signed
@@ -121,14 +121,14 @@ public class CapacitySharingCatalogTest {
                     em, receiving, sending, CapacitySharingEffects.DELIVERY, arrays[0], arrays[1]);
 
             assertTrue(CapacitySharingEffects.hasAnyCapacitySharingContract(em));
-            assertTrue(receiving.v_liveConnectionMetaData.hasCapacitySharingContract());
-            assertTrue(sending.v_liveConnectionMetaData.hasCapacitySharingContract());
+            assertTrue(receiving.liveConnectionMetaData.hasCapacitySharingContract());
+            assertTrue(sending.liveConnectionMetaData.hasCapacitySharingContract());
 
             // The measured claim the screen makes: +shared on the receiver, -shared on the sender.
-            assertEquals(receiverOwn + shared, receiving.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
-            assertEquals(senderOwn - shared, sending.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
-            assertEquals(shared, receiving.v_liveConnectionMetaData.getCurrentSharedDeliveryCapacity_kW(), 1e-9);
-            assertEquals(-shared, sending.v_liveConnectionMetaData.getCurrentSharedDeliveryCapacity_kW(), 1e-9);
+            assertEquals(receiverOwn + shared, receiving.liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
+            assertEquals(senderOwn - shared, sending.liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
+            assertEquals(shared, receiving.liveConnectionMetaData.getCurrentSharedDeliveryCapacity_kW(), 1e-9);
+            assertEquals(-shared, sending.liveConnectionMetaData.getCurrentSharedDeliveryCapacity_kW(), 1e-9);
 
             // The capacity picture the endpoint serves says the same thing.
             CapacityPicture picture = CapacitySharingMapper.INSTANCE.capacityPicture(receiving);
@@ -139,8 +139,8 @@ public class CapacitySharingCatalogTest {
             // …and clearing puts both connections back on their own capacity.
             CapacitySharingEffects.removeAllCapacitySharingContracts(em);
             assertFalse(CapacitySharingEffects.hasAnyCapacitySharingContract(em));
-            assertEquals(receiverOwn, receiving.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
-            assertEquals(senderOwn, sending.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
+            assertEquals(receiverOwn, receiving.liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
+            assertEquals(senderOwn, sending.liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
         } finally {
             CapacitySharingEffects.removeAllCapacitySharingContracts(em);
         }
@@ -164,7 +164,7 @@ public class CapacitySharingCatalogTest {
 
     @Test
     void anOversizedContractIsRefusedWithTheSourcesMessage() {
-        double senderOwn = sending.v_liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW();
+        double senderOwn = sending.liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW();
         int tooMuch = (int) (senderOwn + 1000);
         double[][] arrays = CapacitySharingEffects.constructCapacitySharingArrays(
                 8, 20, tooMuch, false, 8, 20, tooMuch);
@@ -179,7 +179,7 @@ public class CapacitySharingCatalogTest {
         assertTrue(check.message().contains("does not have a delivery capacity of"), check.message());
         // Which refusal it is and the values its sentence names, so the screen can write it in either language.
         assertEquals(CapacitySharingRefusalReason.CAPACITY_SHARING_DELIVERY, check.reason());
-        assertEquals(sending.p_ownerID, check.sender());
+        assertEquals(sending.ownerID, check.sender());
         assertEquals(tooMuch, check.requested_kW(), 1e-9);
         assertTrue(check.message().contains(check.sender() + " does not have"), check.message());
         assertFalse(CapacitySharingEffects.hasAnyCapacitySharingContract(em), "a refused check must not create anything");

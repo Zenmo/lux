@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.heat.households;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAConversionAirConditioner;
+import energy.lux.engine.energyassets.EAConversionAirConditioner;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.inputs.HeatSliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
@@ -57,7 +57,7 @@ public class HouseholdAircoSlider implements I_InputDefImplementation {
         if (nb == 0) {
             return 0;
         }
-        long withAirco = houses.stream().filter(x -> x.p_airco != null).count();
+        long withAirco = houses.stream().filter(x -> x.airConditioner != null).count();
         return 100.0 * withAirco / nb;
     }
 
@@ -67,22 +67,22 @@ public class HouseholdAircoSlider implements I_InputDefImplementation {
         double desiredShare = airco_pct / 100.0;
         double nbHousesWithAirco = (double) gcListHouses
             .stream()
-            .filter(x -> x.p_airco != null)
+            .filter(x -> x.airConditioner != null)
             .count();
         double nbHouses = gcListHouses.size();
 
         while (roundToInt(nbHouses * desiredShare) > nbHousesWithAirco) {
-            GCHouse house = randomWhere(gcListHouses, x -> x.p_airco == null, rng);
+            GCHouse house = randomWhere(gcListHouses, x -> x.airConditioner == null, rng);
             double aircoPower_kW = roundToDecimal(rng.uniform(3, 6), 1);
-            new J_EAConversionAirConditioner(house, aircoPower_kW, em.p_timeParameters, house.p_BuildingThermalAsset);
+            new EAConversionAirConditioner(house, aircoPower_kW, em.timeParameters, house.buildingThermalAsset);
             nbHousesWithAirco++;
         }
         while (roundToInt(nbHouses * desiredShare) < nbHousesWithAirco) {
-            GCHouse house = randomWhere(gcListHouses, x -> x.p_airco != null, rng);
-            house.p_airco.removeEnergyAsset();
+            GCHouse house = randomWhere(gcListHouses, x -> x.airConditioner != null, rng);
+            house.airConditioner.removeEnergyAsset();
             nbHousesWithAirco--;
         }
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
     }
 
     /**

@@ -40,7 +40,7 @@ public class LUXMath {
     /**
      * Where the highest value is; the first one when it occurs more than once.
      */
-    public static int indexOfMax(double[] array) {
+    public static int indexOfMaximum(double[] array) {
         int best = 0;
         for (int i = 1; i < array.length; i++) {
             if (array[i] > array[best]) {
@@ -53,7 +53,7 @@ public class LUXMath {
     /**
      * Where the lowest value is; the first one when it occurs more than once.
      */
-    public static int indexOfMin(double[] array) {
+    public static int indexOfMinimum(double[] array) {
         int best = 0;
         for (int i = 1; i < array.length; i++) {
             if (array[i] < array[best]) {
@@ -63,7 +63,7 @@ public class LUXMath {
         return best;
     }
 
-    public static double sumArrayPos(double[] array) {
+    public static double sumArrayPositive(double[] array) {
         double sum = 0;
         for (double n : array) {
             if (n > 0) {
@@ -73,7 +73,7 @@ public class LUXMath {
         return sum;
     }
 
-    public static double sumArrayNeg(double[] array) {
+    public static double sumArrayNegative(double[] array) {
         double sum = 0;
         for (double n : array) {
             if (n < 0) {

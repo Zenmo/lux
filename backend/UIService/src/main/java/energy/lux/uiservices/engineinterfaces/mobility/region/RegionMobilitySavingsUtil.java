@@ -24,14 +24,14 @@ public class RegionMobilitySavingsUtil {
 
     public static void setHouseholdMobilitySavings_pct(EnergyModel em, double sliderValue_pct, List<GCNeighborhood> neighborhoods) {
         for (GCNeighborhood GC_NBH : neighborhoods) {
-            List<I_Vehicle> all_Cars = findAll(GC_NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE);
+            List<I_Vehicle> all_Cars = findAll(GC_NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE);
             all_Cars.forEach(car -> car.getTripTracker().setDistanceScaling_fr(1 - sliderValue_pct / 100.0));
         }
     }
 
     public static void setCompanyMobilitySavings_pct(EnergyModel em, double sliderValue_pct, List<GCNeighborhood> neighborhoods) {
         for (GCNeighborhood GC_NBH : neighborhoods) {
-            List<I_Vehicle> all_CompanyVehicles = findAll(GC_NBH.c_vehicleAssets, IS_COMPANY_VEHICLE::test);
+            List<I_Vehicle> all_CompanyVehicles = findAll(GC_NBH.vehicleAssets, IS_COMPANY_VEHICLE::test);
             all_CompanyVehicles.forEach(vehicle -> vehicle.getTripTracker().setDistanceScaling_fr(1 - sliderValue_pct / 100.0));
         }
     }
@@ -40,7 +40,7 @@ public class RegionMobilitySavingsUtil {
         double totalDistanceScaling_fr = 0;
         int nbGCsWithVehicles = 0;
         for (GCNeighborhood NBH : neighborhoods) {
-            I_Vehicle vehicle = findFirst(NBH.c_vehicleAssets, vehicleFilter::test);
+            I_Vehicle vehicle = findFirst(NBH.vehicleAssets, vehicleFilter::test);
             if (vehicle != null) {
                 totalDistanceScaling_fr += vehicle.getTripTracker().getDistanceScaling_fr();
                 nbGCsWithVehicles++;

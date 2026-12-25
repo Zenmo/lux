@@ -1,0 +1,86 @@
+package energy.lux.engine.managementclasses.aggregatormanagements.aggregatorbatterymanagements;
+import static com.anylogic.engine.Utilities.*;
+import static com.anylogic.engine.UtilitiesArray.*;
+import static com.anylogic.engine.UtilitiesCollection.*;
+
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
+import energy.lux.engine.*;
+import energy.lux.engine.actors.EnergyCoop;
+import energy.lux.engine.dataclasses.TimeVariables;
+import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementExternalSetpoint;
+import energy.lux.engine.optionlists.*;
+import java.util.*;
+
+/**
+ * AggregatorBatteryManagementCollectiveSelfConsumptionBatterySize
+ */
+public class AggregatorBatteryManagementCollectiveSelfConsumptionBatterySize
+        implements I_AggregatorBatteryManagement
+{
+    EnergyCoop energyCoop;
+
+    /**
+     * Default constructor
+     */
+    public AggregatorBatteryManagementCollectiveSelfConsumptionBatterySize() {
+    }
+
+    public AggregatorBatteryManagementCollectiveSelfConsumptionBatterySize(EnergyCoop energyCoop) {
+        this.energyCoop = energyCoop;
+    }
+
+    public void manageExternalBatterySetpoints(TimeVariables timeVariables) {
+        // Get all members that have a battery that is put on the external setpoint mode
+        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.getMemberGridConnectionsCollectionPointer(), GC -> GC.batteryAsset != null
+                && GC.getBatteryManagement() != null
+                && GC.getBatteryManagement() instanceof BatteryManagementExternalSetpoint);
+
+        double collectiveChargeSetpoint_kW = 0;
+        double sumOfBatteryCapacities_kWh = 0;
+        for (GridConnection GC : energyCoop.getMemberGridConnectionsCollectionPointer()) {
+            double currentBatteryPowerElectric = 0;
+            if (memberedGCWithSetpointBatteries.contains(GC)) {
+                currentBatteryPowerElectric = GC.currentAssetFlowsMap_kW.get(
+                        OL_AssetFlowCategories.batteriesChargingPower_kW
+                ) - GC.currentAssetFlowsMap_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
+                // Get total active usable battery capacity
+                sumOfBatteryCapacities_kWh += GC.batteryAsset.getStorageCapacity_kWh();
+            }
+            collectiveChargeSetpoint_kW -= (GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric);
+        }
+        // Generate setpoints and 'push' to memberGridConnections for next timestep
+        for (int i = 0; i < memberedGCWithSetpointBatteries.size(); i++) {
+            GridConnection GC = memberedGCWithSetpointBatteries.get(i);
+            if (GC.batteryAsset != null) {
+                ((BatteryManagementExternalSetpoint) GC.getBatteryManagement())
+                    .setChargeSetpoint_kW(
+                            collectiveChargeSetpoint_kW * (GC.batteryAsset
+                                // Divide summed charge-power proportional
+                                .getStorageCapacity_kWh() / sumOfBatteryCapacities_kWh)
+                    );
+                // to battery size on each GC.
+            }
+        }
+    }
+
+    public void restoreStates() {
+        // Nothing to store/reset
+    }
+
+    @Override
+    public String toString() {
+        return super.toString();
+    }
+
+    // Get parentagent
+    public Agent getParentAgent() {
+        return this.energyCoop;
+    }
+
+    // Store and reset states
+    public void storeStatesAndReset() {
+        // Nothing to store/reset
+    }
+}

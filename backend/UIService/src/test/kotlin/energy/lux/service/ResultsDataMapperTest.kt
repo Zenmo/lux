@@ -1,9 +1,9 @@
 package energy.lux.service
 
 import energy.lux.dto.*
-import energy.lux.engine.dataclasses.J_AssetsMetaData
-import energy.lux.engine.dataclasses.J_RapidRunData
-import energy.lux.engine.dataclasses.J_TimeParameters
+import energy.lux.engine.dataclasses.AssetsMetaData
+import energy.lux.engine.dataclasses.RapidRunData
+import energy.lux.engine.dataclasses.TimeParameters
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.mapper.ResultsBuilder
@@ -467,20 +467,20 @@ class ResultsDataMapperTest {
 
     @Test
     fun theEngineMakesTheDailyAverages() {
-        val timeParameters = J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
-        val rapidRunData = J_RapidRunData(timeParameters, true)
-        rapidRunData.assetsMetaData = J_AssetsMetaData()
+        val timeParameters = TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
+        val rapidRunData = RapidRunData(timeParameters, true)
+        rapidRunData.assetsMetaData = AssetsMetaData()
         rapidRunData.initializeAccumulators(
             java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
             java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
             java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
             java.util.EnumSet.of(OL_AssetFlowCategories.pvProductionElectric_kW),
         )
-        val flowAcc = rapidRunData.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
+        val flowAcc = rapidRunData.assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
         flowAcc.setTimeStep_h(1.0)
         flowAcc.addStep(100.0)
         flowAcc.addStep(200.0)
-        val balanceAcc = rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
+        val balanceAcc = rapidRunData.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
         balanceAcc.setTimeStep_h(1.0)
         repeat(24) { balanceAcc.addStep(-48.0) }
         repeat(24) { balanceAcc.addStep(12.0) }
@@ -502,14 +502,14 @@ class ResultsDataMapperTest {
      */
     @Test
     fun carrierBalancesFollowTheActiveCarriersAndTheDistrictHeatRule() {
-        val timeParameters = J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
+        val timeParameters = TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
         val carriers = java.util.EnumSet.of(
             OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.METHANE, OL_EnergyCarriers.HEAT,
         )
         val builder = ResultsBuilder()
 
-        val withoutDistrictHeat = J_RapidRunData(timeParameters, true).apply {
-            assetsMetaData = J_AssetsMetaData()
+        val withoutDistrictHeat = RapidRunData(timeParameters, true).apply {
+            assetsMetaData = AssetsMetaData()
             initializeAccumulators(
                 carriers, carriers, java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
                 java.util.EnumSet.of(OL_AssetFlowCategories.pvProductionElectric_kW),
@@ -525,8 +525,8 @@ class ResultsDataMapperTest {
         assertEquals(7, balances[1].series_kW.size)
         assertEquals(24.0, balances[1].resolution_h)
 
-        val withDistrictHeat = J_RapidRunData(timeParameters, true).apply {
-            assetsMetaData = J_AssetsMetaData()
+        val withDistrictHeat = RapidRunData(timeParameters, true).apply {
+            assetsMetaData = AssetsMetaData()
             initializeAccumulators(
                 carriers, carriers, java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
                 java.util.EnumSet.of(OL_AssetFlowCategories.districtHeatDelivery_kW),

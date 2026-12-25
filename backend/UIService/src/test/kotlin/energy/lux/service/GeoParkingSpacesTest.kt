@@ -1,7 +1,7 @@
 package energy.lux.service
 
 import energy.lux.engine.EnergyModel
-import energy.lux.engine.gis.GIS_Object
+import energy.lux.engine.gis.GISObject
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.optionlists.OL_ParkingSpaceType
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -25,14 +25,14 @@ class GeoParkingSpacesTest {
         id: String,
         type: OL_ParkingSpaceType?,
         wkt: String = "Polygon ((4.7030 52.5128, 4.7033 52.5128, 4.7033 52.5130, 4.7030 52.5130, 4.7030 52.5128))",
-    ): GIS_Object = add_pop_GIS_Objects().also {
-        it.p_id = id
-        it.p_GISObjectType = OL_GISObjectType.PARKING
-        it.p_parkingSpaceType = type
-        it.p_GISRegion_coords = wkt
-        it.p_latitude = 52.5128
-        it.p_longitude = 4.7030
-        it.p_annotation = "Parkeerplek: $type"
+    ): GISObject = addGISObject().also {
+        it.id = id
+        it.gisObjectType = OL_GISObjectType.PARKING
+        it.parkingSpaceType = type
+        it.gisRegionCoordinates = wkt
+        it.latitude = 52.5128
+        it.longitude = 4.7030
+        it.annotation = "Parkeerplek: $type"
     }
 
     @Test
@@ -87,10 +87,10 @@ class GeoParkingSpacesTest {
     @Test
     fun otherGisObjectsAreNotParkingSpaces() {
         val em = EnergyModel()
-        em.add_pop_GIS_Objects().also {
-            it.p_id = "N1"
-            it.p_GISObjectType = OL_GISObjectType.NEIGHBOURHOOD
-            it.p_GISRegion_coords = "Polygon ((4.70 52.51, 4.71 52.51, 4.71 52.52, 4.70 52.52, 4.70 52.51))"
+        em.addGISObject().also {
+            it.id = "N1"
+            it.gisObjectType = OL_GISObjectType.NEIGHBOURHOOD
+            it.gisRegionCoordinates = "Polygon ((4.70 52.51, 4.71 52.51, 4.71 52.52, 4.70 52.52, 4.70 52.51))"
         }
 
         val geo = testSession(em).getGeo()

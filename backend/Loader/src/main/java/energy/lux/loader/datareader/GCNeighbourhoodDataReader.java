@@ -190,11 +190,11 @@ public class GCNeighbourhoodDataReader {
 
 	protected static VehicleFleetData fleet(RowReader r, String fleet) {
 		return VehicleFleetData.builder()
-				.nbOfElectric(r.getIntN(fleet + "_nbofelectric"))
-				.nbOfHydrogen(r.getIntN(fleet + "_nbofhydrogen"))
-				.nbOfGasoline(r.getIntN(fleet + "_nbofgasoline"))
-				.nbOfDiesel(r.getIntN(fleet + "_nbofdiesel"))
-				.nbOfHybrid(r.getIntN(fleet + "_nbofhybrid"))
+				.numberOfElectric(r.getIntN(fleet + "_nbofelectric"))
+				.numberOfHydrogen(r.getIntN(fleet + "_nbofhydrogen"))
+				.numberOfGasoline(r.getIntN(fleet + "_nbofgasoline"))
+				.numberOfDiesel(r.getIntN(fleet + "_nbofdiesel"))
+				.numberOfHybrid(r.getIntN(fleet + "_nbofhybrid"))
 				.build();
 	}
 

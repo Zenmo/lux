@@ -4,7 +4,7 @@ package energy.lux.dataassembler.region;
  * Parked while the region set moves over to this module.
  *
  * It used to read the loader's GCNeighbourhoodData, which this module cannot see and no longer matches:
- * urbanityDegree, avgElectricitFeedInHouseholds_kWhpHousehold, nbOfSolarInstallations, solarWoningen_kWp,
+ * urbanityDegree, averageElectricityFeedInHouseholds_kWhpHousehold, numberOfSolarInstallations, solarWoningen_kWp,
  * dataFilledFromMunicipalityAverage and energyDemandSectorEquallyDistributed have all left that record.
  * The whole body is kept verbatim below, commented out, so the report it produced is there to rebuild from
  * once it reads the assembled CSV instead.
@@ -115,13 +115,13 @@ public final class NeighborhoodDataInspector {
 //            svWeight += svW;
 //
 //            VehicleFleetData companyCars = nbh.companyCars(), personalCars = nbh.personalCars(), vanFleet = nbh.vans(), truckFleet = nbh.trucks();
-//            carsElectric += orZero(companyCars.nbOfElectric()) + orZero(personalCars.nbOfElectric()); carsHydrogen += orZero(companyCars.nbOfHydrogen()) + orZero(personalCars.nbOfHydrogen()); carsHybrid += orZero(companyCars.nbOfHybrid()) + orZero(personalCars.nbOfHybrid()); carsDiesel += orZero(companyCars.nbOfDiesel()) + orZero(personalCars.nbOfDiesel()) + orZero(companyCars.nbOfGasoline()) + orZero(personalCars.nbOfGasoline());
+//            carsElectric += orZero(companyCars.numberOfElectric()) + orZero(personalCars.numberOfElectric()); carsHydrogen += orZero(companyCars.numberOfHydrogen()) + orZero(personalCars.numberOfHydrogen()); carsHybrid += orZero(companyCars.numberOfHybrid()) + orZero(personalCars.numberOfHybrid()); carsDiesel += orZero(companyCars.numberOfDiesel()) + orZero(personalCars.numberOfDiesel()) + orZero(companyCars.numberOfGasoline()) + orZero(personalCars.numberOfGasoline());
 //            carsTotal += companyCars.total() + personalCars.total();
 //
-//            vansElectric += orZero(vanFleet.nbOfElectric()); vansHydrogen += orZero(vanFleet.nbOfHydrogen()); vansHybrid += orZero(vanFleet.nbOfHybrid()); vansDiesel += orZero(vanFleet.nbOfDiesel()) + orZero(vanFleet.nbOfGasoline());
+//            vansElectric += orZero(vanFleet.numberOfElectric()); vansHydrogen += orZero(vanFleet.numberOfHydrogen()); vansHybrid += orZero(vanFleet.numberOfHybrid()); vansDiesel += orZero(vanFleet.numberOfDiesel()) + orZero(vanFleet.numberOfGasoline());
 //            vansTotal += vanFleet.total();
 //
-//            trucksElectric += orZero(truckFleet.nbOfElectric()); trucksHydrogen += orZero(truckFleet.nbOfHydrogen()); trucksHybrid += orZero(truckFleet.nbOfHybrid()); trucksDiesel += orZero(truckFleet.nbOfDiesel()) + orZero(truckFleet.nbOfGasoline());
+//            trucksElectric += orZero(truckFleet.numberOfElectric()); trucksHydrogen += orZero(truckFleet.numberOfHydrogen()); trucksHybrid += orZero(truckFleet.numberOfHybrid()); trucksDiesel += orZero(truckFleet.numberOfDiesel()) + orZero(truckFleet.numberOfGasoline());
 //            trucksTotal += truckFleet.total();
 //
 //            rooftopPVInstalledSmall_kW += nbh.rooftopSolarInstalledCapacityHouses_kW();
@@ -147,7 +147,7 @@ public final class NeighborhoodDataInspector {
 //            gridCapacityDelivery_kW += nbh.gridCapacityDelivery_kW();
 //            gridCapacityFeedIn_kW += nbh.gridCapacityFeedIn_kW();
 //
-//            districtHeatingPlannedTotal_totWEQ += nbh.regionScenarioData().districtHeatingTotal_totWEQ();
+//            districtHeatingPlannedTotal_totWEQ += nbh.regionScenarioData().districtHeatingTotal_totalWEQ();
 //
 //            if (nbh.dataFilledFromMunicipalityAverage()) municipalityAverageFallback++;
 //            if (nbh.gridnode_id() == null || nbh.gridnode_id().isEmpty()) unlinkedGridnode++;
@@ -186,7 +186,7 @@ public final class NeighborhoodDataInspector {
 //                electricityDemandGU_kWh, gasDemandGU_m3, gridCapacityDelivery_kW, gridCapacityFeedIn_kW));
 //
 //        sb.append("-- District heating planning (WEQ) --\n");
-//        sb.append(String.format(Locale.ROOT, "  districtHeatingTotal_totWEQ=%.1f (sum across households+utility, combined h35/h50 scenario)%n",
+//        sb.append(String.format(Locale.ROOT, "  districtHeatingTotal_totalWEQ=%.1f (sum across households+utility, combined h35/h50 scenario)%n",
 //                districtHeatingPlannedTotal_totWEQ));
 //
 //        sb.append("-- Data quality --\n");

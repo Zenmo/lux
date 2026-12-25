@@ -23,7 +23,7 @@ public interface I_ChargingRequest {
     // The maximal capacity for the vehicle
     public double getVehicleChargingCapacity_kW();
 
-    public double getCurrentSOC_kWh();
+    public double getCurrentStateOfCharge_kWh();
 
     public double getStorageCapacity_kWh();
 
@@ -38,10 +38,10 @@ public interface I_ChargingRequest {
     public double getRemainingChargeDemand_kWh();
 
     // The remaining average charging needed before the leave time
-    public double getRemainingAverageChargingDemand_kW(double t_h);
+    public double getRemainingAverageChargingDemand_kW(double time_h);
 
     public double getVehicleScaling_fr();
 
     // Sends the power into the EV/ChargingSession to update the SOC, ChargeDeadline etc...
-    public J_FlowPacket f_updateAllFlows(double powerFraction_fr, J_TimeVariables timeVariables);
+    public FlowPacket updateAllFlows(double powerFraction_fr, TimeVariables timeVariables);
 }

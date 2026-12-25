@@ -18,8 +18,8 @@ public class MobilityInputsFactory {
 
     public MobilityInputs create(EnergyModel em) {
         // Created per call: the factory is reused across sessions, the RNG must not be.
-        LoaderRandom privateParkingSliderRng = em.Houses.isEmpty() ? null : new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED);
-        List<GridConnection> all = em.f_getAllGridConnections();
+        LoaderRandom privateParkingSliderRng = em.houses.isEmpty() ? null : new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED);
+        List<GridConnection> all = em.getAllGridConnections();
 
         List<InputDefDefault> inputObjects = new ArrayList<>();
         if (!getHouses(all).isEmpty()) {
@@ -48,7 +48,7 @@ public class MobilityInputsFactory {
 
     protected List<InputDefDefault> createHouseholdInputObjects(EnergyModel em, LoaderRandom privateParkingSliderRng) {
         List<InputDefDefault> inputObjects = new ArrayList<>();
-        List<GridConnection> all = em.f_getAllGridConnections();
+        List<GridConnection> all = em.getAllGridConnections();
         // The whole "Privé geparkeerde autos" page hangs on driveway houses that actually own a car: without
         // them the private-parking fleet is empty, so all four rows would read 0 % over an empty denominator
         // with nothing to convert either way.
@@ -126,11 +126,11 @@ public class MobilityInputsFactory {
 
     /// Helper Functions
     /**
-     * True if any driveway ({@code p_eigenOprit}) house owns a vehicle — gates the private-parking page.
+     * True if any driveway ({@code eigenOprit}) house owns a vehicle — gates the private-parking page.
      */
     private static boolean hasPrivateParkedCars(List<GCHouse> houses) {
         for (GCHouse h : houses) {
-            if (h.p_eigenOprit && !h.c_vehicleAssets.isEmpty()) {
+            if (h.eigenOprit && !h.vehicleAssets.isEmpty()) {
                 return true;
             }
         }

@@ -111,12 +111,12 @@ constructor(
         val loader = spec.loader.get()
         val em: EnergyModel = loader.loadAndBuild()
         val catalog = spec.inputCatalogFactory.createInputCatalog(em)
-        em.f_runRapidSimulation()
+        em.runRapidSimulation()
         System.out.printf(
             "[SessionService] dataset '%s' ready in %d ms (%d active GCs)%n",
             dataset,
             System.currentTimeMillis() - t0,
-            em.c_gridConnections.size,
+            em.gridConnections.size,
         )
         return SimulationSession(
             em,

@@ -1,0 +1,161 @@
+package energy.lux.engine.managementclasses.assetmanagements.heatingmanagements;
+
+import static java.lang.Math.abs;
+import static java.lang.Math.max;
+
+import com.anylogic.engine.Agent;
+import energy.lux.engine.dataclasses.HeatingPreferences;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
+import energy.lux.engine.energyassets.EAStorageHeatATES;
+import energy.lux.engine.gridconnections.GCDistrictHeating;
+import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
+import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Heating management for a heat plant fed by an ATES (WKO in Dutch, EAStorageHeatATES): every time step the ATES
+ * gives the heat network what it asks for. When the network has heat to spare (it asks for less than nothing), the
+ * ATES takes that in.
+ *
+ * <p>The ATES is the plant's only heat source. When it cannot follow the network, because the network asks for more
+ * power than the ATES has or because it has run empty (or full), the run stops, as it does for the other heat plants
+ * that fall short.
+ */
+public class HeatingManagementDistrictHeatingATES implements I_HeatingManagement {
+    /** How far the heat the ATES delivers may differ from what the network asks: rounding, not a shortfall. */
+    private static final double TOLERANCE_kW = 1e-6;
+
+    private boolean isInitialized = false;
+    private GCDistrictHeating gc;
+    private TimeParameters timeParameters;
+    private final List<OL_GridConnectionHeatingType> validHeatingTypes = Arrays.asList(OL_GridConnectionHeatingType.ATES);
+    private OL_GridConnectionHeatingType currentHeatingType;
+    private EAStorageHeatATES ates;
+    private HeatingPreferences heatingPreferences = null;
+
+    /**
+     * Default constructor for serialization.
+     */
+    public HeatingManagementDistrictHeatingATES() {
+    }
+
+    public HeatingManagementDistrictHeatingATES(
+            GridConnection gc,
+            TimeParameters timeParameters,
+            OL_GridConnectionHeatingType heatingType
+    ) {
+        if (!(gc instanceof GCDistrictHeating)) {
+            throw new RuntimeException(this.getClass() + " can only be used on GCDistrictHeating connections.");
+        }
+        if (!validHeatingTypes.contains(heatingType)) {
+            throw new RuntimeException(heatingType + " is not a valid heating type for " + this.getClass());
+        }
+        this.gc = (GCDistrictHeating) gc;
+        this.timeParameters = timeParameters;
+        this.currentHeatingType = heatingType;
+    }
+
+    @Override
+    public void manageHeating(TimeVariables timeVariables) {
+        if (!isInitialized) {
+            this.initializeAssets();
+        }
+
+        // Positive: the network needs heat. Negative: the network has heat to spare.
+        double currentHeatRequest_kW = HeatingFunctionLibrary.calculateCurrentHeatBalanceOnHeatGrid_kW(gc);
+        double capacityHeat_kW = ates.getCapacityHeat_kW();
+        if (abs(currentHeatRequest_kW) > capacityHeat_kW + TOLERANCE_kW) {
+            throw new RuntimeException(String.format(
+                    "ATES of %s cannot follow the heat network: it asks %.3f kW, the ATES has %.3f kW.",
+                    gc.gridConnectionID,
+                    currentHeatRequest_kW,
+                    capacityHeat_kW
+            ));
+        }
+
+        // The storage takes in heat at a positive power fraction, so giving heat is a negative one.
+        gc.updateFlexAssetFlows(ates, -currentHeatRequest_kW / capacityHeat_kW, timeVariables);
+
+        double delivered_kW = -ates.getLastFlows().get(OL_EnergyCarriers.HEAT);
+        if (abs(delivered_kW - currentHeatRequest_kW) > TOLERANCE_kW * max(1.0, abs(currentHeatRequest_kW))) {
+            throw new RuntimeException(String.format(
+                    "ATES of %s cannot follow the heat network: it asks %.3f kW, the ATES gave %.3f kW. "
+                    + "It is %s (%.0f of %.0f kWh left).",
+                    gc.gridConnectionID,
+                    currentHeatRequest_kW,
+                    delivered_kW,
+                    currentHeatRequest_kW > 0 ? "empty" : "full",
+                    ates.getRemainingHeatStorageHeat_kWh(),
+                    ates.getStorageCapacity_kWh()
+            ));
+        }
+    }
+
+    @Override
+    public void initializeAssets() {
+        if (!validHeatingTypes.contains(this.currentHeatingType)) {
+            throw new RuntimeException(this.getClass() + " does not support heating type: " + this.currentHeatingType);
+        }
+        if (gc.parentNodeHeat == null) {
+            throw new RuntimeException(
+                    this.getClass() + " requires the GC: " + gc.gridConnectionID + " to be connected to a GridNodeHeat"
+            );
+        }
+        if (!(gc.heatBuffer instanceof EAStorageHeatATES atesAsset)) {
+            throw new RuntimeException(
+                    this.getClass() + " requires an EAStorageHeatATES on GC: " + gc.gridConnectionID
+            );
+        }
+        if (gc.buildingThermalAsset != null) {
+            throw new RuntimeException(this.getClass() + " does not support a building asset.");
+        }
+        if (!gc.heatingAssets.isEmpty()) {
+            throw new RuntimeException(
+                    this.getClass() + " does not support heating assets besides the ATES on GC: " + gc.gridConnectionID
+            );
+        }
+        this.ates = atesAsset;
+        this.isInitialized = true;
+    }
+
+    public void notInitialized() {
+        this.isInitialized = false;
+    }
+
+    @Override
+    public List<OL_GridConnectionHeatingType> getValidHeatingTypes() {
+        return this.validHeatingTypes;
+    }
+
+    @Override
+    public OL_GridConnectionHeatingType getCurrentHeatingType() {
+        return this.currentHeatingType;
+    }
+
+    @Override
+    public void setHeatingPreferences(HeatingPreferences heatingPreferences) {
+        this.heatingPreferences = heatingPreferences;
+    }
+
+    @Override
+    public HeatingPreferences getHeatingPreferences() {
+        return this.heatingPreferences;
+    }
+
+    @Override
+    public void storeStatesAndReset() {
+        // Stateless management: the ATES keeps and resets its own state of charge.
+    }
+
+    @Override
+    public void restoreStates() {
+        // Stateless management
+    }
+
+    public Agent getParentAgent() {
+        return this.gc;
+    }
+}

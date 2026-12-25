@@ -1,9 +1,9 @@
 package energy.lux.uiservices.engineinterfaces.electricity.households;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.J_ProfilePointer;
-import energy.lux.engine.energyassets.J_EA;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.ProfilePointer;
+import energy.lux.engine.energyassets.EA;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.I_BatteryManagement;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
@@ -72,11 +72,11 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
     }
 
     private static boolean hasPV(GCHouse house) {
-        return hasPVAsset(house) || house.f_getPVInsideMeasuredLoad_kW() > 0;
+        return hasPVAsset(house) || house.getPVInsideMeasuredLoad_kW() > 0;
     }
 
     private static boolean hasPVAsset(GCHouse house) {
-        return house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW);
+        return house.liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW);
     }
 
     // Effect
@@ -98,7 +98,7 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
             if (house == null) {
                 break;
             }
-            J_EA pvAsset = findFirst(house.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
+            EA pvAsset = findFirst(house.productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
             if (pvAsset != null) {
                 pvAsset.removeEnergyAsset();
                 houses.remove(house);
@@ -106,9 +106,9 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
                 orderedPVSystemsHouses.add(0, house);
                 nbHousesWithPV--;
 
-                if (house.p_batteryAsset != null) {
-                    house.p_batteryAsset.removeEnergyAsset();
-                    house.f_removeExternalAssetManagement(I_BatteryManagement.class);
+                if (house.batteryAsset != null) {
+                    house.batteryAsset.removeEnergyAsset();
+                    house.removeExternalAssetManagement(I_BatteryManagement.class);
                 }
             }
             // (stripped traceln: "cant find PV asset in house that should have PV asset")
@@ -121,24 +121,24 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
                 break;
             } else {
                 String assetName = "Rooftop PV";
-                double installedPVCapacity_kW = house.v_scenarioMetaData.PVPotential_kW;
+                double installedPVCapacity_kW = house.scenarioMetaData.pvPotential_kW;
                 // Compensate for pt if it is present
-                if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW)) {
+                if (house.liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW)) {
                     // For now just 1 panel
                     installedPVCapacity_kW = max(
                             0,
-                            installedPVCapacity_kW - em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()
+                            installedPVCapacity_kW - em.averageGCData.averagePTPanelSize_m2() * em.averageGCData.averagePVPower_kWpm2()
                     );
                 }
-                J_ProfilePointer profilePointer =
-                        getPVTProfilePointer(em, house.v_scenarioMetaData.PVOrientation, house.p_gridConnectionID);
-                new J_EAProduction(
+                ProfilePointer profilePointer =
+                        getPVTProfilePointer(em, house.scenarioMetaData.pvOrientation, house.gridConnectionID);
+                new EAProduction(
                         house,
                         OL_EnergyAssetType.PHOTOVOLTAIC,
                         assetName,
                         OL_EnergyCarriers.ELECTRICITY,
                         installedPVCapacity_kW,
-                        em.p_timeParameters,
+                        em.timeParameters,
                         profilePointer
                 );
                 houses.remove(house);
@@ -149,22 +149,22 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
         }
     }
 
-    static J_ProfilePointer getPVTProfilePointer(
+    static ProfilePointer getPVTProfilePointer(
             EnergyModel em,
             OL_PVOrientation pvtOrientation,
             String gridConnectionID
     ) {
-        J_ProfilePointer profilePointer = null;
+        ProfilePointer profilePointer = null;
 
         switch (pvtOrientation) {
             case EASTWEST:
-                profilePointer = em.pp_PVProduction15DegEastWest_fr;
+                profilePointer = em.pvProduction15DegreesEastWestProfilePointer_fr;
                 break;
             case SOUTH:
-                profilePointer = em.pp_PVProduction35DegSouth_fr;
+                profilePointer = em.pvProduction35DegreesSouthProfilePointer_fr;
                 break;
             case CUSTOM:
-                profilePointer = em.f_findProfile("GC: " + gridConnectionID + " custom pv profile");
+                profilePointer = em.findProfile("GC: " + gridConnectionID + " custom pv profile");
                 if (profilePointer == null) {
                     throw new RuntimeException("Can't find custom profile pointer for GC with custom orientation.");
                 }

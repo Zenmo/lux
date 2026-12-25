@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The lifetime of the coop behind an energy hub, and of the one behind a committed map filter.
  *
- * <p>Against a real dataset, because {@code f_initializeCustomCoop} reads live data only the loader fills —
+ * <p>Against a real dataset, because {@code initializeCustomCoop} reads live data only the loader fills —
  * a hand-made {@code GridConnection} will not do.
  *
  * <p>A fresh model per test, since these add and remove coops. Only the two scenario tests run the year.
@@ -47,9 +47,9 @@ public class EnergyHubCoopLifetimeTest {
         em = businesspark();
 
         List<String> picked = new ArrayList<>();
-        for (GCUtility gc : em.UtilityConnections) {
-            if (gc.v_isActive) {
-                picked.add(gc.p_gridConnectionID);
+        for (GCUtility gc : em.utilityConnections) {
+            if (gc.isActive) {
+                picked.add(gc.gridConnectionID);
             }
             if (picked.size() == 3) {
                 break;
@@ -67,38 +67,38 @@ public class EnergyHubCoopLifetimeTest {
      */
     @Test
     void configuringAHubPutsOneCoopOnTheModel() {
-        int before = em.pop_energyCoops.size();
+        int before = em.energyCoops.size();
 
         String coopId = session().configureEnergyHub(pick).getCoopId();
 
-        assertEquals(before + 1, em.pop_energyCoops.size());
+        assertEquals(before + 1, em.energyCoops.size());
         assertNotNull(coopId);
         EnergyCoop coop = EnergyHubInputs.getCoopByUid(em, coopId);
         assertNotNull(coop, "and the lookup finds it");
-        assertEquals(coopId, coop.p_uid);
-        assertTrue(coop.f_getMemberGridConnectionsCollectionPointer().size() >= pick.size(),
+        assertEquals(coopId, coop.uid);
+        assertTrue(coop.getMemberGridConnectionsCollectionPointer().size() >= pick.size(),
                 "its members, plus whatever collective assets came with them");
     }
 
     /**
-     * Closing a hub takes its coop off the population AND off {@code c_actors}, or a long session
-     * accumulates coops that every later {@code f_updateActiveAssetsMetaData} keeps refreshing. Removing
+     * Closing a hub takes its coop off the population AND off {@code actors}, or a long session
+     * accumulates coops that every later {@code updateActiveAssetsMetaData} keeps refreshing. Removing
      * twice is quiet, since a clear can arrive after a dataset switch.
      */
     @Test
     void closingAHubLeavesNothingBehind() {
         SimulationSession session = session();
-        int before = em.pop_energyCoops.size();
+        int before = em.energyCoops.size();
         String coopId = session.configureEnergyHub(pick).getCoopId();
         EnergyCoop coop = EnergyHubInputs.getCoopByUid(em, coopId);
 
         session.clearEnergyHub();
 
-        assertEquals(before, em.pop_energyCoops.size(), "off the population");
-        assertTrue(em.c_actors.stream().noneMatch(a -> a == coop), "and off c_actors");
+        assertEquals(before, em.energyCoops.size(), "off the population");
+        assertTrue(em.actors.stream().noneMatch(a -> a == coop), "and off actors");
         assertNull(EnergyHubInputs.getCoopByUid(em, coopId), "and the id finds nothing any more");
         session.clearEnergyHub();
-        assertEquals(before, em.pop_energyCoops.size());
+        assertEquals(before, em.energyCoops.size());
     }
 
     /**
@@ -111,15 +111,15 @@ public class EnergyHubCoopLifetimeTest {
         SimulationSession session = session();
         session.configureEnergyHub(pick);
         GCUtility member = (GCUtility) UtilitiesCollection.findFirst(
-                em.c_gridConnections, gc -> gc.p_gridConnectionID.equals(pick.get(0)));
+                em.gridConnections, gc -> gc.gridConnectionID.equals(pick.get(0)));
         assertNotNull(member);
-        boolean wasActive = member.v_isActive;
+        boolean wasActive = member.isActive;
 
         session.clearEnergyHub();
 
-        assertTrue(member.c_parentCoops.isEmpty(), "the member is unbound from the coop that is gone");
-        assertEquals(wasActive, member.v_isActive, "and is otherwise untouched");
-        assertNotNull(member.v_liveData, "its live data is the model's, not the coop's");
+        assertTrue(member.parentCoops.isEmpty(), "the member is unbound from the coop that is gone");
+        assertEquals(wasActive, member.isActive, "and is otherwise untouched");
+        assertNotNull(member.liveData, "its live data is the model's, not the coop's");
     }
 
     /**
@@ -131,20 +131,20 @@ public class EnergyHubCoopLifetimeTest {
     @Test
     void makingASecondSelectionReplacesTheFirst() {
         SimulationSession session = session();
-        int before = em.pop_energyCoops.size();
+        int before = em.energyCoops.size();
 
         String hubCoopId = session.configureEnergyHub(pick).getCoopId();
-        assertEquals(before + 1, em.pop_energyCoops.size());
+        assertEquals(before + 1, em.energyCoops.size());
 
         String filterCoopId = session.configureCustomCoop(pick);
 
         assertNotEquals(hubCoopId, filterCoopId, "a new selection is a new coop");
-        assertEquals(before + 1, em.pop_energyCoops.size(), "and still only one of them");
+        assertEquals(before + 1, em.energyCoops.size(), "and still only one of them");
         assertNull(EnergyHubInputs.getCoopByUid(em, hubCoopId), "the hub's coop is gone");
         assertNotNull(EnergyHubInputs.getCoopByUid(em, filterCoopId), "the filter's took its place");
 
         session.removeCustomCoop();
-        assertEquals(before, em.pop_energyCoops.size());
+        assertEquals(before, em.energyCoops.size());
     }
 
     /**
@@ -157,7 +157,7 @@ public class EnergyHubCoopLifetimeTest {
     @Test
     void aHubKeepsItsIdWhenAScenarioReplacesTheModel() {
         SimulationSession session = session();
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         String coopId = session.configureEnergyHub(pick).getCoopId();
 
         pickAnotherScenario(session);
@@ -175,7 +175,7 @@ public class EnergyHubCoopLifetimeTest {
     @Test
     void aFilterSelectionKeepsItsIdWhenAScenarioReplacesTheModel() {
         SimulationSession session = session();
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         String coopId = session.configureCustomCoop(pick);
 
         pickAnotherScenario(session);

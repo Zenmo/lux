@@ -4,10 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.anylogic.engine.analysis.DataSet;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.dataclasses.J_TimeVariables;
-import energy.lux.engine.datastructures.J_FlowsMap;
-import energy.lux.engine.datastructures.J_ValueMap;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
+import energy.lux.engine.datastructures.FlowsMap;
+import energy.lux.engine.datastructures.ValueMap;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
  * per moment. So its own live data can be shown at once, also for a group made a minute ago.
  */
 class CoopLiveWeekTest {
-    private final J_TimeParameters timeParameters = new J_TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49);
+    private final TimeParameters timeParameters = new TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49);
     private final EnergyModel energyModel = new EnergyModel();
     private GridConnection bakery;
     private GridConnection battery;
@@ -35,7 +35,7 @@ class CoopLiveWeekTest {
      */
     @BeforeEach
     void fiveQuarterHours() {
-        energyModel.p_timeParameters = timeParameters;
+        energyModel.timeParameters = timeParameters;
         moveClockTo(0);
         bakery = connection("bakery");
         battery = connection("battery");
@@ -60,67 +60,67 @@ class CoopLiveWeekTest {
     @Test
     void aNewGroupStartsWithThePastWeekOfItsSwitchedOnConnectionsAddedUpPerMoment() {
         // Made in two steps, like an energy hub: first the chosen connections, then one more.
-        EnergyCoop coop = energyModel.f_addEnergyCoop(new ArrayList<>(List.of(bakery, battery)), timeParameters, "group");
-        coop.f_addMemberGCs(new ArrayList<>(List.of(garage)), timeParameters);
+        EnergyCoop coop = energyModel.addEnergyCoop(new ArrayList<>(List.of(bakery, battery)), timeParameters, "group");
+        coop.addMemberGCs(new ArrayList<>(List.of(garage)), timeParameters);
 
         // The bakery plus the garage at every moment, each moment once. The switched-off battery does not count.
         List<Double> times = List.of(0.0, 0.25, 0.5, 0.75, 1.0);
         List<Double> sums = List.of(10.0, 11.0, 12.0, 18.0, 20.0);
         List<Double> nothing = List.of(0.0, 0.0, 0.0, 0.0, 0.0);
-        assertPoints(times, sums, coop.v_liveData.data_totalDemand_kW);
-        assertPoints(times, nothing, coop.v_liveData.data_totalSupply_kW);
-        assertPoints(times, sums, coop.v_liveData.dsm_liveDemand_kW.get(OL_EnergyCarriers.ELECTRICITY));
-        assertPoints(times, sums, coop.v_liveData.data_liveElectricityBalance_kW);
-        assertPoints(times, nothing, coop.v_liveData.data_batterySOC_fr);
+        assertPoints(times, sums, coop.liveData.totalDemand_kW);
+        assertPoints(times, nothing, coop.liveData.totalSupply_kW);
+        assertPoints(times, sums, coop.liveData.liveDemandDataSetMap_kW.get(OL_EnergyCarriers.ELECTRICITY));
+        assertPoints(times, sums, coop.liveData.liveElectricityBalance_kW);
+        assertPoints(times, nothing, coop.liveData.batteryStateOfCharge_fr);
     }
 
     @Test
     void theGroupListsItsSwitchedOnConnectionsInOrder() {
-        EnergyCoop coop = energyModel.f_addEnergyCoop(new ArrayList<>(List.of(bakery, battery)), timeParameters, "group");
-        coop.f_addMemberGCs(new ArrayList<>(List.of(garage)), timeParameters);
+        EnergyCoop coop = energyModel.addEnergyCoop(new ArrayList<>(List.of(bakery, battery)), timeParameters, "group");
+        coop.addMemberGCs(new ArrayList<>(List.of(garage)), timeParameters);
 
-        assertEquals(List.of(bakery, garage), coop.f_getAllActiveChildMemberGridConnections());
+        assertEquals(List.of(bakery, garage), coop.getAllActiveChildMemberGridConnections());
     }
 
     @Test
     void aGroupMadeRightAfterAYearRunEndsItsWeekAtTheSameMoment() {
         // A year run leaves the time variables at the next step; the step counter stays where it was.
-        energyModel.p_timeVariables = new J_TimeVariables(energyModel.v_timeStepsElapsed, timeParameters);
+        energyModel.timeVariables = new TimeVariables(energyModel.timeStepsElapsed, timeParameters);
 
-        EnergyCoop coop = energyModel.f_addEnergyCoop(
+        EnergyCoop coop = energyModel.addEnergyCoop(
                 new ArrayList<>(List.of(bakery, battery, garage)), timeParameters, "group");
 
         List<Double> times = List.of(0.0, 0.25, 0.5, 0.75, 1.0);
         List<Double> sums = List.of(10.0, 11.0, 12.0, 18.0, 20.0);
-        assertPoints(times, sums, coop.v_liveData.data_totalDemand_kW);
+        assertPoints(times, sums, coop.liveData.totalDemand_kW);
     }
 
     /** The clock as a step leaves it: the time variables describe that step, the step counter points at the next. */
     private void moveClockTo(int step) {
-        energyModel.p_timeVariables = new J_TimeVariables(step, timeParameters);
-        energyModel.v_timeStepsElapsed = step + 1;
+        energyModel.timeVariables = new TimeVariables(step, timeParameters);
+        energyModel.timeStepsElapsed = step + 1;
     }
 
     /** A connection made at the current moment, the way the engine makes one, with its week filled up to now. */
     private GridConnection connection(String id) {
         GCUtility connection = new GCUtility();
         connection.energyModel = energyModel;
-        connection.p_gridConnectionID = id;
+        connection.gridConnectionID = id;
         connection.onCreate();
-        connection.v_liveData.createNewLiveDataSets(timeParameters, energyModel.p_timeVariables);
+        connection.liveData.createNewLiveDataSets(timeParameters, energyModel.timeVariables);
         return connection;
     }
 
     /** What a connection writes down at the current moment: it uses this much electricity and produces nothing. */
     private void log(GridConnection connection, double demand_kW) {
-        J_FlowsMap demand = new J_FlowsMap();
+        FlowsMap demand = new FlowsMap();
         demand.addFlow(OL_EnergyCarriers.ELECTRICITY, demand_kW);
-        connection.v_liveData.addTimeStep(
-                energyModel.p_timeVariables.getAnyLogicTime_h(),
+        connection.liveData.addTimeStep(
+                energyModel.timeVariables.getSimulationTime_h(),
                 demand,
                 demand,
-                new J_FlowsMap(),
-                new J_ValueMap<>(OL_AssetFlowCategories.class),
+                new FlowsMap(),
+                new ValueMap<>(OL_AssetFlowCategories.class),
                 0,
                 demand_kW,
                 0,
@@ -131,9 +131,9 @@ class CoopLiveWeekTest {
     }
 
     private void switchOff(GridConnection connection) {
-        connection.v_isActive = false;
-        energyModel.c_gridConnections.remove(connection);
-        energyModel.c_pausedGridConnections.add(connection);
+        connection.isActive = false;
+        energyModel.gridConnections.remove(connection);
+        energyModel.pausedGridConnections.add(connection);
     }
 
     private static void assertPoints(List<Double> times, List<Double> values, DataSet dataSet) {

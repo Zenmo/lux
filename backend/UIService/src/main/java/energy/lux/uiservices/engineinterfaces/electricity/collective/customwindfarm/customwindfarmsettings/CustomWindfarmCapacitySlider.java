@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.electricity.collective.customwindfarm.customwindfarmsettings;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -50,23 +50,23 @@ public class CustomWindfarmCapacitySlider implements I_InputDefImplementation {
     }
 
     public static double capacity_MW(GridConnection gc) {
-        J_EAProduction turbine = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.WINDMILL);
+        EAProduction turbine = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.WINDMILL);
         return (turbine != null ? turbine.getCapacityElectric_kW() : 0.0) / 1000.0;
     }
 
     // Range Reader
     public static double[] range_MW(EnergyModel em) {
-        return new double[] {MIN_CAPACITY_MW, em.avgc_data.largestWindTurbine_land_MW()};
+        return new double[] {MIN_CAPACITY_MW, em.averageGCData.largestWindTurbineLand_MW()};
     }
 
     // Effect
     public static void setCapacity_MW(GridConnection gc, double capacity_MW) {
-        J_EAProduction turbine = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.WINDMILL);
+        EAProduction turbine = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.WINDMILL);
         if (turbine == null) {
             return;
         }
         double capacity_kW = capacity_MW * 1000.0;
         turbine.setCapacityElectric_kW(capacity_kW);
-        gc.v_liveConnectionMetaData.setCapacities_kW(0, capacity_kW, capacity_kW);
+        gc.liveConnectionMetaData.setCapacities_kW(0, capacity_kW, capacity_kW);
     }
 }

@@ -2,8 +2,8 @@ package energy.lux.uiservices.engineinterfaces.electricity.collective.customwind
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.energyassets.J_EAProduction;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.energyassets.EAProduction;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
@@ -55,24 +55,24 @@ public class CustomWindfarmAddButton implements I_InputDefDrawOnMapImplementatio
                 GCEnergyProduction.class,
                 id,
                 OWNER,
-                gn.p_gridNodeID,
+                gn.gridNodeID,
                 null
         );
 
-        windpark.v_liveConnectionMetaData.setCapacities_kW(0.0, DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW);
-        windpark.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
+        windpark.liveConnectionMetaData.setCapacities_kW(0.0, DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW);
+        windpark.liveConnectionMetaData.setCapacitiesKnown(true, true, true);
 
-        new J_EAProduction(
+        new EAProduction(
                 windpark,
                 OL_EnergyAssetType.WINDMILL,
                 "Custom Windpark",
                 OL_EnergyCarriers.ELECTRICITY,
                 DEFAULT_CAPACITY_KW,
-                energyModel.p_timeParameters,
-                energyModel.pp_windProduction_fr
+                energyModel.timeParameters,
+                energyModel.windProductionProfilePointer_fr
         );
 
-        GIS_Object area = CustomGcUtil.createAndLinkGisObject(
+        GISObject area = CustomGcUtil.createAndLinkGisObject(
                 energyModel,
                 windpark,
                 id,

@@ -32,7 +32,7 @@ public class DashboardCurtailmentCheckbox implements I_InputDefImplementation {
                 "grid",
                 0,
                 InputType.CHECKBOX,
-                (m, gcs) -> getSingle(gcs).f_isAssetManagementActive(I_CurtailManagement.class) ? 1 : 0,
+                (m, gcs) -> getSingle(gcs).isAssetManagementActive(I_CurtailManagement.class) ? 1 : 0,
                 (m, v, gcs) -> CurtailmentUtil.setCurtailment(m, v != 0, List.of(getSingle(gcs)))
         );
     }

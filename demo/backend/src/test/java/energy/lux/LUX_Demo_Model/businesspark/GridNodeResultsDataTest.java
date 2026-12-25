@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
  *
  * <p>The fixture test in {@code UIService} proves the route, the parsing and the round trip. It cannot prove
  * the thing this scope actually rests on: that a GridNode's own balance accumulator holds a full-year
- * chronological series after a rapid run. A transformer has no {@code J_RapidRunData}, so that accumulator
+ * chronological series after a rapid run. A transformer has no {@code RapidRunData}, so that accumulator
  * is the only chronological thing it has, and the results column's profile chart is drawn from it. If it
  * were empty, or a different length than the run, the column would open on a blank picture and nothing in
  * the type system would have said so.
@@ -52,19 +52,19 @@ public class GridNodeResultsDataTest {
                 .zormCompanyBuilder(new ZormCompanyBuilderBusinesspark())
                 .build()
                 .loadAndBuild();
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
     }
 
     @Test
     void aTransformerAnswersWithItsOwnYearBalanceAndItsPhysicalCapacity() {
         GridNode node = aNodeWithCapacity();
 
-        ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(node.p_gridNodeID));
+        ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(node.gridNodeID));
 
         ResultsScope.NodeScope scope = assertInstanceOf(ResultsScope.NodeScope.class, results.getScope());
-        assertEquals(node.p_gridNodeID, scope.getId());
-        assertEquals(node.p_nodeType.toString(), scope.getNodeType());
-        assertEquals(node.p_energyCarrier.toString(), scope.getCarrier(),
+        assertEquals(node.gridNodeID, scope.getId());
+        assertEquals(node.nodeType.toString(), scope.getNodeType());
+        assertEquals(node.energyCarrier.toString(), scope.getCarrier(),
                 "the column locks its carrier cell to this");
 
         // THE PROFILE CHART'S ONLY SOURCE at this scope: one sample per time step of the run, the same
@@ -76,8 +76,8 @@ public class GridNodeResultsDataTest {
 
         // The envelope is the transformer's PHYSICAL capacity, and known: grid data, not the contract
         // estimate a connection's envelope can be. The column draws a known limit solid.
-        assertEquals(node.p_capacity_kW, results.getNetLoad().getContractedDeliveryCapacity_kW(), 0.0);
-        assertEquals(node.p_capacity_kW, results.getNetLoad().getContractedFeedinCapacity_kW(), 0.0);
+        assertEquals(node.capacity_kW, results.getNetLoad().getContractedDeliveryCapacity_kW(), 0.0);
+        assertEquals(node.capacity_kW, results.getNetLoad().getContractedFeedinCapacity_kW(), 0.0);
         assertTrue(results.getNetLoad().getDeliveryCapacityKnown(), "a transformer's capacity is measured");
         assertTrue(results.getNetLoad().getFeedinCapacityKnown(), "a transformer's capacity is measured");
         // Magnitudes, the convention netLoadDto uses for a connection - never a signed minimum.
@@ -96,7 +96,7 @@ public class GridNodeResultsDataTest {
      */
     @Test
     void aTransformerNamesEveryBlockItCannotProduce() {
-        ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(aNodeWithCapacity().p_gridNodeID));
+        ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(aNodeWithCapacity().gridNodeID));
 
         for (String field : new String[] {
             "totals", "sankey", "costs",
@@ -114,11 +114,11 @@ public class GridNodeResultsDataTest {
     @Test
     void aTransformerCountsTheCo2OfItsOwnOfftakeInItsOwnCarrier() {
         GridNode node = aNodeWithCapacity();
-        OL_EnergyCarriers expectedCarrier = node.p_energyCarrier == OL_EnergyCarriers.HEAT
+        OL_EnergyCarriers expectedCarrier = node.energyCarrier == OL_EnergyCarriers.HEAT
                 ? OL_EnergyCarriers.HEAT : OL_EnergyCarriers.ELECTRICITY;
         Co2CarrierDto expected = Co2Chart.ofGridNode(energyModel, node).getCarriers().get(0);
 
-        ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(node.p_gridNodeID));
+        ResultsData results = session().getResultsData(new ResultsScopeRequest.Node(node.gridNodeID));
 
         assertFalse(Arrays.asList(results.getScope().getNotApplicable()).contains("co2"));
         assertNotNull(results.getCo2());
@@ -144,18 +144,18 @@ public class GridNodeResultsDataTest {
     /** Reading a node scope leaves the model as it was: unlike a coop scope, nothing is added or removed. */
     @Test
     void readingANodeScopeMovesNothingInTheModel() {
-        int nodesBefore = energyModel.pop_gridNodes.size();
-        int actorsBefore = energyModel.c_actors.size();
+        int nodesBefore = energyModel.gridNodes.size();
+        int actorsBefore = energyModel.actors.size();
 
-        session().getResultsData(new ResultsScopeRequest.Node(aNodeWithCapacity().p_gridNodeID));
+        session().getResultsData(new ResultsScopeRequest.Node(aNodeWithCapacity().gridNodeID));
 
-        assertEquals(nodesBefore, energyModel.pop_gridNodes.size());
-        assertEquals(actorsBefore, energyModel.c_actors.size());
+        assertEquals(nodesBefore, energyModel.gridNodes.size());
+        assertEquals(actorsBefore, energyModel.actors.size());
     }
 
     private static GridNode aNodeWithCapacity() {
-        return energyModel.pop_gridNodes.stream()
-                .filter(gn -> gn.p_capacity_kW > 0 && gn.p_nodeType != null && gn.p_energyCarrier != null)
+        return energyModel.gridNodes.stream()
+                .filter(gn -> gn.capacity_kW > 0 && gn.nodeType != null && gn.energyCarrier != null)
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("BUSINESSPARK needs a typed grid node with a capacity"));
     }

@@ -11,11 +11,11 @@ import energy.lux.dto.TotalsPeriodTotal;
 import energy.lux.dto.TotalsSide;
 import energy.lux.dto.TotalsSideTotal;
 import energy.lux.dto.TotalsSplit;
-import energy.lux.engine.dataclasses.J_RapidRunData;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.dataclasses.J_TimeVariables;
-import energy.lux.engine.datastructures.J_AccumulatorMap;
-import energy.lux.engine.datastructures.ZeroAccumulator;
+import energy.lux.engine.dataclasses.RapidRunData;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
+import energy.lux.engine.datastructures.AccumulatorMap;
+import energy.lux.engine.datastructures.Accumulator;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.ArrayList;
@@ -52,7 +52,7 @@ public final class TotalsChart {
      * weeks only: by day and in the weekend the model keeps each member's own import and export, which do not
      * net out within the group.
      */
-    public static Totals of(J_RapidRunData data, J_TimeParameters timeParameters, boolean group) {
+    public static Totals of(RapidRunData data, TimeParameters timeParameters, boolean group) {
         Map<TotalsPeriod, PeriodNumbers> periods = periodNumbersOf(data, timeParameters);
         boolean electricity = data.activeEnergyCarriers.contains(OL_EnergyCarriers.ELECTRICITY);
         boolean heat = data.activeEnergyCarriers.contains(OL_EnergyCarriers.HEAT);
@@ -105,7 +105,7 @@ public final class TotalsChart {
         );
     }
 
-    private static TotalsPeriodTotal devices(TotalsPeriod period, PeriodNumbers numbers, J_RapidRunData data) {
+    private static TotalsPeriodTotal devices(TotalsPeriod period, PeriodNumbers numbers, RapidRunData data) {
         Parts consumption = new Parts();
         Parts production = new Parts();
         for (OL_AssetFlowCategories category : data.assetsMetaData.activeAssetFlows) {
@@ -179,7 +179,7 @@ public final class TotalsChart {
         return periodTotal(period, TotalsSplit.HEAT, TotalsSide.USE, use, TotalsSide.SOURCE, source);
     }
 
-    private static TotalsPeriodTotal allCarriers(TotalsPeriod period, PeriodNumbers numbers, J_RapidRunData data) {
+    private static TotalsPeriodTotal allCarriers(TotalsPeriod period, PeriodNumbers numbers, RapidRunData data) {
         Parts imports = new Parts();
         Parts exports = new Parts();
         for (EnergyCarrier carrier : EnergyCarrier.values()) {
@@ -294,8 +294,8 @@ public final class TotalsChart {
     }
 
     private static Map<TotalsPeriod, PeriodNumbers> periodNumbersOf(
-            J_RapidRunData data,
-            J_TimeParameters timeParameters
+            RapidRunData data,
+            TimeParameters timeParameters
     ) {
         PeriodNumbers year = new PeriodNumbers();
         PeriodNumbers winter = new PeriodNumbers();
@@ -303,37 +303,37 @@ public final class TotalsChart {
         PeriodNumbers daytime = new PeriodNumbers();
         PeriodNumbers weekend = new PeriodNumbers();
 
-        integrals(data.am_assetFlowsAccumulators_kW, year.flows_MWh);
-        integrals(data.am_assetFlowsWinterWeek_kW, winter.flows_MWh);
-        integrals(data.am_assetFlowsSummerWeek_kW, summer.flows_MWh);
-        integrals(data.am_assetFlowsDaytime_kW, daytime.flows_MWh);
-        integrals(data.am_assetFlowsWeekend_kW, weekend.flows_MWh);
+        integrals(data.assetFlowsAccumulators_kW, year.flows_MWh);
+        integrals(data.assetFlowsWinterWeekAccumulators_kW, winter.flows_MWh);
+        integrals(data.assetFlowsSummerWeekAccumulators_kW, summer.flows_MWh);
+        integrals(data.assetFlowsDaytimeAccumulators_kW, daytime.flows_MWh);
+        integrals(data.assetFlowsWeekendAccumulators_kW, weekend.flows_MWh);
 
-        integrals(data.am_totalConsumptionForHeating_kW, year.consumptionForHeating_MWh);
-        integrals(data.am_winterWeekConsumptionForHeating_kW, winter.consumptionForHeating_MWh);
-        integrals(data.am_summerWeekConsumptionForHeating_kW, summer.consumptionForHeating_MWh);
-        integrals(data.am_daytimeConsumptionForHeating_kW, daytime.consumptionForHeating_MWh);
-        integrals(data.am_weekendConsumptionForHeating_kW, weekend.consumptionForHeating_MWh);
+        integrals(data.totalConsumptionForHeatingAccumulators_kW, year.consumptionForHeating_MWh);
+        integrals(data.winterWeekConsumptionForHeatingAccumulators_kW, winter.consumptionForHeating_MWh);
+        integrals(data.summerWeekConsumptionForHeatingAccumulators_kW, summer.consumptionForHeating_MWh);
+        integrals(data.daytimeConsumptionForHeatingAccumulators_kW, daytime.consumptionForHeating_MWh);
+        integrals(data.weekendConsumptionForHeatingAccumulators_kW, weekend.consumptionForHeating_MWh);
 
-        integrals(data.am_totalHeatFromEnergyCarrier_kW, year.heatFromCarrier_MWh);
-        integrals(data.am_winterWeekHeatFromEnergyCarrier_kW, winter.heatFromCarrier_MWh);
-        integrals(data.am_summerWeekHeatFromEnergyCarrier_kW, summer.heatFromCarrier_MWh);
-        integrals(data.am_daytimeHeatFromEnergyCarrier_kW, daytime.heatFromCarrier_MWh);
-        integrals(data.am_weekendHeatFromEnergyCarrier_kW, weekend.heatFromCarrier_MWh);
+        integrals(data.totalHeatFromEnergyCarrierAccumulators_kW, year.heatFromCarrier_MWh);
+        integrals(data.winterWeekHeatFromEnergyCarrierAccumulators_kW, winter.heatFromCarrier_MWh);
+        integrals(data.summerWeekHeatFromEnergyCarrierAccumulators_kW, summer.heatFromCarrier_MWh);
+        integrals(data.daytimeHeatFromEnergyCarrierAccumulators_kW, daytime.heatFromCarrier_MWh);
+        integrals(data.weekendHeatFromEnergyCarrierAccumulators_kW, weekend.heatFromCarrier_MWh);
 
-        balances(data.am_totalBalanceAccumulators_kW, year);
-        balances(data.am_winterWeekBalanceAccumulators_kW, winter);
-        balances(data.am_summerWeekBalanceAccumulators_kW, summer);
-        integrals(data.am_daytimeImports_kW, daytime.imports_MWh);
-        integrals(data.am_daytimeExports_kW, daytime.exports_MWh);
-        integrals(data.am_weekendImports_kW, weekend.imports_MWh);
-        integrals(data.am_weekendExports_kW, weekend.exports_MWh);
+        balances(data.totalBalanceAccumulators_kW, year);
+        balances(data.winterWeekBalanceAccumulators_kW, winter);
+        balances(data.summerWeekBalanceAccumulators_kW, summer);
+        integrals(data.daytimeImportsAccumulators_kW, daytime.imports_MWh);
+        integrals(data.daytimeExportsAccumulators_kW, daytime.exports_MWh);
+        integrals(data.weekendImportsAccumulators_kW, weekend.imports_MWh);
+        integrals(data.weekendExportsAccumulators_kW, weekend.exports_MWh);
 
-        year.ambientHeat_MWh = integral(data.acc_totalPrimaryEnergyProductionHeatpumps_kW);
-        winter.ambientHeat_MWh = integral(data.acc_winterWeekPrimaryEnergyProductionHeatpumps_kW);
-        summer.ambientHeat_MWh = integral(data.acc_summerWeekPrimaryEnergyProductionHeatpumps_kW);
-        daytime.ambientHeat_MWh = integral(data.acc_daytimePrimaryEnergyProductionHeatpumps_kW);
-        weekend.ambientHeat_MWh = integral(data.acc_weekendPrimaryEnergyProductionHeatpumps_kW);
+        year.ambientHeat_MWh = integral(data.totalPrimaryEnergyProductionHeatpumpsAccumulator_kW);
+        winter.ambientHeat_MWh = integral(data.winterWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW);
+        summer.ambientHeat_MWh = integral(data.summerWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW);
+        daytime.ambientHeat_MWh = integral(data.daytimePrimaryEnergyProductionHeatpumpsAccumulator_kW);
+        weekend.ambientHeat_MWh = integral(data.weekendPrimaryEnergyProductionHeatpumpsAccumulator_kW);
 
         if (data.activeEnergyCarriers.contains(OL_EnergyCarriers.ELECTRICITY)) {
             year.electricityConsumed_MWh = data.getTotalElectricityConsumed_MWh();
@@ -360,11 +360,11 @@ public final class TotalsChart {
      * Each step is placed in its periods by the model's own clock, the same one the model counts its totals by.
      */
     private static void electricityFromYearSeries(
-            J_RapidRunData data,
-            J_TimeParameters timeParameters,
+            RapidRunData data,
+            TimeParameters timeParameters,
             Map<TotalsPeriod, PeriodNumbers> periods
     ) {
-        ZeroAccumulator balance = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
+        Accumulator balance = data.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
         if (balance == null || !balance.hasTimeSeries) {
             return;
         }
@@ -374,7 +374,7 @@ public final class TotalsChart {
         for (TotalsPeriod period : periods.keySet()) {
             sums.put(period, new double[2]);
         }
-        J_TimeVariables clock = new J_TimeVariables();
+        TimeVariables clock = new TimeVariables();
         for (int i = 0; i < balance_kW.length; i++) {
             clock.updateTimeVariables(i, timeParameters);
             double value_kW = balance_kW[i];
@@ -404,12 +404,12 @@ public final class TotalsChart {
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static <K extends Enum<K>> void integrals(J_AccumulatorMap map, Map<K, Double> into) {
+    private static <K extends Enum<K>> void integrals(AccumulatorMap map, Map<K, Double> into) {
         if (map == null) {
             return;
         }
         for (Object key : map.keySet()) {
-            ZeroAccumulator accumulator = map.get((K) key);
+            Accumulator accumulator = map.get((K) key);
             if (accumulator != null) {
                 into.put((K) key, accumulator.getIntegral_MWh());
             }
@@ -417,20 +417,20 @@ public final class TotalsChart {
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static void balances(J_AccumulatorMap map, PeriodNumbers numbers) {
+    private static void balances(AccumulatorMap map, PeriodNumbers numbers) {
         if (map == null) {
             return;
         }
         for (Object key : map.keySet()) {
-            ZeroAccumulator accumulator = map.get((Enum) key);
+            Accumulator accumulator = map.get((Enum) key);
             if (accumulator != null) {
-                numbers.imports_MWh.put((OL_EnergyCarriers) key, accumulator.getIntegralPos_MWh());
-                numbers.exports_MWh.put((OL_EnergyCarriers) key, -accumulator.getIntegralNeg_MWh());
+                numbers.imports_MWh.put((OL_EnergyCarriers) key, accumulator.getIntegralPositive_MWh());
+                numbers.exports_MWh.put((OL_EnergyCarriers) key, -accumulator.getIntegralNegative_MWh());
             }
         }
     }
 
-    private static double integral(ZeroAccumulator accumulator) {
+    private static double integral(Accumulator accumulator) {
         return accumulator == null ? 0.0 : accumulator.getIntegral_MWh();
     }
 }

@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.loader.datareader.DataReader;
@@ -27,15 +27,15 @@ public class GridNodeProfileTest {
 
     private static EnergyModel modelWithOneNode() {
         EnergyModel em = new EnergyModel();
-        em.p_timeParameters = new J_TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
-        em.p_timeVariables = new J_TimeVariables();
-        GridNode node = em.add_pop_gridNodes();
+        em.timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
+        em.timeVariables = new TimeVariables();
+        GridNode node = em.addGridNode();
         node.energyModel = em;
         node.onCreate();
-        node.p_gridNodeID = NODE_ID;
-        node.p_capacity_kW = 630;
-        node.p_latitude = 53.2;
-        node.p_longitude = 6.5;
+        node.gridNodeID = NODE_ID;
+        node.capacity_kW = 630;
+        node.latitude = 53.2;
+        node.longitude = 6.5;
         return em;
     }
 
@@ -59,7 +59,7 @@ public class GridNodeProfileTest {
     @Test
     void theConnectionThatCarriesTheProfileIsPartOfTheModel() {
         EnergyModel em = modelWithOneNode();
-        GridNode node = em.pop_gridNodes.get(0);
+        GridNode node = em.gridNodes.get(0);
 
         new GridNodeBuilder().f_addGridNodeProfile(
                 node,
@@ -70,17 +70,17 @@ public class GridNodeProfileTest {
         );
 
         List<GridConnection> underTheNode =
-                em.c_gridConnections
+                em.gridConnections
             .stream()
-            .filter(gc -> NODE_ID.equals(gc.p_parentNodeElectricID))
+            .filter(gc -> NODE_ID.equals(gc.parentNodeElectricID))
             .toList();
         assertEquals(1, underTheNode.size());
         GridConnection profileConnection = underTheNode.get(0);
         assertSame(em, profileConnection.energyModel);
         // Delivery becomes a fixed consumption profile, feed-in becomes PV production.
-        assertEquals(2, profileConnection.c_energyAssets.size());
-        assertEquals(1, profileConnection.c_productionAssets.size());
-        assertTrue(em.c_energyAssets.containsAll(profileConnection.c_energyAssets));
-        assertEquals(OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC, node.p_profileType);
+        assertEquals(2, profileConnection.energyAssets.size());
+        assertEquals(1, profileConnection.productionAssets.size());
+        assertTrue(em.energyAssets.containsAll(profileConnection.energyAssets));
+        assertEquals(OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC, node.profileType);
     }
 }

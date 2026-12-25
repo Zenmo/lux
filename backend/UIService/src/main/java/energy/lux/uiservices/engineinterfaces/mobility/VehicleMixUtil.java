@@ -124,7 +124,7 @@ public class VehicleMixUtil {
                     "VEHICLE MIX: "
                     + sliderId
                     + " op "
-                    + gc.p_gridConnectionID
+                    + gc.gridConnectionID
                     + " is niet afgemaakt; de guard van G5-B4 stopte de vervangingslus."
             );
         }

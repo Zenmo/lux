@@ -3,8 +3,8 @@ package energy.lux.loader;
 import java.util.List;
 import energy.lux.engine.EnergyModel;
 import energy.lux.loader.utils.ConversionUtil;
-import energy.lux.engine.J_ProfilePointer;
-import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.ProfilePointer;
+import energy.lux.engine.dataclasses.TimeParameters;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
 import energy.lux.loader.datarecords.CustomProfileData;
 import energy.lux.loader.datarecords.DefaultProfilesData;
@@ -15,28 +15,28 @@ public class EngineProfileBuilder {
 
     }
 
-    /** f_setEngineProfiles (Functions.java:3041): build the six pp_* pointers + register the demand profiles. */
+    /** f_setEngineProfiles (Functions.java:3041): build the six profile pointers + register the demand profiles. */
     public void f_setEngineProfiles(DefaultProfilesData d, List<CustomProfileData> c_customProfiles_data, EnergyModel energyModel) {
 
         //Arguments
         double[] args = ConversionUtil.doubleListToArray(d.arguments_hr());
 
         //Weather data
-        energyModel.pp_ambientTemperature_degC = f_createEngineProfile(energyModel, "ambient_temperature_degC", args, ConversionUtil.doubleListToArray(d.ambientTemperatureProfile_degC()), OL_ProfileUnits.TEMPERATURE_DEGC);
-        energyModel.pp_PVProduction35DegSouth_fr = f_createEngineProfile(energyModel, "pv_production_35degsouth_fr", args, ConversionUtil.doubleListToArray(d.PVProductionProfile35DegSouth_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
-        energyModel.pp_PVProduction15DegEastWest_fr = f_createEngineProfile(energyModel, "pv_production_15degeastwest_fr", args, ConversionUtil.doubleListToArray(d.PVProductionProfile15DegEastWest_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
-        energyModel.pp_windProduction_fr = f_createEngineProfile(energyModel, "wind_production_fr", args, ConversionUtil.doubleListToArray(d.windProductionProfile_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
+        energyModel.ambientTemperatureProfilePointer_degC = f_createEngineProfile(energyModel, "ambient_temperature_degC", args, ConversionUtil.doubleListToArray(d.ambientTemperatureProfile_degC()), OL_ProfileUnits.TEMPERATURE_DEGC);
+        energyModel.pvProduction35DegreesSouthProfilePointer_fr = f_createEngineProfile(energyModel, "pv_production_35degsouth_fr", args, ConversionUtil.doubleListToArray(d.PVProductionProfile35DegSouth_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
+        energyModel.pvProduction15DegreesEastWestProfilePointer_fr = f_createEngineProfile(energyModel, "pv_production_15degeastwest_fr", args, ConversionUtil.doubleListToArray(d.PVProductionProfile15DegEastWest_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
+        energyModel.windProductionProfilePointer_fr = f_createEngineProfile(energyModel, "wind_production_fr", args, ConversionUtil.doubleListToArray(d.windProductionProfile_fr()), OL_ProfileUnits.NORMALIZEDPOWER);
         
         //EPEX data
         // A profile pointer per scenario year; the model price starts as that of the scenario price year, and a scenario
-        // copies its own year into it (EnergyModel.f_setElectricityPriceScenarioYear).
-        d.electricityPricePerScenarioYear_eurpMWh().forEach((year, values) -> energyModel.c_electricityPricePerScenarioYear_eurpMWh.put(year,
-                f_createProfilePointer("day_ahead_price_" + year + "_eurpMWh", args, ConversionUtil.doubleListToArray(values), OL_ProfileUnits.PRICE_EURPMWH, null, energyModel.p_timeParameters)));
-        energyModel.pp_dayAheadElectricityPricing_eurpMWh = f_createEngineProfile(energyModel, "epex_price_eurpMWh", args, ConversionUtil.doubleListToArray(d.electricityPricePerScenarioYear_eurpMWh().get(d.scenarioPriceYear())), OL_ProfileUnits.PRICE_EURPMWH);
-        energyModel.v_electricityPriceScenarioYear = d.scenarioPriceYear();
+        // copies its own year into it (EnergyModel.setElectricityPriceScenarioYear).
+        d.electricityPricePerScenarioYear_eurpMWh().forEach((year, values) -> energyModel.electricityPricePerScenarioYear_eurpMWh.put(year,
+                f_createProfilePointer("day_ahead_price_" + year + "_eurpMWh", args, ConversionUtil.doubleListToArray(values), OL_ProfileUnits.PRICE_EURPMWH, null, energyModel.timeParameters)));
+        energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh = f_createEngineProfile(energyModel, "epex_price_eurpMWh", args, ConversionUtil.doubleListToArray(d.electricityPricePerScenarioYear_eurpMWh().get(d.scenarioPriceYear())), OL_ProfileUnits.PRICE_EURPMWH);
+        energyModel.electricityPriceScenarioYear = d.scenarioPriceYear();
 
         //CO2 emission data
-        energyModel.pp_CO2EmissionFactorElectricityImport_kgpkWh = f_createEngineProfile(energyModel, "CO2EmissionFactorElectricityImport_kgpkWh", args, ConversionUtil.doubleListToArray(d.CO2EmissionFactorElectricityImport_kgpkWh()), OL_ProfileUnits.CO2EMISSION_KGPKWH);
+        energyModel.co2EmissionFactorElectricityImportProfilePointer_kgpkWh = f_createEngineProfile(energyModel, "CO2EmissionFactorElectricityImport_kgpkWh", args, ConversionUtil.doubleListToArray(d.CO2EmissionFactorElectricityImport_kgpkWh()), OL_ProfileUnits.CO2EMISSION_KGPKWH);
         
         //Various demand profile data
         f_createEngineProfile(energyModel, "default_house_electricity_demand_fr", args, ConversionUtil.doubleListToArray(d.defaultHouseElectricityDemandProfile_fr()), OL_ProfileUnits.YEARLYTOTALFRACTION);
@@ -60,20 +60,20 @@ public class EngineProfileBuilder {
         }
 
         //Set trips
-        energyModel.p_truckTripsCsv     = d.truckTripsCSV();
-        energyModel.p_householdTripsCsv = d.householdTripsCSV();
-        energyModel.p_cookingPatternCsv = d.cookingPatternCSV();
+        energyModel.truckTripsCsv     = d.truckTripsCSV();
+        energyModel.householdTripsCsv = d.householdTripsCSV();
+        energyModel.cookingPatternCsv = d.cookingPatternCSV();
     }
 
-    public static J_ProfilePointer f_createEngineProfile(EnergyModel energyModel, String id, double[] args,
+    public static ProfilePointer f_createEngineProfile(EnergyModel energyModel, String id, double[] args,
                                                          double[] vals, OL_ProfileUnits units) {
-        J_ProfilePointer pp = f_createProfilePointer(id, args, vals, units, null, energyModel.p_timeParameters);
-        energyModel.f_addProfile(pp);
+        ProfilePointer pp = f_createProfilePointer(id, args, vals, units, null, energyModel.timeParameters);
+        energyModel.addProfile(pp);
         return pp;
     }
 
-    public static J_ProfilePointer f_createProfilePointer(String profileID, double[] arguments, double[] values,
-                                                          OL_ProfileUnits units, Double offset_h, J_TimeParameters timeParameters) {
+    public static ProfilePointer f_createProfilePointer(String profileID, double[] arguments, double[] values,
+                                                          OL_ProfileUnits units, Double offset_h, TimeParameters timeParameters) {
         double simTimeStep_h = timeParameters.getTimeStep_h();
         double dataTimeStep_h = (arguments[arguments.length - 1] - arguments[0]) / (arguments.length - 1);
         double dataStartTime_h = (offset_h != null) ? arguments[0] - offset_h : arguments[0]; // :5255
@@ -93,7 +93,7 @@ public class EngineProfileBuilder {
         } else {                                                                  // :5271 equal -> store as-is
             a_profile = values;
         }
-        return new J_ProfilePointer(profileID, a_profile, dataTimeStep_h, dataStartTime_h, units); // :5274
+        return new ProfilePointer(profileID, a_profile, dataTimeStep_h, dataStartTime_h, units); // :5274
     }
 
     /**

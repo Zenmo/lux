@@ -48,8 +48,8 @@ public final class CapacitySharingCatalog {
     /** Resolve a connection id against the model, with the same "unknown id" contract as {@code /scope}. */
     public static GridConnection requireGc(EnergyModel em, String id) {
         if (id == null || id.isBlank()) throw new IllegalArgumentException("missing gridConnection id");
-        for (GridConnection gc : em.c_gridConnections) {
-            if (gc.p_gridConnectionID.equals(id)) return gc;
+        for (GridConnection gc : em.gridConnections) {
+            if (gc.gridConnectionID.equals(id)) return gc;
         }
         throw new IllegalArgumentException("unknown gridConnection: " + id);
     }

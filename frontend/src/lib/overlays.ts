@@ -222,7 +222,7 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
             read: "mapLegend.info.congestion.read",
         },
     },
-    // `/asset-data` serves each building's worst label, from GridConnection.p_energyLabel, the field the loader
+    // `/asset-data` serves each building's worst label, from GridConnection.energyLabel, the field the loader
     // fills from the project database.
     {
         id: "ENERGY_LABEL",
@@ -236,7 +236,7 @@ export const OVERLAY_REGISTRY: readonly OverlayDef[] = [
             read: "mapLegend.info.energyLabel.read",
         },
     },
-    // `/asset-data` serves each building's parking kind, from GCHouse.p_eigenOprit - the same boolean the
+    // `/asset-data` serves each building's parking kind, from GCHouse.eigenOprit - the same boolean the
     // private-parking EV slider has been load-bearing on since G3.
     {
         id: "PARKING_TYPE",
@@ -607,7 +607,7 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
             // parking, a house without as public parking. So a building is not a separate class set with its own
             // legend (which is what "eigen oprit / openbaar parkeren / geen woning" was): it lands on these very
             // classes, with the kind the server works out for it from the project's Buildings sheet
-            // (`private_parking` -> GCHouse.p_eigenOprit). Parking polygons come from its ParkingSpaces sheet.
+            // (`private_parking` -> GCHouse.eigenOprit). Parking polygons come from its ParkingSpaces sheet.
             return PARKING_SPACE_TYPES.map((type, index) => ({
                 rank: index + 1,
                 min: index,
@@ -658,7 +658,7 @@ export function bucketsFor(overlay: MapOverlay): readonly OverlayBucket[] {
 export const ENERGY_LABEL_ORDER = ["A", "B", "C", "D", "E", "F", "G"] as const
 
 // ── PARKING SPACES — the second half of the Parkeertype overlay (issue #129) ─────────────────────────────
-// The overlay above paints BUILDINGS with the parking kind the server works out from `p_eigenOprit`. The
+// The overlay above paints BUILDINGS with the parking kind the server works out from `eigenOprit`. The
 // source ALSO carries parking-space polygons
 // (`ParkingSpaces_<project>.xlsx` -> `OL_GISObjectType.PARKING`), and gives them a colour of their own in
 // `f_createParkingSpaces`:

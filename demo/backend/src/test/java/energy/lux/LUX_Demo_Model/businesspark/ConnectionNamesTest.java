@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.dto.GridConnectionSummary;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.gis.GISBuilding;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.loader.Loader;
@@ -45,41 +45,41 @@ public class ConnectionNamesTest {
 
     @Test
     void aSurveyedCompanyIsShownByItsCompanyName() {
-        GCUtility company = em.UtilityConnections.stream()
-                .filter(gc -> gc.p_owner != null && gc.p_owner.p_detailedCompany)
+        GCUtility company = em.utilityConnections.stream()
+                .filter(gc -> gc.owner != null && gc.owner.detailedCompany)
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("the demo needs a surveyed company"));
 
         // The survey gives the connection a number as id and the company its name, such as "Demo bedrijf D".
-        assertEquals(company.p_ownerID, company.getDisplayName());
-        assertNotEquals(company.p_gridConnectionID, company.getDisplayName());
+        assertEquals(company.ownerID, company.getDisplayName());
+        assertNotEquals(company.gridConnectionID, company.getDisplayName());
     }
 
     @Test
     void aCompanyFromTheBuildingsSheetIsShownByItsStreetAndHouseNumber() {
-        GCUtility company = em.UtilityConnections.stream()
-                .filter(gc -> gc.p_owner != null && !gc.p_owner.p_detailedCompany)
-                .filter(gc -> gc.p_address != null && gc.p_address.getHouseNumber() != null
-                        && gc.p_address.getCity() != null)
+        GCUtility company = em.utilityConnections.stream()
+                .filter(gc -> gc.owner != null && !gc.owner.detailedCompany)
+                .filter(gc -> gc.address != null && gc.address.getHouseNumber() != null
+                        && gc.address.getCity() != null)
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("the demo needs a company with a full address"));
 
         String name = company.getDisplayName();
 
-        assertTrue(name.startsWith(company.p_address.getStreetName() + " " + company.p_address.getHouseNumber()),
+        assertTrue(name.startsWith(company.address.getStreetName() + " " + company.address.getHouseNumber()),
                 name);
-        assertNotEquals(company.p_address.getAddress(), name, "the name leaves the postal code and city out");
+        assertNotEquals(company.address.getAddress(), name, "the name leaves the postal code and city out");
     }
 
     @Test
     void noConnectionInABuildingIsShownByItsId() {
-        for (GIS_Building building : em.pop_GIS_Buildings) {
-            for (GridConnection gc : building.c_containedGridConnections) {
+        for (GISBuilding building : em.gisBuildings) {
+            for (GridConnection gc : building.containedGridConnections) {
                 String name = gc.getDisplayName();
-                assertNotNull(name, gc.p_gridConnectionID);
-                assertFalse(name.isBlank(), gc.p_gridConnectionID);
-                assertFalse(name.equals(gc.p_gridConnectionID),
-                        "connection " + gc.p_gridConnectionID + " has neither a company name nor an address");
+                assertNotNull(name, gc.gridConnectionID);
+                assertFalse(name.isBlank(), gc.gridConnectionID);
+                assertFalse(name.equals(gc.gridConnectionID),
+                        "connection " + gc.gridConnectionID + " has neither a company name nor an address");
             }
         }
     }
@@ -87,9 +87,9 @@ public class ConnectionNamesTest {
     @Test
     void theRowTheInterfaceReadsCarriesThatName() {
         ResultsBuilder builder = new ResultsBuilder();
-        for (GridConnection gc : em.c_gridConnections) {
+        for (GridConnection gc : em.gridConnections) {
             GridConnectionSummary row = builder.gridConnectionSummary(gc);
-            assertEquals(gc.getDisplayName(), row.getName(), gc.p_gridConnectionID);
+            assertEquals(gc.getDisplayName(), row.getName(), gc.gridConnectionID);
         }
     }
 }

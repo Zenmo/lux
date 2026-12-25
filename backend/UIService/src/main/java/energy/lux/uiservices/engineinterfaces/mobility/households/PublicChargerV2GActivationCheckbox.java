@@ -52,7 +52,7 @@ public class PublicChargerV2GActivationCheckbox implements I_InputDefImplementat
             return 0;
         }
         for (GCPublicCharger c : active) {
-            if (c.f_getChargingManagement() == null || !c.f_getChargingManagement().getV2GActive()) {
+            if (c.getChargingManagement() == null || !c.getChargingManagement().getV2GActive()) {
                 return 0.0;
             }
         }

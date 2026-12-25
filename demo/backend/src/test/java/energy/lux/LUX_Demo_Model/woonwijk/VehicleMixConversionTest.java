@@ -33,7 +33,7 @@ public class VehicleMixConversionTest {
                 .build()
                 .createInputCatalog(em);
 
-        GCUtility company = em.UtilityConnections.stream().filter(gc -> gc.v_isActive).findFirst().orElseThrow();
+        GCUtility company = em.utilityConnections.stream().filter(gc -> gc.isActive).findFirst().orElseThrow();
         new CompanyInputsFactory().create().applyValue(em, "sl_petroleumFuelCarsCompany", 10, company);
         assertEquals(10, countCars(company));
         assertEquals(100.0, catalog.currentValues(em, null).get("company_cars_petroleum_pct"), 0.5);
@@ -54,6 +54,6 @@ public class VehicleMixConversionTest {
     }
 
     private static long countCars(GCUtility company) {
-        return company.c_vehicleAssets.stream().filter(v -> v.getVehicleType() == OL_VehicleType.CAR).count();
+        return company.vehicleAssets.stream().filter(v -> v.getVehicleType() == OL_VehicleType.CAR).count();
     }
 }

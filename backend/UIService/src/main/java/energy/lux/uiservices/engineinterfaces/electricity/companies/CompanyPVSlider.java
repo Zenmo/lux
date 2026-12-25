@@ -69,7 +69,7 @@ public class CompanyPVSlider implements I_InputDefImplementation {
     public static double[] companiesPVRange_pct(EnergyModel em, List<? extends GridConnection> companies) {
         double initialInstalledPv_kWp = 0;
         for (GridConnection company : companies) {
-            if (em.c_scenarioMap_Current.get(company.p_uid) != null) {
+            if (em.scenarioMapCurrent.get(company.uid) != null) {
                 initialInstalledPv_kWp += CompanyPVUtil.pvAtStartup_kWp(company);
             }
         }
@@ -90,7 +90,7 @@ public class CompanyPVSlider implements I_InputDefImplementation {
     ) {
         List<GCUtility> activeGCs = new ArrayList<>(CompanyPVUtil.getOrderedCollection(em)
             .stream()
-            .filter(x -> x.v_isActive)
+            .filter(x -> x.isActive)
             .filter(gcList::contains)
             .toList()
         );
@@ -137,11 +137,11 @@ public class CompanyPVSlider implements I_InputDefImplementation {
     private static PVCapacity getCompanyPVCapacity(EnergyModel em, List<? extends GridConnection> gcList) {
         double installedPV_kWp = 0.0;
         double PVPotential_kWp = 0.0;
-        double averageEffectivePV_kWppm2 = em.avgc_data.avgRatioRoofPotentialPV() * em.avgc_data.avgPVPower_kWpm2();
+        double averageEffectivePV_kWppm2 = em.averageGCData.averageRatioRoofPotentialPV() * em.averageGCData.averagePVPower_kWpm2();
         for (GridConnection gc : gcList) {
             double gcInstalledPV_kWp = CompanyPVUtil.companyPV_kWp(gc);
             installedPV_kWp += gcInstalledPV_kWp;
-            PVPotential_kWp += max(CompanyPVUtil.pvAtStartup_kWp(gc), gc.p_roofSurfaceArea_m2 * averageEffectivePV_kWppm2);
+            PVPotential_kWp += max(CompanyPVUtil.pvAtStartup_kWp(gc), gc.roofSurfaceArea_m2 * averageEffectivePV_kWppm2);
         }
         return new PVCapacity(installedPV_kWp, PVPotential_kWp);
     }

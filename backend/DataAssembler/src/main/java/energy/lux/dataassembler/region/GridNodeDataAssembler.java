@@ -120,7 +120,7 @@ public class GridNodeDataAssembler {
 		row.put("latitude", CsvSource.format(latitude));
 		row.put("longitude", CsvSource.format(longitude));
 		row.put("parent_node_id", parentOrTopNode(r.raw("primary_parent_id")));
-		//is_capacity_available is the known-flag, not a queue judgement: it sets p_realCapacityAvailable, and through
+		//is_capacity_available is the known-flag, not a queue judgement: it sets realCapacityAvailable, and through
 		//that topLevelGridCapacitiesKnown in the engine. An invented capacity is therefore by definition not known.
 		row.put("is_capacity_available", String.valueOf(capacityDelivery != null));
 		row.put("capacity_kw", CsvSource.format(capacityDelivery != null ? capacityDelivery * 1000.0 : FALLBACK_CAPACITY_KW)); //the source data is in MW

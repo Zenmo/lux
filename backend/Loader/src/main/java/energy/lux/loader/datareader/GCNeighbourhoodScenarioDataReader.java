@@ -71,11 +71,11 @@ public class GCNeighbourhoodScenarioDataReader {
 				.addressDensity(r.getDoubleN("addressdensity"))
 				.urbanityDegree(r.getIntN("urbanitydegree"))
 
-				.avgElectricitFeedInHouseholds_kWhpHousehold(r.getDoubleN("avgelectricitfeedinhouseholds_kwhphousehold"))
+				.averageElectricityFeedInHouseholds_kWhpHousehold(r.getDoubleN("avgelectricitfeedinhouseholds_kwhphousehold"))
 
 				.rooftopSolarRemainingPotentialCompanies_kW(r.getDoubleN("rooftopsolarremainingpotentialcompanies_kw"))
 				.rooftopSolarRemainingPotentialHouses_kW(r.getDoubleN("rooftopsolarremainingpotentialhouses_kw"))
-				.nbOfSolarInstallations(r.getIntN("nbofsolarinstallations"))
+				.numberOfSolarInstallations(r.getIntN("nbofsolarinstallations"))
 
 				.districtHeatingPrivate_h35(r.getDoubleN("districtheatingprivate_h35"))
 				.districtHeatingSocialHousing_h35(r.getDoubleN("districtheatingsocialhousing_h35"))
@@ -87,11 +87,11 @@ public class GCNeighbourhoodScenarioDataReader {
 				.districtHeatingVve_h50(r.getDoubleN("districtheatingvve_h50"))
 				.districtHeatingUtility_h50(r.getDoubleN("districtheatingutility_h50"))
 				.districtHeatingTotal_h50(r.getDoubleN("districtheatingtotal_h50"))
-				.districtHeatingPrivate_totWEQ(r.getDoubleN("districtheatingprivate_totweq"))
-				.districtHeatingSocialHousing_totWEQ(r.getDoubleN("districtheatingsocialhousing_totweq"))
-				.districtHeatingVve_totWEQ(r.getDoubleN("districtheatingvve_totweq"))
-				.districtHeatingUtility_totWEQ(r.getDoubleN("districtheatingutility_totweq"))
-				.districtHeatingTotal_totWEQ(r.getDoubleN("districtheatingtotal_totweq"))
+				.districtHeatingPrivate_totalWEQ(r.getDoubleN("districtheatingprivate_totweq"))
+				.districtHeatingSocialHousing_totalWEQ(r.getDoubleN("districtheatingsocialhousing_totweq"))
+				.districtHeatingVve_totalWEQ(r.getDoubleN("districtheatingvve_totweq"))
+				.districtHeatingUtility_totalWEQ(r.getDoubleN("districtheatingutility_totweq"))
+				.districtHeatingTotal_totalWEQ(r.getDoubleN("districtheatingtotal_totweq"))
 
 				.wtpActiedoelen(r.getString("wtpactiedoelen"))
 				.wtpEnergiedragers(r.getString("wtpenergiedragers"))
@@ -150,11 +150,11 @@ public class GCNeighbourhoodScenarioDataReader {
 	protected static VehicleFleetData fleet(RowReader r, String scenario, int year, OL_VehicleType vehicleType) {
 		String prefix = "vehiclefleetprojection_" + scenario.toLowerCase(Locale.ROOT) + "_" + year + "_" + vehicleType.name().toLowerCase(Locale.ROOT) + "_";
 		return VehicleFleetData.builder()
-				.nbOfElectric(r.getIntN(prefix + "nbofelectric"))
-				.nbOfHydrogen(r.getIntN(prefix + "nbofhydrogen"))
-				.nbOfGasoline(r.getIntN(prefix + "nbofgasoline"))
-				.nbOfDiesel(r.getIntN(prefix + "nbofdiesel"))
-				.nbOfHybrid(r.getIntN(prefix + "nbofhybrid"))
+				.numberOfElectric(r.getIntN(prefix + "nbofelectric"))
+				.numberOfHydrogen(r.getIntN(prefix + "nbofhydrogen"))
+				.numberOfGasoline(r.getIntN(prefix + "nbofgasoline"))
+				.numberOfDiesel(r.getIntN(prefix + "nbofdiesel"))
+				.numberOfHybrid(r.getIntN(prefix + "nbofhybrid"))
 				.build();
 	}
 }

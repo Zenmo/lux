@@ -1,0 +1,80 @@
+package energy.lux.engine.managementclasses.assetmanagements.curtailmanagements;
+
+import static com.anylogic.engine.Utilities.*;
+import static com.anylogic.engine.UtilitiesArray.*;
+import static com.anylogic.engine.UtilitiesCollection.*;
+
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
+import energy.lux.engine.dataclasses.*;
+import energy.lux.engine.energyassets.EAProduction;
+import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
+
+/**
+ * CurtailManagementExternalSetpoint
+ */
+public class CurtailManagementExternalSetpoint implements I_CurtailManagement {
+    GridConnection gc;
+    TimeParameters timeParameters;
+    double curtailmentSetpoint_kW;
+
+    /**
+     * Empty constructor for serialization
+     */
+    public CurtailManagementExternalSetpoint() {
+    }
+
+    /**
+     * Default constructor
+     */
+    public CurtailManagementExternalSetpoint(GridConnection gc, TimeParameters timeParameters) {
+        this.gc = gc;
+        this.timeParameters = timeParameters;
+    }
+
+    public void setCurtailmentSetpoint(double curtailmentSetpoint_kW) {
+        this.curtailmentSetpoint_kW = curtailmentSetpoint_kW;
+    }
+
+    public void restoreStates() {
+        // Nothing to restore
+    }
+
+    @Override
+    public String toString() {
+        return "CurtailManagementExternalSetpoint: Current setpoint_kW = " + curtailmentSetpoint_kW;
+    }
+
+    // Manage curtailment
+    public void manageCurtailment(TimeVariables timeVariables) {
+        // Follow external curtailment setpoint
+        if (curtailmentSetpoint_kW > 0) {
+            for (EAProduction ea : gc.productionAssets) {
+                FlowPacket flowPacket =
+                        ea.curtailEnergyCarrierProduction(OL_EnergyCarriers.ELECTRICITY, curtailmentSetpoint_kW);
+                gc.removeFlows(flowPacket, ea);
+                // Remove curtailed energy use from curtailment setpoint. (Curtailed
+                curtailmentSetpoint_kW += flowPacket.energyUse_kW;
+                // flowpacket energyuse is a negative value!).
+                if (curtailmentSetpoint_kW <= 0) {
+                    break;
+                }
+            }
+        }
+        if (curtailmentSetpoint_kW > 0) {
+            traceln(
+                    "WARNING: External curtailment setpoint has been set too high! The full requested "
+                    + "curtailment could not be executed, as the curtailable energy was lower"
+            );
+        }
+        // Reset curtailment setpoint_kW
+        curtailmentSetpoint_kW = 0;
+    }
+
+    //// Store and reset states
+    public void storeStatesAndReset() {
+        curtailmentSetpoint_kW = 0;
+        // Nothing to store and reset
+    }
+}

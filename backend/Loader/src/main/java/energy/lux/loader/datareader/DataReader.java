@@ -523,7 +523,7 @@ public class DataReader implements AutoCloseable {
                         .city(r.getString("city"))
                         .gridnode_id(r.getString("gridnode_id"))
                         .initially_active(r.getBoolean("initially_active"))
-                        //Null when the column is absent, which every project file still is; both builders then fall back to avgc_data.defaultPVOrientation().
+                        //Null when the column is absent, which every project file still is; both builders then fall back to averageGCData.defaultPVOrientation().
                         .orientation(r.getEnum(OL_PVOrientation.class, "orientation"))
                         .capacity_electric_kw(r.getDouble("capacity_electric_kw"))
                         .connection_capacity_kw(r.getDouble("connection_capacity_kw"))

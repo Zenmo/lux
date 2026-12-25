@@ -15,7 +15,7 @@ import energy.lux.uiservices.scenarios.I_Scenario;
 /**
  * PHASE 2 (Demo_Woonwijk): run the THREE 2030-Woonwijk household scenarios headless and print a KPI line per
  * scenario — AnyLogic-free. Each scenario is a FRESH load + build (never chained in one em), the scenario is
- * applied through {@link InputCatalog#applyScenario}, then {@code f_runRapidSimulation} runs a full year. Takes
+ * applied through {@link InputCatalog#applyScenario}, then {@code runRapidSimulation} runs a full year. Takes
  * no arguments.
  *
  * <p><b>==&gt; THE TWO 2030 ROWS ARE CURRENTLY NOT THE 2030 MIX. &lt;==</b> A scenario is two things: the preset
@@ -72,18 +72,18 @@ public final class RunWoonwijkScenarios {
 
             InputCatalog catalog = InputCatalogFactory.builder().project(projectData).build().createInputCatalog(em);
             em = catalog.applyScenarioByUUID(uuidOfScenario(catalog, scenario), em);
-            em.f_updateActiveAssetsMetaData();
-            em.f_runRapidSimulation();
+            em.updateActiveAssetsMetaData();
+            em.runRapidSimulation();
             long tRun = System.currentTimeMillis();
 
-            double produced = em.v_totalEnergyProduced_MWh;
-            double consumed = em.v_totalEnergyConsumed_MWh;
-            double imported = em.v_totalEnergyImport_MWh;
-            double exported = em.v_totalEnergyExport_MWh;
+            double produced = em.totalEnergyProduced_MWh;
+            double consumed = em.totalEnergyConsumed_MWh;
+            double imported = em.totalEnergyImport_MWh;
+            double exported = em.totalEnergyExport_MWh;
             // Total delta stored = battery delta + thermal-storage delta (non-zero here: heat pumps run). The
             // authoritative closure the engine asserts (EnergyModel:1217): import + produced -
             // (export + consumed + totalDeltaStored) ~ 0 when the balance closes.
-            double totalDeltaStored = em.v_totalDeltaStoredEnergy_MWh;
+            double totalDeltaStored = em.totalDeltaStoredEnergy_MWh;
             double balanceClosure = imported + produced - (exported + consumed + totalDeltaStored);
 
             String chargerNote = "baseline (no change asked)";
@@ -94,7 +94,7 @@ public final class RunWoonwijkScenarios {
             boolean balanceCloses = Math.abs(balanceClosure) < 1e-6;
             System.err.printf(Locale.ROOT,
                     "[%s] houses=%d gridConnections=%d build+run=%dms balanceClosure=%.3e MWh -> %s%n",
-                    scenario, em.Houses.size(), em.c_gridConnections.size(), (tRun - t0), balanceClosure,
+                    scenario, em.houses.size(), em.gridConnections.size(), (tRun - t0), balanceClosure,
                     balanceCloses ? "CLOSES (<1e-6)" : "DOES NOT CLOSE");
         }
 

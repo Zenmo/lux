@@ -3,9 +3,9 @@ package energy.lux.uiservices.engineinterfaces.electricity.collective.custombatt
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.I_BatteryManagement;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPeakShaving;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPrice;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumptionGridNode;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementPeakShaving;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementPrice;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementSelfConsumptionGridNode;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDefDefault;
@@ -52,11 +52,11 @@ public class CustomBatteryOperationModeDropdown implements I_InputDefImplementat
     }
 
     public static int operationModeIndex(GridConnection gc) {
-        I_BatteryManagement current = gc.f_getBatteryManagement();
-        if (current instanceof J_BatteryManagementPeakShaving) {
+        I_BatteryManagement current = gc.getBatteryManagement();
+        if (current instanceof BatteryManagementPeakShaving) {
             return 1;
         }
-        if (current instanceof J_BatteryManagementPrice) {
+        if (current instanceof BatteryManagementPrice) {
             return 2;
         }
         return 0; // "Zelfverbruik", also for any other mode
@@ -69,14 +69,14 @@ public class CustomBatteryOperationModeDropdown implements I_InputDefImplementat
         }
         I_BatteryManagement operationMode;
         if (index == 1) {
-            J_BatteryManagementPeakShaving peakShaving = new J_BatteryManagementPeakShaving(gc, em.p_timeParameters);
-            peakShaving.setTarget(gc.p_parentNodeElectric);
+            BatteryManagementPeakShaving peakShaving = new BatteryManagementPeakShaving(gc, em.timeParameters);
+            peakShaving.setTarget(gc.parentNodeElectric);
             operationMode = peakShaving;
         } else if (index == 2) {
-            operationMode = new J_BatteryManagementPrice(gc, em.p_timeParameters);
+            operationMode = new BatteryManagementPrice(gc, em.timeParameters);
         } else {
-            operationMode = new J_BatteryManagementSelfConsumptionGridNode(gc, em.p_timeParameters);
+            operationMode = new BatteryManagementSelfConsumptionGridNode(gc, em.timeParameters);
         }
-        gc.f_setBatteryManagement(operationMode);
+        gc.setBatteryManagement(operationMode);
     }
 }

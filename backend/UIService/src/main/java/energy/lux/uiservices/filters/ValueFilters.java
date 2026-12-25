@@ -2,7 +2,7 @@ package energy.lux.uiservices.filters;
 
 import energy.lux.dto.ValueFilter;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.gridconnections.GridConnection;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,24 +23,24 @@ public final class ValueFilters {
      */
     public static List<String> matchingIds(EnergyModel energyModel, ValueFilter filter, double threshold) {
         List<String> ids = new ArrayList<>();
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+        for (GridConnection gridConnection : energyModel.gridConnections) {
             if (matches(gridConnection.getRapidRunData(), filter, threshold)) {
-                ids.add(gridConnection.p_gridConnectionID);
+                ids.add(gridConnection.gridConnectionID);
             }
         }
         return ids;
     }
 
-    private static boolean matches(J_RapidRunData yearResults, ValueFilter filter, double threshold) {
+    private static boolean matches(RapidRunData yearResults, ValueFilter filter, double threshold) {
         return switch (filter) {
-            case CONSUMPTION_ABOVE -> figureOf(yearResults, J_RapidRunData::getTotalElectricityConsumed_MWh) >= threshold;
-            case PEAK_ABOVE -> figureOf(yearResults, J_RapidRunData::getPeakDelivery_kW) >= threshold;
-            case NET_EXPORTER -> figureOf(yearResults, J_RapidRunData::getTotalEnergyExport_MWh)
-                    > figureOf(yearResults, J_RapidRunData::getTotalEnergyImport_MWh);
+            case CONSUMPTION_ABOVE -> figureOf(yearResults, RapidRunData::getTotalElectricityConsumed_MWh) >= threshold;
+            case PEAK_ABOVE -> figureOf(yearResults, RapidRunData::getPeakDelivery_kW) >= threshold;
+            case NET_EXPORTER -> figureOf(yearResults, RapidRunData::getTotalEnergyExport_MWh)
+                    > figureOf(yearResults, RapidRunData::getTotalEnergyImport_MWh);
         };
     }
 
-    private static double figureOf(J_RapidRunData yearResults, ToDoubleFunction<J_RapidRunData> figure) {
+    private static double figureOf(RapidRunData yearResults, ToDoubleFunction<RapidRunData> figure) {
         if (yearResults == null) {
             return 0.0;
         }

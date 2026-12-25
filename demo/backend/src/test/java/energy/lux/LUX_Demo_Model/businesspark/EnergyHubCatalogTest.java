@@ -15,7 +15,7 @@ import energy.lux.dto.CatalogTab;
 import energy.lux.dto.EnergyHubState;
 import energy.lux.dto.ValuesRequest;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
@@ -85,13 +85,13 @@ public class EnergyHubCatalogTest {
                 .zormCompanyBuilder(new ZormCompanyBuilderBusinesspark())
                 .build()
                 .loadAndBuild();
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         modelCatalog = InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(em);
 
         List<String> members = new ArrayList<>();
-        for (GCUtility gc : em.UtilityConnections) {
-            if (gc.v_isActive) {
-                members.add(gc.p_gridConnectionID);
+        for (GCUtility gc : em.utilityConnections) {
+            if (gc.isActive) {
+                members.add(gc.gridConnectionID);
             }
             if (members.size() == 3) {
                 break;
@@ -134,8 +134,8 @@ public class EnergyHubCatalogTest {
 
         Set<String> members = new LinkedHashSet<>(hubMembers);
         List<GridConnection> outsiders = new ArrayList<>();
-        for (GCUtility gc : em.UtilityConnections) {
-            if (gc.v_isActive && !members.contains(gc.p_gridConnectionID)) {
+        for (GCUtility gc : em.utilityConnections) {
+            if (gc.isActive && !members.contains(gc.gridConnectionID)) {
                 outsiders.add(gc);
             }
         }
@@ -170,12 +170,12 @@ public class EnergyHubCatalogTest {
                 "the main screen's collective connection is not the hub's to move");
 
         // The hub's results aggregate over its members AND its collective assets
-        // (f_addSliderEAGridConnections' f_addMemberGCs) — but only over connections the model has ACTIVE,
+        // (f_addSliderEAGridConnections' addMemberGCs) — but only over connections the model has ACTIVE,
         // since that is where a coop read looks its members up. Untouched, the three collective connections
         // are paused at 0 capacity, so the coop starts as the members alone.
         assertTrue(inTheCoop.containsAll(hubMembers), "the picked connections are in the coop");
         assertFalse(GridConnectionFilters.getActive(coopMembersOf(coopId)).stream()
-                        .anyMatch(gc -> gc.p_gridConnectionID
+                        .anyMatch(gc -> gc.gridConnectionID
                                 .equals(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID)),
                 "a collective connection nothing has built on yet is paused, and a paused connection would "
                         + "answer the whole hub with \"unknown gridConnection\"");
@@ -198,7 +198,7 @@ public class EnergyHubCatalogTest {
         assertEquals(areaSolarBefore, installedPv_kW(areaSolar), 1e-9,
                 "the area's collective connection is not the hub's to move");
         assertTrue(GridConnectionFilters.getActive(coopMembersOf(coopId)).stream()
-                        .anyMatch(gc -> gc.p_gridConnectionID
+                        .anyMatch(gc -> gc.gridConnectionID
                                 .equals(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID)),
                 "and now that it produces, the hub's results have to count it");
 
@@ -249,8 +249,8 @@ public class EnergyHubCatalogTest {
         assertNotNull(companyPv, "the catalogue serves the company rooftop-PV slider");
 
         List<GridConnection> hub = EnergyHubInputs.getCoopByUid(em, coopId)
-                .f_getMemberGridConnectionsCollectionPointer();
-        List<GridConnection> area = em.f_getAllGridConnections();
+                .getMemberGridConnectionsCollectionPointer();
+        List<GridConnection> area = em.getAllGridConnections();
         assertEquals(hubMembers.size(), GridConnectionFilters.getActiveCompanies(hub).size(),
                 "the hub's connections are the three members");
         assertTrue(GridConnectionFilters.getActiveCompanies(area).size() > hubMembers.size(),
@@ -260,7 +260,7 @@ public class EnergyHubCatalogTest {
         double areaBefore = companyPv.reader().read(em, area);
 
         companyPv.effect().apply(em, 100.0, hub);
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
 
         assertEquals(100.0, companyPv.reader().read(em, hub), 0.5,
                 "the same def, asked about the hub, reports what it just did there");
@@ -268,7 +268,7 @@ public class EnergyHubCatalogTest {
                 "and asked about the area it reports the same model, risen by the hub's share");
 
         companyPv.effect().apply(em, hubBefore, hub);
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
         assertEquals(areaBefore, companyPv.reader().read(em, area), 0.5,
                 "putting the hub's reading back puts the area's back - nothing was left behind");
     }
@@ -351,13 +351,13 @@ public class EnergyHubCatalogTest {
     /** The coop's members, read where they actually live. */
     private static List<GridConnection> coopMembersOf(String coopId) {
         return new ArrayList<>(EnergyHubInputs.getCoopByUid(em, coopId)
-                .f_getMemberGridConnectionsCollectionPointer());
+                .getMemberGridConnectionsCollectionPointer());
     }
 
     private static List<String> memberIdsOf(String coopId) {
         List<String> out = new ArrayList<>();
         for (GridConnection gc : coopMembersOf(coopId)) {
-            out.add(gc.p_gridConnectionID);
+            out.add(gc.gridConnectionID);
         }
         return out;
     }
@@ -413,13 +413,13 @@ public class EnergyHubCatalogTest {
 
     /** A connection by id, active or paused — a collective slider connection starts in the paused list. */
     private static GridConnection getById(String id) {
-        for (GridConnection gc : em.c_pausedGridConnections) {
-            if (id.equals(gc.p_gridConnectionID)) {
+        for (GridConnection gc : em.pausedGridConnections) {
+            if (id.equals(gc.gridConnectionID)) {
                 return gc;
             }
         }
-        for (GridConnection gc : em.c_gridConnections) {
-            if (id.equals(gc.p_gridConnectionID)) {
+        for (GridConnection gc : em.gridConnections) {
+            if (id.equals(gc.gridConnectionID)) {
                 return gc;
             }
         }
@@ -428,7 +428,7 @@ public class EnergyHubCatalogTest {
 
     private static double installedPv_kW(GridConnection gc) {
         double total = 0;
-        for (J_EAProduction ea : gc.c_productionAssets) {
+        for (EAProduction ea : gc.productionAssets) {
             if (ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
                 total += ea.getCapacityElectric_kW();
             }
@@ -439,7 +439,7 @@ public class EnergyHubCatalogTest {
     private static int countWithPv(List<GridConnection> connections) {
         int count = 0;
         for (GridConnection gc : connections) {
-            if (gc.v_liveAssetsMetaData.activeAssetFlows.contains(
+            if (gc.liveAssetsMetaData.activeAssetFlows.contains(
                     OL_AssetFlowCategories.pvProductionElectric_kW)) {
                 count++;
             }

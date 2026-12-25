@@ -39,8 +39,8 @@ public class RegionPersonalCarsUtil {
         }
 
         for (GCNeighborhood GC_NBH : neighborhoods) {
-            List<I_Vehicle> all_EVCars = findAll(GC_NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE);
-            List<I_Vehicle> all_DieselCars = findAll(GC_NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE);
+            List<I_Vehicle> all_EVCars = findAll(GC_NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE);
+            List<I_Vehicle> all_DieselCars = findAll(GC_NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE);
 
             double totalNbCars = 0;
             for (I_Vehicle car : all_EVCars) {
@@ -60,7 +60,7 @@ public class RegionPersonalCarsUtil {
         double nbCarsOfType = 0;
         double totalNbOfCars = 0;
         for (GCNeighborhood NBH : neighborhoods) {
-            for (I_Vehicle vehicle : NBH.c_vehicleAssets) {
+            for (I_Vehicle vehicle : NBH.vehicleAssets) {
                 if (vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE) {
                     totalNbOfCars += vehicle.getVehicleScaling_fr();
                     if (vehicle.getEAType() == carType) {

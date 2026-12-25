@@ -1,10 +1,10 @@
 package energy.lux.uiservices.engineinterfaces.mobility.households;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
+import energy.lux.engine.activitytrackers.ActivityTrackerTrips;
 import energy.lux.engine.energyassets.I_Vehicle;
-import energy.lux.engine.energyassets.J_EAEV;
-import energy.lux.engine.energyassets.J_EAFuelVehicle;
+import energy.lux.engine.energyassets.EAElectricVehicle;
+import energy.lux.engine.energyassets.EAFuelVehicle;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
@@ -69,8 +69,8 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
     public static double housePrivateEV_pct(List<GCHouse> houses) {
         List<I_Vehicle> privateParkedCars = new ArrayList<>();
         for (GCHouse h : houses) {
-            if (h.v_isActive && h.p_eigenOprit) {
-                privateParkedCars.addAll(h.c_vehicleAssets);
+            if (h.isActive && h.eigenOprit) {
+                privateParkedCars.addAll(h.vehicleAssets);
             }
         }
         if (privateParkedCars.isEmpty()) {
@@ -78,7 +78,7 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
         }
         long nbPrivateEVs = privateParkedCars
             .stream()
-            .filter(x -> x instanceof J_EAEV)
+            .filter(x -> x instanceof EAElectricVehicle)
             .count();
         return 100.0 * nbPrivateEVs / privateParkedCars.size();
     }
@@ -115,32 +115,32 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
         int nbOfPrivateParkedEV =
                 (int) gcListHouses
             .stream()
-            .filter(gc -> gc.p_eigenOprit)
-            .mapToLong(x -> x.c_electricVehicles.size())
+            .filter(gc -> gc.eigenOprit)
+            .mapToLong(x -> x.electricVehicles.size())
             .sum();
         int desiredNbOfPrivateParkedEV =
                 roundToInt(privateParkingEV_pct / 100 * gcListOrderedVehiclesPrivateParking.size());
         // We scale the consumption instead of getting the petroleumFuel/EV parameter from avgc data to represent the 'size' of the car
         double ratioEVToPetroleumFuelConsumption =
-                em.avgc_data.avgEVEnergyConsumptionCar_kWhpkm() / em.avgc_data.avgGasolineConsumptionCar_kWhpkm();
+                em.averageGCData.averageElectricVehicleEnergyConsumptionCar_kWhpkm() / em.averageGCData.averageGasolineConsumptionCar_kWhpkm();
 
         while (nbOfPrivateParkedEV > desiredNbOfPrivateParkedEV) {
-            J_EAEV j_ea = (J_EAEV) findFirst(gcListOrderedVehiclesPrivateParking, h -> h instanceof J_EAEV);
+            EAElectricVehicle j_ea = (EAElectricVehicle) findFirst(gcListOrderedVehiclesPrivateParking, h -> h instanceof EAElectricVehicle);
             if (j_ea.getVehicleScaling_fr() != 1) {
                 throw new RuntimeException(
                         "f_setVehiclesPrivateParking does not work with vehicles that have a vehicleScaling other than 1"
                 );
             }
-            J_ActivityTrackerTrips triptracker = j_ea.getTripTracker();
+            ActivityTrackerTrips triptracker = j_ea.getTripTracker();
             boolean availability = j_ea.getAvailability();
             double energyConsumption_kWhpkm = j_ea.getEnergyConsumption_kWhpkm() / ratioEVToPetroleumFuelConsumption;
             j_ea.removeEnergyAsset();
             gcListOrderedVehiclesPrivateParking.remove(j_ea);
             orderedVehiclesPrivateParking.remove(j_ea);
-            J_EAFuelVehicle petroleumFuelCar = new J_EAFuelVehicle(
+            EAFuelVehicle petroleumFuelCar = new EAFuelVehicle(
                     j_ea.getOwner(),
                     energyConsumption_kWhpkm,
-                    em.p_timeParameters,
+                    em.timeParameters,
                     1,
                     OL_VehicleType.CAR,
                     triptracker,
@@ -152,13 +152,13 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
             nbOfPrivateParkedEV--;
         }
         while (nbOfPrivateParkedEV < desiredNbOfPrivateParkedEV) {
-            J_EAFuelVehicle petroleumFuelVehicle = (J_EAFuelVehicle) findFirst(gcListOrderedVehiclesPrivateParking, h -> h.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE);
+            EAFuelVehicle petroleumFuelVehicle = (EAFuelVehicle) findFirst(gcListOrderedVehiclesPrivateParking, h -> h.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE);
             if (petroleumFuelVehicle.getVehicleScaling_fr() != 1) {
                 throw new RuntimeException(
                         "f_setVehiclesPrivateParking does not work with vehicles that have a vehicleScaling other than 1"
                 );
             }
-            J_ActivityTrackerTrips triptracker = petroleumFuelVehicle.getTripTracker();
+            ActivityTrackerTrips triptracker = petroleumFuelVehicle.getTripTracker();
             boolean availability = petroleumFuelVehicle.getAvailability();
             double energyConsumption_kWhpkm =
                     petroleumFuelVehicle.getEnergyConsumption_kWhpkm() * ratioEVToPetroleumFuelConsumption;
@@ -167,12 +167,12 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
             orderedVehiclesPrivateParking.remove(petroleumFuelVehicle);
             double capacityElectricity_kW = rng.randomTrue(0.6) ? (rng.randomTrue(0.4) ? 3.2 : 5.6) : 11.0;
             double storageCapacity_kWh = rng.uniformDiscr(65, 90);
-            J_EAEV ev = new J_EAEV(
+            EAElectricVehicle ev = new EAElectricVehicle(
                     petroleumFuelVehicle.getOwner(),
                     capacityElectricity_kW,
                     storageCapacity_kWh,
                     1,
-                    em.p_timeParameters,
+                    em.timeParameters,
                     energyConsumption_kWhpkm,
                     1,
                     OL_VehicleType.CAR,
@@ -180,8 +180,8 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
                     availability
             );
             // Check if charging management is present if not: add default management
-            if (((GridConnection) petroleumFuelVehicle.getOwner()).f_getCurrentChargingType() == OL_ChargingAttitude.NONE) {
-                ((GridConnection) petroleumFuelVehicle.getOwner()).f_addChargingManagement(OL_ChargingAttitude.SIMPLE);
+            if (((GridConnection) petroleumFuelVehicle.getOwner()).getCurrentChargingType() == OL_ChargingAttitude.NONE) {
+                ((GridConnection) petroleumFuelVehicle.getOwner()).addChargingManagement(OL_ChargingAttitude.SIMPLE);
             }
 
             gcListOrderedVehiclesPrivateParking.add(ev);

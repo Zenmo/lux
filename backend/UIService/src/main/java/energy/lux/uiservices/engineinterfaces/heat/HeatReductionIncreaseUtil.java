@@ -2,7 +2,7 @@ package energy.lux.uiservices.engineinterfaces.heat;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.I_ProfileAsset;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.List;
@@ -12,11 +12,11 @@ public class HeatReductionIncreaseUtil {
     public static double heatDemandReduction_pct(List<? extends GridConnection> gcs) {
         double totalBase_kWh = 0, totalSaved_kWh = 0;
         for (GridConnection gc : gcs) {
-            if (!gc.v_isActive) {
+            if (!gc.isActive) {
                 continue;
             }
             for (I_ProfileAsset p : gc.getAllProfileAssets()) {
-                if (p.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(p instanceof J_EAProduction)) {
+                if (p.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(p instanceof EAProduction)) {
                     double base = p.getBaseConsumption_kWh();
                     totalBase_kWh += base;
                     totalSaved_kWh += (1 - p.getProfileScaling_fr()) * base;
@@ -35,7 +35,7 @@ public class HeatReductionIncreaseUtil {
         double scalingFactor = 1 - demandReduction_pct / 100;
         for (GridConnection gc : gcList) {
             for (I_ProfileAsset j_ea : gc.getAllProfileAssets()) {
-                if (j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(j_ea instanceof J_EAProduction)) {
+                if (j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(j_ea instanceof EAProduction)) {
                     j_ea.setProfileScaling_fr(scalingFactor);
                 }
             }
@@ -44,7 +44,7 @@ public class HeatReductionIncreaseUtil {
 
     public static boolean hasHeatDemand(GridConnection gc) {
         for (I_ProfileAsset p : gc.getAllProfileAssets()) {
-            if (p.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(p instanceof J_EAProduction)) {
+            if (p.getEnergyCarrier() == OL_EnergyCarriers.HEAT && !(p instanceof EAProduction)) {
                 return true;
             }
         }

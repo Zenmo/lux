@@ -7,7 +7,7 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
-import energy.lux.engine.datastructures.J_FlowsMap;
+import energy.lux.engine.datastructures.FlowsMap;
 
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 @JsonTypeInfo(
@@ -18,10 +18,10 @@ property = "type"
         )
 public interface I_HeatingAsset {
     public // Map with a single entry for the energycarrier that is
-    J_FlowsMap get_heatFromEnergyCarrier_kW();
+    FlowsMap getHeatFromEnergyCarrier_kW();
 
     // 'burned'
     public // Map with a single entry for the energycarrier that is
-    J_FlowsMap get_consumptionForHeating_kW();
+    FlowsMap getConsumptionForHeating_kW();
     // 'burned'
 }

@@ -5,11 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.dataclasses.J_ConnectionMetaData;
-import energy.lux.engine.dataclasses.J_RapidRunData;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.datastructures.ZeroAccumulator;
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.dataclasses.ConnectionMetaData;
+import energy.lux.engine.dataclasses.RapidRunData;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.datastructures.Accumulator;
+import energy.lux.engine.gis.GISBuilding;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import org.junit.jupiter.api.Test;
@@ -23,21 +23,21 @@ public class YearFigureLayersTest {
     private static final double ROUNDING = 1e-9;
 
     private static GridNode node(EnergyModel energyModel, double capacity_kW, double... steps_kW) {
-        GridNode gridNode = energyModel.add_pop_gridNodes();
-        gridNode.p_energyCarrier = OL_EnergyCarriers.ELECTRICITY;
-        gridNode.p_capacity_kW = capacity_kW;
-        gridNode.acc_annualElectricityBalance_kW = new ZeroAccumulator();
+        GridNode gridNode = energyModel.addGridNode();
+        gridNode.energyCarrier = OL_EnergyCarriers.ELECTRICITY;
+        gridNode.capacity_kW = capacity_kW;
+        gridNode.annualElectricityBalanceAccumulator_kW = new Accumulator();
         for (double step_kW : steps_kW) {
-            gridNode.acc_annualElectricityBalance_kW.addStep(step_kW);
+            gridNode.annualElectricityBalanceAccumulator_kW.addStep(step_kW);
         }
         return gridNode;
     }
 
     private static GridConnection connection(EnergyModel energyModel, GridNode parent, double consumed_MWh) {
-        GridConnection gridConnection = energyModel.add_pop_gridConnections();
-        gridConnection.v_isActive = true;
-        gridConnection.p_parentNodeElectric = parent;
-        gridConnection.v_rapidRunData = new J_RapidRunData(new J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), false) {
+        GridConnection gridConnection = energyModel.addGridConnection();
+        gridConnection.isActive = true;
+        gridConnection.parentNodeElectric = parent;
+        gridConnection.rapidRunData = new RapidRunData(new TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), false) {
             @Override
             public double getTotalElectricityConsumed_MWh() {
                 return consumed_MWh;
@@ -46,10 +46,10 @@ public class YearFigureLayersTest {
         return gridConnection;
     }
 
-    private static GIS_Building building(EnergyModel energyModel, GridConnection... connections) {
-        GIS_Building building = energyModel.add_pop_GIS_Buildings();
+    private static GISBuilding building(EnergyModel energyModel, GridConnection... connections) {
+        GISBuilding building = energyModel.addGISBuilding();
         for (GridConnection gridConnection : connections) {
-            building.c_containedGridConnections.add(gridConnection);
+            building.containedGridConnections.add(gridConnection);
         }
         return building;
     }
@@ -71,9 +71,9 @@ public class YearFigureLayersTest {
     }
 
     private static GridConnection loadedConnection(EnergyModel energyModel, double capacity_kW, double peakDelivery_kW, double peakFeedin_kW) {
-        GridConnection gridConnection = energyModel.add_pop_gridConnections();
-        gridConnection.v_isActive = true;
-        gridConnection.v_rapidRunData = new J_RapidRunData(new J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), false) {
+        GridConnection gridConnection = energyModel.addGridConnection();
+        gridConnection.isActive = true;
+        gridConnection.rapidRunData = new RapidRunData(new TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), false) {
             @Override
             public double getPeakDelivery_kW() {
                 return peakDelivery_kW;
@@ -84,15 +84,15 @@ public class YearFigureLayersTest {
                 return peakFeedin_kW;
             }
         };
-        gridConnection.v_rapidRunData.connectionMetaData = new J_ConnectionMetaData();
-        gridConnection.v_rapidRunData.connectionMetaData.setCapacities_kW(capacity_kW, capacity_kW, capacity_kW);
+        gridConnection.rapidRunData.connectionMetaData = new ConnectionMetaData();
+        gridConnection.rapidRunData.connectionMetaData.setCapacities_kW(capacity_kW, capacity_kW, capacity_kW);
         return gridConnection;
     }
 
     @Test
     void aBuildingTakesItsBusiestConnectionAgainstThatConnectionsOwnCapacity() {
         EnergyModel energyModel = new EnergyModel();
-        GIS_Building building = building(
+        GISBuilding building = building(
                 energyModel,
                 loadedConnection(energyModel, 1000.0, 200.0, 900.0),
                 loadedConnection(energyModel, 500.0, 600.0, 100.0)
@@ -107,8 +107,8 @@ public class YearFigureLayersTest {
         EnergyModel energyModel = new EnergyModel();
         GridNode gridNode = node(energyModel, 1000.0);
         GridConnection switchedOff = connection(energyModel, gridNode, 50.0);
-        switchedOff.v_isActive = false;
-        GIS_Building building = building(
+        switchedOff.isActive = false;
+        GISBuilding building = building(
                 energyModel,
                 connection(energyModel, gridNode, 3.5),
                 connection(energyModel, gridNode, 1.25),
@@ -122,8 +122,8 @@ public class YearFigureLayersTest {
     void aConnectionWithoutYearResultsAddsNothing() {
         EnergyModel energyModel = new EnergyModel();
         GridConnection withoutResults = connection(energyModel, null, 0.0);
-        withoutResults.v_rapidRunData = null;
-        GIS_Building building = building(energyModel, connection(energyModel, null, 2.0), withoutResults);
+        withoutResults.rapidRunData = null;
+        GISBuilding building = building(energyModel, connection(energyModel, null, 2.0), withoutResults);
 
         assertEquals(2.0, ElectricityConsumptionLayer.consumedOf(building), ROUNDING);
     }

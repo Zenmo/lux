@@ -11,7 +11,7 @@ import energy.lux.dto.LiveDataScope
 import energy.lux.dto.SplitOrSum
 import energy.lux.dto.TimeSeriesMeta
 import energy.lux.engine.EnergyModel
-import energy.lux.engine.dataclasses.J_TimeParameters
+import energy.lux.engine.dataclasses.TimeParameters
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import kotlin.time.Instant
@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LiveDataReaderTest {
-    private val timeParameters = J_TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49)
+    private val timeParameters = TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49)
     private val janFirst = Instant.parse("2022-12-31T23:00:00Z")
 
     @Test
@@ -217,10 +217,10 @@ class LiveDataReaderTest {
         supply.add(0.0, 4.0)
         supply.add(0.25, 5.0)
         supply.add(0.75, 2.0)
-        model.v_liveData.dsm_liveSupply_kW.put(OL_EnergyCarriers.ELECTRICITY, supply)
+        model.liveData.liveSupplyDataSetMap_kW.put(OL_EnergyCarriers.ELECTRICITY, supply)
 
         val event = LiveDataReader.read(
-            model.v_liveData, timeParameters,
+            model.liveData, timeParameters,
             LiveDataRequest(
                 scope = LiveDataScope.Model(),
                 carrierSeries = carrierSeries(
@@ -238,13 +238,13 @@ class LiveDataReaderTest {
     @Test
     fun aCarrierStreamsOnlyOnTheSideWhereItFlows() {
         // Gas is only used, but the engine keeps an empty production dataset for it as well.
-        val liveData = filledModel().v_liveData
+        val liveData = filledModel().liveData
         liveData.activeEnergyCarriers.add(OL_EnergyCarriers.METHANE)
         liveData.activeConsumptionEnergyCarriers.add(OL_EnergyCarriers.METHANE)
         val gas = DataSet(672)
         listOf(2.0, 2.0, 3.0, 3.0).forEachIndexed { i, v -> gas.add(i * 0.25, v) }
-        liveData.dsm_liveDemand_kW.put(OL_EnergyCarriers.METHANE, gas)
-        liveData.dsm_liveSupply_kW.put(OL_EnergyCarriers.METHANE, DataSet(672))
+        liveData.liveDemandDataSetMap_kW.put(OL_EnergyCarriers.METHANE, gas)
+        liveData.liveSupplyDataSetMap_kW.put(OL_EnergyCarriers.METHANE, DataSet(672))
 
         val event = LiveDataReader.read(
             liveData, timeParameters,
@@ -264,17 +264,17 @@ class LiveDataReaderTest {
 
     @Test
     fun eachConnectionOfAGroupGetsItsOwnElectricity() {
-        val bakery = filledModel().v_liveData
-        val garage = filledModel().v_liveData
+        val bakery = filledModel().liveData
+        val garage = filledModel().liveData
         // The garage uses 1 kW more at every point.
         val garageDemand = DataSet(672)
         listOf(11.0, 13.0, 9.0, 10.0).forEachIndexed { i, v -> garageDemand.add(i * 0.25, v) }
-        garage.dsm_liveDemand_kW.put(OL_EnergyCarriers.ELECTRICITY, garageDemand)
+        garage.liveDemandDataSetMap_kW.put(OL_EnergyCarriers.ELECTRICITY, garageDemand)
         val members = listOf(LiveMember("A", "Bakkerij", bakery), LiveMember("B", "Garage", garage))
 
         // The group's own live data only gives the moments; each connection's values come from its own.
         val event = LiveDataReader.read(
-            filledModel().v_liveData, timeParameters,
+            filledModel().liveData, timeParameters,
             LiveDataRequest(
                 scope = LiveDataScope.CoopScope("AB"),
                 carrierSeries = LiveDataRequest.CarrierSeries(setOf(Direction.CONSUMPTION, Direction.NET_LOAD), setOf(EnergyCarrier.ELECTRICITY), perGridConnection = true),
@@ -292,16 +292,16 @@ class LiveDataReaderTest {
 
     @Test
     fun eachConnectionOfAGroupGetsItsOwnHeatUseAndEnergy() {
-        val bakery = filledModel().v_liveData
-        val garage = filledModel().v_liveData
+        val bakery = filledModel().liveData
+        val garage = filledModel().liveData
         // The garage heats 1 kW more at every point.
         val garageHeating = DataSet(672)
         listOf(2.0, 2.0, 3.0, 3.0).forEachIndexed { i, v -> garageHeating.add(i * 0.25, v) }
-        garage.dsm_liveAssetFlows_kW.put(OL_AssetFlowCategories.spaceHeating_kW, garageHeating)
+        garage.liveAssetFlowsDataSetMap_kW.put(OL_AssetFlowCategories.spaceHeating_kW, garageHeating)
         val members = listOf(LiveMember("A", "Bakkerij", bakery), LiveMember("B", "Garage", garage))
 
         val event = LiveDataReader.read(
-            filledModel().v_liveData, timeParameters,
+            filledModel().liveData, timeParameters,
             LiveDataRequest(
                 scope = LiveDataScope.CoopScope("AB"),
                 assetFlowSeries = LiveDataRequest.AssetFlowSeries(
@@ -377,7 +377,7 @@ class LiveDataReaderTest {
         // Everything retained, unless the test says otherwise.
         from: Instant? = Instant.parse("2020-01-01T00:00:00Z"),
     ) = LiveDataReader.read(
-        filledModel().v_liveData, timeParameters,
+        filledModel().liveData, timeParameters,
         LiveDataRequest(
             scope = LiveDataScope.Model(),
             carrierSeries = carrierSeries,
@@ -409,8 +409,8 @@ class LiveDataReaderTest {
      */
     private fun filledModel(): EnergyModel {
         val model = EnergyModel()
-        model.p_timeParameters = timeParameters
-        val liveData = model.v_liveData
+        model.timeParameters = timeParameters
+        val liveData = model.liveData
         val demands = listOf(10.0, 12.0, 8.0, 9.0)
         val supplies = listOf(4.0, 5.0, 6.0, 2.0)
         val balances = listOf(6.0, 8.0, 2.0, 7.0)
@@ -436,21 +436,21 @@ class LiveDataReaderTest {
         liveData.activeEnergyCarriers.add(OL_EnergyCarriers.HEAT)
         liveData.activeConsumptionEnergyCarriers.add(OL_EnergyCarriers.HEAT)
         liveData.activeProductionEnergyCarriers.add(OL_EnergyCarriers.HEAT)
-        liveData.dsm_liveDemand_kW.put(OL_EnergyCarriers.ELECTRICITY, demand)
-        liveData.dsm_liveSupply_kW.put(OL_EnergyCarriers.ELECTRICITY, supply)
-        liveData.dsm_liveDemand_kW.put(OL_EnergyCarriers.HEAT, heatDemand)
-        liveData.dsm_liveSupply_kW.put(OL_EnergyCarriers.HEAT, heatSupply)
-        liveData.data_totalDemand_kW = total
-        liveData.data_totalSupply_kW = totalSupply
-        liveData.data_liveElectricityBalance_kW = balance
+        liveData.liveDemandDataSetMap_kW.put(OL_EnergyCarriers.ELECTRICITY, demand)
+        liveData.liveSupplyDataSetMap_kW.put(OL_EnergyCarriers.ELECTRICITY, supply)
+        liveData.liveDemandDataSetMap_kW.put(OL_EnergyCarriers.HEAT, heatDemand)
+        liveData.liveSupplyDataSetMap_kW.put(OL_EnergyCarriers.HEAT, heatSupply)
+        liveData.totalDemand_kW = total
+        liveData.totalSupply_kW = totalSupply
+        liveData.liveElectricityBalance_kW = balance
         liveData.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.pvProductionElectric_kW)
         liveData.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.spaceHeating_kW)
         val pv = DataSet(672)
         val heating = DataSet(672)
         listOf(3.0, 4.0, 0.0, 1.0).forEachIndexed { i, v -> pv.add(i * 0.25, v) }
         listOf(1.0, 1.0, 2.0, 2.0).forEachIndexed { i, v -> heating.add(i * 0.25, v) }
-        liveData.dsm_liveAssetFlows_kW.put(OL_AssetFlowCategories.pvProductionElectric_kW, pv)
-        liveData.dsm_liveAssetFlows_kW.put(OL_AssetFlowCategories.spaceHeating_kW, heating)
+        liveData.liveAssetFlowsDataSetMap_kW.put(OL_AssetFlowCategories.pvProductionElectric_kW, pv)
+        liveData.liveAssetFlowsDataSetMap_kW.put(OL_AssetFlowCategories.spaceHeating_kW, heating)
         return model
     }
 }

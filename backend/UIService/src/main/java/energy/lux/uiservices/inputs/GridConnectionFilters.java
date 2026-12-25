@@ -1,6 +1,6 @@
 package energy.lux.uiservices.inputs;
 
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import java.util.ArrayList;
@@ -21,7 +21,7 @@ public final class GridConnectionFilters {
     public static List<GridConnection> getActive(List<GridConnection> gridConnections) {
         List<GridConnection> out = new ArrayList<>();
         for (GridConnection gc : gridConnections) {
-            if (gc.f_isActive()) {
+            if (gc.isActive()) {
                 out.add(gc);
             }
         }
@@ -31,7 +31,7 @@ public final class GridConnectionFilters {
     public static List<GridConnection> getPaused(List<GridConnection> gridConnections) {
         List<GridConnection> out = new ArrayList<>();
         for (GridConnection gc : gridConnections) {
-            if (!gc.f_isActive()) {
+            if (!gc.isActive()) {
                 out.add(gc);
             }
         }
@@ -144,9 +144,9 @@ public final class GridConnectionFilters {
 
     public static GCGridBattery getSliderBattery(List<GridConnection> gridConnections) {
         List<GCGridBattery> batteries = getGridBatteries(gridConnections);
-        GCGridBattery gc = findFirst(batteries, b -> MAIN_BATTERY_SLIDER_GC_ID.equals(b.p_gridConnectionID));
+        GCGridBattery gc = findFirst(batteries, b -> MAIN_BATTERY_SLIDER_GC_ID.equals(b.gridConnectionID));
         if (gc == null) {
-            gc = findFirst(batteries, b -> EHUB_BATTERY_SLIDER_GC_ID.equals(b.p_gridConnectionID));
+            gc = findFirst(batteries, b -> EHUB_BATTERY_SLIDER_GC_ID.equals(b.gridConnectionID));
         }
         if (gc == null) {
             throw new IllegalStateException("no battery slider connection among these grid connections - "
@@ -174,7 +174,7 @@ public final class GridConnectionFilters {
             return null;
         }
         for (GridConnection gc : gridConnections) {
-            if (gridConnectionID.equals(gc.p_gridConnectionID)) {
+            if (gridConnectionID.equals(gc.gridConnectionID)) {
                 return gc;
             }
         }
@@ -188,9 +188,9 @@ public final class GridConnectionFilters {
             String energyHubId
     ) {
         List<GCEnergyProduction> sites = getEnergyProductionSites(gridConnections);
-        GCEnergyProduction gc = findFirst(sites, p -> mainId.equals(p.p_gridConnectionID));
+        GCEnergyProduction gc = findFirst(sites, p -> mainId.equals(p.gridConnectionID));
         if (gc == null) {
-            gc = findFirst(sites, p -> energyHubId.equals(p.p_gridConnectionID));
+            gc = findFirst(sites, p -> energyHubId.equals(p.gridConnectionID));
         }
         if (gc == null) {
             throw new IllegalStateException("no " + assetType + " slider connection among these grid"

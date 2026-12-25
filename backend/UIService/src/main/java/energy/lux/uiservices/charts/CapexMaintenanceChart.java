@@ -4,8 +4,8 @@ import energy.lux.dto.CapexMaintenance;
 import energy.lux.dto.CapexMaintenanceAsset;
 import energy.lux.dto.CapexMaintenanceAssetType;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.AverageGCEconomicData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,8 +33,8 @@ public final class CapexMaintenanceChart {
      */
     public static CapexMaintenance of(
             EnergyModel energyModel,
-            J_RapidRunData scenario,
-            J_RapidRunData currentSituation
+            RapidRunData scenario,
+            RapidRunData currentSituation
     ) {
         List<CapexMaintenanceAsset> assets = new ArrayList<>();
         boolean compared = currentSituation != null;
@@ -49,11 +49,11 @@ public final class CapexMaintenanceChart {
                 costs = new AssetCosts(0.0, 0.0, 0.0, currentCosts.lifetime_yr(), 0.0, 0.0);
             }
             OL_EnergyAssetType assetType = engineTypeOf(asset);
-            J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
+            AverageGCEconomicData economicData = energyModel.averageGCData.economicAverageGC();
             // An asset type the current situation does not have costs nothing there.
-            assets.add(new CapexMaintenanceAsset(asset, ChartUtil.finiteOrNull(costs.count()), ChartUtil.finiteOrNull(costs.lifetime_yr()), costs.investment_eur(), costs.maintenance_eurpyr(), compared ? (currentCosts == null ? 0.0 : currentCosts.investment_eur()) : null, compared ? (currentCosts == null ? 0.0 : currentCosts.maintenance_eurpyr()) : null, ChartUtil.finiteOrNull(costs.capacity_kW()), ChartUtil.finiteOrNull(economicData.getAvgAssetBaseCAPEX_eur(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetBaseMaintenance_eurpyr(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType)), ChartUtil.finiteOrNull(costs.storageCapacity_kWh()), ChartUtil.finiteOrNull(economicData.getAvgAssetStorageDependentCAPEX_eurpkWh(assetType)), ChartUtil.finiteOrNull(economicData.getAvgAssetStorageDependentMaintenance_eurpkWhpyr(assetType))));
+            assets.add(new CapexMaintenanceAsset(asset, ChartUtil.finiteOrNull(costs.count()), ChartUtil.finiteOrNull(costs.lifetime_yr()), costs.investment_eur(), costs.maintenance_eurpyr(), compared ? (currentCosts == null ? 0.0 : currentCosts.investment_eur()) : null, compared ? (currentCosts == null ? 0.0 : currentCosts.maintenance_eurpyr()) : null, ChartUtil.finiteOrNull(costs.capacity_kW()), ChartUtil.finiteOrNull(economicData.getAverageAssetBaseCAPEX_eur(assetType)), ChartUtil.finiteOrNull(economicData.getAverageAssetSizeDependentCAPEX_eurpkW(assetType)), ChartUtil.finiteOrNull(economicData.getAverageAssetBaseMaintenance_eurpyr(assetType)), ChartUtil.finiteOrNull(economicData.getAverageAssetSizeDependentMaintenance_eurpkWpyr(assetType)), ChartUtil.finiteOrNull(costs.storageCapacity_kWh()), ChartUtil.finiteOrNull(economicData.getAverageAssetStorageDependentCAPEX_eurpkWh(assetType)), ChartUtil.finiteOrNull(economicData.getAverageAssetStorageDependentMaintenance_eurpkWhpyr(assetType))));
         }
-        return new CapexMaintenance(assets.toArray(new CapexMaintenanceAsset[0]), energyModel.avgc_data.economicAVGC().getVAT_CAPEXAndMaintenance_fr());
+        return new CapexMaintenance(assets.toArray(new CapexMaintenanceAsset[0]), energyModel.averageGCData.economicAverageGC().getValueAddedTaxCAPEXAndMaintenance_fr());
     }
 
     /**
@@ -62,20 +62,20 @@ public final class CapexMaintenanceChart {
      * <p>The investment is a price per kW times the installed capacity, plus a fixed price per asset. The
      * costs to keep it running follow the same two parts, per year.
      */
-    private static AssetCosts costsOf(EnergyModel energyModel, J_RapidRunData rapidRunData, CapexMaintenanceAssetType asset) {
+    private static AssetCosts costsOf(EnergyModel energyModel, RapidRunData rapidRunData, CapexMaintenanceAssetType asset) {
         OL_EnergyAssetType assetType = engineTypeOf(asset);
         if (!rapidRunData.assetsMetaData.getActiveAssets().contains(assetType)) {
             return null;
         }
-        J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
+        AverageGCEconomicData economicData = energyModel.averageGCData.economicAverageGC();
         double count = rapidRunData.assetsMetaData.getNumberOfActiveAssets(assetType);
         double capacity_kW = rapidRunData.assetsMetaData.getActiveAssetCapacity_kW(assetType);
         double storageCapacity_kWh = rapidRunData.assetsMetaData.getActiveAssetStorageCapacity_kWh(assetType);
-        double lifetime_yr = economicData.getAvgAssetLifeTime_yr(assetType);
+        double lifetime_yr = economicData.getAverageAssetLifeTime_yr(assetType);
         if (count <= 0.0) {
             return new AssetCosts(count, capacity_kW, storageCapacity_kWh, lifetime_yr, 0.0, 0.0);
         }
-        return new AssetCosts(count, capacity_kW, storageCapacity_kWh, lifetime_yr, capacity_kW * economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType) + storageCapacity_kWh * economicData.getAvgAssetStorageDependentCAPEX_eurpkWh(assetType) + count * economicData.getAvgAssetBaseCAPEX_eur(assetType), capacity_kW * economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType) + storageCapacity_kWh * economicData.getAvgAssetStorageDependentMaintenance_eurpkWhpyr(assetType) + count * economicData.getAvgAssetBaseMaintenance_eurpyr(assetType));
+        return new AssetCosts(count, capacity_kW, storageCapacity_kWh, lifetime_yr, capacity_kW * economicData.getAverageAssetSizeDependentCAPEX_eurpkW(assetType) + storageCapacity_kWh * economicData.getAverageAssetStorageDependentCAPEX_eurpkWh(assetType) + count * economicData.getAverageAssetBaseCAPEX_eur(assetType), capacity_kW * economicData.getAverageAssetSizeDependentMaintenance_eurpkWpyr(assetType) + storageCapacity_kWh * economicData.getAverageAssetStorageDependentMaintenance_eurpkWhpyr(assetType) + count * economicData.getAverageAssetBaseMaintenance_eurpyr(assetType));
     }
 
     /**

@@ -77,7 +77,7 @@ public class CompanyInputs {
             rejectLeavingRefusedOption(em, def, gc);
             def.effect().apply(em, value, List.of(gc));
         }
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
         return true;
     }
 
@@ -95,14 +95,14 @@ public class CompanyInputs {
     }
 
     /**
-     * Checked here because the engine checks too late: {@code J_ConnectionMetaData.setCapacities_kW} writes the
+     * Checked here because the engine checks too late: {@code ConnectionMetaData.setCapacities_kW} writes the
      * new capacity first and only then throws, leaving the impossible value on the connection.
      */
     private static void rejectImpossibleCapacity(GridConnection gc, String inputId, double capacity_kW) {
         if (!inputId.equals("sl_GCCapacityCompany") && !inputId.equals("sl_GCCapacityCompany_Feedin")) {
             return;
         }
-        double physical_kW = gc.v_liveConnectionMetaData.getPhysicalCapacity_kW();
+        double physical_kW = gc.liveConnectionMetaData.getPhysicalCapacity_kW();
         if (capacity_kW < 0 || capacity_kW > physical_kW) {
             throw new IllegalArgumentException(
                     inputId + " = " + capacity_kW + " kW is outside [0, " + physical_kW
@@ -142,7 +142,7 @@ public class CompanyInputs {
     private static void rejectLeavingRefusedOption(EnergyModel em, InputDefDefault def, GridConnection gc) {
         if (isOnRefusedOption(em, def, List.of(gc))) {
             String reason = def.optionReason() != null ? " — " + def.optionReason() : "";
-            throw new IllegalArgumentException(def.id() + " can not be changed for " + gc.p_gridConnectionID
+            throw new IllegalArgumentException(def.id() + " can not be changed for " + gc.gridConnectionID
                     + ": it is on an option this engine can not build again" + reason);
         }
     }

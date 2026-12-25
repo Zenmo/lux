@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
  * </ul>
  *
  * <p>Not covered here (needs a loaded model, and is pre-existing verbatim engine code rather than this port):
- * {@code J_CapacitySharingContract}'s coupling into {@code J_ConnectionMetaData.getContractedDeliveryCapacity_kW}.
+ * {@code CapacitySharingContract}'s coupling into {@code ConnectionMetaData.getContractedDeliveryCapacity_kW}.
  *
  * <p>Ported 2026-07-25 from the lux-refactor spike gate program
  * {@code com.zenmo.zero.catalog.CapacitySharingTest#main} to a JUnit test (marathon plan 0.2). Same

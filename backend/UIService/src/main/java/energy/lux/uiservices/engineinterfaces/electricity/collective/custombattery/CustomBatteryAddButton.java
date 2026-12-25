@@ -2,11 +2,11 @@ package energy.lux.uiservices.engineinterfaces.electricity.collective.custombatt
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.energyassets.J_EAStorageElectric;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.energyassets.EAStorageElectric;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumptionGridNode;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementSelfConsumptionGridNode;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.inputs.CustomGcButtonIds;
@@ -55,20 +55,20 @@ public class CustomBatteryAddButton implements I_InputDefDrawOnMapImplementation
                 GCGridBattery.class,
                 id,
                 OWNER,
-                gn.p_gridNodeID,
+                gn.gridNodeID,
                 null
         );
 
-        double storageCapacity_kWh = energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() * DEFAULT_CAPACITY_KW;
-        battery.v_liveConnectionMetaData.setCapacities_kW(DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW);
-        battery.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
+        double storageCapacity_kWh = energyModel.averageGCData.averageRatioBatteryCapacityVersusPower() * DEFAULT_CAPACITY_KW;
+        battery.liveConnectionMetaData.setCapacities_kW(DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW);
+        battery.liveConnectionMetaData.setCapacitiesKnown(true, true, true);
 
-        new J_EAStorageElectric(battery, DEFAULT_CAPACITY_KW, storageCapacity_kWh, energyModel.avgc_data.avgRoundTripEfficiencyBattery_fr(), 0.5, energyModel.p_timeParameters);
-        battery.f_setBatteryManagement(
-                new J_BatteryManagementSelfConsumptionGridNode(battery, energyModel.p_timeParameters)
+        new EAStorageElectric(battery, DEFAULT_CAPACITY_KW, storageCapacity_kWh, energyModel.averageGCData.averageRoundTripEfficiencyBattery_fr(), 0.5, energyModel.timeParameters);
+        battery.setBatteryManagement(
+                new BatteryManagementSelfConsumptionGridNode(battery, energyModel.timeParameters)
         );
 
-        GIS_Object area = CustomGcUtil.createAndLinkGisObject(
+        GISObject area = CustomGcUtil.createAndLinkGisObject(
                 energyModel,
                 battery,
                 id,

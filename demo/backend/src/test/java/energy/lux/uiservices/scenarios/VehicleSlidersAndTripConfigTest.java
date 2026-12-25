@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.*;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
+import energy.lux.engine.activitytrackers.ActivityTrackerTrips;
 import energy.lux.engine.energyassets.I_Vehicle;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
@@ -45,16 +45,16 @@ public class VehicleSlidersAndTripConfigTest {
     static void loadBusinesspark() {
         SurveyProvider.assertFixture();
         em = Loader.builder().project(ProjectSettingsBuilder.getProjectSettings()).user(User.builder().build()).db(new energy.lux.LUX_Demo_Model.businesspark.DataReaderBusinesspark()).zormCompanyBuilder(new energy.lux.LUX_Demo_Model.businesspark.ZormCompanyBuilderBusinesspark()).build().loadAndBuild();
-        em.f_runRapidSimulation();
-        for (GridConnection gc : em.c_gridConnections) {
-            if (gc.v_isActive && !gc.c_vehicleAssets.isEmpty()) {
+        em.runRapidSimulation();
+        for (GridConnection gc : em.gridConnections) {
+            if (gc.isActive && !gc.vehicleAssets.isEmpty()) {
                 withVehicles = gc;
                 break;
             }
         }
         assertNotNull(withVehicles, "businesspark must contain at least one active connection that owns vehicles");
-        System.out.println("[G5-B4/B5] subject connection = " + withVehicles.p_gridConnectionID
-                + "  vehicles=" + withVehicles.c_vehicleAssets.size());
+        System.out.println("[G5-B4/B5] subject connection = " + withVehicles.gridConnectionID
+                + "  vehicles=" + withVehicles.vehicleAssets.size());
     }
 
     // ------------------------------------------------------------------ B4: the guard, red then green
@@ -95,7 +95,7 @@ public class VehicleSlidersAndTripConfigTest {
 
     @Test
     void aVehicleSliderReallyChangesTheFleetAndTheGuardStaysQuiet() {
-        OL_VehicleType type = withVehicles.c_vehicleAssets.get(0).getVehicleType();
+        OL_VehicleType type = withVehicles.vehicleAssets.get(0).getVehicleType();
         List<VehicleScenario.VehicleSlider> rows = VehicleScenario.companySliders(em, withVehicles);
         VehicleScenario.VehicleSlider ev = rows.stream()
                 .filter(r -> r.type() == type && r.fuel() == OL_EnergyCarriers.ELECTRICITY)
@@ -103,7 +103,7 @@ public class VehicleSlidersAndTripConfigTest {
 
         int petroleumBefore = countOf(withVehicles, type, OL_EnergyCarriers.PETROLEUM_FUEL);
         int evBefore = ev.value();
-        int totalBefore = withVehicles.c_vehicleAssets.size();
+        int totalBefore = withVehicles.vehicleAssets.size();
         // Convert exactly one non-electric vehicle of this class into an EV - inside the source's own range.
         int target = Math.min(evBefore + 1, ev.max());
         boolean complete = VehicleScenario.applyCompanySlider(em, withVehicles, ev.id(), target);
@@ -111,12 +111,12 @@ public class VehicleSlidersAndTripConfigTest {
         assertTrue(complete, "a lawful apply must complete - the guard may not trip here");
         assertEquals(target, countOf(withVehicles, type, OL_EnergyCarriers.ELECTRICITY),
                 "the connection must actually carry the requested number of electric " + type);
-        assertEquals(totalBefore, withVehicles.c_vehicleAssets.size(),
+        assertEquals(totalBefore, withVehicles.vehicleAssets.size(),
                 "a conversion converts, it does not add: the fleet size must be unchanged");
         assertEquals(petroleumBefore - (target - evBefore), countOf(withVehicles, type, OL_EnergyCarriers.PETROLEUM_FUEL),
                 "the converted vehicles must have come out of the petroleum count");
         System.out.printf("[G5-B4] %s: electric %s %d -> %d (fleet %d, unchanged)%n",
-                withVehicles.p_gridConnectionID, type, evBefore, target, totalBefore);
+                withVehicles.gridConnectionID, type, evBefore, target, totalBefore);
 
         // restore, so the shared model is left as found
         VehicleScenario.applyCompanySlider(em, withVehicles, ev.id(), evBefore);
@@ -127,10 +127,10 @@ public class VehicleSlidersAndTripConfigTest {
     void aTargetOutsideTheSourcesOwnRangeIsRefused() {
         List<VehicleScenario.VehicleSlider> rows = VehicleScenario.companySliders(em, withVehicles);
         VehicleScenario.VehicleSlider row = rows.get(0);
-        int before = withVehicles.c_vehicleAssets.size();
+        int before = withVehicles.vehicleAssets.size();
         assertThrows(IllegalArgumentException.class,
                 () -> VehicleScenario.applyCompanySlider(em, withVehicles, row.id(), row.max() + 1));
-        assertEquals(before, withVehicles.c_vehicleAssets.size(), "a refused target must change nothing");
+        assertEquals(before, withVehicles.vehicleAssets.size(), "a refused target must change nothing");
     }
 
     // ------------------------------------------------------------------ B5: the trip configurator
@@ -141,7 +141,7 @@ public class VehicleSlidersAndTripConfigTest {
         boolean[][] m = new boolean[7][24];
         m[1][8] = true; m[1][9] = true;  // two contiguous hours -> ONE trip of 2 h / 200 km
         m[2][8] = true;                  // one hour -> one trip of 1 h / 100 km
-        List<J_ActivityTrackerTrips.TripRecord> records = TripConfiguration.tripRecords(m, 300);
+        List<ActivityTrackerTrips.TripRecord> records = TripConfiguration.tripRecords(m, 300);
 
         assertEquals(2, records.size(), "contiguous driving hours must merge into one trip");
         assertEquals(8, records.get(0).startTime_h(), 1e-9);
@@ -149,7 +149,7 @@ public class VehicleSlidersAndTripConfigTest {
         assertEquals(200.0, records.get(0).distance_km(), 1e-9);
         assertEquals(1 * 24 + 8, records.get(1).startTime_h(), 1e-9);
         assertEquals(100.0, records.get(1).distance_km(), 1e-9);
-        assertEquals(300.0, records.stream().mapToDouble(J_ActivityTrackerTrips.TripRecord::distance_km).sum(), 1e-9,
+        assertEquals(300.0, records.stream().mapToDouble(ActivityTrackerTrips.TripRecord::distance_km).sum(), 1e-9,
                 "the whole weekly distance must be accounted for, no more and no less");
     }
 
@@ -157,7 +157,7 @@ public class VehicleSlidersAndTripConfigTest {
     void aTripThatRunsToTheEndOfTheWeekIsClosed() {
         boolean[][] m = new boolean[7][24];
         m[OL_Days.SUNDAY.ordinal()][23] = true;
-        List<J_ActivityTrackerTrips.TripRecord> records = TripConfiguration.tripRecords(m, 50);
+        List<ActivityTrackerTrips.TripRecord> records = TripConfiguration.tripRecords(m, 50);
         assertEquals(1, records.size());
         assertEquals(7 * 24, records.get(0).endTime_h(), 1e-9, "the last hour of the week must close its trip");
     }
@@ -174,12 +174,12 @@ public class VehicleSlidersAndTripConfigTest {
 
     @Test
     void confirmingAConfigurationReplacesTheVehiclesTrackersAndResetPutsThemBack() {
-        OL_VehicleType type = withVehicles.c_vehicleAssets.get(0).getVehicleType();
+        OL_VehicleType type = withVehicles.vehicleAssets.get(0).getVehicleType();
         List<I_Vehicle> ofType = new ArrayList<>();
-        for (I_Vehicle v : withVehicles.c_vehicleAssets) if (v.getVehicleType() == type) ofType.add(v);
+        for (I_Vehicle v : withVehicles.vehicleAssets) if (v.getVehicleType() == type) ofType.add(v);
         assertFalse(ofType.isEmpty());
 
-        List<J_ActivityTrackerTrips> originals = new ArrayList<>();
+        List<ActivityTrackerTrips> originals = new ArrayList<>();
         for (I_Vehicle v : ofType) originals.add(v.getTripTracker());
 
         boolean[][] m = new boolean[7][24];
@@ -191,7 +191,7 @@ public class VehicleSlidersAndTripConfigTest {
         for (int i = 0; i < ofType.size(); i++) {
             assertNotSame(originals.get(i), ofType.get(i).getTripTracker(),
                     "the vehicle must be on a NEW tracker, not its original one");
-            assertTrue(withVehicles.c_tripTrackers.contains(ofType.get(i).getTripTracker()),
+            assertTrue(withVehicles.tripTrackers.contains(ofType.get(i).getTripTracker()),
                     "the new tracker must be registered on the connection");
         }
         TripConfiguration.Stored stored = TripConfiguration.stored(em, withVehicles, type);
@@ -207,12 +207,12 @@ public class VehicleSlidersAndTripConfigTest {
         }
         assertFalse(TripConfiguration.hasCustom(em, withVehicles));
         System.out.printf("[G5-B5] %s: %d %s trackers replaced and restored%n",
-                withVehicles.p_gridConnectionID, changed, type);
+                withVehicles.gridConnectionID, changed, type);
     }
 
     private static int countOf(GridConnection gc, OL_VehicleType type, OL_EnergyCarriers fuel) {
         int n = 0;
-        for (I_Vehicle v : gc.c_vehicleAssets) if (v.getVehicleType() == type && v.getFuelType() == fuel) n++;
+        for (I_Vehicle v : gc.vehicleAssets) if (v.getVehicleType() == type && v.getFuelType() == fuel) n++;
         return n;
     }
 }

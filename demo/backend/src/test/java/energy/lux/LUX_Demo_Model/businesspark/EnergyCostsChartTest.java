@@ -18,9 +18,9 @@ import energy.lux.dto.ModelCostsDto;
 import energy.lux.dto.TotalCostsOverTime;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
-import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
-import energy.lux.engine.dataclasses.J_RapidRunData;
-import energy.lux.engine.datastructures.ZeroAccumulator;
+import energy.lux.engine.dataclasses.AverageGCEconomicData;
+import energy.lux.engine.dataclasses.RapidRunData;
+import energy.lux.engine.datastructures.Accumulator;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -66,10 +66,10 @@ public class EnergyCostsChartTest {
                 .zormCompanyBuilder(new ZormCompanyBuilderBusinesspark())
                 .build()
                 .loadAndBuild();
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
 
-        for (GCUtility company : energyModel.UtilityConnections) {
-            if (company.v_isActive && company.p_owner != null && company.p_owner.p_detailedCompany && company.p_roofSurfaceArea_m2 > 0) {
+        for (GCUtility company : energyModel.utilityConnections) {
+            if (company.isActive && company.owner != null && company.owner.detailedCompany && company.roofSurfaceArea_m2 > 0) {
                 changedCompany = company;
                 break;
             }
@@ -77,7 +77,7 @@ public class EnergyCostsChartTest {
         assertNotNull(changedCompany, "the demo needs a company with own data and a roof");
         double installed_kWp = CompanyPVUtil.companyPV_kWp(changedCompany);
         assertTrue(new CompanyInputsFactory().create().applyValue(energyModel, "sl_rooftopPVCompany", installed_kWp + 500, changedCompany));
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
     }
 
     @Test
@@ -101,11 +101,11 @@ public class EnergyCostsChartTest {
     @Test
     void monthsYearsAndCarriersAddUpForTheAreaAndForEveryConnection() {
         assertAddsUp("area", EnergyCostsChart.of(energyModel, energyModel.getRapidRunData(), null));
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+        for (GridConnection gridConnection : energyModel.gridConnections) {
             if (gridConnection.getRapidRunData() == null) continue;
             assertAddsUp(
-                    gridConnection.p_gridConnectionID,
-                    EnergyCostsChart.of(energyModel, gridConnection.getRapidRunData(), gridConnection.v_originalRapidRunData)
+                    gridConnection.gridConnectionID,
+                    EnergyCostsChart.of(energyModel, gridConnection.getRapidRunData(), gridConnection.originalRapidRunData)
             );
         }
     }
@@ -114,7 +114,7 @@ public class EnergyCostsChartTest {
     @Test
     void withVatTheCostsAreHigherByTheVatAndTheRevenueIsTheSame() {
         EnergyCosts chart = EnergyCostsChart.of(energyModel, energyModel.getRapidRunData(), null);
-        double vat_fr = energyModel.avgc_data.economicAVGC().getVAT_energy_fr();
+        double vat_fr = energyModel.averageGCData.economicAverageGC().getValueAddedTaxEnergy_fr();
         assertEquals(vat_fr, chart.getVat_fr(), 0.0);
 
         EnergyCostAmounts without = chart.variant(EnergyCostVat.EXCLUDING_VAT).getAllCarriers();
@@ -132,16 +132,16 @@ public class EnergyCostsChartTest {
     /** A carrier with a fixed price: every kWh taken costs that price plus the energy tax. */
     @Test
     void gasCostsItsPricePlusEnergyTaxForEveryKilowattHourTaken() {
-        J_RapidRunData area = energyModel.getRapidRunData();
-        double[] balance_kW = area.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.METHANE).getTimeSeries_kW();
-        double timeStep_h = area.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.METHANE).getSignalResolution_h();
+        RapidRunData area = energyModel.getRapidRunData();
+        double[] balance_kW = area.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.METHANE).getTimeSeries_kW();
+        double timeStep_h = area.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.METHANE).getSignalResolution_h();
         double taken_kWh = 0.0;
         for (double balance : balance_kW) {
             taken_kWh += Math.max(0.0, balance) * timeStep_h;
         }
-        J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
-        double price_eurpkWh = economicData.getAvgCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.METHANE);
-        double tax_eurpkWh = economicData.getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers.METHANE, taken_kWh);
+        AverageGCEconomicData economicData = energyModel.averageGCData.economicAverageGC();
+        double price_eurpkWh = economicData.getAverageCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.METHANE);
+        double tax_eurpkWh = economicData.getEnergyTaxesEnergyCarrierImport_eurpkWh(OL_EnergyCarriers.METHANE, taken_kWh);
 
         EnergyCosts chart = EnergyCostsChart.of(energyModel, area, null);
         double costs_eur = carrierOf(chart.variant(EnergyCostVat.EXCLUDING_VAT), "METHANE").getImportCosts().getScenario_eur();
@@ -153,20 +153,20 @@ public class EnergyCostsChartTest {
     /** Electricity is priced per moment: what is taken costs the price of that moment plus energy tax. */
     @Test
     void electricityFollowsThePriceOfEachMoment() {
-        J_RapidRunData area = energyModel.getRapidRunData();
-        double[] balance_kW = area.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW();
-        double timeStep_h = area.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getSignalResolution_h();
-        double runStartTime_h = energyModel.p_timeParameters.getRunStartTime_h();
+        RapidRunData area = energyModel.getRapidRunData();
+        double[] balance_kW = area.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW();
+        double timeStep_h = area.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getSignalResolution_h();
+        double runStartTime_h = energyModel.timeParameters.getRunStartTime_h();
         double taken_kWh = 0.0;
         for (double balance : balance_kW) {
             taken_kWh += Math.max(0.0, balance) * timeStep_h;
         }
-        double tax_eurpkWh = energyModel.avgc_data.economicAVGC().getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers.ELECTRICITY, taken_kWh);
+        double tax_eurpkWh = energyModel.averageGCData.economicAverageGC().getEnergyTaxesEnergyCarrierImport_eurpkWh(OL_EnergyCarriers.ELECTRICITY, taken_kWh);
         double expectedCosts_eur = 0.0;
         double expectedRevenue_eur = 0.0;
         for (int step = 0; step < balance_kW.length; step++) {
             double price_eurpkWh =
-                    energyModel.pp_dayAheadElectricityPricing_eurpMWh.getValue((step * timeStep_h + runStartTime_h) % 8760) / 1000.0;
+                    energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh.getValue((step * timeStep_h + runStartTime_h) % 8760) / 1000.0;
             if (balance_kW[step] > 0) {
                 expectedCosts_eur += (price_eurpkWh + tax_eurpkWh) * balance_kW[step] * timeStep_h;
             } else {
@@ -198,8 +198,8 @@ public class EnergyCostsChartTest {
     /** More solar panels: the company takes less from the grid and feeds more back in. Both are good for it. */
     @Test
     void theCompanyWithMoreSolarPanelsIsComparedWithItsCurrentSituation() {
-        J_RapidRunData scenario = changedCompany.getRapidRunData();
-        J_RapidRunData currentSituation = changedCompany.v_originalRapidRunData;
+        RapidRunData scenario = changedCompany.getRapidRunData();
+        RapidRunData currentSituation = changedCompany.originalRapidRunData;
         assertNotNull(currentSituation, "the company delivered own data, so there is a current situation");
         assertFalse(scenario == currentSituation, "the second run made new results");
 
@@ -223,10 +223,10 @@ public class EnergyCostsChartTest {
 
     @Test
     void theAreaIsTheChartsOfItsConnectionsAddedUp() {
-        EnergyCosts chart = EnergyCostsChart.ofConnections(energyModel, energyModel.c_gridConnections, false);
+        EnergyCosts chart = EnergyCostsChart.ofConnections(energyModel, energyModel.gridConnections, false);
         List<EnergyCosts> own = new ArrayList<>();
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
-            if (gridConnection.v_isActive && gridConnection.getRapidRunData() != null) {
+        for (GridConnection gridConnection : energyModel.gridConnections) {
+            if (gridConnection.isActive && gridConnection.getRapidRunData() != null) {
                 own.add(EnergyCostsChart.of(energyModel, gridConnection.getRapidRunData(), null));
             }
         }
@@ -241,30 +241,30 @@ public class EnergyCostsChartTest {
      */
     @Test
     void addedUpTheAreaPaysForItsEnergyAsAWholeAndEnergyTaxPerConnection() {
-        J_RapidRunData area = energyModel.getRapidRunData();
-        J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
-        double runStartTime_h = energyModel.p_timeParameters.getRunStartTime_h();
-        EnergyCostVariant chart = EnergyCostsChart.ofConnections(energyModel, energyModel.c_gridConnections, false).variant(EnergyCostVat.EXCLUDING_VAT);
+        RapidRunData area = energyModel.getRapidRunData();
+        AverageGCEconomicData economicData = energyModel.averageGCData.economicAverageGC();
+        double runStartTime_h = energyModel.timeParameters.getRunStartTime_h();
+        EnergyCostVariant chart = EnergyCostsChart.ofConnections(energyModel, energyModel.gridConnections, false).variant(EnergyCostVat.EXCLUDING_VAT);
 
         for (OL_EnergyCarriers carrier : List.of(OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.METHANE)) {
-            ZeroAccumulator balance = area.am_totalBalanceAccumulators_kW.get(carrier);
+            Accumulator balance = area.totalBalanceAccumulators_kW.get(carrier);
             double[] balance_kW = balance.getTimeSeries_kW();
             double timeStep_h = balance.getSignalResolution_h();
             double expected_eur = 0.0;
             for (int step = 0; step < balance_kW.length; step++) {
                 double price_eurpkWh = carrier == OL_EnergyCarriers.ELECTRICITY
-                        ? energyModel.pp_dayAheadElectricityPricing_eurpMWh.getValue((step * timeStep_h + runStartTime_h) % 8760) / 1000.0
-                        : economicData.getAvgCostOfEnergyCarrier_eurpkWh(carrier);
+                        ? energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh.getValue((step * timeStep_h + runStartTime_h) % 8760) / 1000.0
+                        : economicData.getAverageCostOfEnergyCarrier_eurpkWh(carrier);
                 expected_eur += price_eurpkWh * balance_kW[step] * timeStep_h;
             }
-            for (GridConnection gridConnection : energyModel.c_gridConnections) {
-                J_RapidRunData results = gridConnection.getRapidRunData();
-                if (!gridConnection.v_isActive || results == null || !results.activeEnergyCarriers.contains(carrier)
-                        || results.am_totalBalanceAccumulators_kW.get(carrier) == null) {
+            for (GridConnection gridConnection : energyModel.gridConnections) {
+                RapidRunData results = gridConnection.getRapidRunData();
+                if (!gridConnection.isActive || results == null || !results.activeEnergyCarriers.contains(carrier)
+                        || results.totalBalanceAccumulators_kW.get(carrier) == null) {
                     continue;
                 }
                 double taken_kWh = taken_kWh(results, carrier);
-                expected_eur += economicData.getEnergyTaxesECImport_eurpkWh(carrier, taken_kWh) * taken_kWh;
+                expected_eur += economicData.getEnergyTaxesEnergyCarrierImport_eurpkWh(carrier, taken_kWh) * taken_kWh;
             }
 
             EnergyCostAmounts amounts = carrierOf(chart, carrier.toString());
@@ -275,16 +275,16 @@ public class EnergyCostsChartTest {
     @Test
     void aGroupIsTheChartsOfItsMembersAddedUpAlsoInItsCurrentSituation() {
         List<GridConnection> members = new ArrayList<>();
-        for (GCUtility company : energyModel.UtilityConnections) {
-            if (company.v_isActive && company.p_owner != null && company.p_owner.p_detailedCompany && company.getRapidRunData() != null) {
+        for (GCUtility company : energyModel.utilityConnections) {
+            if (company.isActive && company.owner != null && company.owner.detailedCompany && company.getRapidRunData() != null) {
                 members.add(company);
             }
         }
         assertTrue(members.contains(changedCompany), "the company with more solar panels is in the group");
-        EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(members), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
+        EnergyCoop group = energyModel.addEnergyCoop(new ArrayList<>(members), energyModel.timeParameters, CustomCoop.ACTOR_ID);
         try {
             ResultsBuilder builder = new ResultsBuilder();
-            Pair<CurrentSituation, J_RapidRunData> comparison = builder.currentSituationOf(group, members);
+            Pair<CurrentSituation, RapidRunData> comparison = builder.currentSituationOf(group, members);
             assertEquals(CurrentSituation.COMPARED, comparison.getFirst());
             ModelCostsDto costs = builder.groupCostsDto(energyModel, group, members, comparison);
 
@@ -292,7 +292,7 @@ public class EnergyCostsChartTest {
             List<EnergyCosts> ownCurrentSituations = new ArrayList<>();
             for (GridConnection member : members) {
                 own.add(EnergyCostsChart.of(energyModel, member.getRapidRunData(), null));
-                ownCurrentSituations.add(EnergyCostsChart.of(energyModel, member.v_originalRapidRunData, null));
+                ownCurrentSituations.add(EnergyCostsChart.of(energyModel, member.originalRapidRunData, null));
             }
             assertAddedUp(costs.getEnergy(), own);
             for (EnergyCostCarrier carrier : costs.getEnergy().variant(EnergyCostVat.EXCLUDING_VAT).getCarriers()) {
@@ -312,15 +312,15 @@ public class EnergyCostsChartTest {
             }
             assertSameEnergyCosts(costs.getEnergy(), costs);
         } finally {
-            energyModel.f_removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
-            energyModel.c_actors.remove(group);
+            energyModel.removeEnergyCoop(group, energyModel.timeParameters, energyModel.timeVariables);
+            energyModel.actors.remove(group);
         }
     }
 
     /** The other way round: seen from the scenario, the current situation costs more. That is not good. */
     @Test
     void higherCostsAndLowerRevenueAreMarkedAsNotGood() {
-        EnergyCosts chart = EnergyCostsChart.of(energyModel, changedCompany.v_originalRapidRunData, changedCompany.getRapidRunData());
+        EnergyCosts chart = EnergyCostsChart.of(energyModel, changedCompany.originalRapidRunData, changedCompany.getRapidRunData());
         EnergyCostAmounts compared = chart.variant(EnergyCostVat.EXCLUDING_VAT).getAllCarriers();
 
         assertEquals(Boolean.FALSE, compared.getImportCosts().getChangeIsFavourable());
@@ -367,8 +367,8 @@ public class EnergyCostsChartTest {
         assertEquals(net_eur, current.getEnergy_eurpyr(), Math.abs(net_eur) * ROUNDING);
     }
 
-    private static double taken_kWh(J_RapidRunData results, OL_EnergyCarriers carrier) {
-        ZeroAccumulator balance = results.am_totalBalanceAccumulators_kW.get(carrier);
+    private static double taken_kWh(RapidRunData results, OL_EnergyCarriers carrier) {
+        Accumulator balance = results.totalBalanceAccumulators_kW.get(carrier);
         double taken_kWh = 0.0;
         for (double balance_kW : balance.getTimeSeries_kW()) {
             taken_kWh += Math.max(0.0, balance_kW) * balance.getSignalResolution_h();

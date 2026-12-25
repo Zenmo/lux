@@ -44,7 +44,7 @@ public abstract class RegionModelETMScenarioExcelOverride extends RegionModelETM
             throw new IllegalStateException("Scenario " + getScenarioNameEnglish() + " gives no Excel override sheet");
         }
         try {
-            return new ExcelRegionScenarioReader().read(sheet.file(), sheet.sheetName(), energyModel.Neighborhoods);
+            return new ExcelRegionScenarioReader().read(sheet.file(), sheet.sheetName(), energyModel.neighborhoods);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

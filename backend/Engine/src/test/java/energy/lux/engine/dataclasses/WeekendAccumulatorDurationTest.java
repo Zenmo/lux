@@ -12,14 +12,14 @@ import org.junit.jupiter.api.Test;
  * and they covered only the two days.
  */
 class WeekendAccumulatorDurationTest {
-    private final J_TimeParameters timeParameters = new J_TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49);
+    private final TimeParameters timeParameters = new TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49);
     private final EnumSet<OL_EnergyCarriers> electricity = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
     private final double weekendDuration_h = 2.0 / 7 * timeParameters.getRunDuration_h() + 48;
 
     @Test
     void weekendAccumulatorsCoverTwoSeventhsOfTheRun() {
-        J_RapidRunData rapidRunData = new J_RapidRunData(timeParameters, false);
-        rapidRunData.assetsMetaData = new J_AssetsMetaData();
+        RapidRunData rapidRunData = new RapidRunData(timeParameters, false);
+        rapidRunData.assetsMetaData = new AssetsMetaData();
         rapidRunData.initializeAccumulators(electricity, electricity, electricity, EnumSet.noneOf(OL_AssetFlowCategories.class));
         assertWeekendDurations(rapidRunData);
 
@@ -27,10 +27,10 @@ class WeekendAccumulatorDurationTest {
         assertWeekendDurations(rapidRunData);
     }
 
-    private void assertWeekendDurations(J_RapidRunData rapidRunData) {
-        assertEquals(weekendDuration_h, rapidRunData.acc_weekendElectricityConsumption_kW.getDuration(), 1e-9);
-        assertEquals(weekendDuration_h, rapidRunData.acc_weekendEnergyProduction_kW.getDuration(), 1e-9);
-        assertEquals(weekendDuration_h, rapidRunData.am_weekendImports_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration(), 1e-9);
-        assertEquals(weekendDuration_h, rapidRunData.am_weekendExports_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration(), 1e-9);
+    private void assertWeekendDurations(RapidRunData rapidRunData) {
+        assertEquals(weekendDuration_h, rapidRunData.weekendElectricityConsumptionAccumulator_kW.getDuration(), 1e-9);
+        assertEquals(weekendDuration_h, rapidRunData.weekendEnergyProductionAccumulator_kW.getDuration(), 1e-9);
+        assertEquals(weekendDuration_h, rapidRunData.weekendImportsAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration(), 1e-9);
+        assertEquals(weekendDuration_h, rapidRunData.weekendExportsAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration(), 1e-9);
     }
 }

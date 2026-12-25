@@ -4,7 +4,7 @@ package zeroPackage;
 //import holonPackage.Market;
 //import Market.Market;
 //import zeroPackage.FlexConsumptionAsset;
-//import zeroPackage.ZeroMath;
+//import zeroPackage.ArrayMath;
 
 import java.util.*;
 public class FlexAssetScheduler {
@@ -50,7 +50,7 @@ public class FlexAssetScheduler {
             boolean separateMarketAndCongestion) {
 
         double[] newLoadProfile_kW = Arrays.copyOf(previousLoadProfile_kW, previousLoadProfile_kW.length);
-        if (asset.maxPower_kW == 0) {
+        if (asset.maximumPower_kW == 0) {
             return newLoadProfile_kW;
         }
 
@@ -79,20 +79,20 @@ public class FlexAssetScheduler {
             double timeStep_h,
             double[] localMarginalPriceCurve_eurpMWh) {
 
-        int[] cheapestTimeIdxsSorted = argsort(localMarginalPriceCurve_eurpMWh);
+        int[] cheapestTimeIndexesSorted = argsort(localMarginalPriceCurve_eurpMWh);
         int i = 0;
 
-        while (asset.profile_kW[cheapestTimeIdxsSorted[i]] >= asset.maxPower_kW || !asset.allowedOperatingTimes[cheapestTimeIdxsSorted[i]]) {
+        while (asset.profile_kW[cheapestTimeIndexesSorted[i]] >= asset.maximumPower_kW || !asset.allowedOperatingTimes[cheapestTimeIndexesSorted[i]]) {
             i++;
             if (i == loadProfile_kW.length) { // Why minus 1? 
                 throw new RuntimeException("Warning: No more scheduling opportunities available! Work remaining: " + workRemaining_kWh);
             }
         }
 
-        double addedPower_kW = Math.min(asset.minPower_kW, Math.min(workRemaining_kWh / timeStep_h, asset.maxPower_kW - asset.profile_kW[cheapestTimeIdxsSorted[i]])); // addedPower_kW is positive for consumption!
+        double addedPower_kW = Math.min(asset.minimumPower_kW, Math.min(workRemaining_kWh / timeStep_h, asset.maximumPower_kW - asset.profile_kW[cheapestTimeIndexesSorted[i]])); // addedPower_kW is positive for consumption!
 
-        loadProfile_kW[cheapestTimeIdxsSorted[i]] += addedPower_kW; // Update the load profile, also for the caller of this method! (test this to be sure?)
-        asset.profile_kW[cheapestTimeIdxsSorted[i]] += addedPower_kW;
+        loadProfile_kW[cheapestTimeIndexesSorted[i]] += addedPower_kW; // Update the load profile, also for the caller of this method! (test this to be sure?)
+        asset.profile_kW[cheapestTimeIndexesSorted[i]] += addedPower_kW;
         workRemaining_kWh -= addedPower_kW * timeStep_h;
 
         return workRemaining_kWh; // no need to return the load profile, as it is modified in place (pass by reference)
@@ -107,7 +107,7 @@ public class FlexAssetScheduler {
             boolean separateMarketAndCongestion) {
 
         double[] newLoadProfile_kW = Arrays.copyOf(previousLoadProfile_kW, previousLoadProfile_kW.length);
-        if (asset.maxPower_kW == 0) {
+        if (asset.maximumPower_kW == 0) {
             return newLoadProfile_kW;
         }
 
@@ -136,20 +136,20 @@ public class FlexAssetScheduler {
             double timeStep_h,
             double[] localMarginalPriceCurve_eurpMWh) {
 
-        int[] cheapestTimeIdxsSorted = argsort(localMarginalPriceCurve_eurpMWh);
-        int i = cheapestTimeIdxsSorted.length - 1; // Start from the highest price for production
+        int[] cheapestTimeIndexesSorted = argsort(localMarginalPriceCurve_eurpMWh);
+        int i = cheapestTimeIndexesSorted.length - 1; // Start from the highest price for production
 
-        while (asset.profile_kW[cheapestTimeIdxsSorted[i]] <= -asset.maxPower_kW || !asset.allowedOperatingTimes[cheapestTimeIdxsSorted[i]]) { // Note the minus-sign, because production is negative load
+        while (asset.profile_kW[cheapestTimeIndexesSorted[i]] <= -asset.maximumPower_kW || !asset.allowedOperatingTimes[cheapestTimeIndexesSorted[i]]) { // Note the minus-sign, because production is negative load
             i--;
             if (i == 0) {
                 throw new RuntimeException("Warning: No more scheduling opportunities available! Work remaining: " + workRemaining_kWh);
             }
         }
 
-        double addedPower_kW = Math.min(asset.minPower_kW, workRemaining_kWh / timeStep_h); // Positive workRemaining_kWh means we need to produce this amount of energy, so addedPower_kW is production!
+        double addedPower_kW = Math.min(asset.minimumPower_kW, workRemaining_kWh / timeStep_h); // Positive workRemaining_kWh means we need to produce this amount of energy, so addedPower_kW is production!
 
-        loadProfile_kW[cheapestTimeIdxsSorted[i]] -= addedPower_kW; // Update the load profile, also for the caller of this method! (test this to be sure?)
-        asset.profile_kW[cheapestTimeIdxsSorted[i]] -= addedPower_kW; // Stick to convention that production is negative load.
+        loadProfile_kW[cheapestTimeIndexesSorted[i]] -= addedPower_kW; // Update the load profile, also for the caller of this method! (test this to be sure?)
+        asset.profile_kW[cheapestTimeIndexesSorted[i]] -= addedPower_kW; // Stick to convention that production is negative load.
         workRemaining_kWh -= addedPower_kW * timeStep_h;
 
         return workRemaining_kWh; // no need to return the load profile, as it is modified in place (pass by reference)

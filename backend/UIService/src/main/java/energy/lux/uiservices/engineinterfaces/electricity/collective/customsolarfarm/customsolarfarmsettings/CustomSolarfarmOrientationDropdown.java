@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.customsolarfarmsettings;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -51,8 +51,8 @@ public class CustomSolarfarmOrientationDropdown implements I_InputDefImplementat
     }
 
     public static int orientationIndex(EnergyModel em, GridConnection gc) {
-        J_EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
-        if (pv != null && pv.getProfilePointer() == em.pp_PVProduction15DegEastWest_fr) {
+        EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+        if (pv != null && pv.getProfilePointer() == em.pvProduction15DegreesEastWestProfilePointer_fr) {
             return 1;
         }
         return 0; // south, also when the profile matches neither
@@ -60,22 +60,22 @@ public class CustomSolarfarmOrientationDropdown implements I_InputDefImplementat
 
     // Effect
     public static void setOrientation(EnergyModel em, GridConnection gc, int index) {
-        J_EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+        EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
         if (pv == null || index < 0 || index >= OPTIONS.size()) {
             return;
         }
         boolean south = index == 0;
         double installedCapacity_kW = pv.getCapacityElectric_kW();
         pv.removeEnergyAsset();
-        new J_EAProduction(
+        new EAProduction(
                 gc,
                 OL_EnergyAssetType.PHOTOVOLTAIC,
                 "Custom PV",
                 OL_EnergyCarriers.ELECTRICITY,
                 installedCapacity_kW,
-                em.p_timeParameters,
-                south ? em.pp_PVProduction35DegSouth_fr : em.pp_PVProduction15DegEastWest_fr
+                em.timeParameters,
+                south ? em.pvProduction35DegreesSouthProfilePointer_fr : em.pvProduction15DegreesEastWestProfilePointer_fr
         );
-        gc.v_scenarioMetaData.PVOrientation = south ? OL_PVOrientation.SOUTH : OL_PVOrientation.EASTWEST;
+        gc.scenarioMetaData.pvOrientation = south ? OL_PVOrientation.SOUTH : OL_PVOrientation.EASTWEST;
     }
 }

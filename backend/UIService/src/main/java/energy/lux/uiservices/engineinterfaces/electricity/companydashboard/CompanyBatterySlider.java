@@ -1,9 +1,9 @@
 package energy.lux.uiservices.engineinterfaces.electricity.companydashboard;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAStorageElectric;
+import energy.lux.engine.energyassets.EAStorageElectric;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumption;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementSelfConsumption;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
@@ -46,7 +46,7 @@ public class CompanyBatterySlider implements I_InputDefImplementation {
 
     // Reader
     public static double installedBattery_kWh(GridConnection gc) {
-        return gc.p_batteryAsset != null ? gc.p_batteryAsset.getStorageCapacity_kWh() : 0;
+        return gc.batteryAsset != null ? gc.batteryAsset.getStorageCapacity_kWh() : 0;
     }
 
     // RangeReader
@@ -58,21 +58,21 @@ public class CompanyBatterySlider implements I_InputDefImplementation {
 
     // Effect
     public static void setBattery_kWh(EnergyModel em, double setBatteryCapacity_kWh, GridConnection gc) {
-        J_EAStorageElectric batteryAsset = gc.p_batteryAsset;
+        EAStorageElectric batteryAsset = gc.batteryAsset;
         if (setBatteryCapacity_kWh == 0) {
             if (batteryAsset != null) {
                 batteryAsset.removeEnergyAsset();
             }
         } else {
-            double c_rate = 1.0 / em.avgc_data.avgRatioBatteryCapacity_v_Power();
+            double c_rate = 1.0 / em.averageGCData.averageRatioBatteryCapacityVersusPower();
             if (batteryAsset == null) {
-                batteryAsset = new J_EAStorageElectric(
+                batteryAsset = new EAStorageElectric(
                         gc,
                         setBatteryCapacity_kWh * c_rate,
                         setBatteryCapacity_kWh,
-                        em.avgc_data.avgRoundTripEfficiencyBattery_fr(),
+                        em.averageGCData.averageRoundTripEfficiencyBattery_fr(),
                         0.5,
-                        em.p_timeParameters
+                        em.timeParameters
                 );
             } else {
                 if (batteryAsset.getStorageCapacity_kWh() != 0) {
@@ -82,8 +82,8 @@ public class CompanyBatterySlider implements I_InputDefImplementation {
                 batteryAsset.setCapacityElectric_kW(c_rate * setBatteryCapacity_kWh);
             }
             // Add battery algorithm if it is not present
-            if (gc.f_getBatteryManagement() == null) {
-                gc.f_setBatteryManagement(new J_BatteryManagementSelfConsumption(gc, em.p_timeParameters));
+            if (gc.getBatteryManagement() == null) {
+                gc.setBatteryManagement(new BatteryManagementSelfConsumption(gc, em.timeParameters));
             }
         }
     }

@@ -21,7 +21,7 @@ public interface I_HeatingManagement extends I_AssetManagement {
     }
 
     // Manage heating (flex) assets
-    void manageHeating(J_TimeVariables timeVariables);
+    void manageHeating(TimeVariables timeVariables);
 
     // Initiliaze throws an exception when the configuration of assets is not a valid combination
     void initializeAssets();
@@ -33,7 +33,7 @@ public interface I_HeatingManagement extends I_AssetManagement {
     OL_GridConnectionHeatingType getCurrentHeatingType();
 
     // Heating preferences
-    J_HeatingPreferences getHeatingPreferences();
+    HeatingPreferences getHeatingPreferences();
 
-    void setHeatingPreferences(J_HeatingPreferences heatingPreferences);
+    void setHeatingPreferences(HeatingPreferences heatingPreferences);
 }

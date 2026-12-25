@@ -9,12 +9,12 @@ import static java.lang.Math.min;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import energy.lux.engine.actors.*;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.dataclasses.*;
-import energy.lux.engine.datastructures.ZeroAccumulator;
+import energy.lux.engine.datastructures.Accumulator;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementGridBalancing;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.ChargingManagementGridBalancing;
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.engine.utils.LUXMath;
@@ -24,125 +24,125 @@ import java.util.*;
 
 public class GridNode extends Agent {
     public EnergyModel energyModel;
-    public ZLink connections = new ZLink();
-    public DataSet data_liveLoad_kW;
-    public DataSet data_liveCapacitySupply_kW;
-    public DataSet data_liveCapacityDemand_kW;
-    public DataSet data_totalLoad_kW;
-    public DataSet data_summerWeekLoad_kW;
-    public DataSet data_winterWeekLoad_kW;
-    public boolean v_congested = false;
-    public String v_congestionMode = "No congestion atm";
-    public double v_peakLoadAbsolute_kW = 0;
-    public double v_loadFactor_fr = 0;
-    public double v_averageAbsoluteLoadElectricity_kW = 0;
-    public double v_timeOfPeakPosLoadFiltered_h;
-    public double v_currentLoadElectricityLowPassed_kW = 0;
-    public double v_lowPassFactor_fr =
+    public AgentLink connections = new AgentLink();
+    public DataSet liveLoad_kW;
+    public DataSet liveCapacitySupply_kW;
+    public DataSet liveCapacityDemand_kW;
+    public DataSet totalLoad_kW;
+    public DataSet summerWeekLoad_kW;
+    public DataSet winterWeekLoad_kW;
+    public boolean congested = false;
+    public String congestionMode = "No congestion atm";
+    public double peakLoadAbsolute_kW = 0;
+    public double loadFactor_fr = 0;
+    public double averageAbsoluteLoadElectricity_kW = 0;
+    public double timeOfPeakPositiveLoadFiltered_h;
+    public double currentLoadElectricityLowPassed_kW = 0;
+    public double lowPassFactor_fr =
             min(
-            // min(1, 0.8 * energyModel.p_timeStep_h), is there an initialisation function
+            // min(1, 0.8 * energyModel.timeStep_h), is there an initialisation function
     1,
             0.8 * 0.25);
-    public double v_peakLoadFilteredElectricity_kW = 0;
-    public double v_timeOfPeakLoadFiltered_h;
-    public double v_peakPosLoadElectricity_kW = 0;
-    public double v_peakNegLoadElectricity_kW = 0;
-    public double v_timeOfPeakNegLoadFiltered_h;
-    public double v_currentCongestionPrice_eurpkWh;
-    public double v_filteredLoadCongestionPricing_kW;
-    public double // min(1, 0.25 * energyModel.p_timeStep_h), is there an initialisation
-    // min(1, 0.25 * energyModel.p_timeStep_h), is there an initialisation
-    v_lowPassFactorCongestionPricing_fr = min(1, 0.25 * 0.25);
-    public double v_totalTimeOverloaded_h = 0;
-    public double v_annualExcessImport_MWh = 0;
-    public double v_annualExcessExport_MWh = 0;
-    public double v_summerWeekExcessImport_MWh = 0;
-    public double v_summerWeekExcessExport_MWh = 0;
-    public double v_winterWeekExcessImport_MWh = 0;
-    public double v_winterWeekExcessExport_MWh = 0;
-    public double v_daytimeExcessImport_MWh = 0;
-    public double v_daytimeExcessExport_MWh = 0;
-    public double v_nighttimeExcessImport_MWh = 0;
-    public double v_nighttimeExcessExport_MWh = 0;
-    public double v_weekdayExcessImport_MWh = 0;
-    public double v_weekdayExcessExport_MWh = 0;
-    public double v_weekendExcessImport_MWh = 0;
-    public double v_weekendExcessExport_MWh = 0;
-    public ZeroAccumulator acc_annualElectricityBalance_kW;
-    // PHASE2: was `= new ZeroAccumulator(true, energyModel.p_timeStep_h, 8760)` — an eager field
+    public double peakLoadFilteredElectricity_kW = 0;
+    public double timeOfPeakLoadFiltered_h;
+    public double peakPositiveLoadElectricity_kW = 0;
+    public double peakNegativeLoadElectricity_kW = 0;
+    public double timeOfPeakNegativeLoadFiltered_h;
+    public double currentCongestionPrice_eurpkWh;
+    public double filteredLoadCongestionPricing_kW;
+    public double // min(1, 0.25 * energyModel.timeStep_h), is there an initialisation
+    // min(1, 0.25 * energyModel.timeStep_h), is there an initialisation
+    lowPassFactorCongestionPricing_fr = min(1, 0.25 * 0.25);
+    public double totalTimeOverloaded_h = 0;
+    public double annualExcessImport_MWh = 0;
+    public double annualExcessExport_MWh = 0;
+    public double summerWeekExcessImport_MWh = 0;
+    public double summerWeekExcessExport_MWh = 0;
+    public double winterWeekExcessImport_MWh = 0;
+    public double winterWeekExcessExport_MWh = 0;
+    public double daytimeExcessImport_MWh = 0;
+    public double daytimeExcessExport_MWh = 0;
+    public double nighttimeExcessImport_MWh = 0;
+    public double nighttimeExcessExport_MWh = 0;
+    public double weekdayExcessImport_MWh = 0;
+    public double weekdayExcessExport_MWh = 0;
+    public double weekendExcessImport_MWh = 0;
+    public double weekendExcessExport_MWh = 0;
+    public Accumulator annualElectricityBalanceAccumulator_kW;
+    // PHASE2: was `= new Accumulator(true, energyModel.timeStep_h, 8760)` — an eager field
     // initializer
     // that dereferences the container link `energyModel` during `new GridNode()`, before the loader
     // sets it
-    // (AnyLogic injects the container link before field inits; the headless port cannot). acc_DLR_kW
+    // (AnyLogic injects the container link before field inits; the headless port cannot). dynamicLineRatingAccumulator_kW
     // is DEAD
     // (only a commented-out usage at line ~278; DLR/dynamic-line-rating is disabled), so declare it
     // lazily
-    // like the sibling acc_annualElectricityBalance_kW (line 123). Faithful: never read in the active
+    // like the sibling annualElectricityBalanceAccumulator_kW (line 123). Faithful: never read in the active
     // calc.
-    public ZeroAccumulator acc_DLR_kW;
-    public double v_currentLoad_kW;
-    public double v_totalImport_MWh;
-    public double v_totalExport_MWh;
-    public double v_summerWeekImport_MWh;
-    public double v_summerWeekExport_MWh;
-    public double v_winterWeekImport_MWh;
-    public double v_winterWeekExport_MWh;
-    public double v_daytimeImport_MWh = 0;
-    public double v_daytimeExport_MWh = 0;
-    public double v_weekdayImport_MWh = 0;
-    public double v_weekdayExport_MWh = 0;
-    public double v_nighttimeImport_MWh = 0;
-    public double v_nighttimeExport_MWh = 0;
-    public double v_weekendImport_MWh = 0;
-    public double v_weekendExport_MWh = 0;
-    public double v_currentChargingPowerBalancingThisGN_kW = 0;
-    public int v_currentNumberOfChargeRequestsBalancingThisGN = 0;
-    public double v_nextNumberOfChargingChargePoints;
-    public double v_lowPassedLoadFilter_kW = 0;
-    public ZeroAccumulator acc_annualHeatBalance_kW;
-    public double v_currentLoss_kW = 0;
-    public String p_gridNodeID;
-    public String p_parentNodeID;
-    public OL_GridNodeType p_nodeType;
-    public OL_HeatNodeType p_heatNodeType;
-    public OL_EnergyCarriers p_energyCarrier;
-    public double p_capacity_kW;
-    public J_EAStorageHeat p_transportBuffer;
-    public GridOperator p_ownerGridOperator;
-    public String p_gridNodeOwnerID;
-    public boolean b_transportBufferValid;
-    public double p_longitude;
-    public double p_latitude;
-    public GIS_Object gisObject;
-    public String p_serviceAreaGisRegionString;
-    public String p_description;
-    public boolean p_realCapacityAvailable;
-    public Color p_uniqueColor;
-    public Color p_defaultLineColor;
-    public Color p_defaultFillColor;
-    public double p_originalCapacity_kW;
-    public OL_GridNodeProfileLoaderType p_profileType = OL_GridNodeProfileLoaderType.NO_PROFILE;
-    // PHASE2B port-gap fix: AnyLogic GridNode param p_profileType defaults to NO_PROFILE
+    public Accumulator dynamicLineRatingAccumulator_kW;
+    public double currentLoad_kW;
+    public double totalImport_MWh;
+    public double totalExport_MWh;
+    public double summerWeekImport_MWh;
+    public double summerWeekExport_MWh;
+    public double winterWeekImport_MWh;
+    public double winterWeekExport_MWh;
+    public double daytimeImport_MWh = 0;
+    public double daytimeExport_MWh = 0;
+    public double weekdayImport_MWh = 0;
+    public double weekdayExport_MWh = 0;
+    public double nighttimeImport_MWh = 0;
+    public double nighttimeExport_MWh = 0;
+    public double weekendImport_MWh = 0;
+    public double weekendExport_MWh = 0;
+    public double currentChargingPowerBalancingThisGridNode_kW = 0;
+    public int currentNumberOfChargeRequestsBalancingThisGridNode = 0;
+    public double nextNumberOfChargingChargePoints;
+    public double lowPassedLoadFilter_kW = 0;
+    public Accumulator annualHeatBalanceAccumulator_kW;
+    public double currentLoss_kW = 0;
+    public String gridNodeID;
+    public String parentNodeID;
+    public OL_GridNodeType nodeType;
+    public OL_HeatNodeType heatNodeType;
+    public OL_EnergyCarriers energyCarrier;
+    public double capacity_kW;
+    public EAStorageHeat transportBuffer;
+    public GridOperator ownerGridOperator;
+    public String gridNodeOwnerID;
+    public boolean transportBufferValid;
+    public double longitude;
+    public double latitude;
+    public GISObject gisObject;
+    public String serviceAreaGisRegionString;
+    public String description;
+    public boolean realCapacityAvailable;
+    public Color uniqueColor;
+    public Color defaultLineColor;
+    public Color defaultFillColor;
+    public double originalCapacity_kW;
+    public OL_GridNodeProfileLoaderType profileType = OL_GridNodeProfileLoaderType.NO_PROFILE;
+    // PHASE2B port-gap fix: AnyLogic GridNode param profileType defaults to NO_PROFILE
     // (GridNode/Variables.xml). The extractor dropped the default -> null. Load-bearing: the demand
     // creators gate their electricity attach on `gridNodeProfileLoaderType == NO_PROFILE`; a null
     // here
     // (demo nodes carry no profile data) would silently suppress ALL company/house electricity
     // demand.
-    public double p_heatLossFactorDistribution_kW;
-    public double p_heatLossFactorTransport_kWpm;
-    public ArrayList<GridConnection> c_connectedGridConnections = new ArrayList<>();
-    public ArrayList<EnergyCoop> c_energyCoops = new ArrayList<>();
-    public ArrayList<GridNode> c_connectedGridNodes = new ArrayList<>();
+    public double heatLossFactorDistribution_kW;
+    public double heatLossFactorTransport_kWpm;
+    public ArrayList<GridConnection> connectedGridConnections = new ArrayList<>();
+    public ArrayList<EnergyCoop> energyCoops = new ArrayList<>();
+    public ArrayList<GridNode> connectedGridNodes = new ArrayList<>();
 
     // ---- AdditionalClassCode ----
-    public static void forceSetOwner(Agent agent, AgentArrayList pop) throws Exception {
-        Agent owner = pop.getOwner();
+    public static void forceSetOwner(Agent agent, AgentArrayList population) throws Exception {
+        Agent owner = population.getOwner();
         Field f = Agent.class.getDeclaredField("d");
         f.setAccessible(true);
         f.set(agent, owner);
-        Field ff = Agent.class.getDeclaredField("j");
-        ff.setAccessible(true);
-        ff.set(agent, pop);
+        Field field = Agent.class.getDeclaredField("j");
+        field.setAccessible(true);
+        field.set(agent, population);
         /*Field c = Agent.class.getDeclaredField("c");
     traceln("Field c: %s", c);
     c.setAccessible(true);
@@ -150,514 +150,514 @@ public class GridNode extends Agent {
     }
 
     // ---- Functions ----
-    void f_connectToParentNode() {
-        GridNode myParentNode = findFirst(energyModel.pop_gridNodes, p -> p.p_gridNodeID.equals(p_parentNodeID));
+    void connectToParentNode() {
+        GridNode myParentNode = findFirst(energyModel.gridNodes, p -> p.gridNodeID.equals(parentNodeID));
         if (myParentNode instanceof GridNode) {
             // superConnection.connectTo(myParentNode);
-            myParentNode.f_connectToChild(this);
+            myParentNode.connectToChild(this);
         }
 
         GridOperator myParentGridOperator =
-                findFirst(energyModel.pop_gridOperators, p -> p.p_actorID.equals(p_gridNodeOwnerID));
+                findFirst(energyModel.gridOperators, p -> p.actorID.equals(gridNodeOwnerID));
         if (myParentGridOperator instanceof GridOperator) {
-            p_ownerGridOperator = myParentGridOperator;
+            ownerGridOperator = myParentGridOperator;
             // superConnection.connectTo(myParentGridOperator);
-            myParentGridOperator.f_connectToChild(this, p_energyCarrier);
+            myParentGridOperator.connectToChild(this, energyCarrier);
         }
     }
 
-    public void f_connectToChild(Agent ConnectingChildNode) {
-        // subConnections.connectTo(ConnectingChildNode);
-        if (ConnectingChildNode instanceof GridNode) {
-            c_connectedGridNodes.add((GridNode) ConnectingChildNode);
+    public void connectToChild(Agent connectingChildNode) {
+        // subConnections.connectTo(connectingChildNode);
+        if (connectingChildNode instanceof GridNode) {
+            connectedGridNodes.add((GridNode) connectingChildNode);
         }
 
-        if (ConnectingChildNode instanceof GridConnection) {
-            c_connectedGridConnections.add((GridConnection) ConnectingChildNode);
+        if (connectingChildNode instanceof GridConnection) {
+            connectedGridConnections.add((GridConnection) connectingChildNode);
         }
 
-        if (ConnectingChildNode instanceof EnergyCoop) {
-            c_energyCoops.add((EnergyCoop) ConnectingChildNode);
+        if (connectingChildNode instanceof EnergyCoop) {
+            energyCoops.add((EnergyCoop) connectingChildNode);
         }
-        /*if( ConnectingChildNode instanceof EnergyAsset ) {
-    	J_EA j_ea = (J_EA) ConnectingChildNode;
-    	c_connectedEnergyAssets.add(j_ea);
-    	if (j_ea instanceof J_EAConsumption) {
-    		c_connectedConsumptionAssets.add((J_EAConsumption)j_ea);
-    	} else if (j_ea instanceof J_EAProduction ) {
-    		c_connectedProductionAssets.add((J_EAProduction)j_ea);
-    	} else if (j_ea instanceof J_EAStorage ) {
-    		c_connectedStorageAssets.add((J_EAStorage)j_ea);
-    		if (j_ea instanceof J_EAStorageHeat) {
-    			p_transportBuffer = (J_EAStorageHeat)j_ea;
+        /*if( connectingChildNode instanceof EnergyAsset ) {
+    	EA ea = (EA) connectingChildNode;
+    	connectedEnergyAssets.add(ea);
+    	if (ea instanceof EAConsumption) {
+    		connectedConsumptionAssets.add((EAConsumption)ea);
+    	} else if (ea instanceof EAProduction ) {
+    		connectedProductionAssets.add((EAProduction)ea);
+    	} else if (ea instanceof EAStorage ) {
+    		connectedStorageAssets.add((EAStorage)ea);
+    		if (ea instanceof EAStorageHeat) {
+    			transportBuffer = (EAStorageHeat)ea;
     		}
-    	} else if (j_ea instanceof J_EAConversion) {
-    		c_connectedConversionAssets.add((J_EAConversion)j_ea);
-    //	if (EA.j_ea instanceof J_EAConversionGasBurner || EA.j_ea instanceof J_EAConversionHeatPump || EA.j_ea instanceof J_EAConversionHeatDeliverySet ) {
-    	//	p_HeatingAsset = EA;
-    //		//traceln("heatingAsset class " + p_spaceHeatingAsset.getClass().toString());
+    	} else if (ea instanceof EAConversion) {
+    		connectedConversionAssets.add((EAConversion)ea);
+    //	if (EA.ea instanceof EAConversionGasBurner || EA.ea instanceof EAConversionHeatPump || EA.ea instanceof EAConversionHeatDeliverySet ) {
+    	//	heatingAsset = EA;
+    //		//traceln("heatingAsset class " + spaceHeatingAsset.getClass().toString());
     //	}
     	} else {
-    		traceln("f_connectToChild in EnergyAsset: Exception! EnergyAsset " + ConnectingChildNode.getId() + " is of unknown type or null! ");
+    		traceln("connectToChild in EnergyAsset: Exception! EnergyAsset " + connectingChildNode.getId() + " is of unknown type or null! ");
     	}
     }*/
     }
 
-    void f_nodeMetering(J_TimeVariables timeVariables, J_TimeParameters timeParameters, boolean isRapidRun) {
-        // v_averageAbsoluteLoadElectricity_kW = ( v_electricityDrawn_kWh + v_electricityDelivered_kWh )
-        // / energyModel.t_h;
-        // v_loadFactor_fr = v_averageAbsoluteLoadElectricity_kW /
-        // abs(v_peakLoadAbsoluteElectricity_kW);
+    void nodeMetering(TimeVariables timeVariables, TimeParameters timeParameters, boolean isRapidRun) {
+        // averageAbsoluteLoadElectricity_kW = ( electricityDrawn_kWh + electricityDelivered_kWh )
+        // / energyModel.time_h;
+        // loadFactor_fr = averageAbsoluteLoadElectricity_kW /
+        // abs(peakLoadAbsoluteElectricity_kW);
         if (isRapidRun) {
-            /*if (energyModel.b_enableDLR) {
-      	acc_annualElectricityBalance_kW.addStep(100*v_currentLoadElectricity_kW/ (p_capacity_kW * energyModel.v_currentDLRfactor_fr));
-      	//acc_DLR_kW.addStep( p_capacity_kW * energyModel.v_currentDLRfactor_fr);
+            /*if (energyModel.enableDynamicLineRating) {
+      	annualElectricityBalanceAccumulator_kW.addStep(100*currentLoadElectricity_kW/ (capacity_kW * energyModel.currentDynamicLineRatingFactor_fr));
+      	//dynamicLineRatingAccumulator_kW.addStep( capacity_kW * energyModel.currentDynamicLineRatingFactor_fr);
       } else {
-      	acc_annualElectricityBalance_kW.addStep(v_currentLoadElectricity_kW;
+      	annualElectricityBalanceAccumulator_kW.addStep(currentLoadElectricity_kW;
       }*/
-            if (((Double) v_currentLoad_kW).isNaN()) {
-                traceln("v_currentLoad_kW is NaN! On GridNode %s, time %s h", this, timeVariables.getT_h());
+            if (((Double) currentLoad_kW).isNaN()) {
+                traceln("currentLoad_kW is NaN! On GridNode %s, time %s h", this, timeVariables.getTime_h());
             }
 
-            if (p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
-                acc_annualElectricityBalance_kW.addStep(v_currentLoad_kW);
-            } else if (p_energyCarrier == OL_EnergyCarriers.HEAT) {
-                acc_annualHeatBalance_kW.addStep(v_currentLoad_kW);
+            if (energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
+                annualElectricityBalanceAccumulator_kW.addStep(currentLoad_kW);
+            } else if (energyCarrier == OL_EnergyCarriers.HEAT) {
+                annualHeatBalanceAccumulator_kW.addStep(currentLoad_kW);
             }
 
-            double currentImport_MWh = max(0, v_currentLoad_kW) * timeParameters.getTimeStep_h() / 1000;
-            double currentExport_MWh = max(0, -v_currentLoad_kW) * timeParameters.getTimeStep_h() / 1000;
+            double currentImport_MWh = max(0, currentLoad_kW) * timeParameters.getTimeStep_h() / 1000;
+            double currentExport_MWh = max(0, -currentLoad_kW) * timeParameters.getTimeStep_h() / 1000;
             double currentExcessImport_MWh =
-                    max(0, v_currentLoad_kW - p_capacity_kW) * timeParameters.getTimeStep_h() / 1000;
+                    max(0, currentLoad_kW - capacity_kW) * timeParameters.getTimeStep_h() / 1000;
             double currentExcessExport_MWh =
-                    max(0, -v_currentLoad_kW - p_capacity_kW) * timeParameters.getTimeStep_h() / 1000;
+                    max(0, -currentLoad_kW - capacity_kW) * timeParameters.getTimeStep_h() / 1000;
 
-            v_totalImport_MWh += currentImport_MWh;
-            v_totalExport_MWh += currentExport_MWh;
-            v_annualExcessImport_MWh += currentExcessImport_MWh;
-            v_annualExcessExport_MWh += currentExcessExport_MWh;
+            totalImport_MWh += currentImport_MWh;
+            totalExport_MWh += currentExport_MWh;
+            annualExcessImport_MWh += currentExcessImport_MWh;
+            annualExcessExport_MWh += currentExcessExport_MWh;
             // Year
-            if (timeVariables.getT_h() % 1 == 0) {
-                data_totalLoad_kW.add(timeVariables.getT_h(), v_currentLoad_kW);
+            if (timeVariables.getTime_h() % 1 == 0) {
+                totalLoad_kW.add(timeVariables.getTime_h(), currentLoad_kW);
             }
             // SummerWeek
             if (timeVariables.isSummerWeek()) {
-                v_summerWeekImport_MWh += currentImport_MWh;
-                v_summerWeekExport_MWh += currentExport_MWh;
-                v_summerWeekExcessImport_MWh += currentExcessImport_MWh;
-                v_summerWeekExcessExport_MWh += currentExcessExport_MWh;
+                summerWeekImport_MWh += currentImport_MWh;
+                summerWeekExport_MWh += currentExport_MWh;
+                summerWeekExcessImport_MWh += currentExcessImport_MWh;
+                summerWeekExcessExport_MWh += currentExcessExport_MWh;
 
-                data_summerWeekLoad_kW.add(timeVariables.getAnyLogicTime_h(), v_currentLoad_kW);
+                summerWeekLoad_kW.add(timeVariables.getSimulationTime_h(), currentLoad_kW);
             }
             // Winterweek
             if (timeVariables.isWinterWeek()) {
-                v_winterWeekImport_MWh += currentImport_MWh;
-                v_winterWeekExport_MWh += currentExport_MWh;
-                v_winterWeekExcessImport_MWh += currentExcessImport_MWh;
-                v_winterWeekExcessExport_MWh += currentExcessExport_MWh;
+                winterWeekImport_MWh += currentImport_MWh;
+                winterWeekExport_MWh += currentExport_MWh;
+                winterWeekExcessImport_MWh += currentExcessImport_MWh;
+                winterWeekExcessExport_MWh += currentExcessExport_MWh;
 
-                data_winterWeekLoad_kW.add(timeVariables.getAnyLogicTime_h(), v_currentLoad_kW);
+                winterWeekLoad_kW.add(timeVariables.getSimulationTime_h(), currentLoad_kW);
             }
             // Daytime
             if (timeVariables.isDaytime()) {
-                v_daytimeImport_MWh += currentImport_MWh;
-                v_daytimeExport_MWh += currentExport_MWh;
-                v_daytimeExcessImport_MWh += currentExcessImport_MWh;
-                v_daytimeExcessExport_MWh += currentExcessExport_MWh;
+                daytimeImport_MWh += currentImport_MWh;
+                daytimeExport_MWh += currentExport_MWh;
+                daytimeExcessImport_MWh += currentExcessImport_MWh;
+                daytimeExcessExport_MWh += currentExcessExport_MWh;
             }
             // Weekdays
             if (timeVariables.isWeekday()) {
-                // Simulation starts on a Thursday, hence the +3 day offset on t_h
-                v_weekdayImport_MWh += currentImport_MWh;
-                v_weekdayExport_MWh += currentExport_MWh;
-                v_weekdayExcessImport_MWh += currentExcessImport_MWh;
-                v_weekdayExcessExport_MWh += currentExcessExport_MWh;
+                // Simulation starts on a Thursday, hence the +3 day offset on time_h
+                weekdayImport_MWh += currentImport_MWh;
+                weekdayExport_MWh += currentExport_MWh;
+                weekdayExcessImport_MWh += currentExcessImport_MWh;
+                weekdayExcessExport_MWh += currentExcessExport_MWh;
             }
         } else {
-            data_liveCapacitySupply_kW.add(timeVariables.getT_h(), -p_capacity_kW);
-            data_liveCapacityDemand_kW.add(timeVariables.getT_h(), p_capacity_kW);
-            data_liveLoad_kW.add(timeVariables.getT_h(), v_currentLoad_kW);
+            liveCapacitySupply_kW.add(timeVariables.getTime_h(), -capacity_kW);
+            liveCapacityDemand_kW.add(timeVariables.getTime_h(), capacity_kW);
+            liveLoad_kW.add(timeVariables.getTime_h(), currentLoad_kW);
         }
     }
 
-    public void f_setCongestionTariff(double price_eurpkWh) {
-        for (GridConnection gc : c_connectedGridConnections) {
+    public void setCongestionTariff(double price_eurpkWh) {
+        for (GridConnection gc : connectedGridConnections) {
             // traceln("Gc "+ gc.toString() + ", price "+ price_eurpkWh + ", allowance "+ allowance_kW
             // +".");
-            gc.p_owner.v_currentNodalPrice_eurpkWh = price_eurpkWh;
+            gc.owner.currentNodalPrice_eurpkWh = price_eurpkWh;
         }
-        for (EnergyCoop e : c_energyCoops) {
-            e.v_currentNodalPrice_eurpkWh = price_eurpkWh;
+        for (EnergyCoop e : energyCoops) {
+            e.currentNodalPrice_eurpkWh = price_eurpkWh;
         }
     }
 
-    void f_calculateEnergyBalance(J_TimeVariables timeVariables, J_TimeParameters timeParameters, boolean isRapidRun) {
-        f_sumLoads();
+    void calculateEnergyBalance(TimeVariables timeVariables, TimeParameters timeParameters, boolean isRapidRun) {
+        sumLoads();
         // Low-pass filtered grid load
-        // double lowPassFraction = min(1,1*1.2*energyModel.p_timeStep_h); // smaller value results in
+        // double lowPassFraction = min(1,1*1.2*energyModel.timeStep_h); // smaller value results in
         // more filtering
-        if (p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
-            v_currentLoadElectricityLowPassed_kW += v_lowPassFactor_fr * (v_currentLoad_kW - v_currentLoadElectricityLowPassed_kW);
-            v_filteredLoadCongestionPricing_kW += v_lowPassFactorCongestionPricing_fr * (v_currentLoad_kW - v_filteredLoadCongestionPricing_kW);
+        if (energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
+            currentLoadElectricityLowPassed_kW += lowPassFactor_fr * (currentLoad_kW - currentLoadElectricityLowPassed_kW);
+            filteredLoadCongestionPricing_kW += lowPassFactorCongestionPricing_fr * (currentLoad_kW - filteredLoadCongestionPricing_kW);
         }
         if (isRapidRun) {
-            if (p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
-                if (abs(v_currentLoadElectricityLowPassed_kW) > p_capacity_kW) {
-                    // traceln("Overloaded gridNode %s! %s kW", p_gridNodeID,
-                    // abs(v_currentLoadElectricityLowPassed_kW));
-                    v_totalTimeOverloaded_h += timeParameters.getTimeStep_h();
+            if (energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
+                if (abs(currentLoadElectricityLowPassed_kW) > capacity_kW) {
+                    // traceln("Overloaded gridNode %s! %s kW", gridNodeID,
+                    // abs(currentLoadElectricityLowPassed_kW));
+                    totalTimeOverloaded_h += timeParameters.getTimeStep_h();
                 }
-                if (abs(v_currentLoadElectricityLowPassed_kW) > abs(v_peakLoadFilteredElectricity_kW)) {
+                if (abs(currentLoadElectricityLowPassed_kW) > abs(peakLoadFilteredElectricity_kW)) {
                     // store maximum absolute load, but retain
                     // sign!
-                    v_peakLoadFilteredElectricity_kW = (v_currentLoadElectricityLowPassed_kW);
-                    v_timeOfPeakLoadFiltered_h = timeVariables.getT_h();
+                    peakLoadFilteredElectricity_kW = (currentLoadElectricityLowPassed_kW);
+                    timeOfPeakLoadFiltered_h = timeVariables.getTime_h();
                 }
-                if (v_currentLoadElectricityLowPassed_kW < v_peakNegLoadElectricity_kW) {
+                if (currentLoadElectricityLowPassed_kW < peakNegativeLoadElectricity_kW) {
                     // store peak negative load and time
-                    v_peakNegLoadElectricity_kW = v_currentLoadElectricityLowPassed_kW;
-                    v_timeOfPeakNegLoadFiltered_h = timeVariables.getT_h();
+                    peakNegativeLoadElectricity_kW = currentLoadElectricityLowPassed_kW;
+                    timeOfPeakNegativeLoadFiltered_h = timeVariables.getTime_h();
                 }
-                if (v_currentLoadElectricityLowPassed_kW > v_peakPosLoadElectricity_kW) {
+                if (currentLoadElectricityLowPassed_kW > peakPositiveLoadElectricity_kW) {
                     // store peak positive load and time
-                    v_peakPosLoadElectricity_kW = v_currentLoadElectricityLowPassed_kW;
-                    v_timeOfPeakPosLoadFiltered_h = timeVariables.getT_h();
+                    peakPositiveLoadElectricity_kW = currentLoadElectricityLowPassed_kW;
+                    timeOfPeakPositiveLoadFiltered_h = timeVariables.getTime_h();
                 }
             }
 
-            if (abs(v_currentLoad_kW) > abs(v_peakLoadAbsolute_kW)) {
+            if (abs(currentLoad_kW) > abs(peakLoadAbsolute_kW)) {
                 // store maximum absolute load, but retain sign!
-                v_peakLoadAbsolute_kW = v_currentLoad_kW;
-                // v_timeOfPeakLoad_h = energyModel.t_h;
+                peakLoadAbsolute_kW = currentLoad_kW;
+                // timeOfPeakLoad_h = energyModel.time_h;
             }
         } else {
-            data_liveLoad_kW.update();
-            data_liveCapacityDemand_kW.update();
-            data_liveCapacitySupply_kW.update();
+            liveLoad_kW.update();
+            liveCapacityDemand_kW.update();
+            liveCapacitySupply_kW.update();
         }
         /*
-    if (p_energyType.equals(OL_EnergyCarriers.HEAT) & b_transportBufferValid ) { // Thermal load unbalance goes into transportBuffer
-    //	double v_powerFraction_fr = Double.isNaN( -v_currentLoadHeat_kW / p_transportBuffer.getHeatCapacity_kW() )? 0 : -v_currentLoadHeat_kW / p_transportBuffer.getHeatCapacity_kW();
-    	//traceln("GridNode Heat v_currentLoadHeat_kW: %s", v_currentLoadHeat_kW);
-    	double v_powerFraction_fr = -v_currentLoadHeat_kW / p_transportBuffer.getHeatCapacity_kW();
+    if (energyType.equals(OL_EnergyCarriers.HEAT) & transportBufferValid ) { // Thermal load unbalance goes into transportBuffer
+    //	double powerFraction_fr = Double.isNaN( -currentLoadHeat_kW / transportBuffer.getHeatCapacity_kW() )? 0 : -currentLoadHeat_kW / transportBuffer.getHeatCapacity_kW();
+    	//traceln("GridNode Heat currentLoadHeat_kW: %s", currentLoadHeat_kW);
+    	double powerFraction_fr = -currentLoadHeat_kW / transportBuffer.getHeatCapacity_kW();
 
-    	//p_transportBuffer.operate(v_powerFraction_fr);
-    	//traceln("DistrictHeating network heatcapacity = "+ p_transportBuffer.getHeatCapacity_kW()+" kW, water temperature " + p_transportBuffer.getCurrentTemperature() + " deg C, buffer power fraction " + v_powerFraction_fr * 100 + " %, transportbuffer HeatCapacity_kW " + p_transportBuffer.getHeatCapacity_kW());
-    	p_transportBuffer.f_updateAllFlows(v_powerFraction_fr);
-    	//traceln("DistrictHeating Grid temperature: %s degC", p_transportBuffer.getCurrentTemperature());
-    	//traceln("DistrictHeating network water temperature " + p_transportBuffer.getCurrentTemperature() + " deg C, buffer power fraction " + v_powerFraction_fr * 100 + " %, transportbuffer HeatCapacity_kW " + p_transportBuffer.getHeatCapacity_kW());
-    } else if(abs(v_currentLoadHeat_kW)>0.001) {
+    	//transportBuffer.operate(powerFraction_fr);
+    	//traceln("DistrictHeating network heatcapacity = "+ transportBuffer.getHeatCapacity_kW()+" kW, water temperature " + transportBuffer.getCurrentTemperature() + " deg C, buffer power fraction " + powerFraction_fr * 100 + " %, transportbuffer HeatCapacity_kW " + transportBuffer.getHeatCapacity_kW());
+    	transportBuffer.updateAllFlows(powerFraction_fr);
+    	//traceln("DistrictHeating Grid temperature: %s degC", transportBuffer.getCurrentTemperature());
+    	//traceln("DistrictHeating network water temperature " + transportBuffer.getCurrentTemperature() + " deg C, buffer power fraction " + powerFraction_fr * 100 + " %, transportbuffer HeatCapacity_kW " + transportBuffer.getHeatCapacity_kW());
+    } else if(abs(currentLoadHeat_kW)>0.001) {
     	traceln("Non-zero heat-load on district heating network without valid transport buffer!");
     }
     */
-        // traceln("GridNode " + p_gridNodeID + " update at time " + time(HOUR));
-        f_nodeMetering(timeVariables, timeParameters, isRapidRun);
+        // traceln("GridNode " + gridNodeID + " update at time " + time(HOUR));
+        nodeMetering(timeVariables, timeParameters, isRapidRun);
 
-        f_getCurrentChargingInformation(timeParameters);
+        getCurrentChargingInformation(timeParameters);
     }
 
-    void f_resetStates(J_TimeParameters timeParameters) {
+    void resetStates(TimeParameters timeParameters) {
         // Current status
-        v_currentLoad_kW = 0;
-        v_currentLoadElectricityLowPassed_kW = 0;
-        v_congested = false;
-        v_currentCongestionPrice_eurpkWh = 0;
-        v_filteredLoadCongestionPricing_kW = 0;
+        currentLoad_kW = 0;
+        currentLoadElectricityLowPassed_kW = 0;
+        congested = false;
+        currentCongestionPrice_eurpkWh = 0;
+        filteredLoadCongestionPricing_kW = 0;
         // Performance variables
-        v_peakLoadAbsolute_kW = 0;
-        // v_averageAbsoluteLoadElectricity_kW = 0;
-        // v_loadFactor_fr = 0;
-        v_timeOfPeakLoadFiltered_h = 0;
-        v_timeOfPeakNegLoadFiltered_h = 0;
-        v_timeOfPeakPosLoadFiltered_h = 0;
-        v_peakPosLoadElectricity_kW = 0;
-        v_peakNegLoadElectricity_kW = 0;
-        v_peakLoadFilteredElectricity_kW = 0;
-        v_timeOfPeakLoadFiltered_h = 0;
-        v_totalTimeOverloaded_h = 0;
+        peakLoadAbsolute_kW = 0;
+        // averageAbsoluteLoadElectricity_kW = 0;
+        // loadFactor_fr = 0;
+        timeOfPeakLoadFiltered_h = 0;
+        timeOfPeakNegativeLoadFiltered_h = 0;
+        timeOfPeakPositiveLoadFiltered_h = 0;
+        peakPositiveLoadElectricity_kW = 0;
+        peakNegativeLoadElectricity_kW = 0;
+        peakLoadFilteredElectricity_kW = 0;
+        timeOfPeakLoadFiltered_h = 0;
+        totalTimeOverloaded_h = 0;
 
-        v_totalImport_MWh = 0;
-        v_totalExport_MWh = 0;
-        v_annualExcessImport_MWh = 0;
-        v_annualExcessExport_MWh = 0;
+        totalImport_MWh = 0;
+        totalExport_MWh = 0;
+        annualExcessImport_MWh = 0;
+        annualExcessExport_MWh = 0;
 
-        v_summerWeekImport_MWh = 0;
-        v_summerWeekExport_MWh = 0;
-        v_summerWeekExcessImport_MWh = 0;
-        v_summerWeekExcessExport_MWh = 0;
+        summerWeekImport_MWh = 0;
+        summerWeekExport_MWh = 0;
+        summerWeekExcessImport_MWh = 0;
+        summerWeekExcessExport_MWh = 0;
 
-        v_winterWeekImport_MWh = 0;
-        v_winterWeekExport_MWh = 0;
-        v_winterWeekExcessImport_MWh = 0;
-        v_winterWeekExcessExport_MWh = 0;
+        winterWeekImport_MWh = 0;
+        winterWeekExport_MWh = 0;
+        winterWeekExcessImport_MWh = 0;
+        winterWeekExcessExport_MWh = 0;
 
-        v_daytimeImport_MWh = 0;
-        v_daytimeExport_MWh = 0;
-        v_daytimeExcessImport_MWh = 0;
-        v_daytimeExcessExport_MWh = 0;
+        daytimeImport_MWh = 0;
+        daytimeExport_MWh = 0;
+        daytimeExcessImport_MWh = 0;
+        daytimeExcessExport_MWh = 0;
 
-        v_nighttimeImport_MWh = 0;
-        v_nighttimeExport_MWh = 0;
-        v_nighttimeExcessImport_MWh = 0;
-        v_nighttimeExcessExport_MWh = 0;
+        nighttimeImport_MWh = 0;
+        nighttimeExport_MWh = 0;
+        nighttimeExcessImport_MWh = 0;
+        nighttimeExcessExport_MWh = 0;
 
-        v_weekdayImport_MWh = 0;
-        v_weekdayExport_MWh = 0;
-        v_weekdayExcessImport_MWh = 0;
-        v_weekdayExcessExport_MWh = 0;
+        weekdayImport_MWh = 0;
+        weekdayExport_MWh = 0;
+        weekdayExcessImport_MWh = 0;
+        weekdayExcessExport_MWh = 0;
 
-        v_weekendImport_MWh = 0;
-        v_weekendExport_MWh = 0;
-        v_weekendExcessImport_MWh = 0;
-        v_weekendExcessExport_MWh = 0;
+        weekendImport_MWh = 0;
+        weekendExport_MWh = 0;
+        weekendExcessImport_MWh = 0;
+        weekendExcessExport_MWh = 0;
         // Reset Accumulators
-        acc_annualElectricityBalance_kW = new ZeroAccumulator(
+        annualElectricityBalanceAccumulator_kW = new Accumulator(
                 true,
                 timeParameters.getTimeStep_h(),
                 timeParameters.getRunDuration_h()
         );
-        acc_annualHeatBalance_kW = new ZeroAccumulator(
+        annualHeatBalanceAccumulator_kW = new Accumulator(
                 true,
                 timeParameters.getTimeStep_h(),
                 timeParameters.getRunDuration_h()
         );
-        // acc_annualElectricityBalance_kW.reset();
+        // annualElectricityBalanceAccumulator_kW.reset();
     }
 
-    void f_calculateKPIs() {
+    void calculateKeyPerformanceIndicators() {
         // Calcs nighttime
-        v_nighttimeImport_MWh = v_totalImport_MWh - v_daytimeExcessImport_MWh;
-        v_nighttimeExport_MWh = v_totalExport_MWh - v_daytimeExcessExport_MWh;
-        v_nighttimeExcessImport_MWh = v_annualExcessImport_MWh - v_daytimeExcessImport_MWh;
-        v_nighttimeExcessExport_MWh = v_annualExcessExport_MWh - v_daytimeExcessExport_MWh;
+        nighttimeImport_MWh = totalImport_MWh - daytimeExcessImport_MWh;
+        nighttimeExport_MWh = totalExport_MWh - daytimeExcessExport_MWh;
+        nighttimeExcessImport_MWh = annualExcessImport_MWh - daytimeExcessImport_MWh;
+        nighttimeExcessExport_MWh = annualExcessExport_MWh - daytimeExcessExport_MWh;
         // Calcs weekend
-        v_weekendImport_MWh = v_totalImport_MWh - v_weekdayImport_MWh;
-        v_weekendExport_MWh = v_totalExport_MWh - v_weekdayExport_MWh;
-        v_weekendExcessImport_MWh = v_annualExcessImport_MWh - v_weekdayExcessImport_MWh;
-        v_weekendExcessExport_MWh = v_annualExcessExport_MWh - v_weekdayExcessExport_MWh;
+        weekendImport_MWh = totalImport_MWh - weekdayImport_MWh;
+        weekendExport_MWh = totalExport_MWh - weekdayExport_MWh;
+        weekendExcessImport_MWh = annualExcessImport_MWh - weekdayExcessImport_MWh;
+        weekendExcessExport_MWh = annualExcessExport_MWh - weekdayExcessExport_MWh;
     }
 
-    public ArrayList<GridNode> f_getConnectedGridNodes() {
-        if (energyModel.b_isInitialized) {
-            return this.c_connectedGridNodes;
+    public ArrayList<GridNode> getConnectedGridNodes() {
+        if (energyModel.isInitialized) {
+            return this.connectedGridNodes;
         } else {
-            throw new RuntimeException("GridNode f_getConnectedGridNodes is not available before initialization.");
+            throw new RuntimeException("GridNode getConnectedGridNodes is not available before initialization.");
         }
     }
 
-    public ArrayList<GridConnection> f_getConnectedGridConnections() {
-        if (energyModel.b_isInitialized) {
-            return this.c_connectedGridConnections;
+    public ArrayList<GridConnection> getConnectedGridConnections() {
+        if (energyModel.isInitialized) {
+            return this.connectedGridConnections;
         } else {
             throw new RuntimeException(
-                    "GridNode f_getConnectedGridConnections is not available before initialization."
+                    "GridNode getConnectedGridConnections is not available before initialization."
             );
         }
     }
 
-    void f_initializeGridnode() {
-        // PHASE2 port-gap fix: the six live-mode chart DataSets (data_liveLoad_kW/…/data_totalLoad_kW/
-        // data_summerWeekLoad_kW/data_winterWeekLoad_kW, declared at fields 60-65) are chart datasets
+    void initializeGridnode() {
+        // PHASE2 port-gap fix: the six live-mode chart DataSets (liveLoad_kW/…/totalLoad_kW/
+        // summerWeekLoad_kW/winterWeekLoad_kW, declared at fields 60-65) are chart datasets
         // AnyLogic
-        // auto-creates from Level.level.xml; the extractor left them null. f_nodeMetering writes
-        // data_totalLoad_kW
+        // auto-creates from Level.level.xml; the extractor left them null. nodeMetering writes
+        // totalLoad_kW
         // (hourly) and the week sets UNCONDITIONALLY (no rapid-run guard, unlike
-        // GC.f_connectionMetering), so they
-        // must be non-null. They are live-UI only — NOT part of the rapid-run results (J_RapidRunData)
+        // GC.connectionMetering), so they
+        // must be non-null. They are live-UI only — NOT part of the rapid-run results (RapidRunData)
         // — so the
         // ring-buffer capacity is not result-affecting. Sized to hold a year/week without wrapping.
-        if (data_totalLoad_kW == null) {
+        if (totalLoad_kW == null) {
             // The live load keeps the last week, as the live data of a connection does.
-            int liveWeekSteps = roundToInt(168 / energyModel.p_timeParameters.getTimeStep_h());
-            data_totalLoad_kW = new DataSet(8760);
-            data_summerWeekLoad_kW = new DataSet(700);
-            data_winterWeekLoad_kW = new DataSet(700);
-            data_liveLoad_kW = new DataSet(liveWeekSteps);
-            data_liveCapacitySupply_kW = new DataSet(liveWeekSteps);
-            data_liveCapacityDemand_kW = new DataSet(liveWeekSteps);
+            int liveWeekSteps = roundToInt(168 / energyModel.timeParameters.getTimeStep_h());
+            totalLoad_kW = new DataSet(8760);
+            summerWeekLoad_kW = new DataSet(700);
+            winterWeekLoad_kW = new DataSet(700);
+            liveLoad_kW = new DataSet(liveWeekSteps);
+            liveCapacitySupply_kW = new DataSet(liveWeekSteps);
+            liveCapacityDemand_kW = new DataSet(liveWeekSteps);
         }
 
-        p_originalCapacity_kW = p_capacity_kW;
+        originalCapacity_kW = capacity_kW;
         /*
-    if ( p_energyType == OL_EnergyCarriers.HEAT ) {
+    if ( energyType == OL_EnergyCarriers.HEAT ) {
     	double capacityHeat_kW = 1000000;
     	double lossFactor_WpK = 10000;
     	double heatCapacity_JpK = 10000 * 3.6e6;
     	double InitialStateOfCharge_degC = 60;
-    	double soilTemperature_degC = energyModel.p_undergroundTemperature_degC;
-    	p_transportBuffer = new J_EAStorageHeat(null, OL_EAStorageTypes.HEATBUFFER, capacityHeat_kW, lossFactor_WpK, energyModel.p_timeStep_h, InitialStateOfCharge_degC, 10.0, 90.0, InitialStateOfCharge_degC, heatCapacity_JpK, "AIR" );
-    	p_transportBuffer.updateAmbientTemperature(soilTemperature_degC);
-    	b_transportBufferValid = true;
-    	energyModel.c_energyAssets.add(p_transportBuffer);
-    	energyModel.c_storageAssets.add(p_transportBuffer);
+    	double soilTemperature_degC = energyModel.undergroundTemperature_degC;
+    	transportBuffer = new EAStorageHeat(null, OL_EAStorageTypes.HEATBUFFER, capacityHeat_kW, lossFactor_WpK, energyModel.timeStep_h, InitialStateOfCharge_degC, 10.0, 90.0, InitialStateOfCharge_degC, heatCapacity_JpK, "AIR" );
+    	transportBuffer.updateAmbientTemperature(soilTemperature_degC);
+    	transportBufferValid = true;
+    	energyModel.energyAssets.add(transportBuffer);
+    	energyModel.storageAssets.add(transportBuffer);
     }*/
     }
 
-    public List<GridNode> f_getLowerLVLConnectedGridNodes() {
-        if (energyModel.b_isInitialized) {
+    public List<GridNode> getLowerLevelConnectedGridNodes() {
+        if (energyModel.isInitialized) {
             List<GridNode> allConnectedGridNodes = new ArrayList<GridNode>();
 
-            for (GridNode GN : c_connectedGridNodes) {
-                allConnectedGridNodes.addAll(GN.f_getAllConnectedGridNodes_recursion(new ArrayList<GridNode>()));
+            for (GridNode GN : connectedGridNodes) {
+                allConnectedGridNodes.addAll(GN.getAllConnectedGridNodesRecursion(new ArrayList<GridNode>()));
             }
 
             return allConnectedGridNodes;
         } else {
             throw new RuntimeException(
-                    "GridNode f_getLowerLVLConnectedGridNodes is not available before initialization."
+                    "GridNode getLowerLevelConnectedGridNodes is not available before initialization."
             );
         }
     }
 
-    private List<GridNode> f_getAllConnectedGridNodes_recursion(List<GridNode> allConnectedGridNodes) {
+    private List<GridNode> getAllConnectedGridNodesRecursion(List<GridNode> allConnectedGridNodes) {
         // Add to collection
         allConnectedGridNodes.add(this);
         // Recursive loop (repeat this function till bottom)
-        if (c_connectedGridNodes.size() == 0) {
+        if (connectedGridNodes.size() == 0) {
             return allConnectedGridNodes;
         } else {
-            for (GridNode GN : c_connectedGridNodes) {
-                GN.f_getAllConnectedGridNodes_recursion(allConnectedGridNodes);
-                // allConnectedGridNodes.addAll(GN.f_getAllConnectedGridNodes(allConnectedGridNodes));
+            for (GridNode GN : connectedGridNodes) {
+                GN.getAllConnectedGridNodesRecursion(allConnectedGridNodes);
+                // allConnectedGridNodes.addAll(GN.getAllConnectedGridNodes(allConnectedGridNodes));
             }
             return allConnectedGridNodes;
         }
     }
 
-    public ArrayList<GridConnection> f_getAllLowerLVLConnectedGridConnections() {
-        if (energyModel.b_isInitialized) {
-            ArrayList<GridConnection> AllLowerLVLConnectedGridConnections = new ArrayList<GridConnection>();
+    public ArrayList<GridConnection> getAllLowerLevelConnectedGridConnections() {
+        if (energyModel.isInitialized) {
+            ArrayList<GridConnection> allLowerLevelConnectedGridConnections = new ArrayList<GridConnection>();
 
-            for (GridNode GN : f_getLowerLVLConnectedGridNodes()) {
-                AllLowerLVLConnectedGridConnections.addAll(GN.f_getConnectedGridConnections());
+            for (GridNode GN : getLowerLevelConnectedGridNodes()) {
+                allLowerLevelConnectedGridConnections.addAll(GN.getConnectedGridConnections());
             }
 
-            AllLowerLVLConnectedGridConnections.addAll(this.c_connectedGridConnections);
+            allLowerLevelConnectedGridConnections.addAll(this.connectedGridConnections);
 
-            return AllLowerLVLConnectedGridConnections;
+            return allLowerLevelConnectedGridConnections;
         } else {
             throw new RuntimeException(
-                    "GridNode f_getAllLowerLVLConnectedGridConnections is not available before initialization."
+                    "GridNode getAllLowerLevelConnectedGridConnections is not available before initialization."
             );
         }
     }
 
-    public J_LoadDurationCurves f_getDuurkrommes(J_TimeParameters timeParameters) {
-        return new J_LoadDurationCurves(acc_annualElectricityBalance_kW.getTimeSeries_kW(), timeParameters);
+    public LoadDurationCurves getDuurkrommes(TimeParameters timeParameters) {
+        return new LoadDurationCurves(annualElectricityBalanceAccumulator_kW.getTimeSeries_kW(), timeParameters);
     }
 
-    public DataSet f_getPeakImportWeekDataSet(J_TimeParameters timeParameters) {
-        ZeroAccumulator acc_annualBalance_kW;
-        if (p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
-            acc_annualBalance_kW = acc_annualElectricityBalance_kW;
+    public DataSet getPeakImportWeekDataSet(TimeParameters timeParameters) {
+        Accumulator annualBalanceAccumulator_kW;
+        if (energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
+            annualBalanceAccumulator_kW = annualElectricityBalanceAccumulator_kW;
         } else {
-            acc_annualBalance_kW = acc_annualHeatBalance_kW;
+            annualBalanceAccumulator_kW = annualHeatBalanceAccumulator_kW;
         }
 
-        double[] balance_kW = acc_annualBalance_kW.getTimeSeries_kW();
+        double[] balance_kW = annualBalanceAccumulator_kW.getTimeSeries_kW();
         // index with peak import
-        int maxIndex = LUXMath.indexOfMax(balance_kW);
+        int maximumIndex = LUXMath.indexOfMaximum(balance_kW);
 
-        double peakTime_h = maxIndex * timeParameters.getTimeStep_h();
-        double duration_h = acc_annualBalance_kW.getDuration();
-        double accStartTime_h = J_RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
-        DataSet ds =
-                acc_annualBalance_kW.getDataSet(
+        double peakTime_h = maximumIndex * timeParameters.getTimeStep_h();
+        double duration_h = annualBalanceAccumulator_kW.getDuration();
+        double accumulatorStartTime_h = RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
+        DataSet dataSet =
+                annualBalanceAccumulator_kW.getDataSet(
                         timeParameters.getRunStartTime_h(),
-                        accStartTime_h,
-                        accStartTime_h + 24 * 7
+                        accumulatorStartTime_h,
+                        accumulatorStartTime_h + 24 * 7
         );
 
-        return ds;
+        return dataSet;
     }
 
-    public DataSet f_getPeakExportWeekDataSet(J_TimeParameters timeParameters) {
-        ZeroAccumulator acc_annualBalance_kW;
-        if (p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
-            acc_annualBalance_kW = acc_annualElectricityBalance_kW;
+    public DataSet getPeakExportWeekDataSet(TimeParameters timeParameters) {
+        Accumulator annualBalanceAccumulator_kW;
+        if (energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
+            annualBalanceAccumulator_kW = annualElectricityBalanceAccumulator_kW;
         } else {
-            acc_annualBalance_kW = acc_annualHeatBalance_kW;
+            annualBalanceAccumulator_kW = annualHeatBalanceAccumulator_kW;
         }
 
-        double[] balance_kW = acc_annualBalance_kW.getTimeSeries_kW();
+        double[] balance_kW = annualBalanceAccumulator_kW.getTimeSeries_kW();
         // index with peak export
-        int minIndex = LUXMath.indexOfMin(balance_kW);
+        int minimumIndex = LUXMath.indexOfMinimum(balance_kW);
 
-        double peakTime_h = minIndex * timeParameters.getTimeStep_h();
-        double duration_h = acc_annualBalance_kW.getDuration();
-        double accStartTime_h = J_RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
-        DataSet ds =
-                acc_annualBalance_kW.getDataSet(
+        double peakTime_h = minimumIndex * timeParameters.getTimeStep_h();
+        double duration_h = annualBalanceAccumulator_kW.getDuration();
+        double accumulatorStartTime_h = RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
+        DataSet dataSet =
+                annualBalanceAccumulator_kW.getDataSet(
                         timeParameters.getRunStartTime_h(),
-                        accStartTime_h,
-                        accStartTime_h + 24 * 7
+                        accumulatorStartTime_h,
+                        accumulatorStartTime_h + 24 * 7
         );
 
-        return ds;
+        return dataSet;
     }
 
-    void f_getCurrentChargingInformation(J_TimeParameters timeParameters) {
-        v_currentChargingPowerBalancingThisGN_kW = 0;
-        v_currentNumberOfChargeRequestsBalancingThisGN = 0;
+    void getCurrentChargingInformation(TimeParameters timeParameters) {
+        currentChargingPowerBalancingThisGridNode_kW = 0;
+        currentNumberOfChargeRequestsBalancingThisGridNode = 0;
 
-        for (GridConnection GC : c_connectedGridConnections) {
-            if (GC.f_getChargingManagement() instanceof J_ChargingManagementGridBalancing) {
-                for (J_EAEV ev : GC.c_electricVehicles) {
-                    v_currentChargingPowerBalancingThisGN_kW += ev.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY);
+        for (GridConnection GC : connectedGridConnections) {
+            if (GC.getChargingManagement() instanceof ChargingManagementGridBalancing) {
+                for (EAElectricVehicle electricVehicle : GC.electricVehicles) {
+                    currentChargingPowerBalancingThisGridNode_kW += electricVehicle.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY);
                 }
-                for (J_EAChargingSession cs : GC.c_chargingSessions) {
-                    v_currentChargingPowerBalancingThisGN_kW += cs.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY);
+                for (EAChargingSession chargingSession : GC.chargingSessions) {
+                    currentChargingPowerBalancingThisGridNode_kW += chargingSession.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY);
                 }
-                v_currentNumberOfChargeRequestsBalancingThisGN += GC
-                    .f_getChargePoint()
+                currentNumberOfChargeRequestsBalancingThisGridNode += GC
+                    .getChargePoint()
                     .getCurrentNumberOfChargeRequests();
             }
         }
         // Low pass filter
         double filterTimeScale_h = 5 * 24;
-        double filterDiffGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
-        v_lowPassedLoadFilter_kW += (v_currentLoad_kW - v_currentChargingPowerBalancingThisGN_kW - v_lowPassedLoadFilter_kW) * filterDiffGain_r;
-        // v_lowPassedLoadFilter_kW += (v_currentLoad_kW - v_lowPassedLoadFilter_kW) * filterDiffGain_r;
+        double filterDifferenceGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
+        lowPassedLoadFilter_kW += (currentLoad_kW - currentChargingPowerBalancingThisGridNode_kW - lowPassedLoadFilter_kW) * filterDifferenceGain_r;
+        // lowPassedLoadFilter_kW += (currentLoad_kW - lowPassedLoadFilter_kW) * filterDifferenceGain_r;
     }
 
-    public int f_getCurrentNumberOfChargeRequestsBalancingThisGN() {
-        return v_currentNumberOfChargeRequestsBalancingThisGN;
+    public int getCurrentNumberOfChargeRequestsBalancingThisGridNode() {
+        return currentNumberOfChargeRequestsBalancingThisGridNode;
     }
 
-    public double f_getCurrentChargingPowerBalancingThisGN_kW() {
-        return v_currentChargingPowerBalancingThisGN_kW;
+    public double getCurrentChargingPowerBalancingThisGridNode_kW() {
+        return currentChargingPowerBalancingThisGridNode_kW;
     }
 
-    public double f_calculateHeatNodeTransportLoss_kW(double latConnectedGN, double lonConnectedGN) {
-        double totalDist_m =
-                GISUtil.calculateManhattanDistance_m(p_latitude, p_longitude, latConnectedGN, lonConnectedGN);
-        double heatLoss_kW = totalDist_m * p_heatLossFactorTransport_kWpm;
+    public double calculateHeatNodeTransportLoss_kW(double latitudeConnectedGN, double longitudeConnectedGN) {
+        double totalDistance_m =
+                GISUtil.calculateManhattanDistance_m(latitude, longitude, latitudeConnectedGN, longitudeConnectedGN);
+        double heatLoss_kW = totalDistance_m * heatLossFactorTransport_kWpm;
 
         return heatLoss_kW;
     }
 
-    void f_sumLoads() {
-        v_currentLoad_kW = 0;
-        v_currentLoss_kW = 0;
+    void sumLoads() {
+        currentLoad_kW = 0;
+        currentLoss_kW = 0;
         // determine the net energy flows from all subconnections by nodetype
-        for (GridNode connectedGN : c_connectedGridNodes) {
-            v_currentLoad_kW += connectedGN.v_currentLoad_kW;
-            if (p_energyCarrier == OL_EnergyCarriers.HEAT
-                    && p_parentNodeID != null
-                    && (!connectedGN.c_connectedGridConnections.isEmpty() || connectedGN.v_currentLoad_kW != 0)) {
+        for (GridNode connectedGN : connectedGridNodes) {
+            currentLoad_kW += connectedGN.currentLoad_kW;
+            if (energyCarrier == OL_EnergyCarriers.HEAT
+                    && parentNodeID != null
+                    && (!connectedGN.connectedGridConnections.isEmpty() || connectedGN.currentLoad_kW != 0)) {
                 double heatLoss_kW = 0;
-                heatLoss_kW = f_calculateHeatNodeTransportLoss_kW(connectedGN.p_latitude, connectedGN.p_longitude);
-                v_currentLoad_kW += heatLoss_kW;
-                v_currentLoss_kW += heatLoss_kW;
+                heatLoss_kW = calculateHeatNodeTransportLoss_kW(connectedGN.latitude, connectedGN.longitude);
+                currentLoad_kW += heatLoss_kW;
+                currentLoss_kW += heatLoss_kW;
             }
         }
 
-        for (GridConnection GC : c_connectedGridConnections) {
-            v_currentLoad_kW += GC.fm_currentBalanceFlows_kW.get(p_energyCarrier);
-            if (p_energyCarrier == OL_EnergyCarriers.HEAT && p_parentNodeID != null) {
-                double heatLoss_kW = p_heatLossFactorDistribution_kW;
-                v_currentLoad_kW += heatLoss_kW;
-                v_currentLoss_kW += heatLoss_kW;
+        for (GridConnection GC : connectedGridConnections) {
+            currentLoad_kW += GC.currentBalanceFlowsMap_kW.get(energyCarrier);
+            if (energyCarrier == OL_EnergyCarriers.HEAT && parentNodeID != null) {
+                double heatLoss_kW = heatLossFactorDistribution_kW;
+                currentLoad_kW += heatLoss_kW;
+                currentLoss_kW += heatLoss_kW;
             }
         }
     }

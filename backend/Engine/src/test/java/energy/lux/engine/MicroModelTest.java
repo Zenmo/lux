@@ -2,7 +2,7 @@ package energy.lux.engine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import energy.lux.engine.dataclasses.*;
-import energy.lux.engine.datastructures.J_FlowsMap;
+import energy.lux.engine.datastructures.FlowsMap;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
@@ -13,9 +13,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Micro-model RUNTIME smoke (MIGRATION_PLAN_FABLE §7 Phase 1.4): a hand-built "grid connection"
  * (a minimal I_AssetOwner) holding two consumption energy assets, stepped through one day.
- * Each step samples the profiles, computes each asset's J_FlowPacket, and aggregates them into a
- * connection-level J_FlowsMap — the exact per-GC pattern of GridConnection.f_operateFixedAssets.
- * Proves the ASSEMBLED engine's physics (J_EAProfile, J_ProfilePointer, J_FlowsMap, time model) RUNS,
+ * Each step samples the profiles, computes each asset's FlowPacket, and aggregates them into a
+ * connection-level FlowsMap — the exact per-GC pattern of GridConnection.operateFixedAssets.
+ * Proves the ASSEMBLED engine's physics (EAProfile, ProfilePointer, FlowsMap, time model) RUNS,
  * without the AnyLogic agent lifecycle (no onCreate / Engine / Experiment).
  *
  * <p>Ported 2026-07-25 from the lux-refactor spike gate program
@@ -26,53 +26,53 @@ public class MicroModelTest {
 
     /** Minimal grid-connection stand-in: the 3-method asset-owner contract. */
     static final class Owner implements I_AssetOwner {
-        final List<J_EA> assets = new ArrayList<>();
-        public void f_connectToJ_EA(J_EA ea, J_TimeParameters tp) { assets.add(ea); }
-        public void f_removeTheJ_EA(J_EA ea) { assets.remove(ea); }
-        public boolean f_isActive() { return true; }
+        final List<EA> assets = new ArrayList<>();
+        public void connectToEA(EA ea, TimeParameters timeParameters) { assets.add(ea); }
+        public void removeTheEA(EA ea) { assets.remove(ea); }
+        public boolean isActive() { return true; }
     }
 
-    static J_ProfilePointer profile(String name, double dt, DoubleUnaryOperator kwhPerQuarterByHour) {
+    static ProfilePointer profile(String name, double dt, DoubleUnaryOperator kwhPerQuarterByHour) {
         int n = (int) (8760 / dt);
         double[] a = new double[n];
         for (int i = 0; i < n; i++) a[i] = kwhPerQuarterByHour.applyAsDouble((i * dt) % 24);
-        return new J_ProfilePointer(name, a, dt, 0, OL_ProfileUnits.KWHPQUARTERHOUR);
+        return new ProfilePointer(name, a, dt, 0, OL_ProfileUnits.KWHPQUARTERHOUR);
     }
 
     @Test
     void microModelEngineRuns() {
         double dt = 0.25; // 15-min steps
-        J_TimeParameters tp = new J_TimeParameters(dt, 2023, 0, 8760, 26, 2);
-        J_TimeVariables tv = new J_TimeVariables();
+        TimeParameters timeParameters = new TimeParameters(dt, 2023, 0, 8760, 26, 2);
+        TimeVariables timeVariables = new TimeVariables();
         Owner gc = new Owner();
 
         // Two real energy assets on the connection: a flat base load + a daytime office load.
-        new J_EAProfile(gc, OL_EnergyCarriers.ELECTRICITY,
+        new EAProfile(gc, OL_EnergyCarriers.ELECTRICITY,
                 profile("base", dt, h -> 0.25),                                   // 0.25 kWh/qtr -> 1.0 kW
-                OL_AssetFlowCategories.fixedConsumptionElectric_kW, tp);
-        new J_EAProfile(gc, OL_EnergyCarriers.ELECTRICITY,
+                OL_AssetFlowCategories.fixedConsumptionElectric_kW, timeParameters);
+        new EAProfile(gc, OL_EnergyCarriers.ELECTRICITY,
                 profile("office", dt, h -> Math.max(0, Math.sin((h - 6) / 12 * Math.PI)) * 2.0), // peak 2 kWh/qtr -> 8 kW
-                OL_AssetFlowCategories.fixedConsumptionElectric_kW, tp);
+                OL_AssetFlowCategories.fixedConsumptionElectric_kW, timeParameters);
 
         double totalEnergy_kWh = 0, peak_kW = 0;
         int peakStep = 0;
         System.out.printf("%-5s %-6s %-9s%n", "step", "hour", "load_kW");
         for (int step = 0; step < 96; step++) {         // one day
-            double t_h = step * dt;
-            J_FlowsMap gcFlows = new J_FlowsMap();
+            double time_h = step * dt;
+            FlowsMap gcFlows = new FlowsMap();
             gcFlows.put(OL_EnergyCarriers.ELECTRICITY, 0.0);
-            tv.updateTimeVariables(step, tp);
-            for (J_EA ea : gc.assets) {                 // aggregate each asset's flows (GridConnection pattern)
-                J_EAProfile p = (J_EAProfile) ea;
-                p.getProfilePointer().updateValue(t_h);
-                J_FlowPacket fp = p.f_updateAllFlows(tv);
+            timeVariables.updateTimeVariables(step, timeParameters);
+            for (EA ea : gc.assets) {                 // aggregate each asset's flows (GridConnection pattern)
+                EAProfile p = (EAProfile) ea;
+                p.getProfilePointer().updateValue(time_h);
+                FlowPacket flowPacket = p.updateAllFlows(timeVariables);
                 gcFlows.put(OL_EnergyCarriers.ELECTRICITY,
-                        gcFlows.get(OL_EnergyCarriers.ELECTRICITY) + fp.flowsMap.get(OL_EnergyCarriers.ELECTRICITY));
+                        gcFlows.get(OL_EnergyCarriers.ELECTRICITY) + flowPacket.flowsMap.get(OL_EnergyCarriers.ELECTRICITY));
             }
             double load_kW = gcFlows.get(OL_EnergyCarriers.ELECTRICITY);
             totalEnergy_kWh += load_kW * dt;
             if (load_kW > peak_kW) { peak_kW = load_kW; peakStep = step; }
-            if (step % 8 == 0) System.out.printf("%-5d %-6.2f %-9.3f%n", step, t_h, load_kW);
+            if (step % 8 == 0) System.out.printf("%-5d %-6.2f %-9.3f%n", step, time_h, load_kW);
         }
         System.out.printf("%nday total consumption : %.2f kWh%n", totalEnergy_kWh);
         System.out.printf("peak load             : %.3f kW at %.2f h%n", peak_kW, peakStep * dt);

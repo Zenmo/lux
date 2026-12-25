@@ -26,8 +26,8 @@ public class HeatInputsFactory {
 
     public HeatInputs create(EnergyModel em) {
         // Created per call: the factory is reused across sessions, the RNG must not be.
-        LoaderRandom aircoRng = em.Houses.isEmpty() ? null : new LoaderRandom.Seeded(AIRCO_RNG_SEED);
-        List<GridConnection> all = em.f_getAllGridConnections();
+        LoaderRandom aircoRng = em.houses.isEmpty() ? null : new LoaderRandom.Seeded(AIRCO_RNG_SEED);
+        List<GridConnection> all = em.getAllGridConnections();
 
         List<InputDefDefault> inputObjects = new ArrayList<>();
         if (!getHouses(all).isEmpty()) {
@@ -50,7 +50,7 @@ public class HeatInputsFactory {
         // buffer as ... / p_avgPTPower_kWpm2 (HouseholdPTSlider.setPTSystemHouses), so at 0 it divides 0 by 0, writes
         // NaN capacities and poisons every total downstream. AnyLogic shows the slider regardless and would produce
         // the same NaN; showing it only where PT is real is a deliberate headless deviation.
-        if (em.avgc_data.avgPTPower_kWpm2() > 0) {
+        if (em.averageGCData.averagePTPower_kWpm2() > 0) {
             inputObjects.add(new HouseholdPTSlider().getInputDefWithDescriptions());
         }
         inputObjects.add(new InsulationSlider().getInputDefWithDescriptions());
@@ -81,7 +81,7 @@ public class HeatInputsFactory {
         sliders.add(new CompanyHybridHeatPumpSlider().getInputDefWithDescriptions());
         sliders.add(new CompanyDistrictHeatingSlider().getInputDefWithDescriptions());
         // Only show the custom heating type slider if there are custom heating types loaded in at start of model.
-        if (hasHeatingType(getCompanies(em.f_getAllGridConnections()), OL_GridConnectionHeatingType.CUSTOM)) {
+        if (hasHeatingType(getCompanies(em.getAllGridConnections()), OL_GridConnectionHeatingType.CUSTOM)) {
             sliders.add(new CompanyCustomHeatingSlider().getInputDefWithDescriptions());
         }
         return sliders;
@@ -89,7 +89,7 @@ public class HeatInputsFactory {
 
     private static boolean hasHeatingType(List<? extends GridConnection> gcs, OL_GridConnectionHeatingType type) {
         for (GridConnection gc : gcs) {
-            if (gc.f_getCurrentHeatingType() == type) {
+            if (gc.getCurrentHeatingType() == type) {
                 return true;
             }
         }

@@ -4,9 +4,9 @@ import energy.lux.dto.HeatGridIds;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.energyassets.I_ProfileAsset;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_HeatNodeType;
@@ -25,26 +25,26 @@ public final class HeatGridLayer {
     }
 
     public static HeatGridIds idsOf(EnergyModel energyModel, GridNode gridNode) {
-        if (gridNode.p_energyCarrier != OL_EnergyCarriers.HEAT) {
+        if (gridNode.energyCarrier != OL_EnergyCarriers.HEAT) {
             return null;
         }
-        if (SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(gridNode.p_gridNodeID)
-                && gridNode.c_connectedGridConnections.stream().noneMatch(gc -> gc.v_isActive)) {
+        if (SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(gridNode.gridNodeID)
+                && gridNode.connectedGridConnections.stream().noneMatch(gc -> gc.isActive)) {
             return null;
         }
         return idsFrom(energyModel, gridNode);
     }
 
     private static HeatGridIds idsOf(EnergyModel energyModel, GridConnection gridConnection) {
-        if (gridConnection.p_parentNodeHeat == null || !takesDistrictHeat(gridConnection)) {
+        if (gridConnection.parentNodeHeat == null || !takesDistrictHeat(gridConnection)) {
             return null;
         }
-        return idsFrom(energyModel, gridConnection.p_parentNodeHeat);
+        return idsFrom(energyModel, gridConnection.parentNodeHeat);
     }
 
-    public static HeatGridIds idsOf(EnergyModel energyModel, GIS_Object building) {
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (!gridConnection.v_isActive) {
+    public static HeatGridIds idsOf(EnergyModel energyModel, GISObject building) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            if (!gridConnection.isActive) {
                 continue;
             }
             HeatGridIds ids = idsOf(energyModel, gridConnection);
@@ -56,7 +56,7 @@ public final class HeatGridLayer {
     }
 
     private static boolean takesDistrictHeat(GridConnection gridConnection) {
-        if (gridConnection.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood neighbourhood) {
+        if (gridConnection.getHeatingManagement() instanceof HeatingManagementNeighborhood neighbourhood) {
             for (OL_Sectors sector : NEIGHBOURHOOD_SECTORS) {
                 for (OL_GridConnectionHeatingType type : neighbourhood.getHeatAssetTypes(sector)) {
                     if (!DISTRICT_HEAT_TYPES.contains(type)) {
@@ -70,7 +70,7 @@ public final class HeatGridLayer {
             }
             return false;
         }
-        OL_GridConnectionHeatingType heatingType = gridConnection.f_getCurrentHeatingType();
+        OL_GridConnectionHeatingType heatingType = gridConnection.getCurrentHeatingType();
         return DISTRICT_HEAT_TYPES.contains(heatingType) || heatingType == OL_GridConnectionHeatingType.CUSTOM;
     }
 
@@ -82,8 +82,8 @@ public final class HeatGridLayer {
         Set<GridNode> seen = new HashSet<>();
         GridNode node = gridNode;
         while (node != null && seen.add(node)) {
-            if (node.p_heatNodeType == type) {
-                return node.p_gridNodeID;
+            if (node.heatNodeType == type) {
+                return node.gridNodeID;
             }
             node = parentOf(energyModel, node);
         }
@@ -91,12 +91,12 @@ public final class HeatGridLayer {
     }
 
     private static GridNode parentOf(EnergyModel energyModel, GridNode gridNode) {
-        String parentId = gridNode.p_parentNodeID;
+        String parentId = gridNode.parentNodeID;
         if (parentId == null) {
             return null;
         }
-        for (GridNode candidate : energyModel.pop_gridNodes) {
-            if (parentId.equals(candidate.p_gridNodeID)) {
+        for (GridNode candidate : energyModel.gridNodes) {
+            if (parentId.equals(candidate.gridNodeID)) {
                 return candidate;
             }
         }

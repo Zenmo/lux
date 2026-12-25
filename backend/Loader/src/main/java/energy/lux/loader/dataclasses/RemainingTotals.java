@@ -1,6 +1,6 @@
 package energy.lux.loader.dataclasses;
 
-import energy.lux.engine.dataclasses.J_AVGC_data;
+import energy.lux.engine.dataclasses.AverageGCData;
 import energy.lux.engine.optionlists.*;
 import energy.lux.loader.datarecords.NeighbourhoodData;
 import java.util.*;
@@ -23,9 +23,9 @@ public class RemainingTotals {
 	private boolean isFinalized = false;
 
 	//TEMPORARY SOLUTION FOR NOW TO CONVERT GAS IN M3, UNTIL LOMBOK PACKAGE IS IN KWH OR OTHER SOLUTION
-	private J_AVGC_data avgc_data;
+	private AverageGCData avgc_data;
 
-	public RemainingTotals(NeighbourhoodData dataNBH, J_AVGC_data avgc_data) {
+	public RemainingTotals(NeighbourhoodData dataNBH, AverageGCData avgc_data) {
 
 		//TEMPORARY
 		this.avgc_data = avgc_data;

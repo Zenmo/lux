@@ -2,8 +2,8 @@ package energy.lux.uiservices.engineinterfaces.mobility.households;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.I_Vehicle;
-import energy.lux.engine.energyassets.J_EA;
-import energy.lux.engine.energyassets.J_EAEV;
+import energy.lux.engine.energyassets.EA;
+import energy.lux.engine.energyassets.EAElectricVehicle;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.inputs.MobilitySliderIds;
@@ -59,11 +59,11 @@ public class HouseholdPrivateEVV2GCapabilitySlider implements I_InputDefImplemen
      * Current V2G-capable percentage of the private-parked EVs (denominator = nbPrivateEVs, source l.1404).
      */
     public static double evV2GCapable_pct(List<GCHouse> houses) {
-        List<J_EAEV> evs = new ArrayList<>();
+        List<EAElectricVehicle> evs = new ArrayList<>();
         for (GCHouse h : houses) {
-            if (h.v_isActive && h.p_eigenOprit) {
-                for (I_Vehicle v : h.c_vehicleAssets) {
-                    if (v instanceof J_EAEV ev) {
+            if (h.isActive && h.eigenOprit) {
+                for (I_Vehicle v : h.vehicleAssets) {
+                    if (v instanceof EAElectricVehicle ev) {
                         evs.add(ev);
                     }
                 }
@@ -72,7 +72,7 @@ public class HouseholdPrivateEVV2GCapabilitySlider implements I_InputDefImplemen
         if (evs.isEmpty()) {
             return 0;
         }
-        long n = evs.stream().filter(J_EAEV::getV2GCapable).count();
+        long n = evs.stream().filter(EAElectricVehicle::getV2GCapable).count();
         return 100.0 * n / evs.size();
     }
 
@@ -89,18 +89,18 @@ public class HouseholdPrivateEVV2GCapabilitySlider implements I_InputDefImplemen
             List<GCHouse> gcListHouses,
             List<I_Vehicle> orderedVehiclesPrivateParking
     ) {
-        List<I_Vehicle> all = findAll(orderedVehiclesPrivateParking, v -> gcListHouses.contains(((J_EA) v).getOwner())
-                && v instanceof J_EAEV
-                && ((J_EAEV) v).getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE);
-        List<J_EAEV> evs = all
+        List<I_Vehicle> all = findAll(orderedVehiclesPrivateParking, v -> gcListHouses.contains(((EA) v).getOwner())
+                && v instanceof EAElectricVehicle
+                && ((EAElectricVehicle) v).getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE);
+        List<EAElectricVehicle> evs = all
             .stream()
-            .map(v -> (J_EAEV) v)
+            .map(v -> (EAElectricVehicle) v)
             .collect(Collectors.toList());
         int totalNbEVs = evs.size();
-        int currentNbEVsV2GCapable = (int) evs.stream().filter(J_EAEV::getV2GCapable).count();
+        int currentNbEVsV2GCapable = (int) evs.stream().filter(EAElectricVehicle::getV2GCapable).count();
         int nbEVsV2GCapableGoal = roundToInt(goal_pct / 100.0 * totalNbEVs);
         while (currentNbEVsV2GCapable < nbEVsV2GCapableGoal) {
-            J_EAEV j_ea =
+            EAElectricVehicle j_ea =
                     findFirst(evs, x -> x.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE && !x.getV2GCapable());
             j_ea.setV2GCapable(true);
             currentNbEVsV2GCapable++;
@@ -108,7 +108,7 @@ public class HouseholdPrivateEVV2GCapabilitySlider implements I_InputDefImplemen
             evs.add(0, j_ea);
         }
         while (currentNbEVsV2GCapable > nbEVsV2GCapableGoal) {
-            J_EAEV j_ea = findFirst(evs, x -> x.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE
+            EAElectricVehicle j_ea = findFirst(evs, x -> x.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE
                     && x.getV2GCapable());
             j_ea.setV2GCapable(false);
             currentNbEVsV2GCapable--;
@@ -116,6 +116,6 @@ public class HouseholdPrivateEVV2GCapabilitySlider implements I_InputDefImplemen
             evs.add(0, j_ea);
         }
         // (stripped UI staart)
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
     }
 }

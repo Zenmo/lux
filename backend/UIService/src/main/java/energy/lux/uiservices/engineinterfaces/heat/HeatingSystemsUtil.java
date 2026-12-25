@@ -2,8 +2,8 @@ package energy.lux.uiservices.engineinterfaces.heat;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.dataclasses.J_AVGC_data;
-import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.dataclasses.AverageGCData;
+import energy.lux.engine.dataclasses.TimeParameters;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GCUtility;
@@ -26,9 +26,9 @@ public class HeatingSystemsUtil {
         int nbGCsWithHeating = 0;
         int nbGCsWithThisHeatingType = 0;
         for (GridConnection gc : gcs) {
-            if (gc.v_isActive && gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
+            if (gc.isActive && gc.getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
                 nbGCsWithHeating++;
-                if (gc.f_getCurrentHeatingType() == type) {
+                if (gc.getCurrentHeatingType() == type) {
                     nbGCsWithThisHeatingType++;
                 }
             }
@@ -41,19 +41,19 @@ public class HeatingSystemsUtil {
         // Het BEREIK dat f_setHeatingSystems voor dit type kan halen, uit dezelfde tellingen die de bron zelf
         // maakt (setHeatingSystems hieronder, r.492-505 in de bron). Twee dingen zitten wel in de NOEMER maar kunnen
         // nooit omgezet worden, en die maken 0..100 tot een leugen:
-        //   - SPOOK-installaties (f_getHeatingTypeIsGhost) tellen mee als warmte-installatie maar staan in geen
+        //   - SPOOK-installaties (getHeatingTypeIsGhost) tellen mee als warmte-installatie maar staan in geen
         //     enkele pool, dus ze kunnen niet naar een ander type en niet weg van hun eigen type;
         //   - CUSTOM wordt geteld maar krijgt in de bron helemaal geen pool - f_addHeatAsset kan het niet bouwen.
         // Vraag je meer dan bereikbaar is, dan gooit de bron "No more GC left to change into raised slider type!"
         // en bij verlagen onder het spook-aantal loopt hij op een null. Dit bereik is precies de rand daarvoor.
         int total = 0, ownAll = 0, ownGhost = 0, othersConvertible = 0;
         for (GridConnection gc : gcList) {
-            if (!gc.v_isActive || gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) {
+            if (!gc.isActive || gc.getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) {
                 continue;
             }
             total++;
-            OL_GridConnectionHeatingType heating = gc.f_getCurrentHeatingType();
-            boolean ghost = gc.f_getHeatingTypeIsGhost();
+            OL_GridConnectionHeatingType heating = gc.getCurrentHeatingType();
+            boolean ghost = gc.getHeatingTypeIsGhost();
             if (heating == type) {
                 ownAll++;
                 if (ghost) {
@@ -112,7 +112,7 @@ public class HeatingSystemsUtil {
      * RNG). Ghost heating systems are counted but never mutated (kept in the counts, excluded from the pools).
      * When RAISING it converts other (non-ghost) types into the target; when LOWERING it converts the target
      * back (gas-burner -&gt; hybrid-heatpump, every other type -&gt; gas-burner). Verbatim body; only the
-     * trailing UI staart is replaced by {@link EnergyModel#f_updateActiveAssetsMetaData()}.
+     * trailing UI staart is replaced by {@link EnergyModel#updateActiveAssetsMetaData()}.
      */
     public static void setHeatingSystems(
             EnergyModel em,
@@ -127,36 +127,36 @@ public class HeatingSystemsUtil {
         List<GridConnection> gasBurnerGCs = new ArrayList<>(), hybridHeatpumpGCs = new ArrayList<>(), electricHeatpumpGCs =
                 new ArrayList<>(), HTHeatGridGCs = new ArrayList<>(), LTHeatGridGCs = new ArrayList<>();
         for (GridConnection GC : gcList) {
-            if (GC.v_isActive && GC.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
+            if (GC.isActive && GC.getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
                 totalNrOfHeatingSystems++;
-                switch (GC.f_getCurrentHeatingType()) {
+                switch (GC.getCurrentHeatingType()) {
                     case GAS_BURNER:
                         nbGasBurners++;
-                        if (!GC.f_getHeatingTypeIsGhost()) {
+                        if (!GC.getHeatingTypeIsGhost()) {
                             gasBurnerGCs.add(GC);
                         }
                         break;
                     case HYBRID_HEATPUMP:
                         nbHybridHeatpumps++;
-                        if (!GC.f_getHeatingTypeIsGhost()) {
+                        if (!GC.getHeatingTypeIsGhost()) {
                             hybridHeatpumpGCs.add(GC);
                         }
                         break;
                     case ELECTRIC_HEATPUMP:
                         nbElectricHeatpumps++;
-                        if (!GC.f_getHeatingTypeIsGhost()) {
+                        if (!GC.getHeatingTypeIsGhost()) {
                             electricHeatpumpGCs.add(GC);
                         }
                         break;
                     case DISTRICTHEAT:
                         nbHTHeatGrid++;
-                        if (!GC.f_getHeatingTypeIsGhost()) {
+                        if (!GC.getHeatingTypeIsGhost()) {
                             HTHeatGridGCs.add(GC);
                         }
                         break;
                     case LT_DISTRICTHEAT:
                         nbLTHeatGrid++;
-                        if (!GC.f_getHeatingTypeIsGhost()) {
+                        if (!GC.getHeatingTypeIsGhost()) {
                             LTHeatGridGCs.add(GC);
                         }
                         break;
@@ -215,10 +215,10 @@ public class HeatingSystemsUtil {
                             "orderedHeatingSystemGClist does not contain a GC found by this function!"
                     );
                 }
-                changingGC.f_disconnectFromHeatGridNode();
-                changingGC.f_removeAllHeatingAssets();
+                changingGC.disconnectFromHeatGridNode();
+                changingGC.removeAllHeatingAssets();
                 addHeatAsset(em, changingGC, changedSliderHeatingType, calculatePeakHeatDemand_kW(changingGC));
-                changingGC.f_addHeatManagement(changedSliderHeatingType, false);
+                changingGC.addHeatManagement(changedSliderHeatingType, false);
                 currentNumberOfChangedHeatingType++;
             }
         } else {
@@ -242,15 +242,15 @@ public class HeatingSystemsUtil {
                     changingGC = findFirst(orderedHeatingSystemGCList, gc -> LTHeatGridGCs.contains(gc));
                     LTHeatGridGCs.remove(changingGC);
                 }
-                changingGC.f_disconnectFromHeatGridNode();
-                changingGC.f_removeAllHeatingAssets();
+                changingGC.disconnectFromHeatGridNode();
+                changingGC.removeAllHeatingAssets();
                 addHeatAsset(em, changingGC, newHeatingType, calculatePeakHeatDemand_kW(changingGC));
-                changingGC.f_addHeatManagement(newHeatingType, false);
+                changingGC.addHeatManagement(newHeatingType, false);
                 currentNumberOfChangedHeatingType--;
             }
         }
         // (stripped UI staart: f_setScenarioToCustom + f_resetSettings)
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
     }
 
     /**
@@ -263,17 +263,17 @@ public class HeatingSystemsUtil {
             double maxHeatOutputPower_kW
     ) {
         maxHeatOutputPower_kW = maxHeatOutputPower_kW * 2;
-        J_AVGC_data avgc_data = em.avgc_data;
-        J_TimeParameters timeParameters = em.p_timeParameters;
+        AverageGCData avgc_data = em.averageGCData;
+        TimeParameters timeParameters = em.timeParameters;
         switch (heatAssetType) {
             case GAS_BURNER:
                 {
                     double heatOutputCapacityGasBurner_kW =
-                            max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
-                    new J_EAConversionGasBurner(
+                            max(avgc_data.minimumGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
+                    new EAConversionGasBurner(
                             parentGC,
                             heatOutputCapacityGasBurner_kW,
-                            avgc_data.avgEfficiencyGasBurner_fr(),
+                            avgc_data.averageEfficiencyGasBurner_fr(),
                             timeParameters,
                             90
                     );
@@ -282,38 +282,38 @@ public class HeatingSystemsUtil {
             case HYBRID_HEATPUMP:
                 {
                     double inputCapacityElectric_kW =
-                            max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / 3);
+                            max(avgc_data.minimumHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / 3);
                     addHeatPump(
                             parentGC,
                             timeParameters,
                             inputCapacityElectric_kW,
-                            avgc_data.avgEfficiencyHeatpump_fr(),
-                            avgc_data.avgOutputTemperatureHybridHeatpump_degC(),
-                            em.pp_ambientTemperature_degC.getCurrentValue(),
+                            avgc_data.averageEfficiencyHeatpump_fr(),
+                            avgc_data.averageOutputTemperatureHybridHeatpump_degC(),
+                            em.ambientTemperatureProfilePointer_degC.getCurrentValue(),
                             OL_AmbientTempType.AMBIENT_AIR
                     );
                     double heatOutputCapacityGasBurner_kW =
-                            max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
-                    new J_EAConversionGasBurner(
+                            max(avgc_data.minimumGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
+                    new EAConversionGasBurner(
                             parentGC,
                             heatOutputCapacityGasBurner_kW,
-                            avgc_data.avgEfficiencyGasBurner_fr(),
+                            avgc_data.averageEfficiencyGasBurner_fr(),
                             timeParameters,
-                            avgc_data.avgOutputTemperatureGasBurner_degC()
+                            avgc_data.averageOutputTemperatureGasBurner_degC()
                     );
                     break;
                 }
             case ELECTRIC_HEATPUMP:
                 {
                     double inputCapacityElectric_kW =
-                            max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW);
+                            max(avgc_data.minimumHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW);
                     addHeatPump(
                             parentGC,
                             timeParameters,
                             inputCapacityElectric_kW,
-                            avgc_data.avgEfficiencyHeatpump_fr(),
-                            avgc_data.avgOutputTemperatureElectricHeatpump_degC(),
-                            em.pp_ambientTemperature_degC.getCurrentValue(),
+                            avgc_data.averageEfficiencyHeatpump_fr(),
+                            avgc_data.averageOutputTemperatureElectricHeatpump_degC(),
+                            em.ambientTemperatureProfilePointer_degC.getCurrentValue(),
                             OL_AmbientTempType.AMBIENT_AIR
                     );
                     break;
@@ -321,11 +321,11 @@ public class HeatingSystemsUtil {
             case GAS_CHP:
                 {
                     double outputCapacityElectric_kW =
-                            (maxHeatOutputPower_kW / avgc_data.avgEfficiencyCHP_thermal_fr()) * avgc_data.avgEfficiencyCHP_electric_fr();
-                    double outputTemperature_degC = avgc_data.avgOutputTemperatureCHP_degC();
+                            (maxHeatOutputPower_kW / avgc_data.averageEfficiencyCHPThermal_fr()) * avgc_data.averageEfficiencyCHPElectric_fr();
+                    double outputTemperature_degC = avgc_data.averageOutputTemperatureCHP_degC();
                     double efficiency =
-                            avgc_data.avgEfficiencyCHP_thermal_fr() + avgc_data.avgEfficiencyCHP_electric_fr();
-                    new J_EAConversionGasCHP(
+                            avgc_data.averageEfficiencyCHPThermal_fr() + avgc_data.averageEfficiencyCHPElectric_fr();
+                    new EAConversionGasCHP(
                             parentGC,
                             outputCapacityElectric_kW,
                             maxHeatOutputPower_kW,
@@ -338,10 +338,10 @@ public class HeatingSystemsUtil {
             case DISTRICTHEAT:
                 {
                     double heatOutputCapacityDeliverySet_kW =
-                            max(avgc_data.minDistrictHeatingDeliverySetOutputCapacity_kW(), maxHeatOutputPower_kW);
-                    double outputTemperature_degC = avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
-                    double efficiency = avgc_data.avgEfficiencyDistrictHeatingDeliverySet_fr();
-                    new J_EAConversionHeatDeliverySet(
+                            max(avgc_data.minimumDistrictHeatingDeliverySetOutputCapacity_kW(), maxHeatOutputPower_kW);
+                    double outputTemperature_degC = avgc_data.averageOutputTemperatureDistrictHeatingDeliverySet_degC();
+                    double efficiency = avgc_data.averageEfficiencyDistrictHeatingDeliverySet_fr();
+                    new EAConversionHeatDeliverySet(
                             parentGC,
                             heatOutputCapacityDeliverySet_kW,
                             efficiency,
@@ -353,39 +353,39 @@ public class HeatingSystemsUtil {
                 }
             case LT_DISTRICTHEAT:
                 {
-                    double cop = avgc_data.avgLowTempHeatGridHPCOP();
+                    double cop = avgc_data.averageLowTemperatureHeatGridHeatpumpCoefficientOfPerformance();
                     if (cop <= 0) {
                         throw new IllegalStateException("Low-temperature heat grid COP must be positive.");
                     }
                     double inputCapacityElectric_kW =
-                            max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / cop);
-                    J_EAConversionHeatPump heatPump = addHeatPump(
+                            max(avgc_data.minimumHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / cop);
+                    EAConversionHeatPump heatPump = addHeatPump(
                             parentGC,
                             timeParameters,
                             inputCapacityElectric_kW,
-                            avgc_data.avgEfficiencyHeatpump_fr(),
-                            avgc_data.avgOutputTemperatureElectricHeatpump_degC(),
-                            em.pp_ambientTemperature_degC.getCurrentValue(),
+                            avgc_data.averageEfficiencyHeatpump_fr(),
+                            avgc_data.averageOutputTemperatureElectricHeatpump_degC(),
+                            em.ambientTemperatureProfilePointer_degC.getCurrentValue(),
                             OL_AmbientTempType.HEAT_GRID
                     );
                     // Heat-grid heat pumps keep a fixed configured COP because ambient temperature updates skip them.
-                    heatPump.setCOP(cop);
+                    heatPump.setCoefficientOfPerformance(cop);
                     connectToSliderHeatGrid(em, parentGC);
                     break;
                 }
         }
     }
 
-    private static J_EAConversionHeatPump addHeatPump(
+    private static EAConversionHeatPump addHeatPump(
             GridConnection parentGC,
-            J_TimeParameters timeParameters,
+            TimeParameters timeParameters,
             double inputCapacityElectric_kW,
             double efficiency,
             double outputTemperature_degC,
             double baseTemperature_degC,
             OL_AmbientTempType ambientTempType
     ) {
-        return new J_EAConversionHeatPump(
+        return new EAConversionHeatPump(
                 parentGC,
                 inputCapacityElectric_kW,
                 efficiency,
@@ -404,17 +404,17 @@ public class HeatingSystemsUtil {
      */
     public static void connectToSliderHeatGrid(EnergyModel em, GridConnection gc) {
         GridNode sliderHeatGrid = findFirst(
-                em.pop_gridNodes,
-                node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT
-                        && node.p_heatNodeType == OL_HeatNodeType.ROOT
-                        && SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(node.p_gridNodeID)
+                em.gridNodes,
+                node -> node.energyCarrier == OL_EnergyCarriers.HEAT
+                        && node.heatNodeType == OL_HeatNodeType.ROOT
+                        && SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(node.gridNodeID)
         );
         if (sliderHeatGrid == null) {
             throw new IllegalStateException(
                     "No slider heat grid node found among grid nodes - expected " + SliderGCBuilder.SLIDER_HEAT_GRID_ID
             );
         }
-        gc.f_connectToHeatGridNode(sliderHeatGrid);
+        gc.connectToHeatGridNode(sliderHeatGrid);
     }
 
     private static double calculatePeakHeatDemand_kW(GridConnection gc) {
@@ -424,9 +424,9 @@ public class HeatingSystemsUtil {
                 peakHeatDemand_kW += j_ea.getPeakConsumptionPower_kW();
             }
         }
-        if (gc.p_BuildingThermalAsset != null) {
+        if (gc.buildingThermalAsset != null) {
             double maximalTemperatureDifference_K = 30.0;
-            peakHeatDemand_kW += gc.p_BuildingThermalAsset.getLossFactor_WpK() * maximalTemperatureDifference_K / 1000;
+            peakHeatDemand_kW += gc.buildingThermalAsset.getLossFactor_WpK() * maximalTemperatureDifference_K / 1000;
         }
         return peakHeatDemand_kW;
     }

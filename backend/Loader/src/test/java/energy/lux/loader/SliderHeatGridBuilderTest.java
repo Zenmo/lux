@@ -9,9 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.dataclasses.J_AVGC_data;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.dataclasses.AverageGCData;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
@@ -61,14 +61,14 @@ public class SliderHeatGridBuilderTest {
         assertEquals(Boolean.FALSE, data.show_on_map());
 
         EnergyModel em = new EnergyModel();
-        em.p_timeParameters = new J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
-        em.p_timeVariables = new J_TimeVariables(0, em.p_timeParameters);
-        J_AVGC_data avgc = J_AVGC_data.builder()
-                .minDistrictHeatingDeliverySetOutputCapacity_kW(10.0)
-                .avgOutputTemperatureDistrictHeatingDeliverySet_degC(70.0)
-                .avgEfficiencyDistrictHeatingDeliverySet_fr(0.95)
+        em.timeParameters = new TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
+        em.timeVariables = new TimeVariables(0, em.timeParameters);
+        AverageGCData avgc = AverageGCData.builder()
+                .minimumDistrictHeatingDeliverySetOutputCapacity_kW(10.0)
+                .averageOutputTemperatureDistrictHeatingDeliverySet_degC(70.0)
+                .averageEfficiencyDistrictHeatingDeliverySet_fr(0.95)
                 .build();
-        em.avgc_data = avgc;
+        em.averageGCData = avgc;
 
         LoaderProjectSettings settings = new TestProjectSettings();
         GridNodeBuilder gridNodeBuilder = new GridNodeBuilder();
@@ -76,24 +76,24 @@ public class SliderHeatGridBuilderTest {
         EnergyAssetCreator assetCreator = new EnergyAssetCreator();
         gridNodeBuilder.f_createGridNodes(db, settings, assetCreator, new GISBuilder(), em);
 
-        GridNode sliderNode = em.pop_gridNodes.stream()
-                .filter(n -> SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(n.p_gridNodeID))
+        GridNode sliderNode = em.gridNodes.stream()
+                .filter(n -> SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(n.gridNodeID))
                 .findFirst()
                 .orElseThrow();
-        assertSame(OL_EnergyCarriers.HEAT, sliderNode.p_energyCarrier);
-        assertSame(OL_HeatNodeType.ROOT, sliderNode.p_heatNodeType);
-        assertEquals(1_000_000.0, sliderNode.p_capacity_kW, 1e-9);
-        assertFalse(sliderNode.p_realCapacityAvailable);
+        assertSame(OL_EnergyCarriers.HEAT, sliderNode.energyCarrier);
+        assertSame(OL_HeatNodeType.ROOT, sliderNode.heatNodeType);
+        assertEquals(1_000_000.0, sliderNode.capacity_kW, 1e-9);
+        assertFalse(sliderNode.realCapacityAvailable);
         assertNotNull(sliderNode.gisObject);
-        assertFalse(sliderNode.gisObject.p_showOnMap);
+        assertFalse(sliderNode.gisObject.showOnMap);
 
         // EnergyAssetCreator fallback for a GC without heatNodeID must skip Slider Heatgrid and create "Heatgrid".
-        GCHouse house = em.add_Houses();
+        GCHouse house = em.addHouse();
         house.energyModel = em;
         house.onCreate();
-        house.p_gridConnectionID = "HOUSE_DH";
+        house.gridConnectionID = "HOUSE_DH";
         assetCreator.f_addHeatAsset(house, OL_GridConnectionHeatingType.DISTRICTHEAT, 10.0, em, avgc);
-        assertEquals("Heatgrid", house.p_parentNodeHeatID);
+        assertEquals("Heatgrid", house.parentNodeHeatID);
 
         // GCNeighbourhoodBuilder fallback must also skip Slider Heatgrid and reuse "Heatgrid".
         String nbhHeatId = new ExposedNeighbourhoodBuilder().defaultHeatGridId(assetCreator, em);

@@ -9,7 +9,7 @@ import java.nio.file.Path;
  * (household/truck trip patterns, cooking patterns from data_Generic/*.csv).
  *
  * <p>Backed by a real reader now (was a stub). The API surface + semantics are pinned by the ONLY consumer,
- * {@code J_ActivityTrackerTrips}/{@code J_ActivityTrackerCooking}, which read a row like this:
+ * {@code ActivityTrackerTrips}/{@code ActivityTrackerCooking}, which read a row like this:
  * <pre>
  *   tripsCSV.close();            // (1) REWIND to the start — the ctor reads from the top afterwards
  *   tripsCSV.canReadMore();

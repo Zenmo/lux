@@ -12,11 +12,11 @@ import energy.lux.engine.optionlists.OL_ResultScope;
 
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public interface I_EnergyData {
-    J_RapidRunData getRapidRunData();
+    RapidRunData getRapidRunData();
 
-    J_LiveData getLiveData();
+    LiveData getLiveData();
 
-    J_RapidRunData getPreviousRapidRunData();
+    RapidRunData getPreviousRapidRunData();
 
     OL_ResultScope getScope();
 }

@@ -201,7 +201,7 @@ object CatalogMapper {
     private fun toSettings(catalog: InputCatalog, em: EnergyModel): CatalogSettings {
         // Time values are read from the live model; the rest from the project's own settings.
         val project = catalog.project()
-        val time = em.p_timeParameters
+        val time = em.timeParameters
         return CatalogSettings(
             timeStep_h = time.timeStep_h,
             summerWeekNumber = time.summerWeekNumber,

@@ -4,9 +4,9 @@ import java.util.List;
 import java.util.Set;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_AVGC_data;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.dataclasses.AverageGCData;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.loader.gridconnectionbuilders.BackupGeneratorGCBuilder;
 import energy.lux.loader.gridconnectionbuilders.BatteryBuilder;
 import energy.lux.loader.gridconnectionbuilders.ChargingStationBuilder;
@@ -59,7 +59,7 @@ public class Loader {
     @lombok.Builder.Default
     private final SliderGCBuilder sliderGCBuilder = new SliderGCBuilder();
 
-    //AVGC data reader: Reads the J_AVGC_data values from the AVGC_data Excel in the Loader data folder.
+    //AVGC data reader: Reads the AverageGCData values from the AVGC_data Excel in the Loader data folder.
     @lombok.Builder.Default
     private final AVGCDataReader avgcDataReader = new AVGCDataReader();
 
@@ -121,8 +121,8 @@ public class Loader {
         com.anylogic.engine.Agent.resetRandomStream();
 
         // Load the AVGC data. BEFORE the time parameters.
-        J_AVGC_data avgc_data = avgcDataReader.buildAVGCData(project);
-        energyModel.avgc_data = avgc_data;
+        AverageGCData avgc_data = avgcDataReader.buildAVGCData(project);
+        energyModel.averageGCData = avgc_data;
 
         //Initialize time parameters/variables
         initializeTimeParameters(project, energyModel);
@@ -147,7 +147,7 @@ public class Loader {
         //InitializeSpecificSliderGC (order: after GISRegions, before gridNodes)
         sliderGCBuilder.initializeSpecificSliderGC(db);
 
-        // pop_gridNodes (must precede GCs; fills gridNodeIDsInScope)
+        // gridNodes (must precede GCs; fills gridNodeIDsInScope)
         Set<String> GNIDsInScope = gridNodeBuilder.f_createGridNodes(db, project, energyAssetCreator, gisBuilder, energyModel);
 
         //Create Energy asset GCs
@@ -186,7 +186,7 @@ public class Loader {
         gisBuilder.f_createGISCables(db.c_cable_data, energyModel);
 
         //After all 'agents' are created, initialize the engine: Last connections will be made.
-        energyModel.f_initializeEngine();
+        energyModel.initializeEngine();
 
         //Initialize the asset ordering for the buttons.
         InterfaceStartup.initialAssetOrdering(energyModel);
@@ -199,7 +199,7 @@ public class Loader {
      * Time parameters/variables on the engine.
      */
     protected void initializeTimeParameters(LoaderProjectSettings project, EnergyModel energyModel) {
-        energyModel.p_timeParameters = new J_TimeParameters(
+        energyModel.timeParameters = new TimeParameters(
                 project.time_step_h(),
                 project.start_year(),
                 project.run_start_time_h(),
@@ -207,6 +207,6 @@ public class Loader {
                 project.summer_week_number(),
                 project.winter_week_number());
 
-        energyModel.p_timeVariables = new J_TimeVariables(); // Maybe move to constructor of EnergyModel ?
+        energyModel.timeVariables = new TimeVariables(); // Maybe move to constructor of EnergyModel ?
     }
 }

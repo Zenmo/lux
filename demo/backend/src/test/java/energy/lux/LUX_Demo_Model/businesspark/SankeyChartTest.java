@@ -12,7 +12,7 @@ import energy.lux.dto.SankeyNodeId;
 import energy.lux.dto.SankeyTotals;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -55,7 +55,7 @@ public class SankeyChartTest {
                 .loadAndBuild();
         InputCatalog catalog = InputCatalogFactory.builder()
                 .project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(energyModel);
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
         session = new SimulationSession(energyModel, catalog, "businesspark", "Bedrijventerrein");
     }
 
@@ -89,26 +89,26 @@ public class SankeyChartTest {
     @Test
     void everyFlowIsTheYearTotalTheModelKeeps() {
         assertFlowsAreYearTotals("area", energyModel.getRapidRunData());
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+        for (GridConnection gridConnection : energyModel.gridConnections) {
             if (gridConnection.getRapidRunData() == null) continue;
-            assertFlowsAreYearTotals(gridConnection.p_gridConnectionID, gridConnection.getRapidRunData());
+            assertFlowsAreYearTotals(gridConnection.gridConnectionID, gridConnection.getRapidRunData());
         }
     }
 
     @Test
     void everyBarIsTheSumOfItsFlows() {
         assertBarsAddUp("area", chartOf(energyModel.getRapidRunData()));
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+        for (GridConnection gridConnection : energyModel.gridConnections) {
             if (gridConnection.getRapidRunData() == null) continue;
-            assertBarsAddUp(gridConnection.p_gridConnectionID, chartOf(gridConnection.getRapidRunData()));
+            assertBarsAddUp(gridConnection.gridConnectionID, chartOf(gridConnection.getRapidRunData()));
         }
     }
 
     @Test
     void aConnectionThatOnlyTakesFromTheGridHasNoOwnGenerationBar() {
         GridConnection onlyTakes = null;
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
-            J_RapidRunData yearResults = gridConnection.getRapidRunData();
+        for (GridConnection gridConnection : energyModel.gridConnections) {
+            RapidRunData yearResults = gridConnection.getRapidRunData();
             if (yearResults != null
                     && yearResults.getTotalEnergyProduced_MWh() == 0
                     && yearResults.getTotalEnergyImport_MWh() > ONE_KILOWATT_HOUR_MWH) {
@@ -119,15 +119,15 @@ public class SankeyChartTest {
         assertNotNull(onlyTakes, "the demo needs a connection that generates nothing itself");
 
         List<SankeyNodeId> bars = barsOf(chartOf(onlyTakes.getRapidRunData()));
-        assertFalse(bars.contains(SankeyNodeId.OWN_GENERATION), onlyTakes.p_gridConnectionID + " has the bars " + bars);
-        assertTrue(bars.contains(SankeyNodeId.CONSUMPTION), onlyTakes.p_gridConnectionID + " has the bars " + bars);
+        assertFalse(bars.contains(SankeyNodeId.OWN_GENERATION), onlyTakes.gridConnectionID + " has the bars " + bars);
+        assertTrue(bars.contains(SankeyNodeId.CONSUMPTION), onlyTakes.gridConnectionID + " has the bars " + bars);
     }
 
     @Test
     void theResultsOfTheAreaOfAConnectionAndOfAGroupCarryTheChart() {
         List<GridConnection> companies = new ArrayList<>();
-        for (GCUtility company : energyModel.UtilityConnections) {
-            if (company.v_isActive && companies.size() < 3) {
+        for (GCUtility company : energyModel.utilityConnections) {
+            if (company.isActive && companies.size() < 3) {
                 companies.add(company);
             }
         }
@@ -139,28 +139,28 @@ public class SankeyChartTest {
         );
         assertCarries(
                 chartOf(companies.get(0).getRapidRunData()),
-                session.getResultsData(new ResultsScopeRequest.Connection(companies.get(0).p_gridConnectionID))
+                session.getResultsData(new ResultsScopeRequest.Connection(companies.get(0).gridConnectionID))
         );
-        String coopId = session.configureCustomCoop(companies.stream().map(company -> company.p_gridConnectionID).toList());
+        String coopId = session.configureCustomCoop(companies.stream().map(company -> company.gridConnectionID).toList());
         ResultsData ofGroup;
         try {
             ofGroup = session.getResultsData(new ResultsScopeRequest.Coop(coopId));
         } finally {
             session.removeCustomCoop();
         }
-        EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(companies), energyModel.p_timeParameters, "test group");
+        EnergyCoop group = energyModel.addEnergyCoop(new ArrayList<>(companies), energyModel.timeParameters, "test group");
         try {
-            assertCarries(chartOf(group.v_rapidRunData), ofGroup);
+            assertCarries(chartOf(group.rapidRunData), ofGroup);
         } finally {
-            energyModel.f_removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
-            energyModel.c_actors.remove(group);
+            energyModel.removeEnergyCoop(group, energyModel.timeParameters, energyModel.timeVariables);
+            energyModel.actors.remove(group);
         }
     }
 
     // ------------------------------------------------------------------ helpers
 
     /** The chart as the results carry it: its flows, and the bars that follow from them. */
-    private static SankeyTotals chartOf(J_RapidRunData yearResults) {
+    private static SankeyTotals chartOf(RapidRunData yearResults) {
         return new SankeyTotals(SankeyChart.of(yearResults).getFlows().toArray(new SankeyFlow[0]));
     }
 
@@ -168,7 +168,7 @@ public class SankeyChartTest {
         return Arrays.stream(chart.getNodes()).map(SankeyNode::getNode).toList();
     }
 
-    private static void assertFlowsAreYearTotals(String scope, J_RapidRunData yearResults) {
+    private static void assertFlowsAreYearTotals(String scope, RapidRunData yearResults) {
         for (SankeyFlow flow : SankeyChart.of(yearResults).getFlows()) {
             assertEquals(yearTotalOf(yearResults, flow), flow.getValue_MWh(), 0.0, scope + ": " + nameOf(flow));
             assertTrue(flow.getValue_MWh() > ONE_KILOWATT_HOUR_MWH, scope + ": " + nameOf(flow) + " is drawn");
@@ -176,7 +176,7 @@ public class SankeyChartTest {
     }
 
     /** The model's own year total behind a flow, found from the names of the two bars it runs between. */
-    private static double yearTotalOf(J_RapidRunData yearResults, SankeyFlow flow) {
+    private static double yearTotalOf(RapidRunData yearResults, SankeyFlow flow) {
         String source = flow.getSource().name();
         String target = flow.getTarget().name();
         if (source.startsWith("IMPORT_")) {

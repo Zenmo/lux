@@ -123,10 +123,10 @@ class SessionRegistryTest {
     ): Pair<SessionRegistry, WeakReference<EnergyModel>> {
         val model = EnergyModel()
         val connection = GCUtility()
-        model.c_gridConnections.add(connection)
+        model.gridConnections.add(connection)
         val registry = SessionRegistry(initialSessions = mapOf("businesspark" to openSession(model)))
         // Added after the session stored its start situation, so the ballast is not saved along with it.
-        connection.c_energyAssets.add(BallastAsset())
+        connection.energyAssets.add(BallastAsset())
         return registry to WeakReference(model)
     }
 
@@ -151,7 +151,7 @@ private class ModelReadingLiveSession(energyModel: EnergyModel) : SimulationSess
 
     override fun createLiveModel(): LiveModel = object : LiveModel {
         override fun runTimeStep() {
-            ticksRead += em.c_gridConnections.size
+            ticksRead += em.gridConnections.size
         }
 
         override val timeStep: Duration = 1.hours

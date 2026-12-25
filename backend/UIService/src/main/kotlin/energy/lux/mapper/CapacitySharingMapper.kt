@@ -1,13 +1,13 @@
 package energy.lux.mapper
 
 import energy.lux.dto.CapacityPicture
-import energy.lux.dto.CapacitySharingContract
+import energy.lux.dto.CapacitySharingContract as CapacitySharingContractDto
 import energy.lux.dto.CapacitySharingControl
 import energy.lux.dto.CapacitySharingFlowPair
 import energy.lux.dto.CapacitySharingRequest
 import energy.lux.dto.CapacitySharingState
 import energy.lux.engine.EnergyModel
-import energy.lux.engine.dataclasses.contracts.J_CapacitySharingContract
+import energy.lux.engine.dataclasses.contracts.CapacitySharingContract
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.uiservices.capacitysharing.CapacitySharingCatalog
 import energy.lux.uiservices.capacitysharing.CapacitySharingEffects
@@ -47,7 +47,7 @@ object CapacitySharingMapper {
      * default (BOTH); the weekend distinction is read as "the two profiles differ", which is what the
      * capacities themselves say.
      */
-    private fun toContract(contract: J_CapacitySharingContract): CapacitySharingContract {
+    private fun toContract(contract: CapacitySharingContract): CapacitySharingContractDto {
         val weekDelivery = (0..23).map { contract.getSharedDeliveryCapacityAtHourOfWeekDay_kW(it) }
         val weekendDelivery = (0..23).map { contract.getSharedDeliveryCapacityAtHourOfWeekendDay_kW(it) }
         val weekFeedin = (0..23).map { contract.getSharedFeedinCapacityAtHourOfWeekDay_kW(it) }
@@ -61,9 +61,9 @@ object CapacitySharingMapper {
         }
         val week = if (sharesDelivery) weekDelivery else weekFeedin
         val weekend = if (sharesDelivery) weekendDelivery else weekendFeedin
-        return CapacitySharingContract(
-            receivingId = contract.receivingGC.p_gridConnectionID,
-            sendingId = contract.sendingGC.p_gridConnectionID,
+        return CapacitySharingContractDto(
+            receivingId = contract.receivingGC.gridConnectionID,
+            sendingId = contract.sendingGC.gridConnectionID,
             deliveryOrFeedin = deliveryOrFeedin,
             mode = CapacitySharingEffects.DELIVERY_OR_FEEDIN_OPTIONS[deliveryOrFeedin],
             weekendDistinction = week != weekend,
@@ -110,10 +110,10 @@ object CapacitySharingMapper {
      * are the contract's own week/weekend profiles as the receiving side sees them.
      */
     fun capacityPicture(gc: GridConnection): CapacityPicture {
-        val meta = gc.v_liveConnectionMetaData
+        val meta = gc.liveConnectionMetaData
         return CapacityPicture(
-            id = gc.p_gridConnectionID,
-            ownerID = gc.p_ownerID,
+            id = gc.gridConnectionID,
+            ownerID = gc.ownerID,
             defaultContractedDelivery_kW = meta.defaultContractedDeliveryCapacity_kW,
             defaultContractedFeedin_kW = meta.defaultContractedFeedinCapacity_kW,
             contractedDelivery_kW = meta.contractedDeliveryCapacity_kW,
@@ -130,7 +130,7 @@ object CapacitySharingMapper {
 
     /** The 24 hourly values of one direction/day-kind, summed over every contract this connection carries. */
     private fun hours(gc: GridConnection, delivery: Boolean, weekDay: Boolean): List<Double> {
-        val meta = gc.v_liveConnectionMetaData
+        val meta = gc.liveConnectionMetaData
         return List(24) { h ->
             if (delivery) {
                 if (weekDay) meta.getSharedDeliveryCapacityAtHourOfWeekDay_kW(h)

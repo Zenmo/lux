@@ -14,7 +14,7 @@ import energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder;
 import org.junit.jupiter.api.Test;
 
 /**
- * PHASE 2 milestone test: load BUSINESSPARK (production topology) headless, run f_runRapidSimulation,
+ * PHASE 2 milestone test: load BUSINESSPARK (production topology) headless, run runRapidSimulation,
  * and ASSERT the structural invariants + the regression anchors.
  *
  * <p>Regression anchors (2026-08-19, re-pinned when the default profiles went from hourly to
@@ -51,53 +51,53 @@ public class RunTest {
         EnergyModel em = loader.loadAndBuild();
 
         System.out.println("=== model built ===");
-        System.out.println("gridNodes=" + em.pop_gridNodes.size()
-                + " gridConnections=" + em.c_gridConnections.size()
-                + " connectionOwners=" + em.pop_connectionOwners.size()
-                + " gridOperators=" + em.pop_gridOperators.size()
-                + " energyAssets=" + em.c_energyAssets.size());
-        System.out.println("execList=" + em.c_gridNodeExecutionList.size());
+        System.out.println("gridNodes=" + em.gridNodes.size()
+                + " gridConnections=" + em.gridConnections.size()
+                + " connectionOwners=" + em.addedConnectionOwners.size()
+                + " gridOperators=" + em.gridOperators.size()
+                + " energyAssets=" + em.energyAssets.size());
+        System.out.println("execList=" + em.gridNodeExecutionList.size());
 
         long t0 = System.currentTimeMillis();
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         long dt = System.currentTimeMillis() - t0;
 
         System.out.println("=== KPIs ===");
         System.out.printf("run wall-clock: %.1f s%n", dt / 1000.0);
-        System.out.println("totalEnergyConsumed_MWh   = " + em.v_totalEnergyConsumed_MWh);
-        System.out.println("totalEnergyProduced_MWh   = " + em.v_totalEnergyProduced_MWh);
-        System.out.println("totalEnergyImport_MWh     = " + em.v_totalEnergyImport_MWh);
-        System.out.println("totalEnergyExport_MWh     = " + em.v_totalEnergyExport_MWh);
-        System.out.println("totalDeltaStoredEnergy_MWh= " + em.v_totalDeltaStoredEnergy_MWh);
-        System.out.println("rapidRunData present = " + (em.v_rapidRunData != null));
+        System.out.println("totalEnergyConsumed_MWh   = " + em.totalEnergyConsumed_MWh);
+        System.out.println("totalEnergyProduced_MWh   = " + em.totalEnergyProduced_MWh);
+        System.out.println("totalEnergyImport_MWh     = " + em.totalEnergyImport_MWh);
+        System.out.println("totalEnergyExport_MWh     = " + em.totalEnergyExport_MWh);
+        System.out.println("totalDeltaStoredEnergy_MWh= " + em.totalDeltaStoredEnergy_MWh);
+        System.out.println("rapidRunData present = " + (em.rapidRunData != null));
 
         // ---- assertions (38 Excel electric nodes + 1 pre-created slider heat grid node) ----
-        assertEquals(39, em.pop_gridNodes.size(), "gridNodes");
+        assertEquals(39, em.gridNodes.size(), "gridNodes");
         // By default a grid node brings only its position to the map, no shape of its own.
-        assertEquals(39, em.pop_gridNodes.stream().filter(gn -> gn.gisObject != null && gn.gisObject.p_GISRegion_coords == null).count(),
+        assertEquals(39, em.gridNodes.stream().filter(gn -> gn.gisObject != null && gn.gisObject.gisRegionCoordinates == null).count(),
                 "grid nodes with a position and no shape");
-        assertEquals(225, em.c_gridConnections.size(), "gridConnections (225 = with the survey fixture; 223 = fixture missing)");
-        assertEquals(230, em.pop_connectionOwners.size(), "connectionOwners");
-        assertEquals(1, em.pop_gridOperators.size(), "gridOperators");
-        assertEquals(1491, em.c_energyAssets.size(), "energyAssets");
-        assertEquals(39, em.c_gridNodeExecutionList.size(), "execList");
+        assertEquals(225, em.gridConnections.size(), "gridConnections (225 = with the survey fixture; 223 = fixture missing)");
+        assertEquals(230, em.addedConnectionOwners.size(), "connectionOwners");
+        assertEquals(1, em.gridOperators.size(), "gridOperators");
+        assertEquals(1491, em.energyAssets.size(), "energyAssets");
+        assertEquals(39, em.gridNodeExecutionList.size(), "execList");
         // Every row of the cable file is in the model, also the cables that are stored in several pieces.
-        long cables = em.pop_GIS_Objects.stream()
-                .filter(o -> o.p_GISObjectType == OL_GISObjectType.LV_CABLE || o.p_GISObjectType == OL_GISObjectType.MV_CABLE)
+        long cables = em.gisObjects.stream()
+                .filter(o -> o.gisObjectType == OL_GISObjectType.LV_CABLE || o.gisObjectType == OL_GISObjectType.MV_CABLE)
                 .count();
         assertEquals(125, cables, "cables");
-        assertNotNull(em.v_rapidRunData, "rapidRunData must be present after the run");
+        assertNotNull(em.rapidRunData, "rapidRunData must be present after the run");
 
         // Same closure identity as ParityHarness.checkBalanceIntegrity / EnergyModel's own balance check.
-        double closure = em.v_totalEnergyImport_MWh + em.v_totalEnergyProduced_MWh
-                - (em.v_totalEnergyExport_MWh + em.v_totalEnergyConsumed_MWh + em.v_totalDeltaStoredEnergy_MWh);
+        double closure = em.totalEnergyImport_MWh + em.totalEnergyProduced_MWh
+                - (em.totalEnergyExport_MWh + em.totalEnergyConsumed_MWh + em.totalDeltaStoredEnergy_MWh);
         System.out.printf("balance closure           = %.3e MWh (tol %.0e)%n", closure, BALANCE_TOLERANCE_MWh);
         assertTrue(Math.abs(closure) <= BALANCE_TOLERANCE_MWh,
                 () -> String.format("balance closure %.3e MWh exceeds tolerance %.0e", closure, BALANCE_TOLERANCE_MWh));
 
         // Bit-exact: JUnit's assertEquals(double,double) with no delta compares doubleToLongBits.
-        assertEquals(EXPECT_CONSUMED_MWh, em.v_totalEnergyConsumed_MWh, "BUSINESSPARK consumed anchor (bit-exact)");
-        assertEquals(EXPECT_PRODUCED_MWh, em.v_totalEnergyProduced_MWh, "BUSINESSPARK produced anchor (bit-exact)");
+        assertEquals(EXPECT_CONSUMED_MWh, em.totalEnergyConsumed_MWh, "BUSINESSPARK consumed anchor (bit-exact)");
+        assertEquals(EXPECT_PRODUCED_MWh, em.totalEnergyProduced_MWh, "BUSINESSPARK produced anchor (bit-exact)");
 
         System.out.println("RUN OK");
     }

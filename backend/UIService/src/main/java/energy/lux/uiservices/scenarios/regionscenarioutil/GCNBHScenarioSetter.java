@@ -6,18 +6,18 @@ import static com.anylogic.engine.Utilities.traceln;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.I_Vehicle;
-import energy.lux.engine.energyassets.J_EA;
-import energy.lux.engine.energyassets.J_EAConsumption;
-import energy.lux.engine.energyassets.J_EAProduction;
-import energy.lux.engine.energyassets.J_EAStorageElectric;
+import energy.lux.engine.energyassets.EA;
+import energy.lux.engine.energyassets.EAConsumption;
+import energy.lux.engine.energyassets.EAProduction;
+import energy.lux.engine.energyassets.EAStorageElectric;
 import energy.lux.engine.gridconnections.GCNeighborhood;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementLocalBalancing;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementOff;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPeakShaving;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPrice;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementLocalBalancing;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementOff;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementPeakShaving;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementPrice;
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I_CurtailManagement;
-import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.J_CurtailManagementContractCapacity;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
+import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.CurtailManagementContractCapacity;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -36,14 +36,14 @@ public class GCNBHScenarioSetter {
 
     public static void setGCNBHScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings, EnergyModel energyModel) {
         //Remove additional solar fields
-        List<J_EAProduction> additionalSolarFields = findAll(NBH.c_productionAssets, x -> x.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC && x.getName().equals(RegionSolarfarmSlider.ADDITIONAL_SOLARFIELD_NAME) && !NBH.existingSolarfarms.contains(x));
-        for (J_EAProduction additionalSolarField : additionalSolarFields) {
+        List<EAProduction> additionalSolarFields = findAll(NBH.productionAssets, x -> x.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC && x.getName().equals(RegionSolarfarmSlider.ADDITIONAL_SOLARFIELD_NAME) && !NBH.existingSolarfarms.contains(x));
+        for (EAProduction additionalSolarField : additionalSolarFields) {
             additionalSolarField.removeEnergyAsset();
         }
 
         //Remove additional turbines
-        List<J_EA> additionalTurbines = findAll(NBH.c_energyAssets, x -> x.getEAType() == OL_EnergyAssetType.WINDMILL && !NBH.existingWindfarms.contains(x));
-        for (J_EA additionalTurbine : additionalTurbines) {
+        List<EA> additionalTurbines = findAll(NBH.energyAssets, x -> x.getEAType() == OL_EnergyAssetType.WINDMILL && !NBH.existingWindfarms.contains(x));
+        for (EA additionalTurbine : additionalTurbines) {
             additionalTurbine.removeEnergyAsset();
         }
 
@@ -72,12 +72,12 @@ public class GCNBHScenarioSetter {
     }
 
     private static void f_setSavingsScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings) {
-        if (NBH.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
+        if (NBH.getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
             heatingManagement.setHeatSavings_fr(OL_Sectors.SERVICES, combinedHeatSavings_fr(scenarioSettings.heatSavings_services_fr(), scenarioSettings.heatDemandGrowth_services_fr()));
             heatingManagement.setHeatSavings_fr(OL_Sectors.INDUSTRY, combinedHeatSavings_fr(scenarioSettings.heatSavings_industry_fr(), scenarioSettings.heatDemandGrowth_industry_fr()));
             heatingManagement.setHeatSavings_fr(OL_Sectors.AGRICULTURE, scenarioSettings.heatSavings_agriculture_fr());
             heatingManagement.setHeatSavings_fr(OL_Sectors.HOUSEHOLDS, combinedHeatSavings_fr(scenarioSettings.heatSavings_households_fr(), scenarioSettings.heatDemandGrowth_households_fr()));
-            heatingManagement.setHybridHeatpumpCOPThreshold(scenarioSettings.hybridHeatPumpCOPThreshold());
+            heatingManagement.setHybridHeatpumpCoefficientOfPerformanceThreshold(scenarioSettings.hybridHeatPumpCOPThreshold());
         }
 
         //Elec savings Companies, and their cooling
@@ -85,19 +85,19 @@ public class GCNBHScenarioSetter {
         setConsumptionScaling(NBH, "default_office_cooling_electricity_demand_fr", scenarioSettings.coolingDemandGrowth_services_fr());
 
         //Elec savings ICT / datacenters
-        J_EAConsumption elecConsumptionIctEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals("default_ict_electricity_demand_fr"));
+        EAConsumption elecConsumptionIctEA = findFirst(NBH.consumptionAssets, EA -> EA.getAssetName().equals("default_ict_electricity_demand_fr"));
         if (elecConsumptionIctEA != null) {
             elecConsumptionIctEA.setProfileScaling_fr(1 - scenarioSettings.electricitySavings_ict_fr());
         }
 
         //Elec savings Industry
-        J_EAConsumption elecConsumptionIndustryEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals("default_industry_other_electricity_demand_fr"));
+        EAConsumption elecConsumptionIndustryEA = findFirst(NBH.consumptionAssets, EA -> EA.getAssetName().equals("default_industry_other_electricity_demand_fr"));
         if (elecConsumptionIndustryEA != null) {
             elecConsumptionIndustryEA.setProfileScaling_fr(1 - scenarioSettings.electricitySavings_industry_fr());
         }
 
         //Elec savings Agriculture
-        J_EAConsumption elecConsumptionAgricultureEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals("default_agriculture_electricity_demand_fr"));
+        EAConsumption elecConsumptionAgricultureEA = findFirst(NBH.consumptionAssets, EA -> EA.getAssetName().equals("default_agriculture_electricity_demand_fr"));
         if (elecConsumptionAgricultureEA != null) {
             elecConsumptionAgricultureEA.setProfileScaling_fr(1 - scenarioSettings.electricitySavings_agriculture_fr());
         }
@@ -107,11 +107,11 @@ public class GCNBHScenarioSetter {
         setConsumptionScaling(NBH, "default_house_cooling_electricity_demand_fr", scenarioSettings.coolingDemandGrowth_households_fr());
 
         //Mobility savings all Companies
-        List<I_Vehicle> all_CompanyVehicles = findAll(NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VAN || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VAN || vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_TRUCK || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_TRUCK);
+        List<I_Vehicle> all_CompanyVehicles = findAll(NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VAN || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VAN || vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_TRUCK || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_TRUCK);
         all_CompanyVehicles.forEach(vehicle -> vehicle.getTripTracker().setDistanceScaling_fr(1 - scenarioSettings.mobilitySavings_companies_fr()));
 
         //Mobility savings Houses
-        List<I_Vehicle> all_Cars = findAll(NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE);
+        List<I_Vehicle> all_Cars = findAll(NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE || vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE);
         all_Cars.forEach(car -> car.getTripTracker().setDistanceScaling_fr(1 - scenarioSettings.mobilitySavings_households_fr()));
     }
 
@@ -120,8 +120,8 @@ public class GCNBHScenarioSetter {
     }
 
     private static void f_setHeatingScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings) {
-        if (NBH.f_getHeatingManagement() != null) {
-            J_HeatingManagementNeighborhood heatingManagement = (J_HeatingManagementNeighborhood) NBH.f_getHeatingManagement();
+        if (NBH.getHeatingManagement() != null) {
+            HeatingManagementNeighborhood heatingManagement = (HeatingManagementNeighborhood) NBH.getHeatingManagement();
 
             Map<OL_GridConnectionHeatingType, Double> pctMap_households = new HashMap<>();
             pctMap_households.put(OL_GridConnectionHeatingType.GAS_BURNER, scenarioSettings.naturalGasBurner_households_fr() * 100.0);
@@ -130,7 +130,7 @@ public class GCNBHScenarioSetter {
             pctMap_households.put(OL_GridConnectionHeatingType.DISTRICTHEAT, scenarioSettings.districtHeating_households_fr() * 100.0);
             pctMap_households.put(OL_GridConnectionHeatingType.LT_DISTRICTHEAT, scenarioSettings.lowTempHeatgrid_households_fr() * 100.0);
 
-            heatingManagement.setHeatingMethodPct(OL_Sectors.HOUSEHOLDS, pctMap_households);
+            heatingManagement.setHeatingMethodPercentage(OL_Sectors.HOUSEHOLDS, pctMap_households);
 
             Map<OL_GridConnectionHeatingType, Double> pctMap_agriculture = new HashMap<>();
             pctMap_agriculture.put(OL_GridConnectionHeatingType.GAS_BURNER, scenarioSettings.naturalGasBurner_agriculture_fr() * 100.0);
@@ -138,7 +138,7 @@ public class GCNBHScenarioSetter {
             pctMap_agriculture.put(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, scenarioSettings.hybridHeatPump_agriculture_fr() * 100.0);
             pctMap_agriculture.put(OL_GridConnectionHeatingType.DISTRICTHEAT, scenarioSettings.districtHeating_agriculture_fr() * 100.0);
 
-            heatingManagement.setHeatingMethodPct(OL_Sectors.AGRICULTURE, pctMap_agriculture);
+            heatingManagement.setHeatingMethodPercentage(OL_Sectors.AGRICULTURE, pctMap_agriculture);
 
             Map<OL_GridConnectionHeatingType, Double> pctMap_industry = new HashMap<>();
             pctMap_industry.put(OL_GridConnectionHeatingType.GAS_BURNER, scenarioSettings.naturalGasBurner_industry_fr() * 100.0);
@@ -147,7 +147,7 @@ public class GCNBHScenarioSetter {
             pctMap_industry.put(OL_GridConnectionHeatingType.DISTRICTHEAT, scenarioSettings.districtHeating_industry_fr() * 100.0);
             pctMap_industry.put(OL_GridConnectionHeatingType.HYDROGENBURNER, scenarioSettings.hydrogenConsumptionFractionOfHeatConsumption_industry_fr() * 100.0);
 
-            heatingManagement.setHeatingMethodPct(OL_Sectors.INDUSTRY, pctMap_industry);
+            heatingManagement.setHeatingMethodPercentage(OL_Sectors.INDUSTRY, pctMap_industry);
 
             Map<OL_GridConnectionHeatingType, Double> pctMap_services = new HashMap<>();
             pctMap_services.put(OL_GridConnectionHeatingType.GAS_BURNER, scenarioSettings.naturalGasBurner_services_fr() * 100.0);
@@ -156,7 +156,7 @@ public class GCNBHScenarioSetter {
             pctMap_services.put(OL_GridConnectionHeatingType.DISTRICTHEAT, scenarioSettings.districtHeating_services_fr() * 100.0);
             pctMap_services.put(OL_GridConnectionHeatingType.LT_DISTRICTHEAT, scenarioSettings.lowTempHeatgrid_services_fr() * 100.0);
 
-            heatingManagement.setHeatingMethodPct(OL_Sectors.SERVICES, pctMap_services);
+            heatingManagement.setHeatingMethodPercentage(OL_Sectors.SERVICES, pctMap_services);
         }
     }
 
@@ -170,13 +170,13 @@ public class GCNBHScenarioSetter {
         double pct_hydrogen_truck = scenarioSettings.hydrogenTrucks_companies_pct();
         double pct_fossilFuel_truck = scenarioSettings.dieselTrucks_companies_pct();
 
-        List<I_Vehicle> all_EVVans = findAll(NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VAN);
-        List<I_Vehicle> all_HydrogenVans = findAll(NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.HYDROGEN_VAN);
-        List<I_Vehicle> all_DieselVans = findAll(NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VAN);
+        List<I_Vehicle> all_EVVans = findAll(NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VAN);
+        List<I_Vehicle> all_HydrogenVans = findAll(NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.HYDROGEN_VAN);
+        List<I_Vehicle> all_DieselVans = findAll(NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VAN);
 
-        List<I_Vehicle> all_EVTrucks = findAll(NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_TRUCK);
-        List<I_Vehicle> all_HydrogenTrucks = findAll(NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.HYDROGEN_TRUCK);
-        List<I_Vehicle> all_DieselTrucks = findAll(NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_TRUCK);
+        List<I_Vehicle> all_EVTrucks = findAll(NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_TRUCK);
+        List<I_Vehicle> all_HydrogenTrucks = findAll(NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.HYDROGEN_TRUCK);
+        List<I_Vehicle> all_DieselTrucks = findAll(NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_TRUCK);
 
         double totalNbVans = 0;
         double totalNbTrucks = 0;
@@ -225,8 +225,8 @@ public class GCNBHScenarioSetter {
 
         //f_removeV2GStorageCapacity(NBH);
 
-        List<I_Vehicle> all_EVCars = findAll(NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE);
-        List<I_Vehicle> all_DieselCars = findAll(NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE);
+        List<I_Vehicle> all_EVCars = findAll(NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE);
+        List<I_Vehicle> all_DieselCars = findAll(NBH.vehicleAssets, vehicle -> vehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE);
 
         double totalNbCars = 0;
 
@@ -244,13 +244,13 @@ public class GCNBHScenarioSetter {
 
     private static void f_setRooftopSolarScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings) {
         //Find the correct production asset (houses)
-        J_EAProduction PV_EA_households = findFirst(NBH.c_productionAssets, EA -> EA.getName().equals(RegionHouseholdRooftopPVSlider.HOUSEHOLD_PV_NAME));
+        EAProduction PV_EA_households = findFirst(NBH.productionAssets, EA -> EA.getName().equals(RegionHouseholdRooftopPVSlider.HOUSEHOLD_PV_NAME));
 
         //Set the capacity of the asset (houses)
         PV_EA_households.setCapacityElectric_kW(scenarioSettings.rooftopPV_households_kW());
 
         //Find the correct production asset (companies)
-        J_EAProduction PV_EA_companies = findFirst(NBH.c_productionAssets, EA -> EA.getName().equals(RegionCompanyRooftopPVSlider.COMPANY_PV_NAME));
+        EAProduction PV_EA_companies = findFirst(NBH.productionAssets, EA -> EA.getName().equals(RegionCompanyRooftopPVSlider.COMPANY_PV_NAME));
 
         //Set the capacity of the asset (companies)
         PV_EA_companies.setCapacityElectric_kW(scenarioSettings.rooftopPV_companies_kW());
@@ -259,12 +259,12 @@ public class GCNBHScenarioSetter {
     private static void f_setLargeScaleProductionScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings, EnergyModel energyModel) {
         //Create additional solar field if required by scenario
         if (scenarioSettings.solarOnLandPower_kW() > 0) {
-            J_EAProduction additionalSolarField = new J_EAProduction(NBH, OL_EnergyAssetType.PHOTOVOLTAIC, RegionSolarfarmSlider.ADDITIONAL_SOLARFIELD_NAME, OL_EnergyCarriers.ELECTRICITY, scenarioSettings.solarOnLandPower_kW(), energyModel.p_timeParameters, energyModel.pp_PVProduction35DegSouth_fr);
+            EAProduction additionalSolarField = new EAProduction(NBH, OL_EnergyAssetType.PHOTOVOLTAIC, RegionSolarfarmSlider.ADDITIONAL_SOLARFIELD_NAME, OL_EnergyCarriers.ELECTRICITY, scenarioSettings.solarOnLandPower_kW(), energyModel.timeParameters, energyModel.pvProduction35DegreesSouthProfilePointer_fr);
         }
 
         //Create additional windmill with power required by scenario
         if (scenarioSettings.windPower_kW() > 0) {
-            J_EAProduction windturbine = new J_EAProduction(NBH, OL_EnergyAssetType.WINDMILL, "Windmill onshore", OL_EnergyCarriers.ELECTRICITY, scenarioSettings.windPower_kW(), energyModel.p_timeParameters, energyModel.pp_windProduction_fr);
+            EAProduction windturbine = new EAProduction(NBH, OL_EnergyAssetType.WINDMILL, "Windmill onshore", OL_EnergyCarriers.ELECTRICITY, scenarioSettings.windPower_kW(), energyModel.timeParameters, energyModel.windProductionProfilePointer_fr);
         }
     }
 
@@ -273,13 +273,13 @@ public class GCNBHScenarioSetter {
 
         //Curtailment
         if (scenarioSettings.curtailment()) {
-            NBH.f_setExternalAssetManagement(new J_CurtailManagementContractCapacity(NBH, energyModel.p_timeParameters));
+            NBH.setExternalAssetManagement(new CurtailManagementContractCapacity(NBH, energyModel.timeParameters));
         } else {
-            NBH.f_removeExternalAssetManagement(I_CurtailManagement.class);
+            NBH.removeExternalAssetManagement(I_CurtailManagement.class);
         }
 
         //Grid battery
-        J_EAStorageElectric GridBattery = (J_EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof J_EAStorageElectric);
+        EAStorageElectric GridBattery = (EAStorageElectric) findFirst(NBH.storageAssets, EA -> EA instanceof EAStorageElectric);
 
         //Home batteries: the size of one battery, and the share of households that have one
         NBH.batteryStoragePerHousehold_kWh = scenarioSettings.batteryStoragePerHousehold_kWh();
@@ -293,7 +293,7 @@ public class GCNBHScenarioSetter {
 
         //Power: grid battery and home batteries as the scenario gives them
         if (scenarioSettings.gridBatteryCapacity_kWh() > 0 && !(scenarioSettings.gridBatteryPower_kW() > 0)) {
-            throw new IllegalStateException("Scenario " + scenarioSettings.scenario() + " gives neighbourhood " + NBH.p_gridConnectionID + " grid battery storage (" + scenarioSettings.gridBatteryCapacity_kWh() + " kWh) without grid battery power");
+            throw new IllegalStateException("Scenario " + scenarioSettings.scenario() + " gives neighbourhood " + NBH.gridConnectionID + " grid battery storage (" + scenarioSettings.gridBatteryCapacity_kWh() + " kWh) without grid battery power");
         }
         double capacityElectric_kW = scenarioSettings.gridBatteryPower_kW() + RegionHouseholdBatteriesSlider.householdBatteryPower_kW(NBH);
         GridBattery.setCapacityElectric_kW(capacityElectric_kW);
@@ -304,16 +304,16 @@ public class GCNBHScenarioSetter {
         //Set battery management mode
         switch (scenarioSettings.gridBatteryOperationMode()) {
             case OFF:
-                NBH.f_setExternalAssetManagement(new J_BatteryManagementOff(NBH, energyModel.p_timeParameters));
+                NBH.setExternalAssetManagement(new BatteryManagementOff(NBH, energyModel.timeParameters));
                 break;
             case PEAK_SHAVING:
-                NBH.f_setExternalAssetManagement(new J_BatteryManagementPeakShaving(NBH, energyModel.p_timeParameters));
+                NBH.setExternalAssetManagement(new BatteryManagementPeakShaving(NBH, energyModel.timeParameters));
                 break;
             case PRICE:
-                NBH.f_setExternalAssetManagement(new J_BatteryManagementPrice(NBH, energyModel.p_timeParameters));
+                NBH.setExternalAssetManagement(new BatteryManagementPrice(NBH, energyModel.timeParameters));
                 break;
             case LOCAL_BALANCING:
-                NBH.f_setExternalAssetManagement(new J_BatteryManagementLocalBalancing(NBH, energyModel.p_timeParameters));
+                NBH.setExternalAssetManagement(new BatteryManagementLocalBalancing(NBH, energyModel.timeParameters));
                 break;
             default:
                 throw new RuntimeException("Not yet able to choose battery algorithm: " + scenarioSettings.gridBatteryOperationMode());
@@ -326,7 +326,7 @@ public class GCNBHScenarioSetter {
         //AVGC_data.p_avgCarsAvailableV2G_fr = scenarioSettings.avgCarsAvailableForV2G_fr();
         //AVGC_data.p_avgV2GBatteryAvailability_fr = scenarioSettings.avgV2GBatteryCapacityAvailable_fr();
 
-        NBH.f_addChargingManagement(vehicleChargeMode);
+        NBH.addChargingManagement(vehicleChargeMode);
 
         //if (V2GActive && vehicleChargeMode != OL_ChargingAttitude.SIMPLE) {
         //    f_addV2GStorageCapacity(NBH);
@@ -347,7 +347,7 @@ public class GCNBHScenarioSetter {
         //Physical
         double physicalCapacity_kW = Math.max(contractedFeedinCapacity_kW, contractedDeliveryCapacity_kW);
 
-        NBH.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
+        NBH.liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
 
         //Visual delivery
         //J_Neighborhood nbh = findFirst(c_neighborhoods.values(), gznbh -> gznbh.getGCNeighborhood() == NBH);
@@ -355,7 +355,7 @@ public class GCNBHScenarioSetter {
     }
 
     private static void setConsumptionScaling(GCNeighborhood NBH, String assetName, double scaling_fr) {
-        J_EAConsumption consumptionEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals(assetName));
+        EAConsumption consumptionEA = findFirst(NBH.consumptionAssets, EA -> EA.getAssetName().equals(assetName));
         if (consumptionEA != null) {
             consumptionEA.setProfileScaling_fr(scaling_fr);
         }

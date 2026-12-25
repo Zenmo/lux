@@ -1,8 +1,8 @@
 package energy.lux.uiservices.engineinterfaces.electricity.collective;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EA;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.energyassets.EA;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.engine.gridconnections.GridConnection;
@@ -37,7 +37,7 @@ public class CustomGcRemoveButton implements I_InputDefImplementation {
                 "Remove",
                 "el_collective",
                 InputType.BUTTON,
-                (m, v, gcs) -> remove(m, getSingle(gcs).p_gridConnectionID)
+                (m, v, gcs) -> remove(m, getSingle(gcs).gridConnectionID)
         );
     }
 
@@ -46,24 +46,24 @@ public class CustomGcRemoveButton implements I_InputDefImplementation {
         GridConnection gc = CustomGcUtil.find(energyModel, gcId);
         if (gc == null) return false;
 
-        gc.f_setActive(false, energyModel.p_timeParameters, energyModel.p_timeVariables);
+        gc.setActive(false, energyModel.timeParameters, energyModel.timeVariables);
 
-        for (J_EA ea : new ArrayList<>(gc.c_energyAssets)) {
+        for (EA ea : new ArrayList<>(gc.energyAssets)) {
             ea.removeEnergyAsset();
         }
 
-        for (GIS_Object obj : new ArrayList<>(gc.c_connectedGISObjects)) {
-            obj.c_containedGridConnections.remove(gc);
-            energyModel.remove_pop_GIS_Objects(obj);
+        for (GISObject obj : new ArrayList<>(gc.connectedGISObjects)) {
+            obj.containedGridConnections.remove(gc);
+            energyModel.removeGISObject(obj);
         }
-        gc.c_connectedGISObjects.clear();
+        gc.connectedGISObjects.clear();
 
-        energyModel.c_pausedGridConnections.remove(gc);
-        energyModel.c_gridConnections.remove(gc);
+        energyModel.pausedGridConnections.remove(gc);
+        energyModel.gridConnections.remove(gc);
         if (gc instanceof GCEnergyProduction production) {
-            energyModel.remove_EnergyProductionSites(production);
+            energyModel.removeEnergyProductionSite(production);
         } else if (gc instanceof GCGridBattery gridBattery) {
-            energyModel.remove_GridBatteries(gridBattery);
+            energyModel.removeGridBattery(gridBattery);
         }
         return true;
     }

@@ -10,48 +10,48 @@ import static com.anylogic.engine.Utilities.getDistanceGIS;
 public class GISUtil {
 	
 	// Earth conversion factors (approximate for localized areas)
-	private static final double METERS_PER_DEG_LAT = 111320.0;
+	private static final double METERS_PER_DEGREE_LATITUDE = 111320.0;
 	
 	// Size on the map of one wind turbine: a wind park drawn in the model, or a turbine whose data has no shape
 	public static final double WIND_TURBINE_AREA_M2 = 1000;
 	
-	private static double metersPerDegLonAt(double lat) {
-		return METERS_PER_DEG_LAT * Math.cos(Math.toRadians(lat));
+	private static double metersPerDegreeLongitudeAt(double latitude) {
+		return METERS_PER_DEGREE_LATITUDE * Math.cos(Math.toRadians(latitude));
 	}
 	
 	public static double calculateManhattanDistance_m(double latitude1, double longitude1, double latitude2, double longitude2) {
-		double latDist_m = getDistanceGIS(latitude1, longitude1, latitude2, longitude1); //Use anylogic getDistanceGIS function for point 1 
-		double longDist_m = getDistanceGIS(latitude2, longitude1, latitude2, longitude2); //Use anylogic getDistanceGIS function
-		double totalDist_m = latDist_m + longDist_m;
-		return totalDist_m;
+		double latitudeDistance_m = getDistanceGIS(latitude1, longitude1, latitude2, longitude1); //Use anylogic getDistanceGIS function for point 1 
+		double longitudeDistance_m = getDistanceGIS(latitude2, longitude1, latitude2, longitude2); //Use anylogic getDistanceGIS function
+		double totalDistance_m = latitudeDistance_m + longitudeDistance_m;
+		return totalDistance_m;
 	}
 	
-	public static double[] calculateSquareCoordinates(double lat, double lon, double area_m2) {
+	public static double[] calculateSquareCoordinates(double latitude, double longitude, double area_m2) {
 		/**
 		 * Computes a list of double[] coordinates representing a perfectly square polygon centered
-		 * at (lat, lon) with a physical area of 'area_m2' in square meters, correcting for local latitude "deformation".
+		 * at (latitude, longitude) with a physical area of 'area_m2' in square meters, correcting for local latitude "deformation".
 		 */
 		
 		double side_m = Math.sqrt(area_m2);
 		double halfSide_m = side_m / 2.0;
 		
-		double metersPerDegLon = metersPerDegLonAt(lat);
+		double metersPerDegreeLongitude = metersPerDegreeLongitudeAt(latitude);
 		
-		double offsetLat = halfSide_m / METERS_PER_DEG_LAT;
-		double offsetLon = halfSide_m / metersPerDegLon;
+		double offsetLatitude = halfSide_m / METERS_PER_DEGREE_LATITUDE;
+		double offsetLongitude = halfSide_m / metersPerDegreeLongitude;
 		
 		return new double[]{
-		    lat + offsetLat, lon - offsetLon, // Top-left
-		    lat + offsetLat, lon + offsetLon, // Top-right
-		    lat - offsetLat, lon + offsetLon, // Bottom-right
-		    lat - offsetLat, lon - offsetLon  // Bottom-left
+		    latitude + offsetLatitude, longitude - offsetLongitude, // Top-left
+		    latitude + offsetLatitude, longitude + offsetLongitude, // Top-right
+		    latitude - offsetLatitude, longitude + offsetLongitude, // Bottom-right
+		    latitude - offsetLatitude, longitude - offsetLongitude  // Bottom-left
 		};
 	}
 	
-	public static double[] calculateTriangleCoordinates(double lat, double lon, double area_m2) {
+	public static double[] calculateTriangleCoordinates(double latitude, double longitude, double area_m2) {
 		/**
 		 * Computes a list of double[] coordinates representing a perfectly equilateral triangular polygon centered
-		 * at (lat, lon) with a physical area of 'area_m2' in square meters, correcting for local latitude "deformation".
+		 * at (latitude, longitude) with a physical area of 'area_m2' in square meters, correcting for local latitude "deformation".
 		 */
 		
 		double side_m = Math.sqrt(4.0 * area_m2 / Math.sqrt(3.0)); // An equilateral triangle's side in meters from its area in m²: Area = (sqrt(3) / 4) * s^2  =>  s = sqrt(4 * Area / sqrt(3))
@@ -59,137 +59,137 @@ public class GISUtil {
 		double circumRadius_m = side_m / Math.sqrt(3.0); // Centroid to apex
 		double inRadius_m = circumRadius_m / 2.0; // Centroid to base, always half the circumradius
 		
-		double metersPerDegLon = metersPerDegLonAt(lat);
+		double metersPerDegreeLongitude = metersPerDegreeLongitudeAt(latitude);
 		
-		double apexOffsetLat = circumRadius_m / METERS_PER_DEG_LAT;
-		double baseOffsetLat = inRadius_m / METERS_PER_DEG_LAT;
-		double baseOffsetLon = halfSide_m / metersPerDegLon;
+		double apexOffsetLatitude = circumRadius_m / METERS_PER_DEGREE_LATITUDE;
+		double baseOffsetLatitude = inRadius_m / METERS_PER_DEGREE_LATITUDE;
+		double baseOffsetLongitude = halfSide_m / metersPerDegreeLongitude;
 		
 		return new double[]{
-		    lat + apexOffsetLat, lon, // Apex
-		    lat - baseOffsetLat, lon + baseOffsetLon, // Bottom-right
-		    lat - baseOffsetLat, lon - baseOffsetLon  // Bottom-left
+		    latitude + apexOffsetLatitude, longitude, // Apex
+		    latitude - baseOffsetLatitude, longitude + baseOffsetLongitude, // Bottom-right
+		    latitude - baseOffsetLatitude, longitude - baseOffsetLongitude  // Bottom-left
 		};
 	}
 	
-	public static double[] calculateDiamondCoordinates(double lat, double lon, double area_m2) {
+	public static double[] calculateDiamondCoordinates(double latitude, double longitude, double area_m2) {
 		/**
 		 * Computes a list of double[] coordinates representing a perfectly diamond shaped polygon centered
-		 * at (lat, lon) with a physical area of 'area_m2' in square meters, correcting for local latitude "deformation".
+		 * at (latitude, longitude) with a physical area of 'area_m2' in square meters, correcting for local latitude "deformation".
 		 */
 		
 		double diagonal_m = Math.sqrt(2.0 * area_m2); // A diamond's diagonal in meters from its area in m²: Area = (d1 * d2) / 2, with d1 == d2 == d  =>  d = sqrt(2 * Area)
 		double halfDiagonal_m = diagonal_m / 2.0;
 		
-		double metersPerDegLon = metersPerDegLonAt(lat);
+		double metersPerDegreeLongitude = metersPerDegreeLongitudeAt(latitude);
 		
-		double offsetLat = halfDiagonal_m / METERS_PER_DEG_LAT;
-		double offsetLon = halfDiagonal_m / metersPerDegLon;
+		double offsetLatitude = halfDiagonal_m / METERS_PER_DEGREE_LATITUDE;
+		double offsetLongitude = halfDiagonal_m / metersPerDegreeLongitude;
 		
 		return new double[]{
-		    lat + offsetLat, lon, // Top
-		    lat, lon + offsetLon, // Right
-		    lat - offsetLat, lon, // Bottom
-		    lat, lon - offsetLon  // Left
+		    latitude + offsetLatitude, longitude, // Top
+		    latitude, longitude + offsetLongitude, // Right
+		    latitude - offsetLatitude, longitude, // Bottom
+		    latitude, longitude - offsetLongitude  // Left
 		};
 	}
 
-	public static double[] calculateCircleCoordinates(double lat, double lon, double area_m2) {
+	public static double[] calculateCircleCoordinates(double latitude, double longitude, double area_m2) {
 		/**
 		 * Computes a list of double[] coordinates representing a perfectly circular polygon centered
-		 * at (lat, lon) with a physical area of 'area_m2' in square meters, correcting for local latitude "deformation".
+		 * at (latitude, longitude) with a physical area of 'area_m2' in square meters, correcting for local latitude "deformation".
 		 */
 		
 		double radius_m = Math.sqrt(area_m2 / Math.PI); // A circle's radius in meters from its area in m²: Area = pi * r^2  =>  r = sqrt(Area / pi)
 
-		int numPoints = 48; // Number of points (vertices) to approximate the circle
-		double[] polyCoords = new double[numPoints * 2];
+		int numberOfPoints = 48; // Number of points (vertices) to approximate the circle
+		double[] polygonCoordinates = new double[numberOfPoints * 2];
 
-		double metersPerDegLon = metersPerDegLonAt(lat);
+		double metersPerDegreeLongitude = metersPerDegreeLongitudeAt(latitude);
 
-		for (int i = 0; i < numPoints; i++) {
-		    double angle = 2.0 * Math.PI * i / numPoints;
-		    double offsetLat = (radius_m * Math.sin(angle)) / METERS_PER_DEG_LAT;
-		    double offsetLon = (radius_m * Math.cos(angle)) / metersPerDegLon;
+		for (int i = 0; i < numberOfPoints; i++) {
+		    double angle = 2.0 * Math.PI * i / numberOfPoints;
+		    double offsetLatitude = (radius_m * Math.sin(angle)) / METERS_PER_DEGREE_LATITUDE;
+		    double offsetLongitude = (radius_m * Math.cos(angle)) / metersPerDegreeLongitude;
 		    
-		    polyCoords[2 * i] = lat + offsetLat;
-		    polyCoords[2 * i + 1] = lon + offsetLon;
+		    polygonCoordinates[2 * i] = latitude + offsetLatitude;
+		    polygonCoordinates[2 * i + 1] = longitude + offsetLongitude;
 		}
 
-		return polyCoords;
+		return polygonCoordinates;
 	}
 	
-	public static String toPolygonString(double[] latLonPairs) {
+	public static String toPolygonString(double[] latitudeLongitudePairs) {
 		/**
 		 * Writes a flat [lat1, lon1, lat2, lon2, ...] array as the polygon text a map shape is stored in, longitude first.
 		 */
 		
 		StringBuilder polygon = new StringBuilder("POLYGON ((");
-		for (int i = 0; i < latLonPairs.length; i += 2) {
+		for (int i = 0; i < latitudeLongitudePairs.length; i += 2) {
 		    if (i > 0) polygon.append(',');
-		    polygon.append(latLonPairs[i + 1]).append(',').append(latLonPairs[i]);
+		    polygon.append(latitudeLongitudePairs[i + 1]).append(',').append(latitudeLongitudePairs[i]);
 		}
 		return polygon.append("))").toString();
 	}
 
-	public static double polygonArea_m2(double[] latLonPairs) {
-		if (latLonPairs == null || latLonPairs.length < 6) {
+	public static double polygonArea_m2(double[] latitudeLongitudePairs) {
+		if (latitudeLongitudePairs == null || latitudeLongitudePairs.length < 6) {
 			return 0.0;
 		}
-		int n = latLonPairs.length / 2;
+		int n = latitudeLongitudePairs.length / 2;
 
-		double meanLat = 0.0;
+		double meanLatitude = 0.0;
 		for (int i = 0; i < n; i++) {
-			meanLat += latLonPairs[2 * i];
+			meanLatitude += latitudeLongitudePairs[2 * i];
 		}
-		meanLat /= n;
+		meanLatitude /= n;
 
-		double metersPerDegLon = metersPerDegLonAt(meanLat);
+		double metersPerDegreeLongitude = metersPerDegreeLongitudeAt(meanLatitude);
 
 		double twiceArea = 0.0;
 		for (int i = 0; i < n; i++) {
 			int j = (i + 1) % n;
-			double xi = latLonPairs[2 * i + 1] * metersPerDegLon;
-			double yi = latLonPairs[2 * i] * METERS_PER_DEG_LAT;
-			double xj = latLonPairs[2 * j + 1] * metersPerDegLon;
-			double yj = latLonPairs[2 * j] * METERS_PER_DEG_LAT;
+			double xi = latitudeLongitudePairs[2 * i + 1] * metersPerDegreeLongitude;
+			double yi = latitudeLongitudePairs[2 * i] * METERS_PER_DEGREE_LATITUDE;
+			double xj = latitudeLongitudePairs[2 * j + 1] * metersPerDegreeLongitude;
+			double yj = latitudeLongitudePairs[2 * j] * METERS_PER_DEGREE_LATITUDE;
 			twiceArea += (xi * yj) - (xj * yi);
 		}
 		return Math.abs(twiceArea) / 2.0;
 	}
-	public static boolean isPointInPolygon(double[] polyCoords, double lat, double lon) {
+	public static boolean isPointInPolygon(double[] polygonCoordinates, double latitude, double longitude) {
 		/**
-		 * Even-odd ray cast: does (lat, lon) lie inside the ring described by 'polyCoords'?
-		 * Coordinates are the flat lat-first array [lat1, lon1, lat2, lon2, ...], so the cast runs on (x=lon, y=lat).
+		 * Even-odd ray cast: does (latitude, longitude) lie inside the ring described by 'polygonCoordinates'?
+		 * Coordinates are the flat latitude-first array [latitude1, longitude1, latitude2, longitude2, ...], so the cast runs on (x=longitude, y=latitude).
 		 * This is the containment test the AnyLogic GIS layer performs client-side, which headless has no GISRegion for.
 		 */
 		
-		if (polyCoords == null || polyCoords.length < 6) { return false; } // Fewer than 3 vertices cannot enclose anything
+		if (polygonCoordinates == null || polygonCoordinates.length < 6) { return false; } // Fewer than 3 vertices cannot enclose anything
 		
 		boolean isInside = false;
-		int numPoints = polyCoords.length / 2;
-		for (int i = 0, j = numPoints - 1; i < numPoints; j = i++) {
-		    double lat_i = polyCoords[2 * i], lon_i = polyCoords[2 * i + 1];
-		    double lat_j = polyCoords[2 * j], lon_j = polyCoords[2 * j + 1];
-		    if ((lat_i > lat) != (lat_j > lat) && lon < (lon_j - lon_i) * (lat - lat_i) / (lat_j - lat_i) + lon_i) {
+		int numberOfPoints = polygonCoordinates.length / 2;
+		for (int i = 0, j = numberOfPoints - 1; i < numberOfPoints; j = i++) {
+		    double latitudeI = polygonCoordinates[2 * i], longitudeI = polygonCoordinates[2 * i + 1];
+		    double latitudeJ = polygonCoordinates[2 * j], longitudeJ = polygonCoordinates[2 * j + 1];
+		    if ((latitudeI > latitude) != (latitudeJ > latitude) && longitude < (longitudeJ - longitudeI) * (latitude - latitudeI) / (latitudeJ - latitudeI) + longitudeI) {
 		        isInside = !isInside;
 		    }
 		}
 		return isInside;
 	}
 	
-	public static double[] convertCoordinatePointsToLatLonArray(List<GISPoint> coordinateList) {
+	public static double[] convertCoordinatePointsToLatitudeLongitudeArray(List<GISPoint> coordinateList) {
 		/**
 		 * Computes a list of double[] coordinates from a list of coordinate Points.
 		 */
 		int size = coordinateList.size();
-		double[] polyCoords = new double[size * 2];
+		double[] polygonCoordinates = new double[size * 2];
 		for (int i = 0; i < size; i++) {
 		    GISPoint p = coordinateList.get(i);
-		    polyCoords[2 * i] = p.getX();
-		    polyCoords[2 * i + 1] = p.getY();
+		    polygonCoordinates[2 * i] = p.getX();
+		    polygonCoordinates[2 * i + 1] = p.getY();
 		}
-		return polyCoords;
+		return polygonCoordinates;
 	}
 	
 	public static boolean arePolygonEdgesSelfIntersecting(List<GISPoint> vertices) {
@@ -250,9 +250,9 @@ public class GISUtil {
     // Helper: Finds the orientation of ordered triplet (p, q, r).
     // Returns: 0 -> Collinear, 1 -> Clockwise, 2 -> Counterclockwise
     private static int getOrientation(double px, double py, double qx, double qy, double rx, double ry) {
-        double val = (qy - py) * (rx - qx) - (qx - px) * (ry - qy);
-        if (DoubleCompare.equalsZero(val)) return 0;
-        return (val > 0) ? 1 : 2;
+        double value = (qy - py) * (rx - qx) - (qx - px) * (ry - qy);
+        if (DoubleCompare.equalsZero(value)) return 0;
+        return (value > 0) ? 1 : 2;
     }
 
     public static record GISPoint(double x, double y, double z){

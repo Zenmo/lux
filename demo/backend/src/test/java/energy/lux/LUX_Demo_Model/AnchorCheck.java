@@ -34,8 +34,8 @@ public final class AnchorCheck {
 
     /** Bit-exact: JUnit's {@code assertEquals(double,double)} with no delta compares {@code doubleToLongBits}. */
     public static void assertAnchors(String project, EnergyModel em, double expectedConsumed, double expectedProduced) {
-        assertEquals(expectedConsumed, em.v_totalEnergyConsumed_MWh, project + " consumed anchor (bit-exact)");
-        assertEquals(expectedProduced, em.v_totalEnergyProduced_MWh, project + " produced anchor (bit-exact)");
+        assertEquals(expectedConsumed, em.totalEnergyConsumed_MWh, project + " consumed anchor (bit-exact)");
+        assertEquals(expectedProduced, em.totalEnergyProduced_MWh, project + " produced anchor (bit-exact)");
     }
 
     public static void assertBalanceCloses(String project, EnergyModel em) {
@@ -44,26 +44,26 @@ public final class AnchorCheck {
                 () -> String.format("%s balance closure %.4e MWh exceeds tolerance %.0e MWh"
                                 + " (import %.6f + produced %.6f − export %.6f − consumed %.6f − Δstored %.6f)",
                         project, c, BALANCE_TOLERANCE_MWh,
-                        em.v_totalEnergyImport_MWh, em.v_totalEnergyProduced_MWh, em.v_totalEnergyExport_MWh,
-                        em.v_totalEnergyConsumed_MWh, em.v_totalDeltaStoredEnergy_MWh));
+                        em.totalEnergyImport_MWh, em.totalEnergyProduced_MWh, em.totalEnergyExport_MWh,
+                        em.totalEnergyConsumed_MWh, em.totalDeltaStoredEnergy_MWh));
     }
 
     /** import + produced − (export + consumed + Δstored) — the engine's own closure identity. */
     public static double closure(EnergyModel em) {
-        return em.v_totalEnergyImport_MWh + em.v_totalEnergyProduced_MWh
-                - (em.v_totalEnergyExport_MWh + em.v_totalEnergyConsumed_MWh + em.v_totalDeltaStoredEnergy_MWh);
+        return em.totalEnergyImport_MWh + em.totalEnergyProduced_MWh
+                - (em.totalEnergyExport_MWh + em.totalEnergyConsumed_MWh + em.totalDeltaStoredEnergy_MWh);
     }
 
     public static void report(String project, EnergyModel em, long t0_ms) {
         System.out.printf("=== ANCHORS %s (%s) — %.1f s ===%n", project, SCENARIO,
                 (System.currentTimeMillis() - t0_ms) / 1000.0);
-        System.out.println("gridConnections = " + em.c_gridConnections.size()
-                + "   energyAssets = " + em.c_energyAssets.size());
-        System.out.println("consumed_MWh    = " + em.v_totalEnergyConsumed_MWh);
-        System.out.println("produced_MWh    = " + em.v_totalEnergyProduced_MWh);
-        System.out.println("import_MWh      = " + em.v_totalEnergyImport_MWh);
-        System.out.println("export_MWh      = " + em.v_totalEnergyExport_MWh);
-        System.out.println("deltaStored_MWh = " + em.v_totalDeltaStoredEnergy_MWh);
+        System.out.println("gridConnections = " + em.gridConnections.size()
+                + "   energyAssets = " + em.energyAssets.size());
+        System.out.println("consumed_MWh    = " + em.totalEnergyConsumed_MWh);
+        System.out.println("produced_MWh    = " + em.totalEnergyProduced_MWh);
+        System.out.println("import_MWh      = " + em.totalEnergyImport_MWh);
+        System.out.println("export_MWh      = " + em.totalEnergyExport_MWh);
+        System.out.println("deltaStored_MWh = " + em.totalDeltaStoredEnergy_MWh);
         System.out.printf("balance closure = %.4e MWh (tol %.0e)%n", closure(em), BALANCE_TOLERANCE_MWh);
         System.out.printf("peak heap in use= %.2f GB%n",
                 (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1073741824.0);

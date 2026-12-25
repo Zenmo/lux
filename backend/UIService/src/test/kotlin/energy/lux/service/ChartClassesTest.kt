@@ -7,9 +7,9 @@ import energy.lux.dto.TotalsItem
 import energy.lux.dto.TotalsPart
 import energy.lux.dto.TotalsPeriod
 import energy.lux.dto.TotalsSplit
-import energy.lux.engine.dataclasses.J_AssetsMetaData
-import energy.lux.engine.dataclasses.J_RapidRunData
-import energy.lux.engine.dataclasses.J_TimeParameters
+import energy.lux.engine.dataclasses.AssetsMetaData
+import energy.lux.engine.dataclasses.RapidRunData
+import energy.lux.engine.dataclasses.TimeParameters
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.uiservices.charts.NetLoadHeatmapChart
@@ -27,11 +27,11 @@ import org.junit.jupiter.api.Test
 class ChartClassesTest {
     private val timeParameters = timeParametersOf(14 * 24)
 
-    private fun timeParametersOf(hours: Int) = J_TimeParameters(1.0, 2023, 0.0, hours.toDouble(), 26, 2)
+    private fun timeParametersOf(hours: Int) = TimeParameters(1.0, 2023, 0.0, hours.toDouble(), 26, 2)
 
-    private fun run(hours: Int = 14 * 24, timeParameters: J_TimeParameters = this.timeParameters): J_RapidRunData {
-        val data = J_RapidRunData(timeParameters, true)
-        data.assetsMetaData = J_AssetsMetaData()
+    private fun run(hours: Int = 14 * 24, timeParameters: TimeParameters = this.timeParameters): RapidRunData {
+        val data = RapidRunData(timeParameters, true)
+        data.assetsMetaData = AssetsMetaData()
         val electricity = EnumSet.of(OL_EnergyCarriers.ELECTRICITY)
         data.initializeAccumulators(
             electricity,
@@ -39,9 +39,9 @@ class ChartClassesTest {
             electricity,
             EnumSet.of(OL_AssetFlowCategories.fixedConsumptionElectric_kW, OL_AssetFlowCategories.pvProductionElectric_kW),
         )
-        val fixed = data.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.fixedConsumptionElectric_kW)
-        val pv = data.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
-        val balance = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
+        val fixed = data.assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.fixedConsumptionElectric_kW)
+        val pv = data.assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
+        val balance = data.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
         fixed.setTimeStep_h(1.0)
         pv.setTimeStep_h(1.0)
         balance.setTimeStep_h(1.0)
@@ -105,7 +105,7 @@ class ChartClassesTest {
         assertEquals(0.0, day.start_h)
         assertEquals(24, day.balance_kW.size)
 
-        val node = ProfilesChart.ofGridNode(data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY), threeDays)
+        val node = ProfilesChart.ofGridNode(data.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY), threeDays)
         assertTrue(node.windows.filter { it.period != ProfilesPeriod.YEAR }.all { it.start_h >= 0.0 })
         assertEquals(72, node.windows.single { it.period == ProfilesPeriod.PEAK_WEEK_DELIVERY }.balance_kW.size)
     }
@@ -171,9 +171,9 @@ class ChartClassesTest {
         assertTrue(profiles.windows.all { window -> window.stacks.none { it.carrier == CarrierSelection.HEAT } })
     }
 
-    private fun atesRun(): J_RapidRunData {
-        val data = J_RapidRunData(timeParameters, true)
-        data.assetsMetaData = J_AssetsMetaData()
+    private fun atesRun(): RapidRunData {
+        val data = RapidRunData(timeParameters, true)
+        data.assetsMetaData = AssetsMetaData()
         val carriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.HEAT)
         val flows = mapOf(
             OL_AssetFlowCategories.spaceHeating_kW to 10.0,
@@ -181,11 +181,11 @@ class ChartClassesTest {
             OL_AssetFlowCategories.heatOutOfATES_kW to 3.0,
         )
         data.initializeAccumulators(carriers, carriers, carriers, EnumSet.copyOf(flows.keys))
-        val balance = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
+        val balance = data.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
         balance.setTimeStep_h(1.0)
-        flows.keys.forEach { data.am_assetFlowsAccumulators_kW.get(it).setTimeStep_h(1.0) }
+        flows.keys.forEach { data.assetFlowsAccumulators_kW.get(it).setTimeStep_h(1.0) }
         for (hour in 0 until 14 * 24) {
-            flows.forEach { (category, value_kW) -> data.am_assetFlowsAccumulators_kW.get(category).addStep(value_kW) }
+            flows.forEach { (category, value_kW) -> data.assetFlowsAccumulators_kW.get(category).addStep(value_kW) }
             balance.addStep(if (hour == 200) 5.0 else 1.0)
         }
         return data

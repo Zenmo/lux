@@ -26,61 +26,61 @@ public class GenericCompanyBuilder {
      * f_createGenericCompanies (Functions.java:777): TWO-PHASE. Phase 1 creates one GCUtility per address_id
      * (dedupe), accumulates per-GC floor area and the RemainingTotals bookkeeping; then
      * finalizeRemainingTotalsDistributionCompanies(); Phase 2 attaches assets via f_iEAGenericCompanies. GIS
-     * building creation/styling stripped. Faithful bug: {@code p_floorSurfaceArea_m2 += ...} is OUTSIDE the
+     * building creation/styling stripped. Faithful bug: {@code floorSurfaceArea_m2 += ...} is OUTSIDE the
      * new-GC block (accumulates per building row), while the RemainingTotals floor uses only the first row.
      */
-    public RemainingTotalsManager f_createGenericCompanies(EnergyModel energyModel, List<BuildingData> c_companyBuilding_data, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, RemainingTotalsManager remainingTotals, LoaderRandom random) {
+    public RemainingTotalsManager f_createGenericCompanies(EnergyModel energyModel, List<BuildingData> c_companyBuilding_data, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, AverageGCData avgc_data, RemainingTotalsManager remainingTotals, LoaderRandom random) {
         List<GCUtility> generic_company_GCs = new ArrayList<>();
         List<BuildingData> buildingDataGenericCompanies = c_companyBuilding_data;
         for (BuildingData genericCompany : buildingDataGenericCompanies) {
-            GCUtility companyGC = findFirst(generic_company_GCs, GC -> GC.p_gridConnectionID.equals(genericCompany.address_id()));
+            GCUtility companyGC = findFirst(generic_company_GCs, GC -> GC.gridConnectionID.equals(genericCompany.address_id()));
             if (companyGC == null) {
-                companyGC = energyModel.add_UtilityConnections();
+                companyGC = energyModel.addUtilityConnection();
                 companyGC.energyModel = energyModel;
                 companyGC.onCreate();
                 generic_company_GCs.add(companyGC);
-                companyGC.p_gridConnectionID = genericCompany.address_id();
-                companyGC.p_annotation = genericCompany.annotation();
-                companyGC.p_energyLabel = genericCompany.energy_label() != null ? genericCompany.energy_label() : OL_GridConnectionEnergyLabel.UNKNOWN;
-                companyGC.p_insulationLabel = genericCompany.insulation_label() != null ? genericCompany.insulation_label() : OL_GridConnectionInsulationLabel.UNKNOWN;
+                companyGC.gridConnectionID = genericCompany.address_id();
+                companyGC.annotation = genericCompany.annotation();
+                companyGC.energyLabel = genericCompany.energy_label() != null ? genericCompany.energy_label() : OL_GridConnectionEnergyLabel.UNKNOWN;
+                companyGC.insulationLabel = genericCompany.insulation_label() != null ? genericCompany.insulation_label() : OL_GridConnectionInsulationLabel.UNKNOWN;
                 if (genericCompany.contracted_capacity_kw() == null || genericCompany.contracted_capacity_kw() < 0) {
-                    companyGC.v_liveConnectionMetaData.setCapacities_kW(avgc_data.avgUtilityConnectionCapacity_kW(), avgc_data.avgUtilityConnectionCapacity_kW(), avgc_data.avgUtilityConnectionCapacity_kW());
-                    companyGC.v_liveConnectionMetaData.setCapacitiesKnown(false, false, false);
+                    companyGC.liveConnectionMetaData.setCapacities_kW(avgc_data.averageUtilityConnectionCapacity_kW(), avgc_data.averageUtilityConnectionCapacity_kW(), avgc_data.averageUtilityConnectionCapacity_kW());
+                    companyGC.liveConnectionMetaData.setCapacitiesKnown(false, false, false);
                 } else {
-                    companyGC.v_liveConnectionMetaData.setCapacities_kW(genericCompany.contracted_capacity_kw(), genericCompany.contracted_capacity_kw(), genericCompany.contracted_capacity_kw());
-                    companyGC.v_liveConnectionMetaData.setCapacitiesKnown(true, false, false);
+                    companyGC.liveConnectionMetaData.setCapacities_kW(genericCompany.contracted_capacity_kw(), genericCompany.contracted_capacity_kw(), genericCompany.contracted_capacity_kw());
+                    companyGC.liveConnectionMetaData.setCapacitiesKnown(true, false, false);
                 }
-                companyGC.p_address = new J_Address(genericCompany.streetname(), genericCompany.house_number(),
+                companyGC.address = new Address(genericCompany.streetname(), genericCompany.house_number(),
                         genericCompany.house_letter(), genericCompany.house_addition(), genericCompany.postalcode(), genericCompany.city());
-                companyGC.p_latitude = genericCompany.latitude();
-                companyGC.p_longitude = genericCompany.longitude();
-                companyGC.v_scenarioMetaData.initialPV_kW = NullUtil.zeroIfNull(genericCompany.pv_installed_kwp());
-                companyGC.v_scenarioMetaData.PVPotential_kW = genericCompany.pv_potential_kwp();
-                companyGC.v_scenarioMetaData.PVOrientation = genericCompany.pv_orientation() != null ? genericCompany.pv_orientation() : avgc_data.defaultPVOrientation();
+                companyGC.latitude = genericCompany.latitude();
+                companyGC.longitude = genericCompany.longitude();
+                companyGC.scenarioMetaData.initialPV_kW = NullUtil.zeroIfNull(genericCompany.pv_installed_kwp());
+                companyGC.scenarioMetaData.pvPotential_kW = genericCompany.pv_potential_kwp();
+                companyGC.scenarioMetaData.pvOrientation = genericCompany.pv_orientation() != null ? genericCompany.pv_orientation() : avgc_data.defaultPVOrientation();
                 // Update remaining totals AFTER lat/lon set (getNBHIdOfGC uses them).
                 remainingTotals.adjustTotalNumberOfAnonymousCompanies(companyGC, 1);
                 remainingTotals.adjustTotalFloorSurfaceAnonymousCompanies_m2(companyGC, genericCompany.address_floor_surface_m2());
-                companyGC.p_parentNodeElectricID = genericCompany.gridnode_id();
-                companyGC.v_scenarioMetaData.heatNodeID = genericCompany.heatnode_id();
-                ConnectionOwner COC = energyModel.add_pop_connectionOwners();
+                companyGC.parentNodeElectricID = genericCompany.gridnode_id();
+                companyGC.scenarioMetaData.heatNodeID = genericCompany.heatnode_id();
+                ConnectionOwner COC = energyModel.addConnectionOwner();
                 COC.energyModel = energyModel;
                 COC.onCreate();
-                COC.p_actorID = genericCompany.address_id();
-                COC.p_detailedCompany = false;
-                COC.b_dataSharingAgreed = true;
-                companyGC.p_owner = COC;
-                companyGC.p_ownerID = COC.p_actorID;
+                COC.actorID = genericCompany.address_id();
+                COC.detailedCompany = false;
+                COC.dataSharingAgreed = true;
+                companyGC.owner = COC;
+                companyGC.ownerID = COC.actorID;
             }
 
-            GIS_Building existingBuilding = findFirst(energyModel.pop_GIS_Buildings,
-                    gb -> gb.p_id != null && gb.p_id.equals(genericCompany.building_id()));
+            GISBuilding existingBuilding = findFirst(energyModel.gisBuildings,
+                    gb -> gb.id != null && gb.id.equals(genericCompany.building_id()));
             if (existingBuilding == null) {
-                GIS_Building b = gisBuilder.f_createGISBuilding(genericCompany, companyGC, energyModel);
-                companyGC.p_roofSurfaceArea_m2 += b.p_roofSurfaceArea_m2;
+                GISBuilding b = gisBuilder.f_createGISBuilding(genericCompany, companyGC, energyModel);
+                companyGC.roofSurfaceArea_m2 += b.roofSurfaceArea_m2;
             } else {
                 gisBuilder.f_connectGCToExistingBuilding(companyGC, existingBuilding, genericCompany);
             }
-            companyGC.p_floorSurfaceArea_m2 += genericCompany.address_floor_surface_m2();
+            companyGC.floorSurfaceArea_m2 += genericCompany.address_floor_surface_m2();
             // Bouwjaar, OLDEST wins — same rule as ZormCompanyBuilder applies to its survey panden, and 0 is
             // "unset" so it only ever loses. Sits OUTSIDE the new-GC block on purpose, next to the floor-area
             // accumulator: this loop runs once per building row and several rows can share one connection
@@ -88,14 +88,14 @@ public class GenericCompanyBuilder {
             // creation.
             Integer bouwjaar = genericCompany.build_year();
             if (bouwjaar != null && bouwjaar > 0
-                    && (companyGC.p_buildYear <= 0 || bouwjaar < companyGC.p_buildYear)) {
-                companyGC.p_buildYear = bouwjaar;
+                    && (companyGC.buildYear <= 0 || bouwjaar < companyGC.buildYear)) {
+                companyGC.buildYear = bouwjaar;
             }
         }
         remainingTotals.finalizeRemainingTotalsDistributionCompanies();
         for (GridConnection GCcompany : generic_company_GCs) {
             // Below a grid node with a spread measured load, every building row of a company carries the company's share
-            BuildingData companyData = findFirst(buildingDataGenericCompanies, b -> b.address_id().equals(GCcompany.p_gridConnectionID));
+            BuildingData companyData = findFirst(buildingDataGenericCompanies, b -> b.address_id().equals(GCcompany.gridConnectionID));
             f_iEAGenericCompanies(GCcompany, energyModel, energyAssetCreator, remainingTotals, avgc_data, random,
                     companyData.consumption_profile_pointer_id(), companyData.electricity_consumption_kwhpa());
         }
@@ -104,55 +104,55 @@ public class GenericCompanyBuilder {
         return remainingTotals;
     }
 
-    public void f_iEAGenericCompanies(GridConnection companyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,RemainingTotalsManager remainingTotals, J_AVGC_data avgc_data, LoaderRandom random,
+    public void f_iEAGenericCompanies(GridConnection companyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,RemainingTotalsManager remainingTotals, AverageGCData avgc_data, LoaderRandom random,
                                       String consumptionProfilePointerID, Double electricityDemand_kwhpa) {
         OL_GridNodeProfileLoaderType gridNodeProfileLoaderType = OL_GridNodeProfileLoaderType.NO_PROFILE;
-        if (companyGC.p_parentNodeElectricID != null) {
-            GridNode gn = findFirst(energyModel.pop_gridNodes, GN -> GN.p_gridNodeID.equals(companyGC.p_parentNodeElectricID));
+        if (companyGC.parentNodeElectricID != null) {
+            GridNode gn = findFirst(energyModel.gridNodes, GN -> GN.gridNodeID.equals(companyGC.parentNodeElectricID));
             if (gn != null) {
-                gridNodeProfileLoaderType = gn.p_profileType;
+                gridNodeProfileLoaderType = gn.profileType;
             }
         }
 
-        J_scenario_Current current_scenario_list = new J_scenario_Current();
-        energyModel.c_scenarioMap_Current.put(companyGC.p_uid, current_scenario_list);
-        J_scenario_Future future_scenario_list = new J_scenario_Future();
-        energyModel.c_scenarioMap_Future.put(companyGC.p_uid, future_scenario_list);
+        CompanyScenarioCurrent current_scenario_list = new CompanyScenarioCurrent();
+        energyModel.scenarioMapCurrent.put(companyGC.uid, current_scenario_list);
+        CompanyScenarioFuture future_scenario_list = new CompanyScenarioFuture();
+        energyModel.scenarioMapFuture.put(companyGC.uid, future_scenario_list);
         current_scenario_list.setParentAgent(companyGC);
         future_scenario_list.setParentAgent(companyGC);
-        current_scenario_list.setCurrentContractDeliveryCapacity_kW(companyGC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW());
-        future_scenario_list.setRequestedContractDeliveryCapacity_kW(companyGC.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW());
-        current_scenario_list.setCurrentContractFeedinCapacity_kW(companyGC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW());
-        future_scenario_list.setRequestedContractFeedinCapacity_kW(companyGC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW());
-        current_scenario_list.setCurrentPhysicalConnectionCapacity_kW(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW());
-        future_scenario_list.setRequestedPhysicalConnectionCapacity_kW(companyGC.v_liveConnectionMetaData.getPhysicalCapacity_kW());
+        current_scenario_list.setCurrentContractDeliveryCapacity_kW(companyGC.liveConnectionMetaData.getContractedDeliveryCapacity_kW());
+        future_scenario_list.setRequestedContractDeliveryCapacity_kW(companyGC.liveConnectionMetaData.getContractedDeliveryCapacity_kW());
+        current_scenario_list.setCurrentContractFeedinCapacity_kW(companyGC.liveConnectionMetaData.getContractedFeedinCapacity_kW());
+        future_scenario_list.setRequestedContractFeedinCapacity_kW(companyGC.liveConnectionMetaData.getContractedFeedinCapacity_kW());
+        current_scenario_list.setCurrentPhysicalConnectionCapacity_kW(companyGC.liveConnectionMetaData.getPhysicalCapacity_kW());
+        future_scenario_list.setRequestedPhysicalConnectionCapacity_kW(companyGC.liveConnectionMetaData.getPhysicalCapacity_kW());
         if (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS) {
             // The company's share of the consumption of its grid node profile
             energyAssetCreator.f_addElectricityDemandProfile(companyGC, electricityDemand_kwhpa, null, false, consumptionProfilePointerID, energyModel);
         }
-        if (companyGC.p_floorSurfaceArea_m2 > 0) {
+        if (companyGC.floorSurfaceArea_m2 > 0) {
             if (remainingTotals.getRemainingElectricityDeliveryCompanies_kWh(companyGC) > 0 && gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
                 double Remaining_electricity_demand_kWh_p_m2_yr = remainingTotals.getElectricityDeliveryOfAnonymousCompanies_kWhpm2(companyGC);
-                double yearlyElectricityDemand_kWh = Remaining_electricity_demand_kWh_p_m2_yr * companyGC.p_floorSurfaceArea_m2;
+                double yearlyElectricityDemand_kWh = Remaining_electricity_demand_kWh_p_m2_yr * companyGC.floorSurfaceArea_m2;
                 energyAssetCreator.f_addElectricityDemandProfile(companyGC, yearlyElectricityDemand_kWh, null, false, "default_office_electricity_demand_fr", energyModel);
             }
 
             if (remainingTotals.getRemainingGasDeliveryCompanies_m3(companyGC) > 0) {
                 double Remaining_gas_demand_m3_p_m2_yr = remainingTotals.getGasDeliveryOfAnonymousCompanies_m3pm2(companyGC);
-                double yearlyGasDemand_m3 = Remaining_gas_demand_m3_p_m2_yr * companyGC.p_floorSurfaceArea_m2;
+                double yearlyGasDemand_m3 = Remaining_gas_demand_m3_p_m2_yr * companyGC.floorSurfaceArea_m2;
                 double ratioGasUsedForHeating = 1;
-                OL_GridConnectionHeatingType heatingType = avgc_data.avgCompanyHeatingMethod();
-                companyGC.v_scenarioMetaData.initialHeatingType = heatingType;
+                OL_GridConnectionHeatingType heatingType = avgc_data.averageCompanyHeatingMethod();
+                companyGC.scenarioMetaData.initialHeatingType = heatingType;
                 if (heatingType == OL_GridConnectionHeatingType.DISTRICTHEAT
                         || heatingType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
-                    companyGC.p_parentNodeHeatID = companyGC.v_scenarioMetaData.heatNodeID;
+                    companyGC.parentNodeHeatID = companyGC.scenarioMetaData.heatNodeID;
                 }
-                // NO gas-pool subtraction here: the source gates it on p_owner.p_detailedCompany, which every
+                // NO gas-pool subtraction here: the source gates it on owner.detailedCompany, which every
                 // generic company sets false (line 65) and nothing ever flips -> only ZormCompanyBuilder's survey
-                // companies (p_detailedCompany = true) give their gas back to the pool.
+                // companies (detailedCompany = true) give their gas back to the pool.
                 double maxHeatOutputPower_kW = energyAssetCreator.f_createHeatProfileFromAnnualGasTotal(companyGC, heatingType, yearlyGasDemand_m3, ratioGasUsedForHeating, energyModel, avgc_data);
                 energyAssetCreator.f_addHeatAsset(companyGC, heatingType, maxHeatOutputPower_kW, energyModel, avgc_data);
-                companyGC.f_addHeatManagement(heatingType, false);
+                companyGC.addHeatManagement(heatingType, false);
 
                 // Set scenario heating type (Functions.java:1481-1482)
                 current_scenario_list.setCurrentHeatingType(heatingType);
@@ -161,17 +161,17 @@ public class GenericCompanyBuilder {
         }
 
         // Production asset (PV): initialPV_kW is 0 for demo companies, so no PV is attached.
-        Double pv_installed_kwp = companyGC.v_scenarioMetaData.initialPV_kW;
+        Double pv_installed_kwp = companyGC.scenarioMetaData.initialPV_kW;
         if (gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC || gridNodeProfileLoaderType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC) {
             pv_installed_kwp = 0.0;
         }
         if (pv_installed_kwp != null && pv_installed_kwp > 0) {
-            energyAssetCreator.f_addPVProductionAsset(companyGC, "Rooftop Solar", pv_installed_kwp, companyGC.v_scenarioMetaData.PVOrientation, energyModel);
+            energyAssetCreator.f_addPVProductionAsset(companyGC, "Rooftop Solar", pv_installed_kwp, companyGC.scenarioMetaData.pvOrientation, energyModel);
             // Scenario PV (Functions.java:1495-1498) — Current == Future (no PV plan on generic companies).
             current_scenario_list.setCurrentPV_kW(Utilities.roundToInt(pv_installed_kwp));
-            current_scenario_list.setCurrentPV_orientation(companyGC.v_scenarioMetaData.PVOrientation);
+            current_scenario_list.setCurrentPVOrientation(companyGC.scenarioMetaData.pvOrientation);
             future_scenario_list.setPlannedPV_kW(Utilities.roundToInt(pv_installed_kwp));
-            future_scenario_list.setPlannedPV_orientation(companyGC.v_scenarioMetaData.PVOrientation);
+            future_scenario_list.setPlannedPVOrientation(companyGC.scenarioMetaData.pvOrientation);
         }
 
         // Scenario battery (Functions.java:1503-1506): generic companies have no battery -> current == future == 0.
@@ -198,7 +198,7 @@ public class GenericCompanyBuilder {
             //Set current scenario cars
             current_scenario_list.setCurrentPetroleumFuelCars(nbCars);
             //Set planned scenario cars
-            future_scenario_list.setPlannedEVCars(0);
+            future_scenario_list.setPlannedElectricCars(0);
         }
 
         //Vans
@@ -217,7 +217,7 @@ public class GenericCompanyBuilder {
             //Set current scenario vans
             current_scenario_list.setCurrentPetroleumFuelVans(nbVans);
             //Set planned scenario vans
-            future_scenario_list.setPlannedEVVans(0);
+            future_scenario_list.setPlannedElectricVans(0);
         }
 
         //Trucks
@@ -236,7 +236,7 @@ public class GenericCompanyBuilder {
             //Set current scenario trucks
             current_scenario_list.setCurrentPetroleumFuelTrucks(nbTrucks);
             //Set planned scenario trucks
-            future_scenario_list.setPlannedEVTrucks(0);
+            future_scenario_list.setPlannedElectricTrucks(0);
         }
     }
 }

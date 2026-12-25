@@ -1,7 +1,7 @@
 package energy.lux.uiservices.maplayers;
 
-import energy.lux.engine.dataclasses.J_RapidRunData;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.dataclasses.RapidRunData;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GridConnection;
 
 public final class SelfConsumptionLayer {
@@ -9,12 +9,12 @@ public final class SelfConsumptionLayer {
     private SelfConsumptionLayer() {
     }
 
-    public static Double selfConsumptionOf(GIS_Object building) {
+    public static Double selfConsumptionOf(GISObject building) {
         double produced_MWh = 0.0;
         double selfConsumed_MWh = 0.0;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            J_RapidRunData yearResults = gridConnection.getRapidRunData();
-            if (!gridConnection.v_isActive || yearResults == null) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            RapidRunData yearResults = gridConnection.getRapidRunData();
+            if (!gridConnection.isActive || yearResults == null) {
                 continue;
             }
             double connectionProduced_MWh = yearResults.getTotalElectricityProduced_MWh();

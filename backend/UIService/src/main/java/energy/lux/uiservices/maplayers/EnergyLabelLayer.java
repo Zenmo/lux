@@ -1,7 +1,7 @@
 package energy.lux.uiservices.maplayers;
 
 import energy.lux.dto.EnergyLabel;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GridConnectionEnergyLabel;
 
@@ -17,13 +17,13 @@ public final class EnergyLabelLayer {
      * The worst label among the connections in the building that are switched on, so a building with one G
      * does not show as A. A connection without a known label is left out. Empty when none has one.
      */
-    public static EnergyLabel worstOf(GIS_Object building) {
+    public static EnergyLabel worstOf(GISObject building) {
         EnergyLabel worst = null;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (!gridConnection.v_isActive) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            if (!gridConnection.isActive) {
                 continue;
             }
-            EnergyLabel label = labelOf(gridConnection.p_energyLabel);
+            EnergyLabel label = labelOf(gridConnection.energyLabel);
             if (label != null && (worst == null || label.ordinal() > worst.ordinal())) {
                 worst = label;
             }

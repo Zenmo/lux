@@ -3,8 +3,8 @@ package energy.lux.loader.gridconnectionbuilders;
 import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_AVGC_data;
-import energy.lux.engine.energyassets.J_EAProfile;
+import energy.lux.engine.dataclasses.AverageGCData;
+import energy.lux.engine.energyassets.EAProfile;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -21,14 +21,14 @@ public class CustomGCBuilder { // Will become abstract class.
     /**
      * Builds custom GridConnections, or adjusts existing ones.
      */
-    public void buildCustomGC(EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, J_AVGC_data avgc_data) {
-        GridConnection parentGC = findFirst(energyModel.UtilityConnections, company -> company.p_gridConnectionID.contains("school"));
+    public void buildCustomGC(EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, AverageGCData avgc_data) {
+        GridConnection parentGC = findFirst(energyModel.utilityConnections, company -> company.gridConnectionID.contains("school"));
         if (parentGC != null) { // Temporary, till loader is extended in demo project.
             //Delete previous profile
-            findFirst(parentGC.c_profileAssets, profile -> profile.getAssetFlowCategory() == OL_AssetFlowCategories.fixedConsumptionElectric_kW).removeEnergyAsset();
+            findFirst(parentGC.profileAssets, profile -> profile.getAssetFlowCategory() == OL_AssetFlowCategories.fixedConsumptionElectric_kW).removeEnergyAsset();
             
             //Create new profile
-            new J_EAProfile(parentGC, OL_EnergyCarriers.ELECTRICITY, energyModel.f_findProfile("school"), OL_AssetFlowCategories.fixedConsumptionElectric_kW, energyModel.p_timeParameters);
+            new EAProfile(parentGC, OL_EnergyCarriers.ELECTRICITY, energyModel.findProfile("school"), OL_AssetFlowCategories.fixedConsumptionElectric_kW, energyModel.timeParameters);
             return;
         }
     }

@@ -28,11 +28,11 @@ import org.junit.jupiter.api.Test;
  *
  * <ul>
  *   <li><b>{@code active} is the model's own word.</b> The filters work on a list that has already left the
- *       model's hands, so they ask {@code gc.f_isActive()} where the model asks which collection a
+ *       model's hands, so they ask {@code gc.isActive()} where the model asks which collection a
  *       connection is in. If those two ever disagree, every "active houses" reading in the interface is
  *       quietly wrong, and this is the only place that would say so.</li>
  *   <li><b>A filter hands back a copy.</b> The sliders hold on to what they are given; handing back one of
- *       {@code c_gridConnections} / {@code c_pausedGridConnections} would let an effect reorder the model
+ *       {@code gridConnections} / {@code pausedGridConnections} would let an effect reorder the model
  *       by accident.</li>
  *   <li><b>Name priority tells the two screens apart.</b> The area is handed every connection the model
  *       holds, which carries BOTH the {@code Main *} and {@code EnergyHub *} sets, and gets the main one.
@@ -59,9 +59,9 @@ public class GridConnectionFiltersTest {
                 .loadAndBuild();
 
         List<String> members = new ArrayList<>();
-        for (GCUtility gc : em.UtilityConnections) {
-            if (gc.v_isActive) {
-                members.add(gc.p_gridConnectionID);
+        for (GCUtility gc : em.utilityConnections) {
+            if (gc.isActive) {
+                members.add(gc.gridConnectionID);
             }
             if (members.size() == 3) {
                 break;
@@ -73,12 +73,12 @@ public class GridConnectionFiltersTest {
 
     @Test
     void activeMeansWhatTheModelMeansByIt() {
-        List<GridConnection> all = em.f_getAllGridConnections();
+        List<GridConnection> all = em.getAllGridConnections();
 
         assertEquals(
-                idsOf(em.f_getActiveGridConnections()),
+                idsOf(em.getActiveGridConnections()),
                 idsOf(GridConnectionFilters.getActive(all)),
-                "f_isActive() has to answer for a list the model no longer owns");
+                "isActive() has to answer for a list the model no longer owns");
         assertEquals(all.size(),
                 GridConnectionFilters.getActive(all).size() + GridConnectionFilters.getPaused(all).size(),
                 "and every connection is one or the other");
@@ -86,7 +86,7 @@ public class GridConnectionFiltersTest {
 
     @Test
     void everyFilterHandsBackACopy() {
-        List<GridConnection> all = em.f_getAllGridConnections();
+        List<GridConnection> all = em.getAllGridConnections();
         int sizeBefore = all.size();
 
         List<GridConnection> active = GridConnectionFilters.getActive(all);
@@ -94,7 +94,7 @@ public class GridConnectionFiltersTest {
         active.clear();
 
         assertEquals(sizeBefore, all.size(), "clearing a filter's answer left the input alone");
-        assertFalse(em.f_getActiveGridConnections().isEmpty(), "...and the model alone");
+        assertFalse(em.getActiveGridConnections().isEmpty(), "...and the model alone");
     }
 
     /**
@@ -107,25 +107,25 @@ public class GridConnectionFiltersTest {
      */
     @Test
     void theAreaDrivesTheMainConnectionsAndAHubItsOwn() {
-        List<GridConnection> area = em.f_getAllGridConnections();
+        List<GridConnection> area = em.getAllGridConnections();
         EnergyHubInputs energyHub = new EnergyHubInputs();
         String coopId = energyHub.configure(em, hubMembers);
         List<GridConnection> hub = EnergyHubInputs.getCoopByUid(em, coopId)
-                .f_getMemberGridConnectionsCollectionPointer();
+                .getMemberGridConnectionsCollectionPointer();
 
         assertEquals(GridConnectionFilters.MAIN_SOLAR_SLIDER_GC_ID,
-                GridConnectionFilters.getSliderSolarFarm(area).p_gridConnectionID);
+                GridConnectionFilters.getSliderSolarFarm(area).gridConnectionID);
         assertEquals(GridConnectionFilters.MAIN_WIND_SLIDER_GC_ID,
-                GridConnectionFilters.getSliderWindFarm(area).p_gridConnectionID);
+                GridConnectionFilters.getSliderWindFarm(area).gridConnectionID);
         assertEquals(GridConnectionFilters.MAIN_BATTERY_SLIDER_GC_ID,
-                GridConnectionFilters.getSliderBattery(area).p_gridConnectionID);
+                GridConnectionFilters.getSliderBattery(area).gridConnectionID);
 
         assertEquals(GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID,
-                GridConnectionFilters.getSliderSolarFarm(hub).p_gridConnectionID);
+                GridConnectionFilters.getSliderSolarFarm(hub).gridConnectionID);
         assertEquals(GridConnectionFilters.EHUB_WIND_SLIDER_GC_ID,
-                GridConnectionFilters.getSliderWindFarm(hub).p_gridConnectionID);
+                GridConnectionFilters.getSliderWindFarm(hub).gridConnectionID);
         assertEquals(GridConnectionFilters.EHUB_BATTERY_SLIDER_GC_ID,
-                GridConnectionFilters.getSliderBattery(hub).p_gridConnectionID);
+                GridConnectionFilters.getSliderBattery(hub).gridConnectionID);
     }
 
     /**
@@ -134,7 +134,7 @@ public class GridConnectionFiltersTest {
      */
     @Test
     void theAreaCountsTheHubsConnectionsWithoutDrivingThem() {
-        List<GridConnection> area = em.f_getAllGridConnections();
+        List<GridConnection> area = em.getAllGridConnections();
 
         assertNotNull(GridConnectionFilters.getById(area, GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID));
         assertNotSame(
@@ -145,7 +145,7 @@ public class GridConnectionFiltersTest {
     private static Set<String> idsOf(List<GridConnection> gridConnections) {
         Set<String> out = new LinkedHashSet<>();
         for (GridConnection gc : gridConnections) {
-            out.add(gc.p_gridConnectionID);
+            out.add(gc.gridConnectionID);
         }
         return out;
     }

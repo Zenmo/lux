@@ -31,13 +31,13 @@ class AssetDataMapLayersTest {
     // Switched on, but left out of the model's list of active connections: houses there get sliders, which
     // need the area's data this test has no use for. The building rules only look inside the building.
     private fun <T : GridConnection> active(connection: T): T =
-        connection.also { it.v_isActive = true }
+        connection.also { it.isActive = true }
 
     private fun EnergyModel.building(vararg connections: GridConnection): BuildingAssetData {
-        val building = add_pop_GIS_Buildings()
-        building.p_id = "PAND-1"
-        building.p_GISObjectType = OL_GISObjectType.BUILDING
-        connections.forEach { building.c_containedGridConnections.add(it) }
+        val building = addGISBuilding()
+        building.id = "PAND-1"
+        building.gisObjectType = OL_GISObjectType.BUILDING
+        connections.forEach { building.containedGridConnections.add(it) }
         return get(this).buildings.single()
     }
 
@@ -48,24 +48,24 @@ class AssetDataMapLayersTest {
     }
 
     private fun EnergyModel.labelled(label: OL_GridConnectionEnergyLabel): GridConnection =
-        active(add_pop_gridConnections()).also { it.p_energyLabel = label }
+        active(addGridConnection()).also { it.energyLabel = label }
 
     private fun EnergyModel.builtIn(year: Int): GridConnection =
-        active(add_pop_gridConnections()).also { it.p_buildYear = year }
+        active(addGridConnection()).also { it.buildYear = year }
 
     private fun house(driveway: Boolean): GridConnection =
-        active(GCHouse()).also { it.p_eigenOprit = driveway }
+        active(GCHouse()).also { it.eigenOprit = driveway }
 
     private fun EnergyModel.company(detailed: Boolean): GridConnection =
         active(GCUtility()).also {
-            it.p_owner = add_pop_connectionOwners().also { owner -> owner.p_detailedCompany = detailed }
+            it.owner = addConnectionOwner().also { owner -> owner.detailedCompany = detailed }
         }
 
     private fun EnergyModel.node(id: String, type: OL_GridNodeType, parentId: String? = null): GridNode =
-        add_pop_gridNodes().also {
-            it.p_gridNodeID = id
-            it.p_nodeType = type
-            it.p_parentNodeID = parentId
+        addGridNode().also {
+            it.gridNodeID = id
+            it.nodeType = type
+            it.parentNodeID = parentId
         }
 
     @Test
@@ -83,9 +83,9 @@ class AssetDataMapLayersTest {
     @Test
     fun aSwitchedOffConnectionDoesNotCount() {
         val em = EnergyModel()
-        val switchedOff = em.add_pop_gridConnections().also {
-            it.v_isActive = false
-            it.p_energyLabel = OL_GridConnectionEnergyLabel.G
+        val switchedOff = em.addGridConnection().also {
+            it.isActive = false
+            it.energyLabel = OL_GridConnectionEnergyLabel.G
         }
         val building = em.building(em.labelled(OL_GridConnectionEnergyLabel.C), switchedOff)
 
@@ -152,10 +152,10 @@ class AssetDataMapLayersTest {
         em.node("HS", OL_GridNodeType.HVMV)
         em.node("RING-1", OL_GridNodeType.SUBMV, parentId = "HS")
         val transformer = em.node("T-1", OL_GridNodeType.MVLV, parentId = "RING-1")
-        val connection = active(em.add_pop_gridConnections()).also {
-            it.p_gridConnectionID = "GC-1"
-            it.p_parentNodeElectric = transformer
-            em.c_gridConnections.add(it)
+        val connection = active(em.addGridConnection()).also {
+            it.gridConnectionID = "GC-1"
+            it.parentNodeElectric = transformer
+            em.gridConnections.add(it)
         }
 
         val building = em.building(connection)

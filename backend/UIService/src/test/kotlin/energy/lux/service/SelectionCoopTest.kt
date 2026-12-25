@@ -1,9 +1,9 @@
 package energy.lux.service
 
 import energy.lux.engine.EnergyModel
-import energy.lux.engine.J_ProfilePointer
-import energy.lux.engine.dataclasses.J_TimeParameters
-import energy.lux.engine.dataclasses.J_TimeVariables
+import energy.lux.engine.ProfilePointer
+import energy.lux.engine.dataclasses.TimeParameters
+import energy.lux.engine.dataclasses.TimeVariables
 import energy.lux.engine.gridconnections.GCUtility
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_ProfileUnits
@@ -48,44 +48,44 @@ class SelectionCoopTest {
         val garage = connection(model, "garage")
         val shop = connection(model, "shop")
         // Saved while the building of the bakery and the garage was selected.
-        val selectedThen = model.f_addEnergyCoop(arrayListOf<GridConnection>(bakery, garage), model.p_timeParameters, CustomCoop.ACTOR_ID)
+        val selectedThen = model.addEnergyCoop(arrayListOf<GridConnection>(bakery, garage), model.timeParameters, CustomCoop.ACTOR_ID)
         val scenario = ScenarioCurrent(model)
         // Now another building is selected.
-        model.f_removeEnergyCoop(selectedThen, model.p_timeParameters, model.p_timeVariables)
-        model.c_actors.remove(selectedThen)
-        val selectedNow = model.f_addEnergyCoop(arrayListOf<GridConnection>(garage, shop), model.p_timeParameters, CustomCoop.ACTOR_ID)
+        model.removeEnergyCoop(selectedThen, model.timeParameters, model.timeVariables)
+        model.actors.remove(selectedThen)
+        val selectedNow = model.addEnergyCoop(arrayListOf<GridConnection>(garage, shop), model.timeParameters, CustomCoop.ACTOR_ID)
 
         val loaded = scenario.applyScenario(model)
 
         // The building selected now keeps its coop, under the id the interface knows it by.
-        val coop = loaded.pop_energyCoops.single { it.p_actorID == CustomCoop.ACTOR_ID }
-        assertEquals(selectedNow.p_uid, coop.p_uid)
-        assertEquals(listOf("garage", "shop"), coop.c_memberGridConnections.map { it.p_gridConnectionID })
+        val coop = loaded.energyCoops.single { it.actorID == CustomCoop.ACTOR_ID }
+        assertEquals(selectedNow.uid, coop.uid)
+        assertEquals(listOf("garage", "shop"), coop.memberGridConnections.map { it.gridConnectionID })
     }
 
     private fun selectionCoopIds(model: EnergyModel): List<String> =
-        model.pop_energyCoops.filter { it.p_actorID == CustomCoop.ACTOR_ID }.map { it.p_uid }
+        model.energyCoops.filter { it.actorID == CustomCoop.ACTOR_ID }.map { it.uid }
 
     /** A model a scenario can be made from and put back: a restored model makes its forecasts from these profiles. */
     private fun restorableModel(): EnergyModel = EnergyModel().apply {
-        p_timeParameters = J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
-        p_timeVariables = J_TimeVariables()
-        pp_ambientTemperature_degC = flatYear("temperature", OL_ProfileUnits.TEMPERATURE_DEGC)
-        pp_PVProduction35DegSouth_fr = flatYear("solar south", OL_ProfileUnits.NORMALIZEDPOWER)
-        pp_PVProduction15DegEastWest_fr = flatYear("solar east west", OL_ProfileUnits.NORMALIZEDPOWER)
-        pp_windProduction_fr = flatYear("wind", OL_ProfileUnits.NORMALIZEDPOWER)
-        pp_dayAheadElectricityPricing_eurpMWh = flatYear("price", OL_ProfileUnits.PRICE_EURPMWH)
-        pp_CO2EmissionFactorElectricityImport_kgpkWh = flatYear("co2", OL_ProfileUnits.NORMALIZEDPOWER)
+        timeParameters = TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
+        timeVariables = TimeVariables()
+        ambientTemperatureProfilePointer_degC = flatYear("temperature", OL_ProfileUnits.TEMPERATURE_DEGC)
+        pvProduction35DegreesSouthProfilePointer_fr = flatYear("solar south", OL_ProfileUnits.NORMALIZEDPOWER)
+        pvProduction15DegreesEastWestProfilePointer_fr = flatYear("solar east west", OL_ProfileUnits.NORMALIZEDPOWER)
+        windProductionProfilePointer_fr = flatYear("wind", OL_ProfileUnits.NORMALIZEDPOWER)
+        dayAheadElectricityPricingProfilePointer_eurpMWh = flatYear("price", OL_ProfileUnits.PRICE_EURPMWH)
+        co2EmissionFactorElectricityImportProfilePointer_kgpkWh = flatYear("co2", OL_ProfileUnits.NORMALIZEDPOWER)
     }
 
-    private fun flatYear(name: String, units: OL_ProfileUnits) = J_ProfilePointer(name, DoubleArray(8760), 1.0, 0.0, units)
+    private fun flatYear(name: String, units: OL_ProfileUnits) = ProfilePointer(name, DoubleArray(8760), 1.0, 0.0, units)
 
     /** A connection made the way the engine makes one, with its week filled up to now. */
     private fun connection(model: EnergyModel, id: String): GCUtility =
         GCUtility().apply {
             energyModel = model
-            p_gridConnectionID = id
+            gridConnectionID = id
             onCreate()
-            v_liveData.createNewLiveDataSets(model.p_timeParameters, model.p_timeVariables)
+            liveData.createNewLiveDataSets(model.timeParameters, model.timeVariables)
         }
 }

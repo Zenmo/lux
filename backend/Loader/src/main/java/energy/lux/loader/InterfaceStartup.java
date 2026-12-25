@@ -1,7 +1,7 @@
 package energy.lux.loader;
 import static com.anylogic.engine.UtilitiesCollection.findAll;
 import energy.lux.engine.*;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
+import energy.lux.engine.activitytrackers.ActivityTrackerTrips;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.*;
@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
  * ({@code EnergyModel.orderedCollections.mappingOfVehiclesPerCharger}) is the only thing this class still leaves on the model:
  * it cannot be rebuilt later, because the cars it names are gone from their houses by then.
  *
- * <p>The MRU ORDERINGS the source also builds here live as the {@code c_ordered...} fields on
+ * <p>The MRU ORDERINGS the source also builds here live as the {@code ordered...} fields on
  * {@link EnergyModel}, built once on demand. What stays here is their RNG cost:
  * the shuffles below sit at a fixed position in the model's shared draw stream and every later draw depends on
  * it, so they run whether or not anyone reads the result.
@@ -74,19 +74,19 @@ public final class InterfaceStartup {
      */
     static void f_initialElectricVehiclesOrder(EnergyModel energyModel) {
         // First we make a copy of all the vehicle energy assets
-        List<J_EA> EAs = new ArrayList<>(findAll(energyModel.f_getEnergyAssets(), ea -> !(ea.getOwner() instanceof GCPublicCharger)));
+        List<EA> EAs = new ArrayList<>(findAll(energyModel.getEnergyAssets(), ea -> !(ea.getOwner() instanceof GCPublicCharger)));
         EAs = EAs.stream().filter(ea -> ea instanceof I_Vehicle).collect(Collectors.toList());
         // Find all the EVs at the start of the simulation
-        ArrayList<J_EA> otherEAs = EAs.stream().filter(ea -> !(ea instanceof J_EAEV)).collect(Collectors.toCollection(ArrayList::new));
+        ArrayList<EA> otherEAs = EAs.stream().filter(ea -> !(ea instanceof EAElectricVehicle)).collect(Collectors.toCollection(ArrayList::new));
         // We make sure that the EVs at the start of the simulation are the last in the list
-        for (J_EA vehicle : EAs) {
-            if (vehicle instanceof J_EAEV && !(vehicle.getOwner() instanceof GCUtility)) {
+        for (EA vehicle : EAs) {
+            if (vehicle instanceof EAElectricVehicle && !(vehicle.getOwner() instanceof GCUtility)) {
                 // Companies can not get lower EV then current situation
-                otherEAs.add((J_EAEV) vehicle);
+                otherEAs.add((EAElectricVehicle) vehicle);
             }
         }
         ArrayList<I_Vehicle> orderedVehicleList = new ArrayList<>();
-        for (J_EA vehicle : otherEAs) {
+        for (EA vehicle : otherEAs) {
             orderedVehicleList.add((I_Vehicle) vehicle);
         }
         energyModel.orderedCollections.orderedVehicles = orderedVehicleList;
@@ -94,17 +94,17 @@ public final class InterfaceStartup {
 
     /**
      * f_initializeAdditionalVehicles (Zero_Interface Functions.java:3044-3049) — VERBATIM. One empty additional-
-     * vehicle list per company GC, keyed by {@code p_uid}. Runs AFTER the parking-cars removal.
+     * vehicle list per company GC, keyed by {@code uid}. Runs AFTER the parking-cars removal.
      */
     static void f_initializeAdditionalVehicles(EnergyModel energyModel) {
-        for (GridConnection GC : energyModel.UtilityConnections) {
-            energyModel.orderedCollections.additionalVehicles.put(GC.p_uid, new ArrayList<I_Vehicle>());
+        for (GridConnection GC : energyModel.utilityConnections) {
+            energyModel.orderedCollections.additionalVehicles.put(GC.uid, new ArrayList<I_Vehicle>());
         }
     }
 
     /**
      * f_initialAssetOrdering :553-556 — the orderings the input sliders walk, built onto the model
-     * ({@code EnergyModel.c_ordered...}) once per load and idempotent, so a caller that runs without this
+     * ({@code EnergyModel.ordered...}) once per load and idempotent, so a caller that runs without this
      * startup (a bare model in a test) can ask for them and a second ask costs nothing.
      *
      * <p>The two shuffled ones draw from their own seeded {@link LoaderRandom} streams rather than the model's
@@ -112,17 +112,17 @@ public final class InterfaceStartup {
      * downstream of here moves.
      */
     static void f_initialInputOrdering(EnergyModel energyModel) {
-        if (!energyModel.Houses.isEmpty()) {
+        if (!energyModel.houses.isEmpty()) {
             energyModel.orderedCollections.orderedPVHouses = f_initialPVHousesOrder(energyModel);
             energyModel.orderedCollections.orderedHeatingHouses = f_initialHeatingHousesOrder(energyModel);
             energyModel.orderedCollections.orderedPTHouses = f_initialPTHousesOrder(energyModel);
             energyModel.orderedCollections.orderedVehiclesPrivateParking = f_initialPrivateParkingVehicleOrder(energyModel);
         }
-        if (!energyModel.UtilityConnections.isEmpty()) {
+        if (!energyModel.utilityConnections.isEmpty()) {
             energyModel.orderedCollections.orderedPVCompanies = f_initialPVCompaniesOrder(energyModel);
             energyModel.orderedCollections.orderedHeatingCompanies = f_initialHeatingCompaniesOrder(energyModel);
         }
-        if (!energyModel.PublicChargers.isEmpty()) {
+        if (!energyModel.publicChargers.isEmpty()) {
             energyModel.orderedCollections.orderedPublicChargers = f_initialPublicChargerOrder(energyModel);
             energyModel.orderedCollections.orderedV1GChargers = f_initialCapabilityChargerOrder(energyModel, true);
             energyModel.orderedCollections.orderedV2GChargers = f_initialCapabilityChargerOrder(energyModel, false);
@@ -131,8 +131,8 @@ public final class InterfaceStartup {
 
     /** Houses without PV first, then houses with PV. */
     private static List<GCHouse> f_initialPVHousesOrder(EnergyModel energyModel) {
-        List<GCHouse> houses = new ArrayList<>(energyModel.Houses);
-        List<GCHouse> housesWithoutPV = houses.stream().filter(gc -> !gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)).toList();
+        List<GCHouse> houses = new ArrayList<>(energyModel.houses);
+        List<GCHouse> housesWithoutPV = houses.stream().filter(gc -> !gc.liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)).toList();
         List<GCHouse> housesWithPV = new ArrayList<>(houses);
         housesWithPV.removeAll(housesWithoutPV);
         List<GCHouse> ordered = new ArrayList<>(housesWithoutPV);
@@ -142,10 +142,10 @@ public final class InterfaceStartup {
 
     /** Companies without PV first, then the generic ones with PV, then the detailed ones with PV. */
     private static List<GCUtility> f_initialPVCompaniesOrder(EnergyModel energyModel) {
-        List<GCUtility> companies = new ArrayList<>(energyModel.UtilityConnections);
-        List<GCUtility> without = companies.stream().filter(gc -> !gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)).toList();
-        List<GCUtility> withPV = companies.stream().filter(gc -> gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)).toList();
-        List<GCUtility> detailed = withPV.stream().filter(gc -> gc.p_owner != null && gc.p_owner.p_detailedCompany).toList();
+        List<GCUtility> companies = new ArrayList<>(energyModel.utilityConnections);
+        List<GCUtility> without = companies.stream().filter(gc -> !gc.liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)).toList();
+        List<GCUtility> withPV = companies.stream().filter(gc -> gc.liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)).toList();
+        List<GCUtility> detailed = withPV.stream().filter(gc -> gc.owner != null && gc.owner.detailedCompany).toList();
         List<GCUtility> generic = new ArrayList<>(withPV);
         generic.removeAll(detailed);
         List<GCUtility> ordered = new ArrayList<>(without);
@@ -156,8 +156,8 @@ public final class InterfaceStartup {
 
     /** Houses without a heat pump first, then houses with one. */
     private static List<GridConnection> f_initialHeatingHousesOrder(EnergyModel energyModel) {
-        List<GCHouse> houses = new ArrayList<>(energyModel.Houses);
-        List<GCHouse> housesWithoutHP = houses.stream().filter(gc -> gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP).toList();
+        List<GCHouse> houses = new ArrayList<>(energyModel.houses);
+        List<GCHouse> housesWithoutHP = houses.stream().filter(gc -> gc.getCurrentHeatingType() != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP).toList();
         List<GridConnection> ordered = new ArrayList<>(housesWithoutHP);
         List<GCHouse> housesWithHP = new ArrayList<>(houses);
         housesWithHP.removeAll(housesWithoutHP);
@@ -167,8 +167,8 @@ public final class InterfaceStartup {
 
     /** Houses without a photothermal panel first, then houses with one. */
     private static List<GCHouse> f_initialPTHousesOrder(EnergyModel energyModel) {
-        List<GCHouse> houses = new ArrayList<>(energyModel.Houses);
-        List<GCHouse> housesWithoutPT = houses.stream().filter(gc -> !gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW)).toList();
+        List<GCHouse> houses = new ArrayList<>(energyModel.houses);
+        List<GCHouse> housesWithoutPT = houses.stream().filter(gc -> !gc.liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW)).toList();
         List<GCHouse> housesWithPT = new ArrayList<>(houses);
         housesWithPT.removeAll(housesWithoutPT);
         List<GCHouse> ordered = new ArrayList<>(housesWithoutPT);
@@ -180,8 +180,8 @@ public final class InterfaceStartup {
     private static List<GridConnection> f_initialHeatingCompaniesOrder(EnergyModel energyModel) {
         List<GridConnection> ordered = new ArrayList<>();
         List<GCUtility> withHP = new ArrayList<>();
-        for (GCUtility gc : energyModel.UtilityConnections) {
-            if (gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP) {
+        for (GCUtility gc : energyModel.utilityConnections) {
+            if (gc.getCurrentHeatingType() == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP) {
                 withHP.add(gc);
             } else {
                 ordered.add(gc);
@@ -193,14 +193,14 @@ public final class InterfaceStartup {
 
     /**
      * f_initializePrivateAndPublicParkingCarsOrder (Zero_Interface:2798), private-parking part: every vehicle of
-     * a driveway ({@code p_eigenOprit}) house, shuffled. Mutated in place by the private-EV effect across POSTs.
+     * a driveway ({@code eigenOprit}) house, shuffled. Mutated in place by the private-EV effect across POSTs.
      * (The public-charger assignment branch is the physics above, not this one.)
      */
     private static List<I_Vehicle> f_initialPrivateParkingVehicleOrder(EnergyModel energyModel) {
         List<I_Vehicle> ordered = new ArrayList<>();
-        for (GCHouse house : energyModel.Houses) {
-            if (house.p_eigenOprit) {
-                ordered.addAll(house.c_vehicleAssets);
+        for (GCHouse house : energyModel.houses) {
+            if (house.eigenOprit) {
+                ordered.addAll(house.vehicleAssets);
             }
         }
         f_shuffleListWithSeededRng(ordered, new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED));
@@ -217,7 +217,7 @@ public final class InterfaceStartup {
      * dedicated seeded stream: deterministic per load, not AnyLogic-bit-equal.
      */
     private static List<GCPublicCharger> f_initialPublicChargerOrder(EnergyModel energyModel) {
-        List<GCPublicCharger> ordered = new ArrayList<>(energyModel.PublicChargers);
+        List<GCPublicCharger> ordered = new ArrayList<>(energyModel.publicChargers);
         f_shuffleListWithSeededRng(ordered, new LoaderRandom.Seeded(CHARGER_ORDER_RNG_SEED));
         return ordered;
     }
@@ -233,9 +233,9 @@ public final class InterfaceStartup {
     private static List<GCPublicCharger> f_initialCapabilityChargerOrder(EnergyModel energyModel, boolean v1g) {
         List<GCPublicCharger> ordered = new ArrayList<>();
         List<GCPublicCharger> inactive = new ArrayList<>();
-        for (GCPublicCharger gc : energyModel.PublicChargers) {
-            List<GCPublicCharger> target = gc.v_isActive ? ordered : inactive;
-            boolean capable = v1g ? gc.f_getChargePoint().getV1GCapable() : gc.f_getChargePoint().getV2GCapable();
+        for (GCPublicCharger gc : energyModel.publicChargers) {
+            List<GCPublicCharger> target = gc.isActive ? ordered : inactive;
+            boolean capable = v1g ? gc.getChargePoint().getV1GCapable() : gc.getChargePoint().getV2GCapable();
             if (capable) {
                 target.add(0, gc);
             } else {
@@ -278,8 +278,8 @@ public final class InterfaceStartup {
     static List<GCPublicCharger> f_initialChargerOrder(EnergyModel energyModel) {
         List<GCPublicCharger> orderedPublicChargers = new ArrayList<>();
 
-        for (GCPublicCharger gc : energyModel.PublicChargers) {
-            if (gc.f_getChargingManagement() == null) {
+        for (GCPublicCharger gc : energyModel.publicChargers) {
+            if (gc.getChargingManagement() == null) {
                 throw new RuntimeException("Public charger found without chargingmanagement!");
             }
             //Add to total public charger collection
@@ -299,12 +299,12 @@ public final class InterfaceStartup {
         // (including the public-parked-car shuffle on the next line) depends on that cursor. Deleting it
         // would silently move both demos off their anchors. Do not "clean it up".
         List<I_Vehicle> orderedVehiclesPrivateParking = new ArrayList<>();
-        List<J_EAFuelVehicle> allPublicParkedCars = new ArrayList<>();
-        for (GCHouse house : energyModel.Houses) {
-            if (house.p_eigenOprit) {
-                orderedVehiclesPrivateParking.addAll(house.c_vehicleAssets);
+        List<EAFuelVehicle> allPublicParkedCars = new ArrayList<>();
+        for (GCHouse house : energyModel.houses) {
+            if (house.eigenOprit) {
+                orderedVehiclesPrivateParking.addAll(house.vehicleAssets);
             } else {
-                allPublicParkedCars.addAll(house.c_petroleumFuelVehicles);
+                allPublicParkedCars.addAll(house.petroleumFuelVehicles);
             }
         }
 
@@ -326,13 +326,13 @@ public final class InterfaceStartup {
                 GCPublicCharger charger = orderedPublicChargers.get(i);
                 int numberOfCars = numberOfCarsPerCharger.get(i);
 
-                List<J_EAFuelVehicle> assignedCars = new ArrayList<>(allPublicParkedCars.subList(index, index + numberOfCars));
-                energyModel.orderedCollections.mappingOfVehiclesPerCharger.put(charger.p_uid, assignedCars);
+                List<EAFuelVehicle> assignedCars = new ArrayList<>(allPublicParkedCars.subList(index, index + numberOfCars));
+                energyModel.orderedCollections.mappingOfVehiclesPerCharger.put(charger.uid, assignedCars);
 
                 // Place vehicles depending on whether the charger is active
-                if (charger.v_isActive) {
-                    for (J_EAFuelVehicle car : assignedCars) {
-                        J_ActivityTrackerTrips tripTracker = car.getTripTracker(); //Needed, as triptracker is removed when removeEnergyAsset is called.
+                if (charger.isActive) {
+                    for (EAFuelVehicle car : assignedCars) {
+                        ActivityTrackerTrips tripTracker = car.getTripTracker(); //Needed, as triptracker is removed when removeEnergyAsset is called.
                         car.removeEnergyAsset();
                         car.setTripTracker(tripTracker);//Re-set the triptracker again, for storing.
                     }

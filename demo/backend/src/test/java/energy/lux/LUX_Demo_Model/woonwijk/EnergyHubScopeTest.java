@@ -57,9 +57,9 @@ public class EnergyHubScopeTest {
         modelCatalog = InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(em);
 
         List<String> houses = new ArrayList<>();
-        for (GCHouse house : em.Houses) {
-            if (house.f_isActive() && houses.size() < 2) {
-                houses.add(house.p_gridConnectionID);
+        for (GCHouse house : em.houses) {
+            if (house.isActive() && houses.size() < 2) {
+                houses.add(house.gridConnectionID);
             }
         }
         assertEquals(2, houses.size(), "the residential demo needs two active houses");
@@ -67,16 +67,16 @@ public class EnergyHubScopeTest {
 
         // A company first, because a hub needs one, then any second connection that is not a house.
         List<String> members = new ArrayList<>();
-        for (GCUtility company : em.UtilityConnections) {
-            if (company.v_isActive) {
-                members.add(company.p_gridConnectionID);
+        for (GCUtility company : em.utilityConnections) {
+            if (company.isActive) {
+                members.add(company.gridConnectionID);
                 break;
             }
         }
         assertEquals(1, members.size(), "the residential demo needs an active company");
-        for (GridConnection gc : em.f_getAllGridConnections()) {
-            if (!(gc instanceof GCHouse) && !members.contains(gc.p_gridConnectionID)) {
-                members.add(gc.p_gridConnectionID);
+        for (GridConnection gc : em.getAllGridConnections()) {
+            if (!(gc instanceof GCHouse) && !members.contains(gc.gridConnectionID)) {
+                members.add(gc.gridConnectionID);
                 break;
             }
         }
@@ -115,9 +115,9 @@ public class EnergyHubScopeTest {
     void aHubNeedsACompany() {
         SimulationSession session = session();
         List<String> withoutACompany = new ArrayList<>();
-        for (GridConnection gc : em.f_getAllGridConnections()) {
+        for (GridConnection gc : em.getAllGridConnections()) {
             if (!(gc instanceof GCHouse) && !(gc instanceof GCUtility) && withoutACompany.size() < 2) {
-                withoutACompany.add(gc.p_gridConnectionID);
+                withoutACompany.add(gc.gridConnectionID);
             }
         }
         if (withoutACompany.size() < 2) {

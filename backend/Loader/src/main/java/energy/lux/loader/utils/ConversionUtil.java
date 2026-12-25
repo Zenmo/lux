@@ -2,7 +2,7 @@ package energy.lux.loader.utils;
 
 import java.util.List;
 
-import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.dataclasses.TimeParameters;
 
 /**
  * Pure static conversion methods between the type the input data arrives in and the type the engine wants.
@@ -12,7 +12,7 @@ public final class ConversionUtil {
     private ConversionUtil() {}
 
     public static double[] f_timeSeriesToQuarterHourlyDoubleArray(com.zenmo.zummon.companysurvey.TimeSeries timeSeries,
-                                                                  J_TimeParameters timeParameters) {
+                                                                  TimeParameters timeParameters) {
         int targetYear = timeParameters.getStartYear();
         if (timeSeries == null) {
             return null;

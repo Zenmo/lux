@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.dataclasses.I_GridOperatorTariffs;
-import energy.lux.engine.dataclasses.J_ConnectionMetaData;
+import energy.lux.engine.dataclasses.ConnectionMetaData;
 import energy.lux.engine.optionlists.OL_ConnectionSizeType;
 import energy.lux.loader.dataclasses.gridoperatortariffs.GridOperatorTariffsEnexis_2023;
 import energy.lux.loader.dataclasses.gridoperatortariffs.GridOperatorTariffsEnexis_2024;
@@ -88,12 +88,12 @@ public class GridOperatorTariffPricesTest {
     }
 
     private interface Check {
-        void on(String where, I_GridOperatorTariffs tariffs, J_ConnectionMetaData connection);
+        void on(String where, I_GridOperatorTariffs tariffs, ConnectionMetaData connection);
     }
 
     private static void forEverySheetAndConnection(Check check) {
         for (I_GridOperatorTariffs tariffs : TARIFF_SHEETS) {
-            for (J_ConnectionMetaData connection : connections()) {
+            for (ConnectionMetaData connection : connections()) {
                 String where = tariffs.getClass().getSimpleName()
                         + ", offtake " + connection.getContractedDeliveryCapacity_kW()
                         + " kW, feed-in " + connection.getContractedFeedinCapacity_kW()
@@ -103,10 +103,10 @@ public class GridOperatorTariffPricesTest {
         }
     }
 
-    private static List<J_ConnectionMetaData> connections() {
-        List<J_ConnectionMetaData> connections = new ArrayList<>();
+    private static List<ConnectionMetaData> connections() {
+        List<ConnectionMetaData> connections = new ArrayList<>();
         for (double[] capacities_kW : CONNECTIONS_KW) {
-            J_ConnectionMetaData connection = new J_ConnectionMetaData();
+            ConnectionMetaData connection = new ConnectionMetaData();
             connection.setCapacities_kW(capacities_kW[0], capacities_kW[1], capacities_kW[2]);
             connections.add(connection);
         }

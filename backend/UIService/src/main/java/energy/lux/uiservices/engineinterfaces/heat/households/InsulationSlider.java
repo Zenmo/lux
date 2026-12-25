@@ -48,15 +48,15 @@ public class InsulationSlider implements I_InputDefImplementation {
     public static double houseInsulation_pct(List<GCHouse> houses) {
         long nbNonA = houses
             .stream()
-            .filter(x -> x.p_insulationLabel != OL_GridConnectionInsulationLabel.A)
+            .filter(x -> x.insulationLabel != OL_GridConnectionInsulationLabel.A)
             .count();
         if (nbNonA == 0) {
             return 0;
         }
         long improved = houses
             .stream()
-            .filter(x -> x.p_insulationLabel != OL_GridConnectionInsulationLabel.A
-                    && x.p_BuildingThermalAsset.getLossScalingFactor_fr() < 1)
+            .filter(x -> x.insulationLabel != OL_GridConnectionInsulationLabel.A
+                    && x.buildingThermalAsset.getLossScalingFactor_fr() < 1)
             .count();
         return 100.0 * improved / nbNonA;
     }
@@ -69,7 +69,7 @@ public class InsulationSlider implements I_InputDefImplementation {
      * next house via {@code findFirst} over {@code housesGCList}. Raising sets a not-yet-insulated non-A house's
      * {@code lossScalingFactor_fr} to {@code 0.7} (30% shell-loss reductie); lowering resets an insulated one back
      * to {@code 1}. A-label houses are excluded from numerator and denominator (never touched). No null-guard on
-     * {@code p_BuildingThermalAsset} — bug-faithful (source dereferences directly). Only the trailing UI staart
+     * {@code buildingThermalAsset} — bug-faithful (source dereferences directly). Only the trailing UI staart
      * (f_setScenarioToCustom + f_resetSettings) is stripped; the server batches one recompute.
      */
     public static void setHouseholdInsulation(EnergyModel em, double houses_pct, List<GCHouse> housesGCList) {
@@ -77,35 +77,35 @@ public class InsulationSlider implements I_InputDefImplementation {
         int nbHouses =
                 (int) housesGCList
             .stream()
-            .filter(x -> x.p_insulationLabel != OL_GridConnectionInsulationLabel.A)
+            .filter(x -> x.insulationLabel != OL_GridConnectionInsulationLabel.A)
             .count();
         int nbHousesWithImprovedInsulation = (int) housesGCList
             .stream()
-            .filter(x -> x.p_BuildingThermalAsset.getLossScalingFactor_fr() < 1
-                    && x.p_insulationLabel != OL_GridConnectionInsulationLabel.A)
+            .filter(x -> x.buildingThermalAsset.getLossScalingFactor_fr() < 1
+                    && x.insulationLabel != OL_GridConnectionInsulationLabel.A)
             .count();
         int targetNbHousesWithImprovedInsulation = roundToInt(houses_pct / 100.0 * nbHouses);
 
         while (nbHousesWithImprovedInsulation < targetNbHousesWithImprovedInsulation) {
-            GCHouse house = findFirst(housesGCList, x -> x.p_BuildingThermalAsset.getLossScalingFactor_fr() >= 1
-                    && x.p_insulationLabel != OL_GridConnectionInsulationLabel.A);
+            GCHouse house = findFirst(housesGCList, x -> x.buildingThermalAsset.getLossScalingFactor_fr() >= 1
+                    && x.insulationLabel != OL_GridConnectionInsulationLabel.A);
             if (house != null) {
-                house.p_BuildingThermalAsset.setLossScalingFactor_fr(0.7);
+                house.buildingThermalAsset.setLossScalingFactor_fr(0.7);
                 nbHousesWithImprovedInsulation++;
             } else {
                 throw new RuntimeException("Unable to find house that does not yet have additional insulation");
             }
         }
         while (nbHousesWithImprovedInsulation > targetNbHousesWithImprovedInsulation) {
-            GCHouse house = findFirst(housesGCList, x -> x.p_BuildingThermalAsset.getLossScalingFactor_fr() < 1
-                    && x.p_insulationLabel != OL_GridConnectionInsulationLabel.A);
+            GCHouse house = findFirst(housesGCList, x -> x.buildingThermalAsset.getLossScalingFactor_fr() < 1
+                    && x.insulationLabel != OL_GridConnectionInsulationLabel.A);
             if (house != null) {
-                house.p_BuildingThermalAsset.setLossScalingFactor_fr(1);
+                house.buildingThermalAsset.setLossScalingFactor_fr(1);
                 nbHousesWithImprovedInsulation--;
             } else {
                 throw new RuntimeException("Unable to find house that has additional insulation");
             }
         }
-        // (stripped: f_setScenarioToCustom + f_resetSettings — server does one batched f_runRapidSimulation)
+        // (stripped: f_setScenarioToCustom + f_resetSettings — server does one batched runRapidSimulation)
     }
 }

@@ -40,7 +40,7 @@ public class Co2ChartTest {
                 .zormCompanyBuilder(new ZormCompanyBuilderBusinesspark())
                 .build()
                 .loadAndBuild();
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
     }
 
     @Test
@@ -59,9 +59,9 @@ public class Co2ChartTest {
     @Test
     void totalsAndSharesAddUpForTheAreaAndForEveryConnection() {
         assertAddsUp("area", Co2Chart.of(energyModel, energyModel.getRapidRunData()));
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+        for (GridConnection gridConnection : energyModel.gridConnections) {
             if (gridConnection.getRapidRunData() == null) continue;
-            assertAddsUp(gridConnection.p_gridConnectionID, Co2Chart.of(energyModel, gridConnection.getRapidRunData()));
+            assertAddsUp(gridConnection.gridConnectionID, Co2Chart.of(energyModel, gridConnection.getRapidRunData()));
         }
     }
 
@@ -72,7 +72,7 @@ public class Co2ChartTest {
         for (double balance_kW : balanceOf(OL_EnergyCarriers.METHANE)) {
             takenFromGrid_kWh += Math.max(0, balance_kW) * timeStepOf(OL_EnergyCarriers.METHANE);
         }
-        double co2Content_kgpkWh = energyModel.avgc_data.map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh().get(OL_EnergyCarriers.METHANE);
+        double co2Content_kgpkWh = energyModel.averageGCData.averageLifeCycleCO2EmissionOfEnergyCarrierMap_kgpkWh().get(OL_EnergyCarriers.METHANE);
 
         double total_kg = carrierOf(Co2Chart.of(energyModel, energyModel.getRapidRunData()), "METHANE").getTotal_kg();
 
@@ -84,13 +84,13 @@ public class Co2ChartTest {
     void electricityFedBackInDoesNotLowerTheCo2() {
         double[] balance_kW = balanceOf(OL_EnergyCarriers.ELECTRICITY);
         double timeStep_h = timeStepOf(OL_EnergyCarriers.ELECTRICITY);
-        double runStartTime_h = energyModel.p_timeParameters.getRunStartTime_h();
+        double runStartTime_h = energyModel.timeParameters.getRunStartTime_h();
         double expected_kg = 0;
         int stepsFedBackIn = 0;
         for (int step = 0; step < balance_kW.length; step++) {
             if (balance_kW[step] < 0) stepsFedBackIn++;
             if (balance_kW[step] <= 0) continue;
-            double co2Content_kgpkWh = energyModel.pp_CO2EmissionFactorElectricityImport_kgpkWh
+            double co2Content_kgpkWh = energyModel.co2EmissionFactorElectricityImportProfilePointer_kgpkWh
                     .getValue((step * timeStep_h + runStartTime_h) % 8760);
             expected_kg += co2Content_kgpkWh * balance_kW[step] * timeStep_h;
         }
@@ -105,8 +105,8 @@ public class Co2ChartTest {
     @Test
     void aGridNodeForAnotherCarrierThanElectricityOrHeatIsRefused() {
         GridNode gasNode = new GridNode();
-        gasNode.p_gridNodeID = "gas node";
-        gasNode.p_energyCarrier = OL_EnergyCarriers.METHANE;
+        gasNode.gridNodeID = "gas node";
+        gasNode.energyCarrier = OL_EnergyCarriers.METHANE;
 
         assertThrows(IllegalStateException.class, () -> Co2Chart.ofGridNode(energyModel, gasNode));
     }
@@ -141,11 +141,11 @@ public class Co2ChartTest {
     }
 
     private static double[] balanceOf(OL_EnergyCarriers carrier) {
-        return energyModel.getRapidRunData().am_totalBalanceAccumulators_kW.get(carrier).getTimeSeries_kW();
+        return energyModel.getRapidRunData().totalBalanceAccumulators_kW.get(carrier).getTimeSeries_kW();
     }
 
     private static double timeStepOf(OL_EnergyCarriers carrier) {
-        return energyModel.getRapidRunData().am_totalBalanceAccumulators_kW.get(carrier).getSignalResolution_h();
+        return energyModel.getRapidRunData().totalBalanceAccumulators_kW.get(carrier).getSignalResolution_h();
     }
 
     private static Co2CarrierDto carrierOf(Co2Dto chart, String carrier) {

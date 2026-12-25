@@ -11,9 +11,9 @@ import energy.lux.dto.LiveDataRequest
 import energy.lux.dto.LiveTimeSeries
 import energy.lux.dto.SplitOrSum
 import energy.lux.dto.TimeSeriesMeta
-import energy.lux.engine.dataclasses.J_LiveData
-import energy.lux.engine.dataclasses.J_TimeParameters
-import energy.lux.engine.datastructures.J_DataSetMap
+import energy.lux.engine.dataclasses.LiveData
+import energy.lux.engine.dataclasses.TimeParameters
+import energy.lux.engine.datastructures.DataSetMap
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import kotlin.time.Instant
@@ -24,33 +24,33 @@ import kotlin.time.toKotlinInstant
  * Where a stream reads from: live data of its own, with the connections of a group, or a transformer's load.
  */
 internal sealed interface LiveSource {
-    class OwnLiveData(val liveData: J_LiveData, val members: List<LiveMember> = emptyList()) : LiveSource
+    class OwnLiveData(val liveData: LiveData, val members: List<LiveMember> = emptyList()) : LiveSource
 
     /** A transformer keeps only its load, in the carrier of the node. */
     class GridNodeLoad(val load_kW: DataSet, val carrier: EnergyCarrier) : LiveSource
 }
 
 /** One connection of a group, with the name the stream gives it. */
-internal class LiveMember(val gridConnectionId: String, val name: String, val liveData: J_LiveData)
+internal class LiveMember(val gridConnectionId: String, val name: String, val liveData: LiveData)
 
 /**
- * Builds [LiveDataEvent]s from one `J_LiveData`.
+ * Builds [LiveDataEvent]s from one `LiveData`.
  *
  * Datasets created mid-run are back-filled, so they are not index-aligned with each other: every
  * dataset is looked up by time (the x axis is hours since the run start), and a missing time reads as 0.
  */
 internal object LiveDataReader {
     /** Time of the latest retained point, or null when the buffer is empty. */
-    fun latest(liveData: J_LiveData, timeParameters: J_TimeParameters): Instant? =
-        latestOf(liveData.data_totalDemand_kW, timeParameters)
+    fun latest(liveData: LiveData, timeParameters: TimeParameters): Instant? =
+        latestOf(liveData.totalDemand_kW, timeParameters)
 
-    fun latest(source: LiveSource, timeParameters: J_TimeParameters): Instant? =
+    fun latest(source: LiveSource, timeParameters: TimeParameters): Instant? =
         when (source) {
             is LiveSource.OwnLiveData -> latest(source.liveData, timeParameters)
             is LiveSource.GridNodeLoad -> latestOf(source.load_kW, timeParameters)
         }
 
-    private fun latestOf(timeAxis: DataSet, timeParameters: J_TimeParameters): Instant? =
+    private fun latestOf(timeAxis: DataSet, timeParameters: TimeParameters): Instant? =
         if (timeAxis.size() == 0) {
             null
         } else {
@@ -60,7 +60,7 @@ internal object LiveDataReader {
 
     fun read(
         source: LiveSource,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
         request: LiveDataRequest,
         after: Instant?,
         from: Instant?,
@@ -78,14 +78,14 @@ internal object LiveDataReader {
      * `after` wins over `from`: once a cursor exists, the initial bound no longer applies.
      */
     fun read(
-        liveData: J_LiveData,
-        timeParameters: J_TimeParameters,
+        liveData: LiveData,
+        timeParameters: TimeParameters,
         request: LiveDataRequest,
         after: Instant?,
         from: Instant?,
         members: List<LiveMember> = emptyList(),
     ): LiveDataEvent? {
-        val runHours = selectRunHours(liveData.data_totalDemand_kW, timeParameters, after, from)
+        val runHours = selectRunHours(liveData.totalDemand_kW, timeParameters, after, from)
         if (runHours.isEmpty()) return null
 
         val dataSetCache = HashMap<DataSet, Map<Instant, Double>>()
@@ -130,7 +130,7 @@ internal object LiveDataReader {
      */
     private fun readGridNode(
         source: LiveSource.GridNodeLoad,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
         request: LiveDataRequest,
         after: Instant?,
         from: Instant?,
@@ -169,7 +169,7 @@ internal object LiveDataReader {
     // that ordering matches the time ordering exactly.
     private fun selectRunHours(
         timeAxis: DataSet,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
         after: Instant?,
         from: Instant?,
     ): List<Double> {
@@ -181,7 +181,7 @@ internal object LiveDataReader {
         }
     }
 
-    private fun runHoursAfter(timeAxis: DataSet, timeParameters: J_TimeParameters, after: Instant): List<Double> =
+    private fun runHoursAfter(timeAxis: DataSet, timeParameters: TimeParameters, after: Instant): List<Double> =
         (timeAxis.size() - 1 downTo 0)
             .asSequence()
             .map(timeAxis::getX)
@@ -189,7 +189,7 @@ internal object LiveDataReader {
             .toList()
             .asReversed()
 
-    private fun runHoursFrom(timeAxis: DataSet, timeParameters: J_TimeParameters, from: Instant): List<Double> =
+    private fun runHoursFrom(timeAxis: DataSet, timeParameters: TimeParameters, from: Instant): List<Double> =
         (timeAxis.size() - 1 downTo 0)
             .asSequence()
             .map(timeAxis::getX)
@@ -198,12 +198,12 @@ internal object LiveDataReader {
             .asReversed()
 
     private fun buildCarrierSeries(
-        liveData: J_LiveData,
+        liveData: LiveData,
         members: List<LiveMember>,
         carrierRequest: LiveDataRequest.CarrierSeries,
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
     ): List<LiveTimeSeries> =
         if (carrierRequest.perGridConnection) {
             members.flatMap { member ->
@@ -216,11 +216,11 @@ internal object LiveDataReader {
         }
 
     private fun carrierSeriesOf(
-        liveData: J_LiveData,
+        liveData: LiveData,
         carrierRequest: LiveDataRequest.CarrierSeries,
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
         meta: (Direction, List<EnergyCarrier>) -> TimeSeriesMeta,
     ): List<LiveTimeSeries> =
         carrierRequest.directions.flatMap { direction ->
@@ -237,7 +237,7 @@ internal object LiveDataReader {
      * can be imported and what is produced can be exported, as the year results count them.
      */
     private fun selectActiveCarriers(
-        liveData: J_LiveData,
+        liveData: LiveData,
         direction: Direction,
         selectedCarriers: Set<EnergyCarrier>,
     ): List<Pair<OL_EnergyCarriers, EnergyCarrier>> {
@@ -253,12 +253,12 @@ internal object LiveDataReader {
     }
 
     private fun splitCarrierSeries(
-        liveData: J_LiveData,
+        liveData: LiveData,
         direction: Direction,
         activeCarriers: List<Pair<OL_EnergyCarriers, EnergyCarrier>>,
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
         meta: (Direction, List<EnergyCarrier>) -> TimeSeriesMeta,
     ): List<LiveTimeSeries> =
         activeCarriers.map { (engineCarrier, dtoCarrier) ->
@@ -269,12 +269,12 @@ internal object LiveDataReader {
         }
 
     private fun summedCarrierSeries(
-        liveData: J_LiveData,
+        liveData: LiveData,
         direction: Direction,
         activeCarriers: List<Pair<OL_EnergyCarriers, EnergyCarrier>>,
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
         meta: (Direction, List<EnergyCarrier>) -> TimeSeriesMeta,
     ): List<LiveTimeSeries> {
         if (activeCarriers.isEmpty()) return emptyList()
@@ -291,20 +291,20 @@ internal object LiveDataReader {
     }
 
     private fun carrierFlowAtRunHour(
-        liveData: J_LiveData,
+        liveData: LiveData,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
         direction: Direction,
         carrier: OL_EnergyCarriers,
         runHour: Double,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
     ): Double {
-        val demand_kW = lookupCarrierFlow(liveData.dsm_liveDemand_kW, carrier, runHour, dataSetCache, timeParameters)
-        val supply_kW = lookupCarrierFlow(liveData.dsm_liveSupply_kW, carrier, runHour, dataSetCache, timeParameters)
+        val demand_kW = lookupCarrierFlow(liveData.liveDemandDataSetMap_kW, carrier, runHour, dataSetCache, timeParameters)
+        val supply_kW = lookupCarrierFlow(liveData.liveSupplyDataSetMap_kW, carrier, runHour, dataSetCache, timeParameters)
         // Only electric batteries break the demand − supply identity (their charge and discharge
         // are neither consumption nor production), and they only affect electricity.
         val netLoad_kW = {
             if (carrier == OL_EnergyCarriers.ELECTRICITY) {
-                val valuesByInstant = indexByInstant(dataSetCache, liveData.data_liveElectricityBalance_kW, timeParameters)
+                val valuesByInstant = indexByInstant(dataSetCache, liveData.liveElectricityBalance_kW, timeParameters)
                 valuesByInstant[instantOfRunHour(runHour, timeParameters)] ?: 0.0
             } else {
                 demand_kW - supply_kW
@@ -324,17 +324,17 @@ internal object LiveDataReader {
      * primary energy produced, as the engine keeps them live.
      */
     private fun buildEnergySeries(
-        liveData: J_LiveData,
+        liveData: LiveData,
         energyRequest: LiveDataRequest.EnergySeries,
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
         meta: (EnergyTotal) -> TimeSeriesMeta,
     ): List<LiveTimeSeries> =
         energyRequest.energyTotals.sortedBy { it.ordinal }.map { energyTotal ->
             val dataSet = when (energyTotal) {
-                EnergyTotal.FINAL_ENERGY_CONSUMPTION -> liveData.data_totalDemand_kW
-                EnergyTotal.PRIMARY_ENERGY_PRODUCTION -> liveData.data_totalSupply_kW
+                EnergyTotal.FINAL_ENERGY_CONSUMPTION -> liveData.totalDemand_kW
+                EnergyTotal.PRIMARY_ENERGY_PRODUCTION -> liveData.totalSupply_kW
             }
             val valuesByInstant = indexByInstant(dataSetCache, dataSet, timeParameters)
             LiveTimeSeries(
@@ -353,7 +353,7 @@ internal object LiveDataReader {
         assetFlowRequest: LiveDataRequest.AssetFlowSeries,
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
     ): List<LiveTimeSeries> =
         members.flatMap { member ->
             val active = selectActiveCategories(member.liveData, assetFlowRequest.assetFlowCategories)
@@ -375,11 +375,11 @@ internal object LiveDataReader {
         }
 
     private fun buildAssetFlowSeries(
-        liveData: J_LiveData,
+        liveData: LiveData,
         assetFlowRequest: LiveDataRequest.AssetFlowSeries,
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
     ): List<LiveTimeSeries> {
         val activeCategories = selectActiveCategories(liveData, assetFlowRequest.assetFlowCategories)
         return when (assetFlowRequest.splitOrSum) {
@@ -389,7 +389,7 @@ internal object LiveDataReader {
     }
 
     private fun selectActiveCategories(
-        liveData: J_LiveData,
+        liveData: LiveData,
         selectedCategories: Set<AssetFlowCategory>,
     ): List<Pair<OL_AssetFlowCategories, AssetFlowCategory>> =
         selectedCategories.mapNotNull { selectedCategory ->
@@ -398,11 +398,11 @@ internal object LiveDataReader {
         }
 
     private fun splitAssetFlowSeries(
-        liveData: J_LiveData,
+        liveData: LiveData,
         activeCategories: List<Pair<OL_AssetFlowCategories, AssetFlowCategory>>,
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
     ): List<LiveTimeSeries> =
         activeCategories.map { (engineCategory, dtoCategory) ->
             LiveTimeSeries(
@@ -412,11 +412,11 @@ internal object LiveDataReader {
         }
 
     private fun summedAssetFlowSeries(
-        liveData: J_LiveData,
+        liveData: LiveData,
         activeCategories: List<Pair<OL_AssetFlowCategories, AssetFlowCategory>>,
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
     ): List<LiveTimeSeries> {
         if (activeCategories.isEmpty()) return emptyList()
         val seriesPerCategory = activeCategories.map { (engineCategory, _) ->
@@ -431,13 +431,13 @@ internal object LiveDataReader {
     }
 
     private fun assetFlowValues(
-        liveData: J_LiveData,
+        liveData: LiveData,
         category: OL_AssetFlowCategories,
         runHours: List<Double>,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
     ): List<Double> {
-        val assetFlows = liveData.dsm_liveAssetFlows_kW
+        val assetFlows = liveData.liveAssetFlowsDataSetMap_kW
         val valuesByInstant = if (assetFlows.keySet().contains(category)) {
             indexByInstant(dataSetCache, assetFlows.get(category), timeParameters)
         } else {
@@ -446,15 +446,15 @@ internal object LiveDataReader {
         return runHours.map { runHour -> valuesByInstant[instantOfRunHour(runHour, timeParameters)] ?: 0.0 }
     }
 
-    private fun instantOfRunHour(runHour: Double, timeParameters: J_TimeParameters): Instant =
+    private fun instantOfRunHour(runHour: Double, timeParameters: TimeParameters): Instant =
         timeParameters.instantOfRunHour(runHour).toKotlinInstant()
 
     private fun lookupCarrierFlow(
-        dataSetMap: J_DataSetMap<OL_EnergyCarriers>,
+        dataSetMap: DataSetMap<OL_EnergyCarriers>,
         carrier: OL_EnergyCarriers,
         runHour: Double,
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
     ): Double {
         if (!dataSetMap.keySet().contains(carrier)) return 0.0
         val valuesByInstant = indexByInstant(dataSetCache, dataSetMap.get(carrier), timeParameters)
@@ -464,7 +464,7 @@ internal object LiveDataReader {
     private fun indexByInstant(
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
         dataSet: DataSet,
-        timeParameters: J_TimeParameters,
+        timeParameters: TimeParameters,
     ): Map<Instant, Double> =
         dataSetCache.getOrPut(dataSet) {
             (0 until dataSet.size()).associate { i ->

@@ -7,7 +7,7 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.engine.managementclasses.assetmanagements.I_AssetManagement;
 
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
@@ -19,5 +19,5 @@ public interface I_CurtailManagement extends I_AssetManagement {
     }
 
     // Manage curtailment
-    void manageCurtailment(J_TimeVariables timeVariables);
+    void manageCurtailment(TimeVariables timeVariables);
 }

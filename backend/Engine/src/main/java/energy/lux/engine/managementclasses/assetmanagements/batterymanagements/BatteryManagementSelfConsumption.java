@@ -1,0 +1,65 @@
+package energy.lux.engine.managementclasses.assetmanagements.batterymanagements;
+
+import static com.anylogic.engine.Utilities.*;
+import static com.anylogic.engine.UtilitiesArray.*;
+import static com.anylogic.engine.UtilitiesCollection.*;
+
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
+import energy.lux.engine.dataclasses.*;
+import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.optionlists.OL_EnergyCarriers;
+
+/**
+ * BatteryManagementSelfConsumption
+ */
+public class BatteryManagementSelfConsumption implements I_BatteryManagement {
+    private GridConnection gc;
+    private TimeParameters timeParameters;
+
+    /**
+     * Default constructor
+     */
+    public BatteryManagementSelfConsumption() {
+    }
+
+    public BatteryManagementSelfConsumption(GridConnection gc, TimeParameters timeParameters) {
+        this.gc = gc;
+        this.timeParameters = timeParameters;
+    }
+
+    public void restoreStates() {
+        // Nothing to restore
+    }
+
+    @Override
+    public String toString() {
+        return super.toString();
+    }
+
+    /**
+     * One of the simplest battery algorithms. This algorithm tries to steer the GridConnection load
+     * towards 0. If there is overproduction and room in the battery it will charge. If there is more
+     * consumption than production it will discharge the battery to make up for the difference untill
+     * the battery is empty.
+     */
+    public void manageBattery(TimeVariables timeVariables) {
+        if (gc.batteryAsset != null && gc.batteryAsset.getStorageCapacity_kWh() > 0) {
+            gc.updateFlexAssetFlows(
+                    gc.batteryAsset,
+                    -gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) / gc.batteryAsset.getCapacityElectric_kW(),
+                    timeVariables
+            );
+        }
+    }
+
+    // Get parentagent
+    public Agent getParentAgent() {
+        return this.gc;
+    }
+
+    // Store and reset states
+    public void storeStatesAndReset() {
+        // Nothing to store and reset
+    }
+}

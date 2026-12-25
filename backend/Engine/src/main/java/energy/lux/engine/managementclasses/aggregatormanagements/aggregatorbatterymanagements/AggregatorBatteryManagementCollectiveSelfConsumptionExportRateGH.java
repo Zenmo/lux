@@ -1,0 +1,126 @@
+package energy.lux.engine.managementclasses.aggregatormanagements.aggregatorbatterymanagements;
+import static com.anylogic.engine.Utilities.*;
+import static com.anylogic.engine.UtilitiesArray.*;
+import static com.anylogic.engine.UtilitiesCollection.*;
+import static java.lang.Math.*;
+
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
+import energy.lux.engine.*;
+import energy.lux.engine.actors.EnergyCoop;
+import energy.lux.engine.dataclasses.TimeVariables;
+import energy.lux.engine.gridconnections.GridConnection;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementExternalSetpoint;
+import energy.lux.engine.optionlists.*;
+import java.util.*;
+
+/**
+ * AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH
+ */
+public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH
+        implements I_AggregatorBatteryManagement
+{
+    EnergyCoop energyCoop;
+
+    /**
+     * Default constructor
+     */
+    public AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH() {
+    }
+
+    public AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH(EnergyCoop energyCoop) {
+        this.energyCoop = energyCoop;
+    }
+
+    public void manageExternalBatterySetpoints(TimeVariables timeVariables) {
+        // Get all members that have a battery that is put on the external setpoint mode
+        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.getMemberGridConnectionsCollectionPointer(), GC -> GC.batteryAsset != null
+                && GC.getBatteryManagement() != null
+                && GC.getBatteryManagement() instanceof BatteryManagementExternalSetpoint);
+        // Determine prefered charge setpoint of the battery, for maximum (collective) selfconsumption
+        // (equal to negative or positive balance) and the total delivery and feedin
+        double collectiveChargeSetpoint_kW = 0;
+        double totalCurrentFeedin_kW = 0;
+        double totalCurrentDelivery_kW = 0;
+        double sumOfBatteryCapacities_kWh = 0;
+        for (GridConnection GC : energyCoop.getMemberGridConnectionsCollectionPointer()) {
+            double currentBatteryPowerElectric = 0;
+            if (memberedGCWithSetpointBatteries.contains(GC)) {
+                currentBatteryPowerElectric = GC.currentAssetFlowsMap_kW.get(
+                        OL_AssetFlowCategories.batteriesChargingPower_kW
+                ) - GC.currentAssetFlowsMap_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
+                // Get total active usable battery capacity
+                sumOfBatteryCapacities_kWh += GC.batteryAsset.getStorageCapacity_kWh();
+            }
+            collectiveChargeSetpoint_kW -= GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric;
+            totalCurrentFeedin_kW += max(
+                    0,
+                    -(GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric)
+            );
+            totalCurrentDelivery_kW += max(
+                    0,
+                    (GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric)
+            );
+        }
+        // For all qualifying GCs, make balanceflow zero if possible. Also, distinguish between
+        // collective feedin and collective delivery
+        double remainingSumOfChargeSetpoints_kW = collectiveChargeSetpoint_kW;
+        // Divide setpoint proportional to feedin power per GC
+        for (GridConnection GC : memberedGCWithSetpointBatteries) {
+            double setpointGC_kW = 0;
+            if (collectiveChargeSetpoint_kW > 0) {
+                setpointGC_kW = collectiveChargeSetpoint_kW * max(
+                        0,
+                        -GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY)
+                ) / // Divide summed charge-power proportional to feedin power
+                totalCurrentFeedin_kW;
+                // on each GC.
+            } else if (collectiveChargeSetpoint_kW < 0) {
+                setpointGC_kW = collectiveChargeSetpoint_kW * max(
+                        0,
+                        GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY)
+                ) / // Divide summed charge-power proportional to delivery
+                totalCurrentDelivery_kW;
+                // power on each GC.
+            }
+            remainingSumOfChargeSetpoints_kW -= ((BatteryManagementExternalSetpoint) GC.getBatteryManagement())
+                .setChargeSetpoint_kW(setpointGC_kW);
+        }
+        // If some of the batteries are full, try distribute remaining charge setpoint over all
+        // batteries, proportional to batterysize
+        if (Math.abs(remainingSumOfChargeSetpoints_kW) > 0.01) {
+            // traceln("Dividing positive charge power proportional to battery size");
+            double chargeSetpointToBeDivided_kW = remainingSumOfChargeSetpoints_kW;
+            for (GridConnection GC : memberedGCWithSetpointBatteries) {
+                double addedSetpointGC_kW =
+                        chargeSetpointToBeDivided_kW * (GC.batteryAsset
+                    // Divide summed charge-power proportional to
+                    .getStorageCapacity_kWh() / sumOfBatteryCapacities_kWh);
+                // battery size on each GC.
+                double currentSetpointGC_kW =
+                        ((BatteryManagementExternalSetpoint) GC.getBatteryManagement()).getChargeSetpoint_kW();
+                remainingSumOfChargeSetpoints_kW -= (((BatteryManagementExternalSetpoint) GC.getBatteryManagement())
+                    .setChargeSetpoint_kW(addedSetpointGC_kW + currentSetpointGC_kW) - currentSetpointGC_kW);
+            }
+        }
+    }
+
+    public void restoreStates() {
+        // Nothing to store/reset
+    }
+
+    @Override
+    public String toString() {
+        return super.toString();
+    }
+
+    // Get parentagent
+    public Agent getParentAgent() {
+        return this.energyCoop;
+    }
+
+    // Store and reset states
+    public void storeStatesAndReset() {
+        // Nothing to store/reset
+    }
+}

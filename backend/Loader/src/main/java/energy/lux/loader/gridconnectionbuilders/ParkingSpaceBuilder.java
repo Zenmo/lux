@@ -8,8 +8,8 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.ConnectionOwner;
-import energy.lux.engine.dataclasses.J_Address;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.dataclasses.Address;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.utils.NullUtil;
@@ -28,69 +28,69 @@ public class ParkingSpaceBuilder {
             double pvPotential_kW = NullUtil.zeroIfNull(dataParkingSpace.pv_potential_kwp());
 
             //Create parking gis object	
-            GIS_Object parkingSpace = gisBuilder.f_createGISObject(dataParkingSpace.parking_id(), dataParkingSpace.latitude(), dataParkingSpace.longitude(), dataParkingSpace.polygon(), OL_GISObjectType.PARKING, energyModel);
-            parkingSpace.p_parkingSpaceType = dataParkingSpace.type();
+            GISObject parkingSpace = gisBuilder.f_createGISObject(dataParkingSpace.parking_id(), dataParkingSpace.latitude(), dataParkingSpace.longitude(), dataParkingSpace.polygon(), OL_GISObjectType.PARKING, energyModel);
+            parkingSpace.parkingSpaceType = dataParkingSpace.type();
             String parkingSpaceType = dataParkingSpace.type() == null
                     ? "Onbekend"
                     : dataParkingSpace.type().toString().substring(0, 1).toUpperCase() + dataParkingSpace.type().toString().substring(1).toLowerCase();
-            parkingSpace.p_annotation = "Parkeerplek: " + parkingSpaceType + ", " + dataParkingSpace.additional_info();
+            parkingSpace.annotation = "Parkeerplek: " + parkingSpaceType + ", " + dataParkingSpace.additional_info();
             
             //Get energyProduction GC	
-            GCEnergyProduction carportGC = findFirst(carportGCList, gc -> gc.p_parentNodeElectricID.equals(dataParkingSpace.gridnode_id()));
+            GCEnergyProduction carportGC = findFirst(carportGCList, gc -> gc.parentNodeElectricID.equals(dataParkingSpace.gridnode_id()));
             
             if(carportGC == null){ // If non existend -> Create one.
-                carportGC = energyModel.add_EnergyProductionSites();
+                carportGC = energyModel.addEnergyProductionSite();
                 carportGC.energyModel = energyModel;
                 carportGC.onCreate();
                 
-                carportGC.p_gridConnectionID = "Parking space gridconnection: " + dataParkingSpace.parking_id();
+                carportGC.gridConnectionID = "Parking space gridconnection: " + dataParkingSpace.parking_id();
                 double physicalCapacity_kW = pvPotential_kW;
                 double contractedFeedinCapacity_kW = pvPotential_kW;
-                carportGC.v_liveConnectionMetaData.setCapacities_kW(0, contractedFeedinCapacity_kW, physicalCapacity_kW);
-                carportGC.v_liveConnectionMetaData.setCapacitiesKnown(false, false, false);
+                carportGC.liveConnectionMetaData.setCapacities_kW(0, contractedFeedinCapacity_kW, physicalCapacity_kW);
+                carportGC.liveConnectionMetaData.setCapacitiesKnown(false, false, false);
                 
-                carportGC.p_parentNodeElectricID = dataParkingSpace.gridnode_id();
+                carportGC.parentNodeElectricID = dataParkingSpace.gridnode_id();
 
-                carportGC.p_latitude = dataParkingSpace.latitude();		
-                carportGC.p_longitude = dataParkingSpace.longitude();
+                carportGC.latitude = dataParkingSpace.latitude();		
+                carportGC.longitude = dataParkingSpace.longitude();
                 
                 //Address
-                carportGC.p_address = new J_Address();
-                carportGC.p_address.setStreetName(dataParkingSpace.street());
+                carportGC.address = new Address();
+                carportGC.address.setStreetName(dataParkingSpace.street());
                 
                 //CO
-                ConnectionOwner COC = energyModel.add_pop_connectionOwners(); // Create Connection owner company
+                ConnectionOwner COC = energyModel.addConnectionOwner(); // Create Connection owner company
                 COC.energyModel = energyModel;
                 COC.onCreate();
                     
-                COC.p_actorID = "Parking space connection owner: " + dataParkingSpace.parking_id();
-                COC.p_detailedCompany = false;
-                COC.b_dataSharingAgreed = true;
+                COC.actorID = "Parking space connection owner: " + dataParkingSpace.parking_id();
+                COC.detailedCompany = false;
+                COC.dataSharingAgreed = true;
                 
-                carportGC.p_owner = COC;
-                carportGC.p_ownerID = COC.p_actorID;
+                carportGC.owner = COC;
+                carportGC.ownerID = COC.actorID;
                 
                 //Add to collections
-                parkingSpace.c_containedGridConnections.add(carportGC);
-                carportGC.c_connectedGISObjects.add(parkingSpace);
+                parkingSpace.containedGridConnections.add(carportGC);
+                carportGC.connectedGISObjects.add(parkingSpace);
                 carportGCList.add(carportGC);
                 
                 //Initialize pv potential
-                carportGC.v_scenarioMetaData.PVPotential_kW = 0.0;
+                carportGC.scenarioMetaData.pvPotential_kW = 0.0;
             }
             else{
-                double physicalCapacity_kW = carportGC.v_liveConnectionMetaData.getPhysicalCapacity_kW() + pvPotential_kW;
-                double contractedFeedinCapacity_kW = carportGC.v_liveConnectionMetaData.getContractedFeedinCapacity_kW() + pvPotential_kW;
-                carportGC.v_liveConnectionMetaData.setCapacities_kW(0, contractedFeedinCapacity_kW, physicalCapacity_kW);
+                double physicalCapacity_kW = carportGC.liveConnectionMetaData.getPhysicalCapacity_kW() + pvPotential_kW;
+                double contractedFeedinCapacity_kW = carportGC.liveConnectionMetaData.getContractedFeedinCapacity_kW() + pvPotential_kW;
+                carportGC.liveConnectionMetaData.setCapacities_kW(0, contractedFeedinCapacity_kW, physicalCapacity_kW);
                 
                         
                 //Add to collections
-                parkingSpace.c_containedGridConnections.add(carportGC);
-                carportGC.c_connectedGISObjects.add(parkingSpace);
+                parkingSpace.containedGridConnections.add(carportGC);
+                carportGC.connectedGISObjects.add(parkingSpace);
             }
             
             //Update pv potential of carport energy production site
-            carportGC.v_scenarioMetaData.PVPotential_kW += pvPotential_kW;
+            carportGC.scenarioMetaData.pvPotential_kW += pvPotential_kW;
         }
     }
 }
