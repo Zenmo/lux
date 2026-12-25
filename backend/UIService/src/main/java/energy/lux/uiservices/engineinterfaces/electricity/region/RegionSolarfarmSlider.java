@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.electricity.region;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
@@ -77,7 +77,7 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
     public static double existingSolarfields_ha(EnergyModel em, List<GCNeighborhood> neighborhoods) {
         double existingLargeScalePV_ha = 0;
         for (GCNeighborhood NBH : neighborhoods) {
-            for (J_EAProduction existingSolarfield : NBH.existingSolarfarms) {
+            for (EAProduction existingSolarfield : NBH.existingSolarfarms) {
                 existingLargeScalePV_ha += existingSolarfield.getCapacityElectric_kW() / em.avgc_data.avgSolarFieldPower_kWppha();
             }
         }
@@ -86,21 +86,21 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
 
     public static double additionalSolarfields_ha(EnergyModel em, List<GCNeighborhood> neighborhoods) {
         double totalLargeScalePV_ha = 0;
-        for (J_EAProduction PV_EA_largeScale : additionalSolarfields(neighborhoods)) {
+        for (EAProduction PV_EA_largeScale : additionalSolarfields(neighborhoods)) {
             totalLargeScalePV_ha += PV_EA_largeScale.getCapacityElectric_kW() / em.avgc_data.avgSolarFieldPower_kWppha();
         }
         return totalLargeScalePV_ha;
     }
 
     public static void setAdditionalSolarfields_ha(EnergyModel em, double sliderValue_ha, List<GCNeighborhood> neighborhoods, LoaderRandom rng) {
-        List<J_EAProduction> c_additionalSolarFields = additionalSolarfields(neighborhoods);
+        List<EAProduction> c_additionalSolarFields = additionalSolarfields(neighborhoods);
         Collections.reverse(c_additionalSolarFields);
 
         double deltaCapacity_kW = em.avgc_data.avgSolarFieldPower_kWppha() * (sliderValue_ha - additionalSolarfields_ha(em, neighborhoods));
         double averageSolarFieldCapacity_kW = AVG_SOLARFIELD_SIZE_HA * em.avgc_data.avgSolarFieldPower_kWppha();
 
         if (c_additionalSolarFields.size() > 0) {
-            J_EAProduction latestCreatedSolarField = c_additionalSolarFields.get(0);
+            EAProduction latestCreatedSolarField = c_additionalSolarFields.get(0);
             double capacityLatestCreatedSolarField_kW = latestCreatedSolarField.getCapacityElectric_kW();
 
             if (capacityLatestCreatedSolarField_kW < averageSolarFieldCapacity_kW) {
@@ -130,13 +130,13 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
             }
             GCNeighborhood GC_NBH = neighborhoodsWithGIS.get(rng.uniformDiscr(0, neighborhoodsWithGIS.size() - 1));
             double newSolarFieldCapacity_kW = min(averageSolarFieldCapacity_kW, deltaCapacity_kW);
-            J_EAProduction additionalSolarField = new J_EAProduction(GC_NBH, OL_EnergyAssetType.PHOTOVOLTAIC, ADDITIONAL_SOLARFIELD_NAME, OL_EnergyCarriers.ELECTRICITY, newSolarFieldCapacity_kW, em.p_timeParameters, em.pp_PVProduction35DegSouth_fr);
+            EAProduction additionalSolarField = new EAProduction(GC_NBH, OL_EnergyAssetType.PHOTOVOLTAIC, ADDITIONAL_SOLARFIELD_NAME, OL_EnergyCarriers.ELECTRICITY, newSolarFieldCapacity_kW, em.p_timeParameters, em.pp_PVProduction35DegSouth_fr);
             c_additionalSolarFields.add(0, additionalSolarField);
             deltaCapacity_kW -= newSolarFieldCapacity_kW;
         }
 
         while (DoubleCompare.lessThanZero(deltaCapacity_kW) && !c_additionalSolarFields.isEmpty()) {
-            J_EAProduction removableSolarField = c_additionalSolarFields.get(0);
+            EAProduction removableSolarField = c_additionalSolarFields.get(0);
             double capacityRemovableSolarField_kW = removableSolarField.getCapacityElectric_kW();
             if (capacityRemovableSolarField_kW > abs(deltaCapacity_kW)) {
                 removableSolarField.setCapacityElectric_kW(capacityRemovableSolarField_kW - abs(deltaCapacity_kW));
@@ -150,10 +150,10 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
         }
     }
 
-    private static List<J_EAProduction> additionalSolarfields(List<GCNeighborhood> neighborhoods) {
-        List<J_EAProduction> solarfields = new ArrayList<>();
+    private static List<EAProduction> additionalSolarfields(List<GCNeighborhood> neighborhoods) {
+        List<EAProduction> solarfields = new ArrayList<>();
         for (GCNeighborhood NBH : neighborhoods) {
-            for (J_EAProduction EA : NBH.c_productionAssets) {
+            for (EAProduction EA : NBH.c_productionAssets) {
                 if (EA.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC && EA.getName().equals(ADDITIONAL_SOLARFIELD_NAME)) {
                     solarfields.add(EA);
                 }

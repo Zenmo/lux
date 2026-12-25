@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.heat.households;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAConversionAirConditioner;
+import energy.lux.engine.energyassets.EAConversionAirConditioner;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.inputs.HeatSliderIds;
 import energy.lux.loader.temporary.LoaderRandom;
@@ -74,7 +74,7 @@ public class HouseholdAircoSlider implements I_InputDefImplementation {
         while (roundToInt(nbHouses * desiredShare) > nbHousesWithAirco) {
             GCHouse house = randomWhere(gcListHouses, x -> x.p_airco == null, rng);
             double aircoPower_kW = roundToDecimal(rng.uniform(3, 6), 1);
-            new J_EAConversionAirConditioner(house, aircoPower_kW, em.p_timeParameters, house.p_BuildingThermalAsset);
+            new EAConversionAirConditioner(house, aircoPower_kW, em.p_timeParameters, house.p_BuildingThermalAsset);
             nbHousesWithAirco++;
         }
         while (roundToInt(nbHouses * desiredShare) < nbHousesWithAirco) {

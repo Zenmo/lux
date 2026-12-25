@@ -3,7 +3,7 @@ package energy.lux.loader;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_AVGC_data;
+import energy.lux.engine.dataclasses.AverageGCData;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.loader.datareader.DataReader;
 import energy.lux.loader.optionlists.OL_UserNBHAccessType;
@@ -66,7 +66,7 @@ public class NeighbourhoodTotalsTest {
         reader.readNeighbourhoods(dataDir, project, user);
 
         RemainingTotalsManager totals =
-                new RemainingTotalsManager(J_AVGC_data.builder().gas_kWhpm3(GAS_KWH_PER_M3).build());
+                new RemainingTotalsManager(AverageGCData.builder().gas_kWhpm3(GAS_KWH_PER_M3).build());
         totals.initializeModelTotals(project, user);
         return new GISBuilder().f_createGISRegions(reader.c_neighbourhood_data, totals, energyModel);
     }

@@ -1,8 +1,8 @@
 package energy.lux.uiservices.engineinterfaces.grid;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_scenario_Current;
-import energy.lux.engine.dataclasses.J_scenario_Future;
+import energy.lux.engine.dataclasses.CompanyScenarioCurrent;
+import energy.lux.engine.dataclasses.CompanyScenarioFuture;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDefDefault;
@@ -45,8 +45,8 @@ public class DashboardPhysicalCapacitySlider implements I_InputDefImplementation
 
     // RangeReader
     private static double[] physicalCapacityRange_kW(EnergyModel em, GridConnection gc) {
-        J_scenario_Current current = em.c_scenarioMap_Current.get(gc.p_uid);
-        J_scenario_Future future = em.c_scenarioMap_Future.get(gc.p_uid);
+        CompanyScenarioCurrent current = em.c_scenarioMap_Current.get(gc.p_uid);
+        CompanyScenarioFuture future = em.c_scenarioMap_Future.get(gc.p_uid);
         double min = 0;
         double max = Math.max(CapacityUtil.GCCapacity_kW(gc, CapacityUtil.PHYSICAL), 10000);
         if (current != null) {

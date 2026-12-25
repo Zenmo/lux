@@ -3,7 +3,7 @@ package energy.lux.engine.dataclasses;
 import com.fasterxml.jackson.annotation.JsonIdentityInfo;
 import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 import energy.lux.engine.energyassets.I_Vehicle;
-import energy.lux.engine.energyassets.J_EAFuelVehicle;
+import energy.lux.engine.energyassets.EAFuelVehicle;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GCPublicCharger;
 import energy.lux.engine.gridconnections.GCUtility;
@@ -51,5 +51,5 @@ public class OrderedCollections {
     // Company p_uid -> the vehicles added on top of its current fleet.
     public Map<String, List<I_Vehicle>> additionalVehicles = new LinkedHashMap<>();
     // Charger p_uid -> the petrol cars parked there at load, which an active charger then removed.
-    public Map<String, List<J_EAFuelVehicle>> mappingOfVehiclesPerCharger = new LinkedHashMap<>();
+    public Map<String, List<EAFuelVehicle>> mappingOfVehiclesPerCharger = new LinkedHashMap<>();
 }

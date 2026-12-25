@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.electricity.region;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -21,7 +21,7 @@ public class RegionWindfarmUtil {
         int nbWindturbines = 0;
         double totalWindPowerOfUnknownSize_kW = 0;
         for (GCNeighborhood NBH : neighborhoods) {
-            for (J_EAProduction windTurbine : NBH.c_productionAssets) {
+            for (EAProduction windTurbine : NBH.c_productionAssets) {
                 if (windTurbine.getEAType() != OL_EnergyAssetType.WINDMILL) {
                     continue;
                 }
@@ -50,22 +50,22 @@ public class RegionWindfarmUtil {
             }
             for (int turbinesBuilt = 0; turbinesBuilt < numberOfTurbinesRequired; turbinesBuilt++) {
                 GCNeighborhood GC_NBH = neighborhoodsWithGIS.get(rng.uniformDiscr(0, neighborhoodsWithGIS.size() - 1));
-                new J_EAProduction(GC_NBH, OL_EnergyAssetType.WINDMILL, WINDTURBINE_NAME, OL_EnergyCarriers.ELECTRICITY, ratedPower_kW, em.p_timeParameters, em.pp_windProduction_fr);
+                new EAProduction(GC_NBH, OL_EnergyAssetType.WINDMILL, WINDTURBINE_NAME, OL_EnergyCarriers.ELECTRICITY, ratedPower_kW, em.p_timeParameters, em.pp_windProduction_fr);
             }
         }
         else if (numberOfTurbinesRequired < 0) {
-            List<J_EAProduction> removableTurbines = removableWindturbines(ratedPower_kW, neighborhoods);
+            List<EAProduction> removableTurbines = removableWindturbines(ratedPower_kW, neighborhoods);
             for (int turbinesRemoved = 0; turbinesRemoved < abs(numberOfTurbinesRequired) && !removableTurbines.isEmpty(); turbinesRemoved++) {
-                J_EAProduction turbine = removableTurbines.remove(rng.uniformDiscr(0, removableTurbines.size() - 1));
+                EAProduction turbine = removableTurbines.remove(rng.uniformDiscr(0, removableTurbines.size() - 1));
                 turbine.removeEnergyAsset();
             }
         }
     }
 
-    private static List<J_EAProduction> removableWindturbines(double ratedPower_kW, List<GCNeighborhood> neighborhoods) {
-        List<J_EAProduction> turbines = new ArrayList<>();
+    private static List<EAProduction> removableWindturbines(double ratedPower_kW, List<GCNeighborhood> neighborhoods) {
+        List<EAProduction> turbines = new ArrayList<>();
         for (GCNeighborhood NBH : neighborhoods) {
-            for (J_EAProduction EA : NBH.c_productionAssets) {
+            for (EAProduction EA : NBH.c_productionAssets) {
                 if (EA.getEAType() == OL_EnergyAssetType.WINDMILL && EA.getCapacityElectric_kW() == ratedPower_kW && !NBH.existingWindfarms.contains(EA)) {
                     turbines.add(EA);
                 }

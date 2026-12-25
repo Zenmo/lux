@@ -10,7 +10,7 @@ import energy.lux.dto.GroupContractValues;
 import energy.lux.dto.ResultsData;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.loader.Loader;
@@ -89,8 +89,8 @@ public class GroupContractResultsTest {
 
         EnergyCoop group = em.f_addEnergyCoop(new ArrayList<>(withOwnData), em.p_timeParameters, "test group");
         try {
-            J_RapidRunData scenario = group.v_rapidRunData;
-            J_RapidRunData currentSituation = group.v_originalRapidRunData;
+            RapidRunData scenario = group.v_rapidRunData;
+            RapidRunData currentSituation = group.v_originalRapidRunData;
             assertNotNull(currentSituation, "every member delivered own data, so there is a current situation");
 
             assertValues(served.getDelivery().getScenario(),

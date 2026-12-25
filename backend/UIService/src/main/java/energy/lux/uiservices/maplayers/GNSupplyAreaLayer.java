@@ -2,7 +2,7 @@ package energy.lux.uiservices.maplayers;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GridNodeType;
 import java.util.HashSet;
@@ -32,7 +32,7 @@ public final class GNSupplyAreaLayer {
         return nodeIdOf(energyModel, gridConnection.p_parentNodeElectric, type);
     }
 
-    public static String nodeIdOf(EnergyModel energyModel, GIS_Object building, OL_GridNodeType type) {
+    public static String nodeIdOf(EnergyModel energyModel, GISObject building, OL_GridNodeType type) {
         for (GridConnection gridConnection : building.c_containedGridConnections) {
             if (!gridConnection.v_isActive) {
                 continue;

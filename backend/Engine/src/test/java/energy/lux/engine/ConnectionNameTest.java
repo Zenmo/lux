@@ -3,9 +3,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import energy.lux.engine.actors.ConnectionOwner;
-import energy.lux.engine.dataclasses.J_Address;
-import energy.lux.engine.gis.GIS_Building;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.dataclasses.Address;
+import energy.lux.engine.gis.GISBuilding;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.gridconnections.GCUtility;
 import org.junit.jupiter.api.Test;
@@ -21,7 +21,7 @@ public class ConnectionNameTest {
         // A company from the buildings sheet is its own owner, under the same id.
         company.p_ownerID = id;
         company.p_owner = new ConnectionOwner();
-        company.p_address = new J_Address("rijksstraatweg", 52, "b", "bis", "3316 eh", "dordrecht");
+        company.p_address = new Address("rijksstraatweg", 52, "b", "bis", "3316 eh", "dordrecht");
         return company;
     }
 
@@ -59,7 +59,7 @@ public class ConnectionNameTest {
     void anAssetWithoutAnAddressIsKnownByTheNameOfItsOwnShape() {
         GCEnergyProduction solarpark = new GCEnergyProduction();
         solarpark.p_gridConnectionID = "Custom_Solarfarm_1";
-        GIS_Object area = new GIS_Object();
+        GISObject area = new GISObject();
         area.p_annotation = "Zonnepark 1";
         solarpark.c_connectedGISObjects.add(area);
 
@@ -70,7 +70,7 @@ public class ConnectionNameTest {
     void aBuildingsNameIsNotTheNameOfEveryConnectionInIt() {
         GCUtility company = company("addressuid.1");
         company.p_address = null;
-        GIS_Building building = new GIS_Building();
+        GISBuilding building = new GISBuilding();
         building.p_annotation = "Demo bedrijf D";
         company.c_connectedGISObjects.add(building);
 
@@ -80,14 +80,14 @@ public class ConnectionNameTest {
     @Test
     void theIdIsTheLastResort() {
         GCUtility company = company("addressuid.1");
-        company.p_address = new J_Address();
+        company.p_address = new Address();
 
         assertEquals("addressuid.1", company.getDisplayName());
     }
 
     @Test
     void theFullAddressStillAddsPostalCodeAndCity() {
-        J_Address address = new J_Address("rijksstraatweg", 52, "b", null, "3316 eh", "dordrecht");
+        Address address = new Address("rijksstraatweg", 52, "b", null, "3316 eh", "dordrecht");
 
         assertEquals("Rijksstraatweg 52 b", address.getStreetAddress());
         assertEquals("Rijksstraatweg 52 b, 3316EH Dordrecht", address.getAddress());
@@ -95,7 +95,7 @@ public class ConnectionNameTest {
 
     @Test
     void anAddressWithoutAStreetHasNoShortForm() {
-        J_Address address = new J_Address(null, 52, null, null, "3316 eh", "dordrecht");
+        Address address = new Address(null, 52, null, null, "3316 eh", "dordrecht");
 
         assertNull(address.getStreetAddress());
         assertEquals("Onbekend adres", address.getAddress());

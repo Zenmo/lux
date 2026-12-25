@@ -3,7 +3,7 @@ import static com.anylogic.engine.UtilitiesArray.max;
 
 import energy.lux.dto.CapacitySharingRefusalReason;
 import energy.lux.engine.*;
-import energy.lux.engine.dataclasses.contracts.J_CapacitySharingContract;
+import energy.lux.engine.dataclasses.contracts.CapacitySharingContract;
 import energy.lux.engine.gridconnections.GridConnection;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,8 +13,8 @@ import java.util.List;
  * and the {@code button_confirm_capacitySharingContract} / {@code button_remove_capacitySharingContracts}
  * ActionCodes in {@code Agents/tabEHub/Levels/Level.level.xml}.
  *
- * <p><b>The engine side was already done.</b> {@link J_CapacitySharingContract} is a verbatim port whose
- * constructor registers itself on both GCs, {@code J_ConnectionMetaData.getContractedDeliveryCapacity_kW()}
+ * <p><b>The engine side was already done.</b> {@link CapacitySharingContract} is a verbatim port whose
+ * constructor registers itself on both GCs, {@code ConnectionMetaData.getContractedDeliveryCapacity_kW()}
  * already adds the shared capacity, and {@code GridConnection.f_calculateEnergyBalance} already calls
  * {@code updateGridCapacitySharingManager} every tick. What was missing — and is ported here — is only the
  * wizard: slider values -> two 24h arrays, the capacity check, and contract creation/removal.
@@ -294,7 +294,7 @@ public final class CapacitySharingEffects {
                 throw new IllegalStateException("Invalid Setting in rb_deliveryOrFeedin");
         }
 
-        new J_CapacitySharingContract(receivingGC, sendingGC, sharedWeekDeliveryCapacity_kW, sharedWeekendDeliveryCapacity_kW,
+        new CapacitySharingContract(receivingGC, sendingGC, sharedWeekDeliveryCapacity_kW, sharedWeekendDeliveryCapacity_kW,
                 sharedWeekFeedinCapacity_kW, sharedWeekendFeedinCapacity_kW, em.p_timeVariables);
         // (stripped: f_setTab(HUB) + f_resetCapacitySharingSettings + f_setScenarioToCustom + f_resetSettings
         //  — UI flow + the per-action recompute; the server batches one f_runRapidSimulation)
@@ -316,10 +316,10 @@ public final class CapacitySharingEffects {
      * Every contract the model carries, first-seen order, each one once: a contract registers itself on BOTH
      * the receiving and the sending connection, so the same object is reached twice while walking them.
      */
-    public static List<J_CapacitySharingContract> getAllCapacitySharingContracts(EnergyModel em) {
-        List<J_CapacitySharingContract> contracts = new ArrayList<>();
+    public static List<CapacitySharingContract> getAllCapacitySharingContracts(EnergyModel em) {
+        List<CapacitySharingContract> contracts = new ArrayList<>();
         for (GridConnection GC : em.f_getActiveGridConnections()) {
-            for (J_CapacitySharingContract contract : GC.v_liveConnectionMetaData.getCapacitySharingContracts()) {
+            for (CapacitySharingContract contract : GC.v_liveConnectionMetaData.getCapacitySharingContracts()) {
                 if (!containsIdentical(contracts, contract)) {
                     contracts.add(contract);
                 }
@@ -328,8 +328,8 @@ public final class CapacitySharingEffects {
         return contracts;
     }
 
-    private static boolean containsIdentical(List<J_CapacitySharingContract> contracts, J_CapacitySharingContract contract) {
-        for (J_CapacitySharingContract existing : contracts) {
+    private static boolean containsIdentical(List<CapacitySharingContract> contracts, CapacitySharingContract contract) {
+        for (CapacitySharingContract existing : contracts) {
             if (existing == contract) {
                 return true;
             }

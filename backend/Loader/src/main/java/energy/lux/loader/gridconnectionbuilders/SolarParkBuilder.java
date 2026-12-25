@@ -8,9 +8,9 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.actors.ConnectionOwner;
-import energy.lux.engine.dataclasses.J_AVGC_data;
-import energy.lux.engine.dataclasses.J_Address;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.dataclasses.AverageGCData;
+import energy.lux.engine.dataclasses.Address;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
@@ -25,7 +25,7 @@ public class SolarParkBuilder {
     public SolarParkBuilder() {
     }
 
-    public void f_createSolarParks(List<SolarfarmData> c_solarfarm_data, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, J_AVGC_data avgc_data, EnergyModel energyModel){
+    public void f_createSolarParks(List<SolarfarmData> c_solarfarm_data, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, AverageGCData avgc_data, EnergyModel energyModel){
         GCEnergyProduction solarpark;
 
         List<String> existing_actors = new ArrayList<>();
@@ -40,7 +40,7 @@ public class SolarParkBuilder {
                 solarpark.p_gridConnectionID = dataSolarfarm.gc_id();
 
                 //Set Address
-                solarpark.p_address = new J_Address(dataSolarfarm.streetname(), 
+                solarpark.p_address = new Address(dataSolarfarm.streetname(), 
                                                     dataSolarfarm.house_number(), 
                                                     dataSolarfarm.house_letter(), 
                                                     dataSolarfarm.house_addition(), 
@@ -105,7 +105,7 @@ public class SolarParkBuilder {
             
             if (dataSolarfarm.polygon() != null) {
                 //Create GIS object for the solar park
-                GIS_Object area = gisBuilder.f_createGISObject( dataSolarfarm.gc_name(), dataSolarfarm.latitude(), dataSolarfarm.longitude(), dataSolarfarm.polygon(), OL_GISObjectType.SOLARFARM, energyModel);
+                GISObject area = gisBuilder.f_createGISObject( dataSolarfarm.gc_name(), dataSolarfarm.latitude(), dataSolarfarm.longitude(), dataSolarfarm.polygon(), OL_GISObjectType.SOLARFARM, energyModel);
                 
                 //Add to collections
                 area.c_containedGridConnections.add(solarpark);

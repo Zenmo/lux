@@ -2,7 +2,7 @@ package energy.lux.parity;
 import tools.jackson.databind.*;
 import tools.jackson.databind.node.*;
 import energy.lux.engine.*;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.datastructures.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.*;
@@ -135,7 +135,7 @@ public final class ParityHarness {
     }
 
     /** One results scope {scope,id?,kpis{11},electricityBalance{...}} — mirrors DumpGoldenMaster.appendScope 1:1. */
-    private ObjectNode scopeNode(String scope, String id, J_RapidRunData r) {
+    private ObjectNode scopeNode(String scope, String id, RapidRunData r) {
         ObjectNode s = mapper.createObjectNode();
         s.put("scope", scope);
         if (id != null) s.put("id", id);
@@ -153,12 +153,12 @@ public final class ParityHarness {
         putNum(k, "peakDelivery_kW", r.getPeakDelivery_kW());
         putNum(k, "peakFeedin_kW", r.getPeakFeedin_kW());
         // Per-carrier balance series: ELECTRICITY today, plus HEAT/METHANE/HYDROGEN once the heat/gas path is
-        // active. RAW values for bit-identical diffing. Iterates the active carriers (J_AccumulatorMap.keySet()
+        // active. RAW values for bit-identical diffing. Iterates the active carriers (AccumulatorMap.keySet()
         // = EnumSet -> deterministic ordinal order); the harness matches carriers by name so order is not load-
         // bearing. 1:1 with DumpGoldenMaster.appendScope.
         ObjectNode cb = s.putObject("carrierBalances");
         for (OL_EnergyCarriers carrier : r.am_totalBalanceAccumulators_kW.keySet()) {
-            ZeroAccumulator bal = r.am_totalBalanceAccumulators_kW.get(carrier);
+            Accumulator bal = r.am_totalBalanceAccumulators_kW.get(carrier);
             if (bal == null) continue;
             ObjectNode cbn = cb.putObject(carrier.name());
             putNum(cbn, "signalResolution_h", bal.getSignalResolution_h());
@@ -279,7 +279,7 @@ public final class ParityHarness {
     /** Level 4: recompute the balance closure and FAIL on it (engine only warns). Mirrors the engine's own
      *  {@code f_performEnergyBalanceCheck} (EnergyModel:1207): closure = import + produced -
      *  (export + consumed + total-delta-stored), where total-delta-stored = battery + thermal. The thermal term
-     *  (heat held in J_EAStorageHeat assets, which J_EABuilding extends) is 0 for electricity-only runs but
+     *  (heat held in EAStorageHeat assets, which EABuilding extends) is 0 for electricity-only runs but
      *  non-zero once houses have heat (end-of-year building thermal mass, ~11 MWh for Woonwijk). We assert the
      *  engine's OWN {@code v_totalDeltaStoredEnergy_MWh} (exposed as a field) so the harness and the engine
      *  check the identical number. */

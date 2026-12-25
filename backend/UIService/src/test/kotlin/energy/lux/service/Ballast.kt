@@ -1,6 +1,6 @@
 package energy.lux.service
 
-import energy.lux.engine.energyassets.J_EA
+import energy.lux.engine.energyassets.EA
 
 /** How much memory a [BallastAsset] holds: far more than the rest of a model made by hand. */
 const val BALLAST_BYTES = 200 * 1024 * 1024
@@ -9,7 +9,7 @@ const val BALLAST_BYTES = 200 * 1024 * 1024
  * An asset that holds a large block of memory, so whether its model is still in memory shows in the memory in use.
  * The block is never saved along with the model.
  */
-class BallastAsset : J_EA() {
+class BallastAsset : EA() {
     @Suppress("unused")
     @Transient
     private val ballast = ByteArray(BALLAST_BYTES)

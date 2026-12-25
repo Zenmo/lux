@@ -8,7 +8,7 @@ import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.*;
-import energy.lux.engine.datastructures.J_FlowsMap;
+import energy.lux.engine.datastructures.FlowsMap;
 import energy.lux.engine.optionlists.*;
 
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
@@ -26,7 +26,7 @@ public interface I_ProfileAsset {
     // Getters
     public I_AssetOwner getOwner();
 
-    public J_ProfilePointer getProfilePointer();
+    public ProfilePointer getProfilePointer();
 
     public double getProfileUnitScaler_fr();
 
@@ -40,7 +40,7 @@ public interface I_ProfileAsset {
 
     public double getTotalConsumption_kWh();
 
-    public J_FlowsMap getLastFlows();
+    public FlowsMap getLastFlows();
 
     public OL_EnergyAssetType getEAType();
 

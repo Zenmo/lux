@@ -7,11 +7,11 @@ import energy.lux.dto.LoadDurationCurvePeriod;
 import energy.lux.dto.LoadDurationCurvePeriodGrouped;
 import energy.lux.dto.NetLoadGrowthPotentialDto;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.J_LoadDurationCurves;
-import energy.lux.engine.dataclasses.J_ConnectionMetaData;
-import energy.lux.engine.dataclasses.J_RapidRunData;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.datastructures.ZeroAccumulator;
+import energy.lux.engine.LoadDurationCurves;
+import energy.lux.engine.dataclasses.ConnectionMetaData;
+import energy.lux.engine.dataclasses.RapidRunData;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.datastructures.Accumulator;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,8 +35,8 @@ public final class LoadDurationCurveChart {
      * The charts of a scope with year results of its own: the area, a connection or a group of connections.
      * The limits are the contracted capacities.
      */
-    public static NetLoadGrowthPotentialDto of(J_RapidRunData rapidRunData, double timeStep_h) {
-        J_ConnectionMetaData connection = rapidRunData.connectionMetaData;
+    public static NetLoadGrowthPotentialDto of(RapidRunData rapidRunData, double timeStep_h) {
+        ConnectionMetaData connection = rapidRunData.connectionMetaData;
         var flexPotential = rapidRunData.getFlexPotential();
         return netLoadOf(
                 rapidRunData.getLoadDurationCurves(),
@@ -57,14 +57,14 @@ public final class LoadDurationCurveChart {
      * comes from the grid data and is never an estimate. Null as long as no year has been run. A grid node is
      * for electricity or for heat; any other carrier is refused.
      */
-    public static NetLoadGrowthPotentialDto ofGridNode(GridNode gridNode, J_TimeParameters timeParameters) {
-        ZeroAccumulator balance = balanceOf(gridNode);
+    public static NetLoadGrowthPotentialDto ofGridNode(GridNode gridNode, TimeParameters timeParameters) {
+        Accumulator balance = balanceOf(gridNode);
         if (balance == null) {
             return null;
         }
         Double capacity_kW = ChartUtil.finiteOrNull(gridNode.p_capacity_kW);
         return netLoadOf(
-                new J_LoadDurationCurves(balance.getTimeSeries_kW(), timeParameters),
+                new LoadDurationCurves(balance.getTimeSeries_kW(), timeParameters),
                 timeParameters.getTimeStep_h(),
                 capacity_kW,
                 capacity_kW,
@@ -82,7 +82,7 @@ public final class LoadDurationCurveChart {
      * the peaks and the growth potential.
      */
     private static NetLoadGrowthPotentialDto netLoadOf(
-            J_LoadDurationCurves curves,
+            LoadDurationCurves curves,
             double timeStep_h,
             Double deliveryLimit_kW,
             Double feedinLimit_kW,
@@ -232,7 +232,7 @@ public final class LoadDurationCurveChart {
         return new SortedCurve(period, load_kW);
     }
 
-    private static ZeroAccumulator balanceOf(GridNode gridNode) {
+    private static Accumulator balanceOf(GridNode gridNode) {
         OL_EnergyCarriers carrier = gridNode.p_energyCarrier;
         if (carrier == OL_EnergyCarriers.ELECTRICITY) {
             return gridNode.acc_annualElectricityBalance_kW;

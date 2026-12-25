@@ -1,8 +1,8 @@
 package energy.lux.loader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
-import energy.lux.engine.dataclasses.J_AVGC_data;
+import energy.lux.engine.dataclasses.AverageGCEconomicData;
+import energy.lux.engine.dataclasses.AverageGCData;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridOperator;
@@ -21,7 +21,7 @@ public class IronPowderAveragesTest {
 
     @Test
     void theAveragesHoldTheIronPowderBurner() {
-        J_AVGC_data averages = averagesFor(2025);
+        AverageGCData averages = averagesFor(2025);
 
         assertEquals(0.95, averages.avgEfficiencyIronPowderBurner_fr(), TOL);
         assertEquals(90.0, averages.avgOutputTemperatureIronPowderBurner_degC(), TOL);
@@ -31,7 +31,7 @@ public class IronPowderAveragesTest {
 
     @Test
     void ironPowderCountsItsCO2FromWellToWheel() {
-        J_AVGC_data averages = averagesFor(2025);
+        AverageGCData averages = averagesFor(2025);
 
         // Making the iron fuel with grey hydrogen, plus the gas pilot flame of the boiler.
         assertEquals(
@@ -50,7 +50,7 @@ public class IronPowderAveragesTest {
     @Test
     void ironPowderHasAPriceInEveryYearWithPrices() {
         for (int year : new int[] {2023, 2024, 2025}) {
-            J_AVGC_data averages = averagesFor(year);
+            AverageGCData averages = averagesFor(year);
 
             assertEquals(
                     0.069,
@@ -62,7 +62,7 @@ public class IronPowderAveragesTest {
 
     @Test
     void theIronPowderBurnerHasCosts() {
-        J_AVGC_Economic_data costs = averagesFor(2025).economicAVGC();
+        AverageGCEconomicData costs = averagesFor(2025).economicAVGC();
         OL_EnergyAssetType burner = OL_EnergyAssetType.IRON_POWDER_BURNER;
 
         // Per kW of iron powder going in: 500 EUR per kW of heat at 95% efficiency, and 2.5% of that each year.
@@ -75,7 +75,7 @@ public class IronPowderAveragesTest {
         assertEquals(0.0, costs.getAvgAssetStorageDependentMaintenance_eurpkWhpyr(burner), TOL);
     }
 
-    private static J_AVGC_data averagesFor(int year) {
+    private static AverageGCData averagesFor(int year) {
         // The reader looks for the averages folder from the repo root, while tests run from the module folder.
         Path genericDir = Files.isDirectory(DataReader.GENERIC_DATA_DIR) ? DataReader.GENERIC_DATA_DIR : Path.of("data");
         AVGCDataReader reader = new AVGCDataReader() {

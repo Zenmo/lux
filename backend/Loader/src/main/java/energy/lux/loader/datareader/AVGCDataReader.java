@@ -11,8 +11,8 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 import energy.lux.engine.dataclasses.I_GridOperatorTariffs;
-import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
-import energy.lux.engine.dataclasses.J_AVGC_data;
+import energy.lux.engine.dataclasses.AverageGCEconomicData;
+import energy.lux.engine.dataclasses.AverageGCData;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_EnergyTaxesBracket;
@@ -33,9 +33,9 @@ public class AVGCDataReader {
 
     public AVGCDataReader() {}
 
-    public J_AVGC_data buildAVGCData(LoaderProjectSettings project) {
+    public AverageGCData buildAVGCData(LoaderProjectSettings project) {
         Map<String, String> avgc = readAVGCValues(AVGC_DATA_FILE_NAME);
-        J_AVGC_data.J_AVGC_dataBuilder avgcData = J_AVGC_data.builder();
+        AverageGCData.AverageGCDataBuilder avgcData = AverageGCData.builder();
         avgcData.defaultPVOrientation(getEnum(avgc, OL_PVOrientation.class, "defaultPVOrientation"));
         avgcData.avgUtilityConnectionCapacity_kW(getDouble(avgc, "avgUtilityConnectionCapacity_kW"));
         avgcData.avgHouseConnectionCapacity_kW(getDouble(avgc, "avgHouseConnectionCapacity_kW"));
@@ -129,12 +129,12 @@ public class AVGCDataReader {
         return avgcData.build();
     }
 
-    protected J_AVGC_Economic_data buildEconomicAVGC(LoaderProjectSettings project) {
+    protected AverageGCEconomicData buildEconomicAVGC(LoaderProjectSettings project) {
         Map<String, String> avgc = readAVGCValues(AVGC_ECONOMIC_DATA_FILE_NAME);
         OL_GridOperator gridOperator = project.grid_operator();
         int year = project.start_year();
 
-        J_AVGC_Economic_data economicAVGC = new J_AVGC_Economic_data();
+        AverageGCEconomicData economicAVGC = new AverageGCEconomicData();
 
         economicAVGC.setMap_avgCostOfEnergyCarrier_eurpkWh(getMap(avgc, "map_avgCostOfEnergyCarrier_eurpkWh", new TypeReference<Map<Integer, Map<OL_EnergyCarriers, Double>>>() {}).get(year));
         economicAVGC.setMap_energyTaxesECImport_eurpkWh(getMap(avgc, "map_energyTaxesECImport_eurpkWh", new TypeReference<Map<Integer, Map<OL_EnergyCarriers, Double>>>() {}).get(year));

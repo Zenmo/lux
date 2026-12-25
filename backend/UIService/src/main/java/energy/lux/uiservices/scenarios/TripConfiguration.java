@@ -1,10 +1,10 @@
 package energy.lux.uiservices.scenarios;
 import energy.lux.engine.*;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
+import energy.lux.engine.activitytrackers.ActivityTrackerTrips;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargePoint;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.ChargePoint;
 import energy.lux.engine.optionlists.*;
 import java.util.*;
 
@@ -14,7 +14,7 @@ import java.util.*;
  *
  * <p><b>What it is.</b> The company screen lets a user paint a 7&times;24 week grid — for each day and hour,
  * "is this vehicle class on the road?" — plus a weekly distance in km. Confirming it turns that grid into a list
- * of {@link J_ActivityTrackerTrips.TripRecord}s and hangs a new trip tracker on every vehicle of that class on
+ * of {@link ActivityTrackerTrips.TripRecord}s and hangs a new trip tracker on every vehicle of that class on
  * the connection, replacing the CSV-derived default one. That is what makes an EV charge at different hours,
  * which is the whole point of the screen.
  *
@@ -47,7 +47,7 @@ import java.util.*;
  *
  * <p><b>Where the state lives.</b> The source keeps three maps on the single shared {@code UI_company} agent,
  * keyed by {@code GC.p_uid}. Headless there is no such agent and there are no maps: the custom&rarr;original link
- * is a field on {@link J_ActivityTrackerTrips}, and the menu grid, the weekly distance and the reset affordance
+ * is a field on {@link ActivityTrackerTrips}, and the menu grid, the weekly distance and the reset affordance
  * are read back out of the custom tracker's own trip records. Nothing about a configuration sits beside the
  * model, so it survives a model swap and rides into a saved scenario with the trackers themselves.
  *
@@ -87,12 +87,12 @@ public final class TripConfiguration {
      * as ONE continuous 168-hour line so contiguous driving hours become a single trip (including one that runs
      * to the very end of the week). The grid starts on Sunday, the trip records count from Monday 00:00.
      */
-    public static List<J_ActivityTrackerTrips.TripRecord> tripRecords(boolean[][] weeklyTravelMatrix,
+    public static List<ActivityTrackerTrips.TripRecord> tripRecords(boolean[][] weeklyTravelMatrix,
                                                                      double weeklyTravelDistance_km) {
         if (!isValid(weeklyTravelMatrix, weeklyTravelDistance_km)) {
             throw new IllegalArgumentException("Invalid trip inputs.");
         }
-        List<J_ActivityTrackerTrips.TripRecord> out = new ArrayList<>();
+        List<ActivityTrackerTrips.TripRecord> out = new ArrayList<>();
 
         int totalHoursTraveled = 0;
         for (int day = 0; day < weeklyTravelMatrix.length; day++) {
@@ -112,13 +112,13 @@ public final class TripConfiguration {
             } else if (!driving && inTrip) {
                 inTrip = false;
                 double tripEnd_h = absoluteHour;
-                out.add(new J_ActivityTrackerTrips.TripRecord(tripStart_h, tripEnd_h,
+                out.add(new ActivityTrackerTrips.TripRecord(tripStart_h, tripEnd_h,
                         (tripEnd_h - tripStart_h) * distancePerHour_km));
             }
         }
         if (inTrip) {
             double tripEnd_h = DAYS * HOURS;
-            out.add(new J_ActivityTrackerTrips.TripRecord(tripStart_h, tripEnd_h,
+            out.add(new ActivityTrackerTrips.TripRecord(tripStart_h, tripEnd_h,
                     (tripEnd_h - tripStart_h) * distancePerHour_km));
         }
         return out;
@@ -142,7 +142,7 @@ public final class TripConfiguration {
             throw new IllegalArgumentException("De custom rijtijden configuratie is niet doorgevoerd: het "
                     + "weekrooster moet 7 x 24 zijn en de weekafstand groter dan 0 km.");
         }
-        List<J_ActivityTrackerTrips.TripRecord> records = tripRecords(copyOf(matrix), weeklyTravelDistance_km);
+        List<ActivityTrackerTrips.TripRecord> records = tripRecords(copyOf(matrix), weeklyTravelDistance_km);
         return replaceAllCurrentTripTrackersWithCustom(em, gc, vehicleType, records);
     }
 
@@ -153,16 +153,16 @@ public final class TripConfiguration {
      */
     private static int replaceAllCurrentTripTrackersWithCustom(EnergyModel em, GridConnection gc,
                                                                OL_VehicleType vehicleType,
-                                                               List<J_ActivityTrackerTrips.TripRecord> records) {
-        J_TimeVariables timeVariables = em.p_timeVariables;
-        J_TimeParameters timeParameters = em.p_timeParameters;
+                                                               List<ActivityTrackerTrips.TripRecord> records) {
+        TimeVariables timeVariables = em.p_timeVariables;
+        TimeParameters timeParameters = em.p_timeParameters;
         int n = 0;
         for (I_Vehicle vehicle : new ArrayList<>(gc.c_vehicleAssets)) {
             if (vehicle.getVehicleType() != vehicleType) continue;
-            J_ActivityTrackerTrips currentTripTracker = vehicle.getTripTracker();
+            ActivityTrackerTrips currentTripTracker = vehicle.getTripTracker();
             if (currentTripTracker == null) continue;
-            J_ActivityTrackerTrips newCustomTripTracker =
-                    new J_ActivityTrackerTrips(records, timeParameters, timeVariables);
+            ActivityTrackerTrips newCustomTripTracker =
+                    new ActivityTrackerTrips(records, timeParameters, timeVariables);
             replaceTripTracker(em, gc, vehicle, currentTripTracker, newCustomTripTracker);
             storeOriginalTripTracker(currentTripTracker, newCustomTripTracker);
             n++;
@@ -175,13 +175,13 @@ public final class TripConfiguration {
      * here the caller hands it in, as a tracker no longer knows its vehicle.
      */
     private static void replaceTripTracker(EnergyModel em, GridConnection gc, I_Vehicle vehicle,
-                                           J_ActivityTrackerTrips currentTripTracker,
-                                           J_ActivityTrackerTrips newTripTracker) {
-        J_ChargePoint chargePoint = gc.f_getChargePoint();
+                                           ActivityTrackerTrips currentTripTracker,
+                                           ActivityTrackerTrips newTripTracker) {
+        ChargePoint chargePoint = gc.f_getChargePoint();
 
         gc.c_tripTrackers.remove(currentTripTracker);
 
-        if (vehicle instanceof J_EAEV ev && chargePoint != null && chargePoint.isRegistered(ev)) {
+        if (vehicle instanceof EAElectricVehicle ev && chargePoint != null && chargePoint.isRegistered(ev)) {
             chargePoint.deregisterChargingRequest(ev);
         }
 
@@ -197,9 +197,9 @@ public final class TripConfiguration {
      * a tracker that is ALREADY custom passes its original along, so reset returns to the CSV original and never
      * to a previous custom.
      */
-    private static void storeOriginalTripTracker(J_ActivityTrackerTrips oldTripTracker,
-                                                 J_ActivityTrackerTrips newTripTracker) {
-        J_ActivityTrackerTrips originalOfOld = oldTripTracker.getOriginalTripTracker();
+    private static void storeOriginalTripTracker(ActivityTrackerTrips oldTripTracker,
+                                                 ActivityTrackerTrips newTripTracker) {
+        ActivityTrackerTrips originalOfOld = oldTripTracker.getOriginalTripTracker();
         newTripTracker.setOriginalTripTracker(originalOfOld != null ? originalOfOld : oldTripTracker);
         oldTripTracker.setOriginalTripTracker(null);
     }
@@ -213,8 +213,8 @@ public final class TripConfiguration {
     public static int resetToOriginal(EnergyModel em, GridConnection gc) {
         int n = 0;
         for (I_Vehicle vehicle : new ArrayList<>(gc.c_vehicleAssets)) {
-            J_ActivityTrackerTrips custom = vehicle.getTripTracker();
-            J_ActivityTrackerTrips original = custom != null ? custom.getOriginalTripTracker() : null;
+            ActivityTrackerTrips custom = vehicle.getTripTracker();
+            ActivityTrackerTrips original = custom != null ? custom.getOriginalTripTracker() : null;
             if (original == null) continue;
             replaceTripTracker(em, gc, vehicle, custom, original);
             custom.setOriginalTripTracker(null);
@@ -235,12 +235,12 @@ public final class TripConfiguration {
      * when the active days do not all look the same.
      */
     public static Stored stored(EnergyModel em, GridConnection gc, OL_VehicleType vehicleType) {
-        J_ActivityTrackerTrips custom = customTripTracker(gc, vehicleType);
+        ActivityTrackerTrips custom = customTripTracker(gc, vehicleType);
         if (custom == null) return null;
 
         boolean[][] matrix = new boolean[DAYS][HOURS];
         double weeklyTravelDistance_km = 0.0;
-        for (J_ActivityTrackerTrips.TripRecord record : custom.getTripRecords()) {
+        for (ActivityTrackerTrips.TripRecord record : custom.getTripRecords()) {
             weeklyTravelDistance_km += record.distance_km();
             for (int absoluteHour = (int) Math.floor(record.startTime_h()); absoluteHour < (int) Math.ceil(record.endTime_h()); absoluteHour++) {
                 if (absoluteHour >= 0 && absoluteHour < DAYS * HOURS) matrix[gridDay(absoluteHour)][absoluteHour % HOURS] = true;
@@ -262,17 +262,17 @@ public final class TripConfiguration {
     /** Does this connection carry any custom trip configuration at all? Drives the dialog's "reset" affordance. */
     public static boolean hasCustom(EnergyModel em, GridConnection gc) {
         for (I_Vehicle vehicle : gc.c_vehicleAssets) {
-            J_ActivityTrackerTrips tripTracker = vehicle.getTripTracker();
+            ActivityTrackerTrips tripTracker = vehicle.getTripTracker();
             if (tripTracker != null && tripTracker.getOriginalTripTracker() != null) return true;
         }
         return false;
     }
 
     /** The custom tracker this connection's vehicles of one class are on, or null when none of them is. */
-    private static J_ActivityTrackerTrips customTripTracker(GridConnection gc, OL_VehicleType vehicleType) {
+    private static ActivityTrackerTrips customTripTracker(GridConnection gc, OL_VehicleType vehicleType) {
         for (I_Vehicle vehicle : gc.c_vehicleAssets) {
             if (vehicle.getVehicleType() != vehicleType) continue;
-            J_ActivityTrackerTrips tripTracker = vehicle.getTripTracker();
+            ActivityTrackerTrips tripTracker = vehicle.getTripTracker();
             if (tripTracker != null && tripTracker.getOriginalTripTracker() != null) return tripTracker;
         }
         return null;

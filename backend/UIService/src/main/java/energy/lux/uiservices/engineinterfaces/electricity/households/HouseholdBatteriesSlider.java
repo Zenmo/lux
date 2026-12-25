@@ -1,10 +1,10 @@
 package energy.lux.uiservices.engineinterfaces.electricity.households;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAStorageElectric;
+import energy.lux.engine.energyassets.EAStorageElectric;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.I_BatteryManagement;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumption;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementSelfConsumption;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
@@ -105,7 +105,7 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
                 double batteryCapacity_kW = batteryStorageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power();
                 double batteryStateOfCharge = 0.5;
 
-                new J_EAStorageElectric(
+                new EAStorageElectric(
                         house,
                         batteryCapacity_kW,
                         batteryStorageCapacity_kWh,
@@ -113,7 +113,7 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
                         batteryStateOfCharge,
                         em.p_timeParameters
                 );
-                house.f_setBatteryManagement(new J_BatteryManagementSelfConsumption(house, em.p_timeParameters));
+                house.f_setBatteryManagement(new BatteryManagementSelfConsumption(house, em.p_timeParameters));
                 nbHouseBatteries++;
             }
         }

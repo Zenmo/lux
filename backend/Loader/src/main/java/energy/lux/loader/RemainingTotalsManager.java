@@ -4,8 +4,8 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static java.lang.Math.ceil;
 
 import energy.lux.engine.*;
-import energy.lux.engine.dataclasses.J_AVGC_data;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.dataclasses.AverageGCData;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.engine.optionlists.*;
@@ -44,12 +44,12 @@ public class RemainingTotalsManager {
 	private boolean totalTrucksCompaniesTotalIsManualInput = false;
 
 	//TEMPORARY SOLUTION FOR NOW TO CONVERT GAS IN M3, UNTIL LOMBOK PACKAGE IS IN KWH OR OTHER SOLUTION
-	private J_AVGC_data avgc_data;
+	private AverageGCData avgc_data;
 
     /**
      * Default constructor
      */
-    public RemainingTotalsManager(J_AVGC_data avgc_data) {
+    public RemainingTotalsManager(AverageGCData avgc_data) {
     	this.avgc_data = avgc_data;
     }
 
@@ -396,7 +396,7 @@ public class RemainingTotalsManager {
     }
 
     //Headless has no client-side gisRegion, so test the GC against the stored WKT polygon instead
-    private static boolean f_GCIsInGISObject(GIS_Object gisObject, GridConnection GC) {
+    private static boolean f_GCIsInGISObject(GISObject gisObject, GridConnection GC) {
     	if (gisObject.p_GISRegion_coords == null || gisObject.p_GISRegion_coords.isBlank()) { return false; }
     	return GISUtil.isPointInPolygon(GISBuilder.f_createGISObjectTokens(gisObject.p_GISRegion_coords, gisObject.p_GISObjectType), GC.p_latitude, GC.p_longitude);
     }
@@ -405,7 +405,7 @@ public class RemainingTotalsManager {
     private String getNBHIdOfGC(GridConnection GC) {
     	String idNBH = this.remainingModelTotalName;
     	if(GC != null) {
-    		GIS_Object area = findFirst(GC.energyModel.pop_GIS_Objects, nbh -> nbh.p_GISObjectType == OL_GISObjectType.REGION && f_GCIsInGISObject(nbh, GC));
+    		GISObject area = findFirst(GC.energyModel.pop_GIS_Objects, nbh -> nbh.p_GISObjectType == OL_GISObjectType.REGION && f_GCIsInGISObject(nbh, GC));
         	if(area != null && remainingTotalsMap.containsKey(area.p_id)){
         		idNBH = area.p_id;
         	}

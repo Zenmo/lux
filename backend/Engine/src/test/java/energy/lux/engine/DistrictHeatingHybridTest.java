@@ -6,16 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import energy.lux.engine.dataclasses.J_ScenarioMetaData;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.dataclasses.J_TimeVariables;
-import energy.lux.engine.energyassets.J_EAConversionGasBurner;
-import energy.lux.engine.energyassets.J_EAConversionHeatPump;
+import energy.lux.engine.dataclasses.ConnectionScenarioMetaData;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
+import energy.lux.engine.energyassets.EAConversionGasBurner;
+import energy.lux.engine.energyassets.EAConversionHeatPump;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
 import energy.lux.engine.gridconnections.GCHouse;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingFunctionLibrary;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeatingHybridHeatPump;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementSimple;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingFunctionLibrary;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementDistrictHeatingHybridHeatPump;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementSimple;
 import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
  */
 public class DistrictHeatingHybridTest {
 
-    private static final J_TimeParameters TIME_PARAMS = new J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
+    private static final TimeParameters TIME_PARAMS = new TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
 
     private static GridNode heatNode(
             EnergyModel em,
@@ -102,7 +102,7 @@ public class DistrictHeatingHybridTest {
 
         // Empty H3 must contribute neither distribution loss nor transport loss.
         assertEquals(expectedTotal, h1.v_currentLoad_kW, 1e-6);
-        assertEquals(expectedTotal, J_HeatingFunctionLibrary.calculateCurrentHeatBalanceOnHeatGrid_kW(dh), 1e-6);
+        assertEquals(expectedTotal, HeatingFunctionLibrary.calculateCurrentHeatBalanceOnHeatGrid_kW(dh), 1e-6);
         assertEquals(0.0, h3Empty.v_currentLoad_kW, 1e-9);
     }
 
@@ -110,7 +110,7 @@ public class DistrictHeatingHybridTest {
     void hybridHeatPumpBalancesWithCopThresholdAndThrowsOnShortfall() {
         EnergyModel em = new EnergyModel();
         em.p_timeParameters = TIME_PARAMS;
-        J_TimeVariables tv = new J_TimeVariables(0, TIME_PARAMS);
+        TimeVariables tv = new TimeVariables(0, TIME_PARAMS);
         em.p_timeVariables = tv;
         em.b_isInitialized = true;
 
@@ -139,11 +139,11 @@ public class DistrictHeatingHybridTest {
         dhHighCop.v_isActive = true;
         h0.f_connectToChild(dhHighCop);
 
-        J_EAConversionHeatPump hpHigh = new J_EAConversionHeatPump(
+        EAConversionHeatPump hpHigh = new EAConversionHeatPump(
                 dhHighCop, 10.0, 0.5, TIME_PARAMS, 40.0, 10.0, 0.0, 1.0, OL_AmbientTempType.FIXED);
         hpHigh.updateAmbientTemperature(10.0);
-        J_EAConversionGasBurner burner = new J_EAConversionGasBurner(dhHighCop, 500.0, 0.9, TIME_PARAMS, 70.0);
-        var mgmtHigh = new J_HeatingManagementDistrictHeatingHybridHeatPump(
+        EAConversionGasBurner burner = new EAConversionGasBurner(dhHighCop, 500.0, 0.9, TIME_PARAMS, 70.0);
+        var mgmtHigh = new HeatingManagementDistrictHeatingHybridHeatPump(
                 dhHighCop, TIME_PARAMS, OL_GridConnectionHeatingType.HYBRID_HEATPUMP);
         mgmtHigh.manageHeating(tv);
 
@@ -162,11 +162,11 @@ public class DistrictHeatingHybridTest {
         dhLowCop.p_parentNodeHeat = h0;
         dhLowCop.v_isActive = true;
 
-        J_EAConversionHeatPump hpLow = new J_EAConversionHeatPump(
+        EAConversionHeatPump hpLow = new EAConversionHeatPump(
                 dhLowCop, 10.0, 0.5, TIME_PARAMS, 60.0, 10.0, 0.0, 1.0, OL_AmbientTempType.FIXED);
         hpLow.updateAmbientTemperature(10.0);
-        J_EAConversionGasBurner burnerLow = new J_EAConversionGasBurner(dhLowCop, 500.0, 0.9, TIME_PARAMS, 70.0);
-        var mgmtLow = new J_HeatingManagementDistrictHeatingHybridHeatPump(
+        EAConversionGasBurner burnerLow = new EAConversionGasBurner(dhLowCop, 500.0, 0.9, TIME_PARAMS, 70.0);
+        var mgmtLow = new HeatingManagementDistrictHeatingHybridHeatPump(
                 dhLowCop, TIME_PARAMS, OL_GridConnectionHeatingType.HYBRID_HEATPUMP);
         mgmtLow.manageHeating(tv);
 
@@ -183,7 +183,7 @@ public class DistrictHeatingHybridTest {
     void gridConnectionHeatNodeConnectDisconnectAndInitialHeatingType() {
         EnergyModel em = new EnergyModel();
         em.p_timeParameters = TIME_PARAMS;
-        J_TimeVariables tv = new J_TimeVariables(0, TIME_PARAMS);
+        TimeVariables tv = new TimeVariables(0, TIME_PARAMS);
 
         GridNode h2 = heatNode(em, "H2", OL_HeatNodeType.DISTRIBUTION, null, 52.265, 6.134);
 
@@ -203,7 +203,7 @@ public class DistrictHeatingHybridTest {
         house.v_scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.GAS_BURNER;
         house.v_isActive = true;
         house.f_setHeatingManagement(
-                new J_HeatingManagementSimple(house, TIME_PARAMS, OL_GridConnectionHeatingType.GAS_BURNER));
+                new HeatingManagementSimple(house, TIME_PARAMS, OL_GridConnectionHeatingType.GAS_BURNER));
 
         house.f_initialize(TIME_PARAMS, tv);
 
@@ -238,11 +238,11 @@ public class DistrictHeatingHybridTest {
         house.f_disconnectFromHeatGridNode();
         assertThrows(RuntimeException.class, () -> house.f_connectToHeatGridNode());
 
-        J_ScenarioMetaData meta = new J_ScenarioMetaData(house);
+        ConnectionScenarioMetaData meta = new ConnectionScenarioMetaData(house);
         meta.initialHeatingType = OL_GridConnectionHeatingType.HYBRID_HEATPUMP;
         meta.heatNodeID = "H2";
         meta.initialPV_kW = 4.0;
-        J_ScenarioMetaData cloned = meta.getClone();
+        ConnectionScenarioMetaData cloned = meta.getClone();
         assertEquals(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, cloned.initialHeatingType);
         assertEquals("H2", cloned.heatNodeID);
         assertEquals(4.0, cloned.initialPV_kW, 1e-9);

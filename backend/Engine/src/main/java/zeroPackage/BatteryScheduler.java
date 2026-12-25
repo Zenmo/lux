@@ -79,13 +79,13 @@ public class BatteryScheduler {
         }
     }
 
-    protected static class ChargingDischaringStep {
+    protected static class ChargingDischargingStep {
         public Integer chargeTimeStep_n; // must be Integer to allow null values
         public Integer dischargeTimeStep_n; // must be Integer to allow null values
         public double addedChargePower_kW;
         public double addedDischargePower_kW;
         
-        ChargingDischaringStep(Integer chargeTimeStep_n, Integer dischargeTimeStep_n, double addedChargePower_kW, double addedDischargePower_kW) {
+        ChargingDischargingStep(Integer chargeTimeStep_n, Integer dischargeTimeStep_n, double addedChargePower_kW, double addedDischargePower_kW) {
             this.chargeTimeStep_n = chargeTimeStep_n;
             this.dischargeTimeStep_n = dischargeTimeStep_n;
             this.addedChargePower_kW = addedChargePower_kW;
@@ -321,7 +321,7 @@ public class BatteryScheduler {
                 cheapestTimeIdxsDownwardsSorted = argsort(localMarginalPriceCurveDownwards_eurpMWh);
 
                                 
-                ChargingDischaringStep chargeDischargeStep = schedule_battery_discharging_and_charging_iteration(
+                ChargingDischargingStep chargeDischargeStep = schedule_battery_discharging_and_charging_iteration(
                     loadWithBESpartial_kW,
                     battery,
                     localMarginalPriceCurveUpwards_eurpMWh,
@@ -363,7 +363,7 @@ public class BatteryScheduler {
         return battery.profile_kW;
     }
 
-    public static ChargingDischaringStep schedule_battery_discharging_and_charging_iteration(
+    public static ChargingDischargingStep schedule_battery_discharging_and_charging_iteration(
         double[] loadWithBES_kW,
         BatteryAsset battery,
         double[] localMarginalPriceCurveUpwards_eurpMWh,
@@ -388,7 +388,7 @@ public class BatteryScheduler {
                 null
             );
             if (chargeStep.chargeTimeStep_n == null) {
-                return new ChargingDischaringStep(
+                return new ChargingDischargingStep(
                     null, // chargeTimeStep_n
                     null, // dischargeTimeStep_n
                     0.0,
@@ -414,7 +414,7 @@ public class BatteryScheduler {
                 null
             );
             if (dischargeStep.chargeTimeStep_n == null) {
-                return new ChargingDischaringStep(
+                return new ChargingDischargingStep(
                     null, // chargeTimeStep_n
                     null, // dischargeTimeStep_n
                     0.0,
@@ -432,7 +432,7 @@ public class BatteryScheduler {
             );
         }
         if (chargeStep.chargeTimeStep_n == null || dischargeStep.chargeTimeStep_n == null) {
-            return new ChargingDischaringStep(
+            return new ChargingDischargingStep(
                 null, // chargeTimeStep_n
                 null, // dischargeTimeStep_n
                 0.0, // addedPower_kW
@@ -440,7 +440,7 @@ public class BatteryScheduler {
             );
         } else if (localMarginalPriceCurveDownwards_eurpMWh[dischargeStep.chargeTimeStep_n] - localMarginalPriceCurveUpwards_eurpMWh[chargeStep.chargeTimeStep_n] < priceSpreadThreshold_eurpMWh) {
             // If the price spread is too small, we do not charge or discharge
-            return new ChargingDischaringStep(
+            return new ChargingDischargingStep(
                 null, // chargeTimeStep_n
                 null, // dischargeTimeStep_n
                 0.0, // addedPower_kW
@@ -468,7 +468,7 @@ public class BatteryScheduler {
             battery.SOC_kWh[i] -= dSoC_kWh;
         }
         
-        return new ChargingDischaringStep(
+        return new ChargingDischargingStep(
             chargeStep.chargeTimeStep_n, // chargeTimeStep_n
             dischargeStep.chargeTimeStep_n, // dischargeTimeStep_n
             addedChargePower_kW, // addedChargePower_kW

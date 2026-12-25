@@ -2,7 +2,7 @@ package energy.lux.engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.dataclasses.TimeParameters;
 import org.junit.jupiter.api.Test;
 
 class GridNodeLiveLoadTest {
@@ -10,7 +10,7 @@ class GridNodeLiveLoadTest {
     @Test
     void theLiveLoadKeepsTheLastWeek() {
         EnergyModel energyModel = new EnergyModel();
-        energyModel.p_timeParameters = new J_TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49);
+        energyModel.p_timeParameters = new TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49);
         GridNode gridNode = new GridNode();
         gridNode.energyModel = energyModel;
         gridNode.f_initializeGridnode();

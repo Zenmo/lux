@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_PBLParameters;
+import energy.lux.engine.dataclasses.PBLParameters;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.optionlists.OL_GridConnectionInsulationLabel;
 import energy.lux.engine.optionlists.OL_PBL_DwellingType;
@@ -16,7 +16,7 @@ class SerializerUtilTest {
 
     @Test
     void pblParametersSurviveRoundTrip() {
-        J_PBLParameters original = new J_PBLParameters(
+        PBLParameters original = new PBLParameters(
                 OL_PBL_DwellingType.TYPE_4,
                 OL_PBL_OwnershipType.TYPE_2,
                 OL_GridConnectionInsulationLabel.C,
@@ -24,7 +24,7 @@ class SerializerUtilTest {
                 0.9941
         );
 
-        J_PBLParameters restored = SerializerUtil.deserialize(SerializerUtil.serialize(original), J_PBLParameters.class);
+        PBLParameters restored = SerializerUtil.deserialize(SerializerUtil.serialize(original), PBLParameters.class);
 
         assertNotNull(restored);
         assertEquals(OL_PBL_DwellingType.TYPE_4, restored.getDwellingType());
@@ -39,7 +39,7 @@ class SerializerUtilTest {
         EnergyModel model = new EnergyModel();
         GCHouse house = model.add_Houses();
         house.p_gridConnectionID = "house-1";
-        house.p_PBLParameters = new J_PBLParameters(
+        house.p_PBLParameters = new PBLParameters(
                 OL_PBL_DwellingType.TYPE_5,
                 OL_PBL_OwnershipType.TYPE_0,
                 null,
@@ -50,7 +50,7 @@ class SerializerUtilTest {
         EnergyModel restored = SerializerUtil.deserialize(SerializerUtil.serialize(model), EnergyModel.class);
 
         assertEquals(1, restored.Houses.size());
-        J_PBLParameters restoredParams = restored.Houses.get(0).p_PBLParameters;
+        PBLParameters restoredParams = restored.Houses.get(0).p_PBLParameters;
         assertNotNull(restoredParams);
         assertEquals(OL_PBL_DwellingType.TYPE_5, restoredParams.getDwellingType());
         assertEquals(OL_PBL_OwnershipType.TYPE_0, restoredParams.getOwnershipType());

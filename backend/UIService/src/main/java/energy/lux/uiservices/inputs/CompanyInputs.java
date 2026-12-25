@@ -95,7 +95,7 @@ public class CompanyInputs {
     }
 
     /**
-     * Checked here because the engine checks too late: {@code J_ConnectionMetaData.setCapacities_kW} writes the
+     * Checked here because the engine checks too late: {@code ConnectionMetaData.setCapacities_kW} writes the
      * new capacity first and only then throws, leaving the impossible value on the connection.
      */
     private static void rejectImpossibleCapacity(GridConnection gc, String inputId, double capacity_kW) {

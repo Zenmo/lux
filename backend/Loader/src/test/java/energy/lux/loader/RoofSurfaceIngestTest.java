@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.gis.GISBuilding;
 import energy.lux.loader.datarecords.BuildingData;
 import energy.lux.loader.datarecords.RoofSurfaceData;
 import java.util.List;
@@ -32,7 +32,7 @@ public class RoofSurfaceIngestTest {
                 .build();
     }
 
-    private static GIS_Building build(List<RoofSurfaceData> planes) {
+    private static GISBuilding build(List<RoofSurfaceData> planes) {
         EnergyModel em = new EnergyModel();
         BuildingData data = BuildingData.builder()
                 .building_id("PAND-1")
@@ -45,7 +45,7 @@ public class RoofSurfaceIngestTest {
 
     @Test
     void planesReachTheBuildingInFileOrder() {
-        GIS_Building b = build(List.of(
+        GISBuilding b = build(List.of(
                 plane(0, 479.58, 273.17, 1.23, 7.86),
                 plane(1, 119.50, 93.15, 2.46, 7.64)));
 
@@ -69,7 +69,7 @@ public class RoofSurfaceIngestTest {
     void anIncompletePlaneIsSkippedRatherThanDefaulted() {
         // A missing azimuth defaulted to 0 would make an unknown roof face due north in any PV sum, and
         // nothing downstream could tell that apart from a roof that genuinely does.
-        GIS_Building b = build(List.of(
+        GISBuilding b = build(List.of(
                 plane(0, 479.58, 273.17, 1.23, 7.86),
                 plane(1, 119.50, null, 2.46, 7.64),      // no orientation
                 plane(2, null, 93.15, 2.46, 7.64),       // no area

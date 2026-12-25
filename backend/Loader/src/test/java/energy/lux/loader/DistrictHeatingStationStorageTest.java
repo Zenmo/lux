@@ -11,15 +11,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.dataclasses.J_AVGC_data;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.dataclasses.J_TimeVariables;
-import energy.lux.engine.energyassets.J_EAConversionIronPowderBurner;
-import energy.lux.engine.energyassets.J_EAStorageHeat;
-import energy.lux.engine.energyassets.J_EAStorageHeatATES;
+import energy.lux.engine.dataclasses.AverageGCData;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
+import energy.lux.engine.energyassets.EAConversionIronPowderBurner;
+import energy.lux.engine.energyassets.EAStorageHeat;
+import energy.lux.engine.energyassets.EAStorageHeatATES;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeating;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeatingATES;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementDistrictHeating;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementDistrictHeatingATES;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_GridNodeType;
@@ -347,11 +347,11 @@ public class DistrictHeatingStationStorageTest {
                 gc, baseStation(OL_GridConnectionHeatingType.IRON_POWDER_BURNER, null, null), avgcData(), em);
 
         assertEquals(1, gc.c_heatingAssets.size());
-        J_EAConversionIronPowderBurner burner =
-                assertInstanceOf(J_EAConversionIronPowderBurner.class, gc.c_heatingAssets.get(0));
+        EAConversionIronPowderBurner burner =
+                assertInstanceOf(EAConversionIronPowderBurner.class, gc.c_heatingAssets.get(0));
         assertEquals(5000.0, burner.getOutputCapacity_kW(), TOL);
         assertEquals(0.9, burner.getEta_r(), TOL);
-        assertInstanceOf(J_HeatingManagementDistrictHeating.class, gc.f_getHeatingManagement());
+        assertInstanceOf(HeatingManagementDistrictHeating.class, gc.f_getHeatingManagement());
         assertNull(gc.p_heatBuffer);
     }
 
@@ -363,12 +363,12 @@ public class DistrictHeatingStationStorageTest {
         new TestStationBuilder().addAssetAndManagement(
                 gc, baseStation(OL_GridConnectionHeatingType.ATES, 750.0, 3.0e6), avgcData(), em);
 
-        J_EAStorageHeatATES ates = assertInstanceOf(J_EAStorageHeatATES.class, gc.p_heatBuffer);
+        EAStorageHeatATES ates = assertInstanceOf(EAStorageHeatATES.class, gc.p_heatBuffer);
         assertEquals(750.0, ates.getCapacityHeat_kW(), TOL);
         assertEquals(3.0e6, ates.getStorageCapacity_kWh(), 1e-3);
         assertEquals(1.0, ates.getCurrentStateOfCharge_fr(), TOL);
         assertTrue(gc.c_heatingAssets.isEmpty(), "The ATES is the plant's only heat source");
-        assertInstanceOf(J_HeatingManagementDistrictHeatingATES.class, gc.f_getHeatingManagement());
+        assertInstanceOf(HeatingManagementDistrictHeatingATES.class, gc.f_getHeatingManagement());
         assertEquals(OL_GridConnectionHeatingType.ATES, gc.f_getCurrentHeatingType());
 
         // Without storage columns an ATES station has nothing to draw from.
@@ -409,7 +409,7 @@ public class DistrictHeatingStationStorageTest {
         GCDistrictHeating gc = createStation(em);
         TestStationBuilder builder = new TestStationBuilder();
 
-        J_EAStorageHeat buffer = builder.addCustomHeatStorage(
+        EAStorageHeat buffer = builder.addCustomHeatStorage(
                 gc, baseStation(OL_GridConnectionHeatingType.CUSTOM, 750.0, 3000.0), avgcData(), em);
 
         assertNotNull(buffer);
@@ -440,8 +440,8 @@ public class DistrictHeatingStationStorageTest {
 
     private static EnergyModel createModel() {
         EnergyModel em = new EnergyModel();
-        em.p_timeParameters = new J_TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
-        em.p_timeVariables = new J_TimeVariables(0, em.p_timeParameters);
+        em.p_timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
+        em.p_timeVariables = new TimeVariables(0, em.p_timeParameters);
         return em;
     }
 
@@ -470,8 +470,8 @@ public class DistrictHeatingStationStorageTest {
                 .build();
     }
 
-    private static J_AVGC_data avgcData() {
-        return J_AVGC_data.builder()
+    private static AverageGCData avgcData() {
+        return AverageGCData.builder()
                 .avgEfficiencyGasBurner_fr(0.95)
                 .avgOutputTemperatureGasBurner_degC(80.0)
                 .avgEfficiencyHeatpump_fr(0.5)
@@ -488,12 +488,12 @@ public class DistrictHeatingStationStorageTest {
 
     private static final class TestStationBuilder extends DistrictHeatingStationBuilder {
         void addAssetAndManagement(
-                GCDistrictHeating gc, DistrictHeatingStationData data, J_AVGC_data avgc, EnergyModel em) {
+                GCDistrictHeating gc, DistrictHeatingStationData data, AverageGCData avgc, EnergyModel em) {
             f_addDistrictHeatingAssetAndManagement(gc, data, avgc, em);
         }
 
-        J_EAStorageHeat addCustomHeatStorage(
-                GCDistrictHeating gc, DistrictHeatingStationData data, J_AVGC_data avgc, EnergyModel em) {
+        EAStorageHeat addCustomHeatStorage(
+                GCDistrictHeating gc, DistrictHeatingStationData data, AverageGCData avgc, EnergyModel em) {
             return f_addDistrictHeatingHeatStorage(gc, data, avgc, em);
         }
     }

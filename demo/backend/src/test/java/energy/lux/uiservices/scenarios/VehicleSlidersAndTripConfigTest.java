@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.*;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
+import energy.lux.engine.activitytrackers.ActivityTrackerTrips;
 import energy.lux.engine.energyassets.I_Vehicle;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
@@ -141,7 +141,7 @@ public class VehicleSlidersAndTripConfigTest {
         boolean[][] m = new boolean[7][24];
         m[1][8] = true; m[1][9] = true;  // two contiguous hours -> ONE trip of 2 h / 200 km
         m[2][8] = true;                  // one hour -> one trip of 1 h / 100 km
-        List<J_ActivityTrackerTrips.TripRecord> records = TripConfiguration.tripRecords(m, 300);
+        List<ActivityTrackerTrips.TripRecord> records = TripConfiguration.tripRecords(m, 300);
 
         assertEquals(2, records.size(), "contiguous driving hours must merge into one trip");
         assertEquals(8, records.get(0).startTime_h(), 1e-9);
@@ -149,7 +149,7 @@ public class VehicleSlidersAndTripConfigTest {
         assertEquals(200.0, records.get(0).distance_km(), 1e-9);
         assertEquals(1 * 24 + 8, records.get(1).startTime_h(), 1e-9);
         assertEquals(100.0, records.get(1).distance_km(), 1e-9);
-        assertEquals(300.0, records.stream().mapToDouble(J_ActivityTrackerTrips.TripRecord::distance_km).sum(), 1e-9,
+        assertEquals(300.0, records.stream().mapToDouble(ActivityTrackerTrips.TripRecord::distance_km).sum(), 1e-9,
                 "the whole weekly distance must be accounted for, no more and no less");
     }
 
@@ -157,7 +157,7 @@ public class VehicleSlidersAndTripConfigTest {
     void aTripThatRunsToTheEndOfTheWeekIsClosed() {
         boolean[][] m = new boolean[7][24];
         m[OL_Days.SUNDAY.ordinal()][23] = true;
-        List<J_ActivityTrackerTrips.TripRecord> records = TripConfiguration.tripRecords(m, 50);
+        List<ActivityTrackerTrips.TripRecord> records = TripConfiguration.tripRecords(m, 50);
         assertEquals(1, records.size());
         assertEquals(7 * 24, records.get(0).endTime_h(), 1e-9, "the last hour of the week must close its trip");
     }
@@ -179,7 +179,7 @@ public class VehicleSlidersAndTripConfigTest {
         for (I_Vehicle v : withVehicles.c_vehicleAssets) if (v.getVehicleType() == type) ofType.add(v);
         assertFalse(ofType.isEmpty());
 
-        List<J_ActivityTrackerTrips> originals = new ArrayList<>();
+        List<ActivityTrackerTrips> originals = new ArrayList<>();
         for (I_Vehicle v : ofType) originals.add(v.getTripTracker());
 
         boolean[][] m = new boolean[7][24];

@@ -1,19 +1,19 @@
 package energy.lux.uiservices.charts;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.energyassets.I_ProfileAsset;
 import energy.lux.engine.energyassets.I_Vehicle;
-import energy.lux.engine.energyassets.J_EA;
-import energy.lux.engine.energyassets.J_EAConsumption;
-import energy.lux.engine.energyassets.J_EAEV;
-import energy.lux.engine.energyassets.J_EAFuelVehicle;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EA;
+import energy.lux.engine.energyassets.EAConsumption;
+import energy.lux.engine.energyassets.EAElectricVehicle;
+import energy.lux.engine.energyassets.EAFuelVehicle;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
-import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementNBHLocalBalanceExternal;
-import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementNBHLocalBalanceInternal;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementNeighborhood;
+import energy.lux.engine.managementclasses.energymanagements.EnergyManagementNeighborhoodLocalBalanceExternal;
+import energy.lux.engine.managementclasses.energymanagements.EnergyManagementNeighborhoodLocalBalanceInternal;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_BatteryOperationMode;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
@@ -65,7 +65,7 @@ public class RegionScenarioExport {
         f_writeRowLabels();
     }
 
-    public byte[] f_createExport(String scenarioName, EnergyModel energyModel, J_RapidRunData data, List<GridConnection> gcList) {
+    public byte[] f_createExport(String scenarioName, EnergyModel energyModel, RapidRunData data, List<GridConnection> gcList) {
         if (!f_checkIfScenarioNameIsFilledIn(scenarioName)) {
             throw new IllegalArgumentException("Cannot save a scenario without a name!");
         }
@@ -118,7 +118,7 @@ public class RegionScenarioExport {
         return scenarioName != null && !scenarioName.isBlank();
     }
 
-    private void f_writeScenarioToExcel(String scenarioName, EnergyModel energyModel, J_RapidRunData data, List<GridConnection> gcList) {
+    private void f_writeScenarioToExcel(String scenarioName, EnergyModel energyModel, RapidRunData data, List<GridConnection> gcList) {
         RegionScenarioExportData scenarioExport = f_createScenarioExportClass(scenarioName, energyModel, data, gcList);
         int sheetNumber = RegionScenarioExportData.getSheetNumber();
         int startingRowOffset = RegionScenarioExportData.getStartingRowOffset();
@@ -157,14 +157,14 @@ public class RegionScenarioExport {
         }
     }
 
-    private static RegionScenarioExportData f_createScenarioExportClass(String scenarioName, EnergyModel energyModel, J_RapidRunData data, List<GridConnection> gcList) {
+    private static RegionScenarioExportData f_createScenarioExportClass(String scenarioName, EnergyModel energyModel, RapidRunData data, List<GridConnection> gcList) {
         RegionScenarioExportData scenarioExport = new RegionScenarioExportData(scenarioName);
         f_fillExportWithEngineOutcomeValues(scenarioExport, data, gcList);
         f_fillExportWithScenarioSettingValues(scenarioExport, energyModel, gcList);
         return scenarioExport;
     }
 
-    private static void f_fillExportWithEngineOutcomeValues(RegionScenarioExportData scenarioExport, J_RapidRunData data, List<GridConnection> gcList) {
+    private static void f_fillExportWithEngineOutcomeValues(RegionScenarioExportData scenarioExport, RapidRunData data, List<GridConnection> gcList) {
         f_fillExportWithSectorSubdividedValues(scenarioExport, data, gcList);
 
         //Total EC demand
@@ -196,7 +196,7 @@ public class RegionScenarioExport {
         f_fillExportWithSliderShareSettings(scenarioExport, energyModel, gcList);
     }
 
-    private static void f_fillExportWithSectorSubdividedValues(RegionScenarioExportData scenarioExport, J_RapidRunData data, List<GridConnection> gcList) {
+    private static void f_fillExportWithSectorSubdividedValues(RegionScenarioExportData scenarioExport, RapidRunData data, List<GridConnection> gcList) {
         f_fillExportWithHouseholdSubdividedValues(scenarioExport, gcList);
 
         double totalEnergyConsumptionForHeating_Agriculture_kWh = 0;
@@ -215,7 +215,7 @@ public class RegionScenarioExport {
             totalElectricityForCooling_Services_kWh += f_totalConsumption_kWh(GC, SERVICES_COOLING_ELECTRICITY_DEMAND);
             totalElectricityConsumption_ICT_kWh += f_totalConsumption_kWh(GC, ICT_ELECTRICITY_DEMAND);
 
-            if (GC.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
+            if (GC.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 totalEnergyConsumptionForHeating_Agriculture_kWh += heatingManagement.getTotalAgricultreEnergyForHeating_kWh();
                 totalEnergyConsumptionForHeating_Industry_kWh += heatingManagement.getTotalIndustryEnergyForHeating_kWh();
                 totalEnergyConsumptionForHeating_Services_kWh += heatingManagement.getTotalServicesEnergyForHeating_kWh();
@@ -241,7 +241,7 @@ public class RegionScenarioExport {
         for (GridConnection GC : gcList) {
             totalElecBaseloadConsumptionHouseholds_kWh += f_totalConsumption_kWh(GC, HOUSEHOLD_ELECTRICITY_DEMAND) + f_totalConsumption_kWh(GC, HOUSEHOLD_COOLING_ELECTRICITY_DEMAND);
             totalElectricityForCooling_Households_kWh += f_totalConsumption_kWh(GC, HOUSEHOLD_COOLING_ELECTRICITY_DEMAND);
-            if (GC.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
+            if (GC.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 householdHeatpumpConsumption_kWh += heatingManagement.getTotalHouseholdElectricityForHeatingConsumption_kWh();
                 householdMethaneConsumption_kWh += heatingManagement.getTotalHouseholdMethaneForHeatingConsumption_kWh();
                 totalHeatDeliveryFromHeatGridForHouses_kWh += heatingManagement.getTotalHouseholdDistrictHeatingImport_kWh();
@@ -255,14 +255,14 @@ public class RegionScenarioExport {
         scenarioExport.final_demand_from_households_PJ = f_convertKWhToPJ(totalElecBaseloadConsumptionHouseholds_kWh + householdHeatpumpConsumption_kWh + householdMethaneConsumption_kWh + totalHeatDeliveryFromHeatGridForHouses_kWh);
     }
 
-    private static void f_fillExportWithTransportValues(RegionScenarioExportData scenarioExport, J_RapidRunData data) {
+    private static void f_fillExportWithTransportValues(RegionScenarioExportData scenarioExport, RapidRunData data) {
         scenarioExport.final_demand_of_electricity_in_transport_TJ = f_convertMWhToTJ(data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.evChargingPower_kW) - data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.V2GPower_kW));
         scenarioExport.final_demand_of_oil_and_derivatives_in_transport_TJ = f_convertMWhToTJ(data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.petroleumFuelForTransport_kW));
         scenarioExport.final_demand_of_hydrogen_in_transport_TJ = f_convertMWhToTJ(data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.hydrogenForTransport_kW));
         scenarioExport.final_demand_from_transport_PJ = (scenarioExport.final_demand_of_electricity_in_transport_TJ + scenarioExport.final_demand_of_oil_and_derivatives_in_transport_TJ + scenarioExport.final_demand_of_hydrogen_in_transport_TJ) / 1000.0;
     }
 
-    private static void f_fillExportWithProductionValuesAndAssets(RegionScenarioExportData scenarioExport, J_RapidRunData data, List<GridConnection> gcList) {
+    private static void f_fillExportWithProductionValuesAndAssets(RegionScenarioExportData scenarioExport, RapidRunData data, List<GridConnection> gcList) {
         scenarioExport.electricity_produced_from_solar_TJ = f_convertMWhToTJ(data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.pvProductionElectric_kW));
         scenarioExport.electricity_produced_from_wind_TJ = f_convertMWhToTJ(data.getAccumulatedAssetFlow_MWh(OL_AssetFlowCategories.windProductionElectric_kW));
 
@@ -271,7 +271,7 @@ public class RegionScenarioExport {
         double totalLargeScalePV_kW = 0;
         double totalWind_kW = 0;
         for (GridConnection GC : gcList) {
-            for (J_EAProduction productionAsset : GC.c_productionAssets) {
+            for (EAProduction productionAsset : GC.c_productionAssets) {
                 if (productionAsset.getName().equals(RegionHouseholdRooftopPVSlider.HOUSEHOLD_PV_NAME)) {
                     totalHouseholdPV_kW += productionAsset.getCapacityElectric_kW();
                 } else if (productionAsset.getName().equals(RegionCompanyRooftopPVSlider.COMPANY_PV_NAME)) {
@@ -300,7 +300,7 @@ public class RegionScenarioExport {
         scenarioExport.wind_on_land_kW = totalWind_kW;
     }
 
-    private static void f_fillExportWithPeakValues(RegionScenarioExportData scenarioExport, J_RapidRunData data) {
+    private static void f_fillExportWithPeakValues(RegionScenarioExportData scenarioExport, RapidRunData data) {
         scenarioExport.electricity_grid_capacity_import_kW = data.getPeakDelivery_kW();
         scenarioExport.electricity_grid_capacity_export_kW = data.getPeakFeedin_kW();
         scenarioExport.heat_grid_capacity_kW = data.activeEnergyCarriers.contains(OL_EnergyCarriers.HEAT) ? data.getHighestBalance_kW(OL_EnergyCarriers.HEAT) : 0.0;
@@ -356,7 +356,7 @@ public class RegionScenarioExport {
         int nbGCsWithCars = 0;
 
         for (GridConnection GC : gcList) {
-            if (GC instanceof GCNeighborhood NBH && NBH.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
+            if (GC instanceof GCNeighborhood NBH && NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 I_ProfileAsset heatBase_households = heatingManagement.getHeatDemandProfile(OL_Sectors.HOUSEHOLDS, OL_GridConnectionHeatingType.GAS_BURNER);
                 if (heatBase_households != null) {
                     double base_kWh = heatBase_households.getBaseConsumption_kWh();
@@ -380,14 +380,14 @@ public class RegionScenarioExport {
                 }
             }
 
-            J_EAConsumption elecHouseholds = f_findConsumptionAsset(GC, HOUSEHOLD_ELECTRICITY_DEMAND);
+            EAConsumption elecHouseholds = f_findConsumptionAsset(GC, HOUSEHOLD_ELECTRICITY_DEMAND);
             if (elecHouseholds != null) {
                 double base_kWh = elecHouseholds.getBaseConsumption_kWh();
                 totalBaseElec_households_kWh += base_kWh;
                 totalSavedElec_households_kWh += base_kWh * (1 - elecHouseholds.getProfileScaling_fr());
             }
 
-            J_EAConsumption elecServices = f_findConsumptionAsset(GC, SERVICES_ELECTRICITY_DEMAND);
+            EAConsumption elecServices = f_findConsumptionAsset(GC, SERVICES_ELECTRICITY_DEMAND);
             if (elecServices != null) {
                 double base_kWh = elecServices.getBaseConsumption_kWh();
                 totalBaseElec_services_kWh += base_kWh;
@@ -428,7 +428,7 @@ public class RegionScenarioExport {
         Map<OL_GridConnectionHeatingType, Double> agriculture = new EnumMap<>(OL_GridConnectionHeatingType.class);
 
         for (GridConnection GC : gcList) {
-            if (GC instanceof GCNeighborhood NBH && NBH.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
+            if (GC instanceof GCNeighborhood NBH && NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 for (OL_GridConnectionHeatingType heatingType : List.of(OL_GridConnectionHeatingType.GAS_BURNER, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, OL_GridConnectionHeatingType.HYBRID_HEATPUMP, OL_GridConnectionHeatingType.DISTRICTHEAT, OL_GridConnectionHeatingType.LT_DISTRICTHEAT)) {
                     households.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.HOUSEHOLDS, heatingType) * NBH.p_nbHouseholds, Double::sum);
                     services.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.SERVICES, heatingType) * NBH.p_nbServices, Double::sum);
@@ -476,8 +476,8 @@ public class RegionScenarioExport {
         double nbHydrogenVans = 0;
         double nbHydrogenTrucks = 0;
 
-        for (J_EA vehicle : energyModel.f_getEnergyAssets()) {
-            if (vehicle instanceof J_EAFuelVehicle fuelVehicle) {
+        for (EA vehicle : energyModel.f_getEnergyAssets()) {
+            if (vehicle instanceof EAFuelVehicle fuelVehicle) {
                 if (fuelVehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE) {
                     nbDieselCars += fuelVehicle.getVehicleScaling_fr();
                 } else if (fuelVehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VAN) {
@@ -489,7 +489,7 @@ public class RegionScenarioExport {
                 } else if (fuelVehicle.getEAType() == OL_EnergyAssetType.HYDROGEN_TRUCK) {
                     nbHydrogenTrucks += fuelVehicle.getVehicleScaling_fr();
                 }
-            } else if (vehicle instanceof J_EAEV EV) {
+            } else if (vehicle instanceof EAElectricVehicle EV) {
                 if (EV.getEAType() == OL_EnergyAssetType.ELECTRIC_VEHICLE) {
                     nbElectricCars += EV.getVehicleScaling_fr();
                 } else if (EV.getEAType() == OL_EnergyAssetType.ELECTRIC_VAN) {
@@ -523,7 +523,7 @@ public class RegionScenarioExport {
             if (chargingAttitude != null) {
                 chargeModeCount.merge(chargingAttitude, 1, Integer::sum);
             }
-            if (GC.f_getEnergyManagement() instanceof J_EnergyManagementNBHLocalBalanceExternal || GC.f_getEnergyManagement() instanceof J_EnergyManagementNBHLocalBalanceInternal) {
+            if (GC.f_getEnergyManagement() instanceof EnergyManagementNeighborhoodLocalBalanceExternal || GC.f_getEnergyManagement() instanceof EnergyManagementNeighborhoodLocalBalanceInternal) {
                 peakShavingEMSActive = true;
             }
         }
@@ -532,12 +532,12 @@ public class RegionScenarioExport {
         scenarioExport.Charging_strategy_grid_batteries = peakShavingEMSActive ? OL_BatteryOperationMode.LOCAL_BALANCING : OL_BatteryOperationMode.PRICE;
     }
 
-    private static J_EAConsumption f_findConsumptionAsset(GridConnection GC, String assetName) {
+    private static EAConsumption f_findConsumptionAsset(GridConnection GC, String assetName) {
         return findFirst(GC.c_consumptionAssets, EA -> EA.getAssetName().equals(assetName));
     }
 
     private static double f_totalConsumption_kWh(GridConnection GC, String assetName) {
-        J_EAConsumption consumptionAsset = f_findConsumptionAsset(GC, assetName);
+        EAConsumption consumptionAsset = f_findConsumptionAsset(GC, assetName);
         return consumptionAsset != null ? consumptionAsset.getTotalConsumption_kWh() : 0.0;
     }
 

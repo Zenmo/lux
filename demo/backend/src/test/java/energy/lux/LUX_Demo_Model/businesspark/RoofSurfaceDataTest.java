@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Reads through {@link DataReader} rather than building the whole model — the same granularity as
  * {@link IngestTest}, and enough to prove the file is found, parsed and attached to the right panden.
- * Mapping those rows onto {@code GIS_Building} has its own test in the Loader.
+ * Mapping those rows onto {@code GISBuilding} has its own test in the Loader.
  *
  * <p>Asserts on SHAPE, not on exact counts. The numbers come from a 3DBAG fetch and will move when the
  * data is regenerated; what must hold is that planes exist, are complete, and are physically possible.
@@ -72,7 +72,7 @@ public class RoofSurfaceDataTest {
     @Test
     void aPandsRowsAllCarryTheSameList() {
         // A pand with several addresses appears on several rows. Each carries the pand's full plane list,
-        // and only the first row creates the GIS_Building — so this must not be per-address data.
+        // and only the first row creates the GISBuilding — so this must not be per-address data.
         ProjectSettings project = ProjectSettingsBuilder.getProjectSettings();
         try (DataReader z = new DataReaderBusinesspark()) {
             z.read(project, UserBuilder.getUser());

@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import energy.lux.dto.ValuesAppliedResponse;
 import energy.lux.dto.ValuesRequest;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
 import energy.lux.service.SimulationSession;
@@ -36,7 +36,7 @@ public class ScenarioPickTest {
     void aScenarioPickSetsTheSlidersFirstAndRunsTheYearOnceAfterwards() {
         SimulationSession session = loadedSession();
         EnergyModel before = session.em;
-        J_RapidRunData runBefore = before.v_rapidRunData;
+        RapidRunData runBefore = before.v_rapidRunData;
         Map<String, Double> slidersBefore = session.catalog.currentValues(before, null);
         String battery = scenarioUUID(session, "Neighbourhood battery");
 

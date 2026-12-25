@@ -2,7 +2,7 @@ package energy.lux.uiservices.engineinterfaces.heat.region.heatingtype;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GCNeighborhood;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_Sectors;
 import java.util.Arrays;
@@ -30,7 +30,7 @@ public class RegionHeatingTypeUtil {
         double totalShare = 0;
         int totalConnections = 0;
         for (GCNeighborhood NBH : neighborhoods) {
-            if (NBH.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
+            if (NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 int nbConnections = nbConnections(NBH, sector);
                 totalShare += heatingManagement.getHeatingMethodShare_fr(sector, heatingType) * nbConnections;
                 totalConnections += nbConnections;
@@ -64,7 +64,7 @@ public class RegionHeatingTypeUtil {
         }
 
         for (GCNeighborhood NBH : neighborhoods) {
-            if (NBH.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
+            if (NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 heatingManagement.setHeatingMethodPct(sector, pctMap);
             }
         }

@@ -118,7 +118,7 @@ sealed interface ResultsScope {
             is ModelScope -> arrayOf("groupContract")
             is ConnectionScope -> arrayOf("gridConnections", "gridNodes", "buildings", "groupContract")
             is CoopScope -> arrayOf("gridConnections", "gridNodes", "buildings")
-            // A grid node has no J_RapidRunData, only its own year balance and what is read off it.
+            // A grid node has no RapidRunData, only its own year balance and what is read off it.
             is NodeScope -> arrayOf(
                 "totals", "sankey", "costs",
                 "gridConnections", "gridNodes", "buildings", "connectionCosts", "totalCosts", "groupContract",

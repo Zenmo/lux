@@ -7,13 +7,13 @@ import org.junit.jupiter.api.Test;
 /**
  * Pins the exact output of the Holon schedulers and the virtual market on seeded synthetic days.
  * <p>
- * The V2G work generalizes J_BatteryScheduler to a floor and a ceiling per timestep, and gives J_VirtualMarket
+ * The V2G work generalizes BatteryScheduler to a floor and a ceiling per timestep, and gives VirtualMarket
  * import and export prices. With their defaults those changes must reproduce today's schedules bit for bit,
  * which a tolerance would hide, so the outputs are recorded once (see {@link GoldenMaster}) and compared
  * exactly. The days are synthetic rather than read from a model, so a change in an ESDL or a loader does not
  * move them.
  * <p>
- * The parameters follow J_ISIE_Aggregator_EMS: 20 power steps, a price spread threshold of 10 EUR/MWh, a
+ * The parameters follow ISIEAggregatorEnergyManagement: 20 power steps, a price spread threshold of 10 EUR/MWh, a
  * congestion factor of 1000 EUR/MWh per kW and market feedback from the national power of each asset kind.
  * Seeds 2 and 6 schedule for a house that pays VAT and energy tax on what it imports.
  */
@@ -28,7 +28,7 @@ public class HolonAlgorithmsGoldenMasterTest {
     // Its own stream, so the house load leaves the random draws of the other inputs as they were.
     private static final long houseLoadSeedOffset = 1_000_000L;
 
-    // The national energy system as J_ISIE_Aggregator_EMS assumes it.
+    // The national energy system as ISIEAggregatorEnergyManagement assumes it.
     private static final double nationalPriceElasticity_eurpMWhpGW = 5.0;
     private static final double nationalBatteryPower_GW = 20.0;
     private static final double nationalElectricVehiclePower_GW = 33.0 + 22.0;
@@ -72,7 +72,7 @@ public class HolonAlgorithmsGoldenMasterTest {
         double initialSOC_fr = 0.1 + 0.8 * random.nextDouble();
         double efficiency_fr = 0.88 + 0.08 * random.nextDouble();
 
-        J_VirtualBattery battery = new J_VirtualBattery(
+        VirtualBattery battery = new VirtualBattery(
                 maxPower_kW,
                 maxPower_kW / powerStepsNumber,
                 storageCapacity_kWh,
@@ -83,9 +83,9 @@ public class HolonAlgorithmsGoldenMasterTest {
                 forecastLength_h,
                 null
         );
-        J_VirtualMarket market = createMarket(day, seed, marketFeedback_eurpMWhpkW(nationalBatteryPower_GW, maxPower_kW));
+        VirtualMarket market = createMarket(day, seed, marketFeedback_eurpMWhpkW(nationalBatteryPower_GW, maxPower_kW));
 
-        double[] batteryProfile_kW = J_BatteryScheduler.scheduleWrapper(
+        double[] batteryProfile_kW = BatteryScheduler.scheduleWrapper(
                 day.load_kW(),
                 battery,
                 market,
@@ -115,20 +115,20 @@ public class HolonAlgorithmsGoldenMasterTest {
                 : lastAllowedTimeStep - firstAllowedTimeStep + 1;
         double work_kWh = (0.2 + 0.7 * random.nextDouble()) * allowedTimeStepCount * timeStep_h * maxPower_kW;
 
-        J_VirtualFlexAsset asset = new J_VirtualFlexAsset(
+        VirtualFlexAsset asset = new VirtualFlexAsset(
                 maxPower_kW,
                 powerStepsNumber,
                 timeStep_h,
                 forecastLength_h,
                 allowedOperatingTimes
         );
-        J_VirtualMarket market = createMarket(
+        VirtualMarket market = createMarket(
                 day,
                 seed,
                 marketFeedback_eurpMWhpkW(nationalElectricVehiclePower_GW, maxPower_kW)
         );
 
-        double[] totalLoad_kW = J_FlexAssetScheduler.scheduleWrapper(
+        double[] totalLoad_kW = FlexAssetScheduler.scheduleWrapper(
                 day.load_kW(),
                 asset,
                 work_kWh,
@@ -153,7 +153,7 @@ public class HolonAlgorithmsGoldenMasterTest {
             flexProfile_kW[i] = 22 * random.nextDouble() - 11;
             load_kW[i] += flexProfile_kW[i];
         }
-        J_VirtualMarket market = createMarket(day, seed, marketFeedback_eurpMWhpkW(nationalBatteryPower_GW, 11));
+        VirtualMarket market = createMarket(day, seed, marketFeedback_eurpMWhpkW(nationalBatteryPower_GW, 11));
 
         String prefix = "market seed " + seed + " ";
         goldenMaster.put(prefix + "upwards_eurpMWh", market.getMarginalPriceCurveUpwards(flexProfile_kW, load_kW));
@@ -164,8 +164,8 @@ public class HolonAlgorithmsGoldenMasterTest {
         );
     }
 
-    private static J_VirtualMarket createMarket(SyntheticDay day, int seed, double marketFeedback_eurpMWhpkW) {
-        J_VirtualMarket market = new J_VirtualMarket(
+    private static VirtualMarket createMarket(SyntheticDay day, int seed, double marketFeedback_eurpMWhpkW) {
+        VirtualMarket market = new VirtualMarket(
                 day.priceCurve_eurpMWh(),
                 marketFeedback_eurpMWhpkW,
                 day.congestionDeadzone_kW(),

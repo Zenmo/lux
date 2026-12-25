@@ -3,7 +3,7 @@ package energy.lux.uiservices.engineinterfaces.heat.region.heatreduction;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.energyassets.I_ProfileAsset;
 import energy.lux.engine.gridconnections.GCNeighborhood;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_Sectors;
 
@@ -15,7 +15,7 @@ public class RegionHeatSavingsUtil {
         double totalBaseHeat_kWh = 0;
         double totalSavedHeat_kWh = 0;
         for (GCNeighborhood NBH : neighborhoods) {
-            if (NBH.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
+            if (NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 I_ProfileAsset heatBase = heatingManagement.getHeatDemandProfile(sector, OL_GridConnectionHeatingType.GAS_BURNER);
                 if (heatBase != null) {
                     double base_kWh = heatBase.getBaseConsumption_kWh();
@@ -29,7 +29,7 @@ public class RegionHeatSavingsUtil {
 
     public static void setHeatSavings_pct(EnergyModel em, OL_Sectors sector, double sliderValue_pct, List<GCNeighborhood> neighborhoods) {
         for (GCNeighborhood NBH : neighborhoods) {
-            if (NBH.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood heatingManagement) {
+            if (NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 heatingManagement.setHeatSavings_fr(sector, sliderValue_pct / 100.0);
             }
         }

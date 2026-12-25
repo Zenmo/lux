@@ -2,8 +2,8 @@ package energy.lux.uiservices.engineinterfaces.electricity.collective;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.energyassets.J_EAProduction;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.energyassets.EAProduction;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -71,9 +71,9 @@ public final class CustomGcUtil {
         return highest + 1;
     }
 
-    public static GIS_Object createAndLinkGisObject(EnergyModel energyModel, GridConnection gc, String id,
+    public static GISObject createAndLinkGisObject(EnergyModel energyModel, GridConnection gc, String id,
                                                     OL_GISObjectType gisType, double[] ring, String annotation) {
-        GIS_Object area = energyModel.add_pop_GIS_Objects();
+        GISObject area = energyModel.add_pop_GIS_Objects();
         area.energyModel = energyModel;
         area.p_id = id;
         area.p_GISObjectType = gisType;
@@ -88,7 +88,7 @@ public final class CustomGcUtil {
         return area;
     }
 
-    public static void placeOnMap(GridConnection gc, GIS_Object area) {
+    public static void placeOnMap(GridConnection gc, GISObject area) {
         gc.p_latitude = area.p_latitude;
         gc.p_longitude = area.p_longitude;
         gc.setLatLon(gc.p_latitude, gc.p_longitude);
@@ -97,13 +97,13 @@ public final class CustomGcUtil {
     /// Look-ups the settings share
     public static double solarfarmArea_ha(GridConnection gc) {
         if (gc.c_connectedGISObjects.isEmpty()) return 0.0;
-        GIS_Object area = gc.c_connectedGISObjects.get(0);
+        GISObject area = gc.c_connectedGISObjects.get(0);
         double[] ring = GISBuilder.f_createGISObjectTokens(area.p_GISRegion_coords, area.p_GISObjectType);
         return GISUtil.polygonArea_m2(ring) / 10000.0;
     }
 
-    public static J_EAProduction productionAsset(GridConnection gc, OL_EnergyAssetType type) {
-        for (J_EAProduction ea : gc.c_productionAssets) {
+    public static EAProduction productionAsset(GridConnection gc, OL_EnergyAssetType type) {
+        for (EAProduction ea : gc.c_productionAssets) {
             if (ea.getEAType() == type) return ea;
         }
         return null;

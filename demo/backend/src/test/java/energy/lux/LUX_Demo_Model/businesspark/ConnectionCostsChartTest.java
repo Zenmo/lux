@@ -15,7 +15,7 @@ import energy.lux.dto.ConnectionCosts;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
 import energy.lux.engine.dataclasses.I_GridOperatorTariffs;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_ConnectionSizeType;
@@ -87,7 +87,7 @@ public class ConnectionCostsChartTest {
     void thePartsAddUpToTheTotalAndTheMonthsToTheYearForEveryConnection() {
         int charts = 0;
         for (GridConnection gridConnection : energyModel.c_gridConnections) {
-            J_RapidRunData results = gridConnection.getRapidRunData();
+            RapidRunData results = gridConnection.getRapidRunData();
             if (results == null) continue;
             ConnectionCosts chart = ConnectionCostsChart.of(energyModel, results, gridConnection.v_originalRapidRunData);
             if (chart == null) continue;
@@ -132,7 +132,7 @@ public class ConnectionCostsChartTest {
     void aSmallConnectionPaysFixedAmountsOnly() {
         GridConnection small = null;
         for (GridConnection gridConnection : energyModel.c_gridConnections) {
-            J_RapidRunData results = gridConnection.getRapidRunData();
+            RapidRunData results = gridConnection.getRapidRunData();
             if (results != null
                     && results.connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION
                     && ConnectionCostsChart.of(energyModel, results, null) != null) {
@@ -173,8 +173,8 @@ public class ConnectionCostsChartTest {
     /** More solar panels: the company takes less from the grid, so it pays less for transport. */
     @Test
     void theCompanyWithMoreSolarPanelsIsComparedWithItsCurrentSituation() {
-        J_RapidRunData scenario = changedCompany.getRapidRunData();
-        J_RapidRunData currentSituation = changedCompany.v_originalRapidRunData;
+        RapidRunData scenario = changedCompany.getRapidRunData();
+        RapidRunData currentSituation = changedCompany.v_originalRapidRunData;
         assertNotNull(currentSituation, "the company delivered own data, so there is a current situation");
         assertFalse(scenario == currentSituation, "the second run made new results");
 
@@ -277,7 +277,7 @@ public class ConnectionCostsChartTest {
     void aGroupWithoutALargeConnectionHasNoGroupContract() {
         List<GridConnection> smallConnections = new ArrayList<>();
         for (GridConnection gridConnection : energyModel.c_gridConnections) {
-            J_RapidRunData results = gridConnection.getRapidRunData();
+            RapidRunData results = gridConnection.getRapidRunData();
             if (gridConnection.v_isActive
                     && results != null
                     && results.connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION
@@ -302,7 +302,7 @@ public class ConnectionCostsChartTest {
     void aSmallConnectionInTheGroupStaysOutOfTheGroupContract() {
         GridConnection small = null;
         for (GridConnection gridConnection : energyModel.c_gridConnections) {
-            J_RapidRunData results = gridConnection.getRapidRunData();
+            RapidRunData results = gridConnection.getRapidRunData();
             if (gridConnection.v_isActive && results != null && results.connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION && ConnectionCostsChart.of(energyModel, results, null) != null) {
                 small = gridConnection;
                 break;
@@ -334,7 +334,7 @@ public class ConnectionCostsChartTest {
         double apart_eur = 0;
         int counted = 0;
         for (GridConnection gridConnection : energyModel.c_gridConnections) {
-            J_RapidRunData results = gridConnection.getRapidRunData();
+            RapidRunData results = gridConnection.getRapidRunData();
             if (!gridConnection.v_isActive || results == null) {
                 continue;
             }
@@ -352,11 +352,11 @@ public class ConnectionCostsChartTest {
     }
 
     private static boolean isLarge(GridConnection gridConnection) {
-        J_RapidRunData results = gridConnection.getRapidRunData();
+        RapidRunData results = gridConnection.getRapidRunData();
         return results != null && results.connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.LARGE_CONNECTION;
     }
 
-    private static double offtake_kWh(J_RapidRunData results) {
+    private static double offtake_kWh(RapidRunData results) {
         double[] balance_kW = results.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW();
         double offtake_kWh = 0;
         for (double balance : balance_kW) {

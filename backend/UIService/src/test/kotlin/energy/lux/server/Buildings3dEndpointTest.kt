@@ -3,8 +3,8 @@ package energy.lux.server
 import energy.lux.dto.Buildings3dResponse
 import energy.lux.dto.dtoJson
 import energy.lux.engine.EnergyModel
-import energy.lux.engine.gis.GIS_Building
-import energy.lux.engine.gis.GIS_Object
+import energy.lux.engine.gis.GISBuilding
+import energy.lux.engine.gis.GISObject
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.service.testSessionService
 import org.http4k.core.Method.GET
@@ -37,7 +37,7 @@ class Buildings3dEndpointTest {
     ): EnergyModel {
         val em = EnergyModel()
         for ((id, wkt) in buildings) {
-            val b: GIS_Building = em.add_pop_GIS_Buildings()
+            val b: GISBuilding = em.add_pop_GIS_Buildings()
             b.p_id = id
             b.p_GISObjectType = OL_GISObjectType.BUILDING
             b.GISRegion_coords_3D = wkt
@@ -47,7 +47,7 @@ class Buildings3dEndpointTest {
             b.c_containedGridConnections.add(gc)
         }
         if (regionAt != null) {
-            val r: GIS_Object = em.add_pop_GIS_Objects()
+            val r: GISObject = em.add_pop_GIS_Objects()
             r.p_id = "BU-TEST"
             r.p_GISObjectType = OL_GISObjectType.REGION
             r.p_latitude = regionAt.first

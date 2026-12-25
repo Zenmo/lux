@@ -2,8 +2,8 @@ package energy.lux.service
 
 import com.anylogic.engine.analysis.DataSet
 import energy.lux.engine.EnergyModel
-import energy.lux.engine.dataclasses.J_TimeParameters
-import energy.lux.engine.dataclasses.J_TimeVariables
+import energy.lux.engine.dataclasses.TimeParameters
+import energy.lux.engine.dataclasses.TimeVariables
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.uiservices.ProjectSettings
 import energy.lux.uiservices.inputs.InputCatalogFactory
@@ -68,9 +68,9 @@ class FakeLiveSession(
  */
 fun preparedLiveModel(): EnergyModel {
     val energyModel = EnergyModel()
-    energyModel.p_timeParameters = J_TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49)
+    energyModel.p_timeParameters = TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49)
     // A live model reads its own time from p_timeVariables; a bare EnergyModel has none.
-    energyModel.p_timeVariables = J_TimeVariables(0, energyModel.p_timeParameters)
+    energyModel.p_timeVariables = TimeVariables(0, energyModel.p_timeParameters)
     val liveData = energyModel.v_liveData
     liveData.dsm_liveDemand_kW.put(OL_EnergyCarriers.ELECTRICITY, DataSet(672))
     liveData.dsm_liveSupply_kW.put(OL_EnergyCarriers.ELECTRICITY, DataSet(672))

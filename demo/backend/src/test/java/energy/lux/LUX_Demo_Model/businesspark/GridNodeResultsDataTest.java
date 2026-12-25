@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
  *
  * <p>The fixture test in {@code UIService} proves the route, the parsing and the round trip. It cannot prove
  * the thing this scope actually rests on: that a GridNode's own balance accumulator holds a full-year
- * chronological series after a rapid run. A transformer has no {@code J_RapidRunData}, so that accumulator
+ * chronological series after a rapid run. A transformer has no {@code RapidRunData}, so that accumulator
  * is the only chronological thing it has, and the results column's profile chart is drawn from it. If it
  * were empty, or a different length than the run, the column would open on a blank picture and nothing in
  * the type system would have said so.

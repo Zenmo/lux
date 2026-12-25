@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import energy.lux.dto.ValueFilter;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_RapidRunData;
-import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.dataclasses.RapidRunData;
+import energy.lux.engine.dataclasses.TimeParameters;
 import energy.lux.engine.gridconnections.GridConnection;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -26,7 +26,7 @@ public class ValueFiltersTest {
         GridConnection gridConnection = energyModel.add_pop_gridConnections();
         gridConnection.p_gridConnectionID = id;
         gridConnection.v_isActive = true;
-        gridConnection.v_rapidRunData = new J_RapidRunData(new J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), false) {
+        gridConnection.v_rapidRunData = new RapidRunData(new TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), false) {
             @Override
             public double getTotalElectricityConsumed_MWh() {
                 return consumed_MWh;

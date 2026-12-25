@@ -1,7 +1,7 @@
 package energy.lux.service
 
 import energy.lux.engine.EnergyModel
-import energy.lux.engine.gis.GIS_Object
+import energy.lux.engine.gis.GISObject
 import energy.lux.engine.optionlists.OL_GISObjectType
 import energy.lux.engine.optionlists.OL_ParkingSpaceType
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -25,7 +25,7 @@ class GeoParkingSpacesTest {
         id: String,
         type: OL_ParkingSpaceType?,
         wkt: String = "Polygon ((4.7030 52.5128, 4.7033 52.5128, 4.7033 52.5130, 4.7030 52.5130, 4.7030 52.5128))",
-    ): GIS_Object = add_pop_GIS_Objects().also {
+    ): GISObject = add_pop_GIS_Objects().also {
         it.p_id = id
         it.p_GISObjectType = OL_GISObjectType.PARKING
         it.p_parkingSpaceType = type

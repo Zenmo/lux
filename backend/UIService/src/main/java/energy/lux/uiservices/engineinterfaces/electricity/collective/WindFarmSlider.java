@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.electricity.collective;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.inputs.ElectricitySliderIds;
@@ -55,7 +55,7 @@ public class WindFarmSlider implements I_InputDefImplementation {
             return 0;
         }
         double capacity_kW = 0;
-        for (J_EAProduction ea : gc.c_productionAssets) {
+        for (EAProduction ea : gc.c_productionAssets) {
             if (ea.getEAType() == OL_EnergyAssetType.WINDMILL) {
                 capacity_kW += ea.getCapacityElectric_kW();
             }
@@ -89,7 +89,7 @@ public class WindFarmSlider implements I_InputDefImplementation {
             List<GCEnergyProduction> gcListProduction
     ) {
         for (GCEnergyProduction gc : gcListProduction) {
-            for (J_EAProduction j_ea : gc.c_productionAssets) {
+            for (EAProduction j_ea : gc.c_productionAssets) {
                 if (j_ea.getEAType() == OL_EnergyAssetType.WINDMILL) {
                     if (!gc.f_isActive()) {
                         gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);

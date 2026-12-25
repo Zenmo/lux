@@ -8,8 +8,8 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.ConnectionOwner;
-import energy.lux.engine.dataclasses.J_Address;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.dataclasses.Address;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.utils.NullUtil;
@@ -28,7 +28,7 @@ public class ParkingSpaceBuilder {
             double pvPotential_kW = NullUtil.zeroIfNull(dataParkingSpace.pv_potential_kwp());
 
             //Create parking gis object	
-            GIS_Object parkingSpace = gisBuilder.f_createGISObject(dataParkingSpace.parking_id(), dataParkingSpace.latitude(), dataParkingSpace.longitude(), dataParkingSpace.polygon(), OL_GISObjectType.PARKING, energyModel);
+            GISObject parkingSpace = gisBuilder.f_createGISObject(dataParkingSpace.parking_id(), dataParkingSpace.latitude(), dataParkingSpace.longitude(), dataParkingSpace.polygon(), OL_GISObjectType.PARKING, energyModel);
             parkingSpace.p_parkingSpaceType = dataParkingSpace.type();
             String parkingSpaceType = dataParkingSpace.type() == null
                     ? "Onbekend"
@@ -55,7 +55,7 @@ public class ParkingSpaceBuilder {
                 carportGC.p_longitude = dataParkingSpace.longitude();
                 
                 //Address
-                carportGC.p_address = new J_Address();
+                carportGC.p_address = new Address();
                 carportGC.p_address.setStreetName(dataParkingSpace.street());
                 
                 //CO

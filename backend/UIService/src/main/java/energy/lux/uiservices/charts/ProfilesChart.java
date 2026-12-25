@@ -15,9 +15,9 @@ import energy.lux.dto.ProfilesSeries;
 import energy.lux.dto.ProfilesSide;
 import energy.lux.dto.ProfilesStack;
 import energy.lux.dto.ProfilesWindow;
-import energy.lux.engine.dataclasses.J_RapidRunData;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.datastructures.ZeroAccumulator;
+import energy.lux.engine.dataclasses.RapidRunData;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.datastructures.Accumulator;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -61,9 +61,9 @@ public final class ProfilesChart {
      * The profiles of the area, a connection or a group. [members] is empty unless this is a group, and holds
      * the connections that take part in the run.
      */
-    public static Profiles of(J_RapidRunData data, J_TimeParameters timeParameters, List<GridConnection> members) {
+    public static Profiles of(RapidRunData data, TimeParameters timeParameters, List<GridConnection> members) {
         ProfilesConnection[] connections = connectionsOf(members);
-        ZeroAccumulator balance = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
+        Accumulator balance = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
         if (balance == null || !balance.hasTimeSeries) {
             return new Profiles(new ProfilesWindow[0], new CarrierBalance[0], connections);
         }
@@ -91,7 +91,7 @@ public final class ProfilesChart {
      * The profiles of a grid node: only its net balance, around its own highest offtake and highest feed-in.
      * Null balance (no year run yet) gives no periods.
      */
-    public static Profiles ofGridNode(ZeroAccumulator balance, J_TimeParameters timeParameters) {
+    public static Profiles ofGridNode(Accumulator balance, TimeParameters timeParameters) {
         if (balance == null || !balance.hasTimeSeries) {
             return new Profiles(new ProfilesWindow[0], new CarrierBalance[0], new ProfilesConnection[0]);
         }
@@ -107,7 +107,7 @@ public final class ProfilesChart {
         windows.add(
                 balanceWindow(
                         ProfilesPeriod.PEAK_WEEK_DELIVERY,
-                        J_RapidRunData.getPeakWindowStart_h(highestOfftake_h, week_h, duration_h),
+                        RapidRunData.getPeakWindowStart_h(highestOfftake_h, week_h, duration_h),
                         week_h,
                         balance_kW,
                         timeStep_h
@@ -116,7 +116,7 @@ public final class ProfilesChart {
         windows.add(
                 balanceWindow(
                         ProfilesPeriod.PEAK_WEEK_FEEDIN,
-                        J_RapidRunData.getPeakWindowStart_h(highestFeedin_h, week_h, duration_h),
+                        RapidRunData.getPeakWindowStart_h(highestFeedin_h, week_h, duration_h),
                         week_h,
                         balance_kW,
                         timeStep_h
@@ -125,7 +125,7 @@ public final class ProfilesChart {
         windows.add(
                 balanceWindow(
                         ProfilesPeriod.PEAK_DAY_DELIVERY,
-                        J_RapidRunData.getPeakWindowStart_h(highestOfftake_h, day_h, duration_h),
+                        RapidRunData.getPeakWindowStart_h(highestOfftake_h, day_h, duration_h),
                         day_h,
                         balance_kW,
                         timeStep_h
@@ -134,7 +134,7 @@ public final class ProfilesChart {
         windows.add(
                 balanceWindow(
                         ProfilesPeriod.PEAK_DAY_FEEDIN,
-                        J_RapidRunData.getPeakWindowStart_h(highestFeedin_h, day_h, duration_h),
+                        RapidRunData.getPeakWindowStart_h(highestFeedin_h, day_h, duration_h),
                         day_h,
                         balance_kW,
                         timeStep_h
@@ -149,7 +149,7 @@ public final class ProfilesChart {
      * between the two; every carrier together is daily averages only, and so is each connection's own part. The
      * net line of the year is the results' own year balance, so it is not repeated here.
      */
-    private static ProfilesWindow yearWindow(J_RapidRunData data, List<Member> apart) {
+    private static ProfilesWindow yearWindow(RapidRunData data, List<Member> apart) {
         double duration_h = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration();
         int days = (int) Math.ceil(duration_h / HOURS_PER_DAY - 1e-9);
         List<MemberSource> members = new ArrayList<>();
@@ -170,7 +170,7 @@ public final class ProfilesChart {
         // Electricity's balance is kept per time step and the other carriers' per day, so each is averaged per
         // day on its own: the import of a day is the average of what came in, not what is left after netting.
         ProfilesStack allCarriers = importExportStack(data, HOURS_PER_DAY, carrier -> {
-            ZeroAccumulator balance = data.am_totalBalanceAccumulators_kW.get(carrier);
+            Accumulator balance = data.am_totalBalanceAccumulators_kW.get(carrier);
             if (balance == null || !balance.hasTimeSeries) {
                 return null;
             }
@@ -186,13 +186,13 @@ public final class ProfilesChart {
     /**
      * One stack over the year: the devices of [carrier], per time step and as daily averages.
      */
-    private static ProfilesStack yearStack(CarrierSelection carrier, J_RapidRunData data, ProfilesMember[] members) {
+    private static ProfilesStack yearStack(CarrierSelection carrier, RapidRunData data, ProfilesMember[] members) {
         List<ProfilesSeries> consumption = new ArrayList<>();
         List<ProfilesSeries> production = new ArrayList<>();
         double resolution_h = HOURS_PER_DAY;
         for (OL_AssetFlowCategories category : data.assetsMetaData.activeAssetFlows) {
             AssetFlowCategory device = ResultsEnums.deviceOf(category);
-            ZeroAccumulator accumulator = data.am_assetFlowsAccumulators_kW.get(category);
+            Accumulator accumulator = data.am_assetFlowsAccumulators_kW.get(category);
             if (!inStack(carrier, device) || accumulator == null || !accumulator.hasTimeSeries) {
                 continue;
             }
@@ -224,7 +224,7 @@ public final class ProfilesChart {
      * The year as daily averages, which is what a connection's own part of a year stack is drawn from. It has no
      * balances: those are not split per connection.
      */
-    private static WindowSource yearDailySource(J_RapidRunData data) {
+    private static WindowSource yearDailySource(RapidRunData data) {
         return new WindowSource() {
             @Override
             public double[] device(OL_AssetFlowCategories category) {
@@ -285,7 +285,7 @@ public final class ProfilesChart {
             ProfilesPeriod period,
             double start_h,
             double hours,
-            J_RapidRunData data,
+            RapidRunData data,
             double timeStep_h,
             List<Member> apart
     ) {
@@ -300,7 +300,7 @@ public final class ProfilesChart {
     /**
      * The series of [data] over [cut] of the year.
      */
-    private static WindowSource yearCutSource(J_RapidRunData data, Cut cut) {
+    private static WindowSource yearCutSource(RapidRunData data, Cut cut) {
         return new WindowSource() {
             @Override
             public double[] device(OL_AssetFlowCategories category) {
@@ -316,7 +316,7 @@ public final class ProfilesChart {
 
             @Override
             public double[] carrierBalance(OL_EnergyCarriers carrier) {
-                ZeroAccumulator balance = data.am_totalBalanceAccumulators_kW.get(carrier);
+                Accumulator balance = data.am_totalBalanceAccumulators_kW.get(carrier);
                 if (balance == null || !balance.hasTimeSeries) {
                     return null;
                 }
@@ -356,8 +356,8 @@ public final class ProfilesChart {
      * time step on their own.
      */
     private static List<ProfilesWindow> fixedWeeks(
-            J_RapidRunData data,
-            J_TimeParameters timeParameters,
+            RapidRunData data,
+            TimeParameters timeParameters,
             List<Member> apart
     ) {
         double timeStep_h = timeParameters.getTimeStep_h();
@@ -403,7 +403,7 @@ public final class ProfilesChart {
             double hours,
             double offset_h,
             boolean summer,
-            J_RapidRunData data,
+            RapidRunData data,
             double timeStep_h,
             List<Member> apart
     ) {
@@ -419,7 +419,7 @@ public final class ProfilesChart {
      * The series of [data] over [cut] of its own summer or winter week record.
      */
     @SuppressWarnings("unchecked")
-    private static WindowSource fixedWeekSource(J_RapidRunData data, Cut cut, boolean summer) {
+    private static WindowSource fixedWeekSource(RapidRunData data, Cut cut, boolean summer) {
         return new WindowSource() {
             @Override
             public double[] device(OL_AssetFlowCategories category) {
@@ -432,7 +432,7 @@ public final class ProfilesChart {
 
             @Override
             public double[] energy(EnergyTotal energy) {
-                ZeroAccumulator week = switch (energy) {
+                Accumulator week = switch (energy) {
                     case FINAL_ENERGY_CONSUMPTION -> summer
                             ? data.acc_summerWeekFinalEnergyConsumption_kW
                             : data.acc_winterWeekFinalEnergyConsumption_kW;
@@ -469,7 +469,7 @@ public final class ProfilesChart {
     /**
      * Where a fixed week starts, counted from the start of the run.
      */
-    private static double weekStart_h(double startOfWeek_h, J_TimeParameters timeParameters) {
+    private static double weekStart_h(double startOfWeek_h, TimeParameters timeParameters) {
         double start_h = startOfWeek_h - timeParameters.getRunStartTime_h();
         return start_h < 0 ? start_h + 8760 : start_h;
     }
@@ -512,7 +512,7 @@ public final class ProfilesChart {
             double hours,
             double timeStep_h,
             int steps,
-            J_RapidRunData data,
+            RapidRunData data,
             WindowSource source,
             List<MemberSource> members
     ) {
@@ -549,7 +549,7 @@ public final class ProfilesChart {
      */
     private static ProfilesStack consumptionProduction(
             CarrierSelection carrier,
-            J_RapidRunData data,
+            RapidRunData data,
             WindowSource source,
             double resolution_h,
             List<MemberSource> members,
@@ -575,7 +575,7 @@ public final class ProfilesChart {
      * energy produced below. Adding up each carrier's use and production there would count energy twice where one
      * carrier is made from another. A final or primary series that is zero throughout is left out.
      */
-    private static Sides sidesOf(CarrierSelection carrier, J_RapidRunData data, WindowSource source) {
+    private static Sides sidesOf(CarrierSelection carrier, RapidRunData data, WindowSource source) {
         List<ProfilesSeries> consumption = new ArrayList<>();
         List<ProfilesSeries> production = new ArrayList<>();
         if (carrier == CarrierSelection.ALL) {
@@ -620,7 +620,7 @@ public final class ProfilesChart {
     /**
      * The year's final energy consumption or primary energy production, which the model keeps per day.
      */
-    private static ZeroAccumulator yearEnergyOf(J_RapidRunData data, EnergyTotal energy) {
+    private static Accumulator yearEnergyOf(RapidRunData data, EnergyTotal energy) {
         return switch (energy) {
             case FINAL_ENERGY_CONSUMPTION -> data.acc_dailyAverageFinalEnergyConsumption_kW;
             case PRIMARY_ENERGY_PRODUCTION -> data.acc_dailyAverageEnergyProduction_kW;
@@ -665,7 +665,7 @@ public final class ProfilesChart {
      * crosses; no stack when nothing crosses at all. Not split per connection.
      */
     private static ProfilesStack importExportStack(
-            J_RapidRunData data,
+            RapidRunData data,
             double resolution_h,
             Function<OL_EnergyCarriers, ImportExport> importExportOf
     ) {
@@ -756,7 +756,7 @@ public final class ProfilesChart {
      * One connection of a group shown apart: its id, its name in the legend and its own results (null when it
      * has none).
      */
-    private record Member(String id, String label, J_RapidRunData data) {
+    private record Member(String id, String label, RapidRunData data) {
     }
 
     /**
@@ -850,7 +850,7 @@ public final class ProfilesChart {
      * Every carrier's year balance, in the carriers' own order. Heat counts only when it comes from a heat
      * network; a heat asset alone also keeps a heat balance, which is not a carrier taken from outside.
      */
-    private static CarrierBalance[] carrierBalances(J_RapidRunData data, J_TimeParameters timeParameters) {
+    private static CarrierBalance[] carrierBalances(RapidRunData data, TimeParameters timeParameters) {
         double duration_h = timeParameters.getRunEndTime_h() - timeParameters.getRunStartTime_h();
         boolean heatNetwork =
                 data.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW);
@@ -881,11 +881,11 @@ public final class ProfilesChart {
                 || device == AssetFlowCategory.heatOutOfATES_kW;
     }
 
-    private static double[] series(ZeroAccumulator accumulator) {
+    private static double[] series(Accumulator accumulator) {
         return accumulator == null || !accumulator.hasTimeSeries ? null : accumulator.getTimeSeries_kW();
     }
 
-    private static double[] dailyAveragesOf(ZeroAccumulator accumulator) {
+    private static double[] dailyAveragesOf(Accumulator accumulator) {
         if (accumulator == null || !accumulator.hasTimeSeries) {
             return null;
         }

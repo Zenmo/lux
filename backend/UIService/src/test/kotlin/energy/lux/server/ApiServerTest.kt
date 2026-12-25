@@ -407,7 +407,7 @@ class ApiServerTest {
 
         val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
 
-        assertTrue(position.p_showOnMap, "GIS_Object.p_showOnMap defaults to true")
+        assertTrue(position.p_showOnMap, "GISObject.p_showOnMap defaults to true")
         assertTrue(
             body.contains("""{"id":"GN-PLACED","type":null,"lat":52.5,"lon":4.5,"parentId":null,"polygon":null,"dataAccessible":true}"""),
             "a position without a shape",

@@ -29,7 +29,7 @@ public class GenericCompanyBuilder {
      * building creation/styling stripped. Faithful bug: {@code p_floorSurfaceArea_m2 += ...} is OUTSIDE the
      * new-GC block (accumulates per building row), while the RemainingTotals floor uses only the first row.
      */
-    public RemainingTotalsManager f_createGenericCompanies(EnergyModel energyModel, List<BuildingData> c_companyBuilding_data, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, J_AVGC_data avgc_data, RemainingTotalsManager remainingTotals, LoaderRandom random) {
+    public RemainingTotalsManager f_createGenericCompanies(EnergyModel energyModel, List<BuildingData> c_companyBuilding_data, GISBuilder gisBuilder, EnergyAssetCreator energyAssetCreator, AverageGCData avgc_data, RemainingTotalsManager remainingTotals, LoaderRandom random) {
         List<GCUtility> generic_company_GCs = new ArrayList<>();
         List<BuildingData> buildingDataGenericCompanies = c_companyBuilding_data;
         for (BuildingData genericCompany : buildingDataGenericCompanies) {
@@ -50,7 +50,7 @@ public class GenericCompanyBuilder {
                     companyGC.v_liveConnectionMetaData.setCapacities_kW(genericCompany.contracted_capacity_kw(), genericCompany.contracted_capacity_kw(), genericCompany.contracted_capacity_kw());
                     companyGC.v_liveConnectionMetaData.setCapacitiesKnown(true, false, false);
                 }
-                companyGC.p_address = new J_Address(genericCompany.streetname(), genericCompany.house_number(),
+                companyGC.p_address = new Address(genericCompany.streetname(), genericCompany.house_number(),
                         genericCompany.house_letter(), genericCompany.house_addition(), genericCompany.postalcode(), genericCompany.city());
                 companyGC.p_latitude = genericCompany.latitude();
                 companyGC.p_longitude = genericCompany.longitude();
@@ -72,10 +72,10 @@ public class GenericCompanyBuilder {
                 companyGC.p_ownerID = COC.p_actorID;
             }
 
-            GIS_Building existingBuilding = findFirst(energyModel.pop_GIS_Buildings,
+            GISBuilding existingBuilding = findFirst(energyModel.pop_GIS_Buildings,
                     gb -> gb.p_id != null && gb.p_id.equals(genericCompany.building_id()));
             if (existingBuilding == null) {
-                GIS_Building b = gisBuilder.f_createGISBuilding(genericCompany, companyGC, energyModel);
+                GISBuilding b = gisBuilder.f_createGISBuilding(genericCompany, companyGC, energyModel);
                 companyGC.p_roofSurfaceArea_m2 += b.p_roofSurfaceArea_m2;
             } else {
                 gisBuilder.f_connectGCToExistingBuilding(companyGC, existingBuilding, genericCompany);
@@ -104,7 +104,7 @@ public class GenericCompanyBuilder {
         return remainingTotals;
     }
 
-    public void f_iEAGenericCompanies(GridConnection companyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,RemainingTotalsManager remainingTotals, J_AVGC_data avgc_data, LoaderRandom random,
+    public void f_iEAGenericCompanies(GridConnection companyGC, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator,RemainingTotalsManager remainingTotals, AverageGCData avgc_data, LoaderRandom random,
                                       String consumptionProfilePointerID, Double electricityDemand_kwhpa) {
         OL_GridNodeProfileLoaderType gridNodeProfileLoaderType = OL_GridNodeProfileLoaderType.NO_PROFILE;
         if (companyGC.p_parentNodeElectricID != null) {
@@ -114,9 +114,9 @@ public class GenericCompanyBuilder {
             }
         }
 
-        J_scenario_Current current_scenario_list = new J_scenario_Current();
+        CompanyScenarioCurrent current_scenario_list = new CompanyScenarioCurrent();
         energyModel.c_scenarioMap_Current.put(companyGC.p_uid, current_scenario_list);
-        J_scenario_Future future_scenario_list = new J_scenario_Future();
+        CompanyScenarioFuture future_scenario_list = new CompanyScenarioFuture();
         energyModel.c_scenarioMap_Future.put(companyGC.p_uid, future_scenario_list);
         current_scenario_list.setParentAgent(companyGC);
         future_scenario_list.setParentAgent(companyGC);

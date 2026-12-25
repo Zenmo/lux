@@ -4,9 +4,9 @@ import energy.lux.dto.HeatGridIds;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.energyassets.I_ProfileAsset;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementNeighborhood;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementNeighborhood;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
 import energy.lux.engine.optionlists.OL_HeatNodeType;
@@ -42,7 +42,7 @@ public final class HeatGridLayer {
         return idsFrom(energyModel, gridConnection.p_parentNodeHeat);
     }
 
-    public static HeatGridIds idsOf(EnergyModel energyModel, GIS_Object building) {
+    public static HeatGridIds idsOf(EnergyModel energyModel, GISObject building) {
         for (GridConnection gridConnection : building.c_containedGridConnections) {
             if (!gridConnection.v_isActive) {
                 continue;
@@ -56,7 +56,7 @@ public final class HeatGridLayer {
     }
 
     private static boolean takesDistrictHeat(GridConnection gridConnection) {
-        if (gridConnection.f_getHeatingManagement() instanceof J_HeatingManagementNeighborhood neighbourhood) {
+        if (gridConnection.f_getHeatingManagement() instanceof HeatingManagementNeighborhood neighbourhood) {
             for (OL_Sectors sector : NEIGHBOURHOOD_SECTORS) {
                 for (OL_GridConnectionHeatingType type : neighbourhood.getHeatAssetTypes(sector)) {
                     if (!DISTRICT_HEAT_TYPES.contains(type)) {

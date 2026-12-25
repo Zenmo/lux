@@ -1,6 +1,6 @@
 package energy.lux.uiservices.maplayers;
 
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.engine.gridconnections.GridConnection;
 
@@ -15,7 +15,7 @@ public final class PvProductionLayer {
     /**
      * The PV installed on the connections in the building that are switched on, in kW.
      */
-    public static double installedOf(GIS_Object building) {
+    public static double installedOf(GISObject building) {
         double installed_kW = 0.0;
         for (GridConnection gridConnection : building.c_containedGridConnections) {
             if (gridConnection.v_isActive) {

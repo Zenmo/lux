@@ -1,9 +1,9 @@
 package energy.lux.uiservices.engineinterfaces.electricity.companydashboard;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAStorageElectric;
+import energy.lux.engine.energyassets.EAStorageElectric;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementSelfConsumption;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementSelfConsumption;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDefDefault;
 import energy.lux.uiservices.inputs.InputType;
@@ -58,7 +58,7 @@ public class CompanyBatterySlider implements I_InputDefImplementation {
 
     // Effect
     public static void setBattery_kWh(EnergyModel em, double setBatteryCapacity_kWh, GridConnection gc) {
-        J_EAStorageElectric batteryAsset = gc.p_batteryAsset;
+        EAStorageElectric batteryAsset = gc.p_batteryAsset;
         if (setBatteryCapacity_kWh == 0) {
             if (batteryAsset != null) {
                 batteryAsset.removeEnergyAsset();
@@ -66,7 +66,7 @@ public class CompanyBatterySlider implements I_InputDefImplementation {
         } else {
             double c_rate = 1.0 / em.avgc_data.avgRatioBatteryCapacity_v_Power();
             if (batteryAsset == null) {
-                batteryAsset = new J_EAStorageElectric(
+                batteryAsset = new EAStorageElectric(
                         gc,
                         setBatteryCapacity_kWh * c_rate,
                         setBatteryCapacity_kWh,
@@ -83,7 +83,7 @@ public class CompanyBatterySlider implements I_InputDefImplementation {
             }
             // Add battery algorithm if it is not present
             if (gc.f_getBatteryManagement() == null) {
-                gc.f_setBatteryManagement(new J_BatteryManagementSelfConsumption(gc, em.p_timeParameters));
+                gc.f_setBatteryManagement(new BatteryManagementSelfConsumption(gc, em.p_timeParameters));
             }
         }
     }

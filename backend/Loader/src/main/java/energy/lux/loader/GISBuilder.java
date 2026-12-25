@@ -6,9 +6,9 @@ import java.util.List;
 import com.anylogic.engine.Utilities;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.gis.GIS_Building;
-import energy.lux.engine.gis.GIS_Object;
-import energy.lux.engine.gis.GIS_Parcel;
+import energy.lux.engine.gis.GISBuilding;
+import energy.lux.engine.gis.GISObject;
+import energy.lux.engine.gis.GISParcel;
 import energy.lux.engine.gis.RoofSurface;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -26,7 +26,7 @@ public class GISBuilder {
 
     public RemainingTotalsManager f_createGISRegions(List<NeighbourhoodData> c_neighbourhood_data, RemainingTotalsManager remainingTotalsManager, EnergyModel energyModel) {
         for (NeighbourhoodData NBH : c_neighbourhood_data) {
-            GIS_Object gisObject = f_createGISObject(NBH.neighbourhoodcode(), NBH.latitude(), NBH.longitude(), NBH.polygon(), NBH.neighbourhoodtype(), energyModel);
+            GISObject gisObject = f_createGISObject(NBH.neighbourhoodcode(), NBH.latitude(), NBH.longitude(), NBH.polygon(), NBH.neighbourhoodtype(), energyModel);
             gisObject.p_annotation = NBH.neighbourhoodname();
 
 	        //Energy totals
@@ -35,8 +35,8 @@ public class GISBuilder {
         return remainingTotalsManager;
     }
 
-    public GIS_Object f_createGISObject(String name, double lat, double lon, String polygonString, OL_GISObjectType GISObjectType, EnergyModel energyModel){
-        GIS_Object gisObject = energyModel.add_pop_GIS_Objects();
+    public GISObject f_createGISObject(String name, double lat, double lon, String polygonString, OL_GISObjectType GISObjectType, EnergyModel energyModel){
+        GISObject gisObject = energyModel.add_pop_GIS_Objects();
 
         gisObject.p_id = name;
         gisObject.p_annotation = gisObject.p_id;
@@ -53,8 +53,8 @@ public class GISBuilder {
         return gisObject;
     }
 
-    public GIS_Building f_createGISBuilding(BuildingData buildingData, GridConnection parentGC, EnergyModel energyModel) {
-        GIS_Building b = energyModel.add_pop_GIS_Buildings();
+    public GISBuilding f_createGISBuilding(BuildingData buildingData, GridConnection parentGC, EnergyModel energyModel) {
+        GISBuilding b = energyModel.add_pop_GIS_Buildings();
         b.energyModel = energyModel;
         b.onCreate();
 
@@ -89,7 +89,7 @@ public class GISBuilder {
     }
 
 
-    private void f_addRoofSurfaces(GIS_Building building, BuildingData buildingData) {
+    private void f_addRoofSurfaces(GISBuilding building, BuildingData buildingData) {
         List<RoofSurfaceData> planes = buildingData.roof_surfaces();
         if (planes == null) return;
         for (RoofSurfaceData p : planes) {
@@ -108,7 +108,7 @@ public class GISBuilder {
     public void f_createGISParcels(List<ParcelData> c_parcel_data, EnergyModel energyModel){
         for (ParcelData dataParcel : c_parcel_data) {
 		
-            GIS_Parcel parcel = energyModel.add_pop_GIS_Parcels();
+            GISParcel parcel = energyModel.add_pop_GIS_Parcels();
             
             parcel.p_id = dataParcel.parcel_id();
             parcel.p_GISObjectType = OL_GISObjectType.PARCEL;
@@ -125,7 +125,7 @@ public class GISBuilder {
     public void f_createRemainingBuildings(List<BuildingData> c_remainingBuilding_data, EnergyModel energyModel){
         for (BuildingData remainingBuilding_data : c_remainingBuilding_data) {
 	
-            GIS_Building building = energyModel.add_pop_GIS_Buildings();
+            GISBuilding building = energyModel.add_pop_GIS_Buildings();
             building.p_id = remainingBuilding_data.building_id();
             building.p_longitude = remainingBuilding_data.longitude();
             building.p_latitude = remainingBuilding_data.latitude();
@@ -140,7 +140,7 @@ public class GISBuilder {
     public void f_createGISCables(List<CableData> c_cable_data, EnergyModel energyModel){
         //Create cables
         for (CableData dataCable : c_cable_data) {
-            GIS_Object gisObject = energyModel.add_pop_GIS_Objects();
+            GISObject gisObject = energyModel.add_pop_GIS_Objects();
 
             gisObject.p_id = dataCable.fid();
             gisObject.p_annotation = dataCable.label();
@@ -158,7 +158,7 @@ public class GISBuilder {
 
 
     
-    public void f_connectGCToExistingBuilding(GridConnection connectingGC, GIS_Building existingBuilding, BuildingData connectingBuildingData) {
+    public void f_connectGCToExistingBuilding(GridConnection connectingGC, GISBuilding existingBuilding, BuildingData connectingBuildingData) {
         //Get the total roof surface of the building
         double buildingRoofSurface = existingBuilding.p_roofSurfaceArea_m2;
 

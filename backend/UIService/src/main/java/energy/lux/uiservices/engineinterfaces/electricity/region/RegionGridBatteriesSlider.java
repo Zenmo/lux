@@ -1,6 +1,6 @@
 package energy.lux.uiservices.engineinterfaces.electricity.region;
 
-import energy.lux.engine.energyassets.J_EAStorageElectric;
+import energy.lux.engine.energyassets.EAStorageElectric;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
@@ -58,7 +58,7 @@ public class RegionGridBatteriesSlider implements I_InputDefImplementation {
     }
 
     public static double gridBatteryCapacity_kWh(GCNeighborhood NBH) {
-        J_EAStorageElectric GridBattery = (J_EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof J_EAStorageElectric);
+        EAStorageElectric GridBattery = (EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof EAStorageElectric);
         if (GridBattery == null) {
             return 0.0;
         }

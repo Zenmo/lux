@@ -4,10 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.anylogic.engine.analysis.DataSet;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.dataclasses.J_TimeVariables;
-import energy.lux.engine.datastructures.J_FlowsMap;
-import energy.lux.engine.datastructures.J_ValueMap;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
+import energy.lux.engine.datastructures.FlowsMap;
+import energy.lux.engine.datastructures.ValueMap;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
  * per moment. So its own live data can be shown at once, also for a group made a minute ago.
  */
 class CoopLiveWeekTest {
-    private final J_TimeParameters timeParameters = new J_TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49);
+    private final TimeParameters timeParameters = new TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49);
     private final EnergyModel energyModel = new EnergyModel();
     private GridConnection bakery;
     private GridConnection battery;
@@ -85,7 +85,7 @@ class CoopLiveWeekTest {
     @Test
     void aGroupMadeRightAfterAYearRunEndsItsWeekAtTheSameMoment() {
         // A year run leaves the time variables at the next step; the step counter stays where it was.
-        energyModel.p_timeVariables = new J_TimeVariables(energyModel.v_timeStepsElapsed, timeParameters);
+        energyModel.p_timeVariables = new TimeVariables(energyModel.v_timeStepsElapsed, timeParameters);
 
         EnergyCoop coop = energyModel.f_addEnergyCoop(
                 new ArrayList<>(List.of(bakery, battery, garage)), timeParameters, "group");
@@ -97,7 +97,7 @@ class CoopLiveWeekTest {
 
     /** The clock as a step leaves it: the time variables describe that step, the step counter points at the next. */
     private void moveClockTo(int step) {
-        energyModel.p_timeVariables = new J_TimeVariables(step, timeParameters);
+        energyModel.p_timeVariables = new TimeVariables(step, timeParameters);
         energyModel.v_timeStepsElapsed = step + 1;
     }
 
@@ -113,14 +113,14 @@ class CoopLiveWeekTest {
 
     /** What a connection writes down at the current moment: it uses this much electricity and produces nothing. */
     private void log(GridConnection connection, double demand_kW) {
-        J_FlowsMap demand = new J_FlowsMap();
+        FlowsMap demand = new FlowsMap();
         demand.addFlow(OL_EnergyCarriers.ELECTRICITY, demand_kW);
         connection.v_liveData.addTimeStep(
                 energyModel.p_timeVariables.getAnyLogicTime_h(),
                 demand,
                 demand,
-                new J_FlowsMap(),
-                new J_ValueMap<>(OL_AssetFlowCategories.class),
+                new FlowsMap(),
+                new ValueMap<>(OL_AssetFlowCategories.class),
                 0,
                 demand_kW,
                 0,

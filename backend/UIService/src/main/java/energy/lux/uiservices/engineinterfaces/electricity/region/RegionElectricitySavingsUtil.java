@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.electricity.region;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAConsumption;
+import energy.lux.engine.energyassets.EAConsumption;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.engine.optionlists.OL_Sectors;
 import java.util.List;
@@ -13,7 +13,7 @@ public class RegionElectricitySavingsUtil {
         double totalBaseElec_kWh = 0;
         double totalSavedElec_kWh = 0;
         for (GCNeighborhood NBH : neighborhoods) {
-            J_EAConsumption elecConsumptionEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals(profileName));
+            EAConsumption elecConsumptionEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals(profileName));
             if (elecConsumptionEA != null) {
                 double base_kWh = elecConsumptionEA.getBaseConsumption_kWh();
                 totalBaseElec_kWh += base_kWh;
@@ -26,7 +26,7 @@ public class RegionElectricitySavingsUtil {
     public static void setElectricitySavings_pct(EnergyModel em, OL_Sectors sector, double sliderValue_pct, List<GCNeighborhood> neighborhoods) {
         String profileName = electricityDemandProfileName(sector);
         for (GCNeighborhood NBH : neighborhoods) {
-            J_EAConsumption elecConsumptionEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals(profileName));
+            EAConsumption elecConsumptionEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals(profileName));
             if (elecConsumptionEA != null) {
                 elecConsumptionEA.setProfileScaling_fr(1 - sliderValue_pct / 100.0);
             }

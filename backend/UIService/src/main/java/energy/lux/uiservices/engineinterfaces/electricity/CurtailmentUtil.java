@@ -3,7 +3,7 @@ package energy.lux.uiservices.engineinterfaces.electricity;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I_CurtailManagement;
-import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.J_CurtailManagementContractCapacity;
+import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.CurtailManagementContractCapacity;
 import java.util.List;
 
 public class CurtailmentUtil {
@@ -25,7 +25,7 @@ public class CurtailmentUtil {
     ) {
         for (GridConnection GC : gcList) {
             if (activateCurtailment) {
-                GC.f_setExternalAssetManagement(new J_CurtailManagementContractCapacity(GC, em.p_timeParameters));
+                GC.f_setExternalAssetManagement(new CurtailManagementContractCapacity(GC, em.p_timeParameters));
             } else {
                 GC.f_removeExternalAssetManagement(I_CurtailManagement.class);
             }

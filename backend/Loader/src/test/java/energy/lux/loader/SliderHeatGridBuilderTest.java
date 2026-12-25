@@ -9,9 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.dataclasses.J_AVGC_data;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.dataclasses.AverageGCData;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridConnectionHeatingType;
@@ -61,9 +61,9 @@ public class SliderHeatGridBuilderTest {
         assertEquals(Boolean.FALSE, data.show_on_map());
 
         EnergyModel em = new EnergyModel();
-        em.p_timeParameters = new J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
-        em.p_timeVariables = new J_TimeVariables(0, em.p_timeParameters);
-        J_AVGC_data avgc = J_AVGC_data.builder()
+        em.p_timeParameters = new TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
+        em.p_timeVariables = new TimeVariables(0, em.p_timeParameters);
+        AverageGCData avgc = AverageGCData.builder()
                 .minDistrictHeatingDeliverySetOutputCapacity_kW(10.0)
                 .avgOutputTemperatureDistrictHeatingDeliverySet_degC(70.0)
                 .avgEfficiencyDistrictHeatingDeliverySet_fr(0.95)

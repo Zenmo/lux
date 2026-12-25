@@ -5,15 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import energy.lux.engine.dataclasses.J_AssetsMetaData;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.dataclasses.J_TimeVariables;
-import energy.lux.engine.energyassets.J_EAConversionGasBurner;
-import energy.lux.engine.energyassets.J_EAStorageHeatATES;
+import energy.lux.engine.dataclasses.AssetsMetaData;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
+import energy.lux.engine.energyassets.EAConversionGasBurner;
+import energy.lux.engine.energyassets.EAStorageHeatATES;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementDistrictHeatingATES;
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementDistrictHeatingATES;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -24,16 +24,16 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * A heat plant fed by an ATES (WKO in Dutch; J_EAStorageHeatATES, run by J_HeatingManagementDistrictHeatingATES): it
+ * A heat plant fed by an ATES (WKO in Dutch; EAStorageHeatATES, run by HeatingManagementDistrictHeatingATES): it
  * gives the heat network what it asks for, takes in what the network has to spare, books both under their own asset
  * flow categories, and stops the run when it cannot follow the network.
  */
 public class ATESHeatPlantTest {
-    private static final J_TimeParameters TIME_PARAMS = new J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
+    private static final TimeParameters TIME_PARAMS = new TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
     private static final double TOL = 1e-6;
 
     /** A plant with an ATES on a heat network with one house, whose heat demand the tests set directly. */
-    private record Network(EnergyModel em, J_TimeVariables tv, GCHouse house, GCDistrictHeating plant) {
+    private record Network(EnergyModel em, TimeVariables tv, GCHouse house, GCDistrictHeating plant) {
         void houseAsks(double heat_kW) {
             house.fm_currentBalanceFlows_kW.put(OL_EnergyCarriers.HEAT, heat_kW);
             plant.fm_currentAssetFlows_kW.clear();
@@ -43,7 +43,7 @@ public class ATESHeatPlantTest {
     @Test
     void theAtesGivesWhatTheNetworkAsksAndBooksItAsHeatOutOfTheAtes() {
         Network net = network();
-        J_EAStorageHeatATES ates = new J_EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
+        EAStorageHeatATES ates = new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
         var management = management(net.plant());
 
         net.houseAsks(500.0);
@@ -64,7 +64,7 @@ public class ATESHeatPlantTest {
     @Test
     void theAtesTakesInWhatTheNetworkHasToSpare() {
         Network net = network();
-        J_EAStorageHeatATES ates = new J_EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 0.5, TIME_PARAMS);
+        EAStorageHeatATES ates = new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 0.5, TIME_PARAMS);
         var management = management(net.plant());
 
         net.houseAsks(-200.0);
@@ -79,14 +79,14 @@ public class ATESHeatPlantTest {
     void theRunStopsWhenTheAtesCannotFollowTheNetwork() {
         // More power than the ATES has.
         Network tooMuch = network();
-        new J_EAStorageHeatATES(tooMuch.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
+        new EAStorageHeatATES(tooMuch.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
         var tooMuchManagement = management(tooMuch.plant());
         tooMuch.houseAsks(1200.0);
         assertThrows(RuntimeException.class, () -> tooMuchManagement.manageHeating(tooMuch.tv()));
 
         // Run empty: 500 kW for a quarter of an hour is 125 kWh, the ATES holds 100.
         Network empty = network();
-        new J_EAStorageHeatATES(empty.plant(), 1000.0, 100.0, 15.0, 1.0, TIME_PARAMS);
+        new EAStorageHeatATES(empty.plant(), 1000.0, 100.0, 15.0, 1.0, TIME_PARAMS);
         var emptyManagement = management(empty.plant());
         empty.houseAsks(500.0);
         RuntimeException ranEmpty = assertThrows(RuntimeException.class, () -> emptyManagement.manageHeating(empty.tv()));
@@ -94,7 +94,7 @@ public class ATESHeatPlantTest {
 
         // Full, while the network has heat to spare.
         Network full = network();
-        new J_EAStorageHeatATES(full.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
+        new EAStorageHeatATES(full.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
         var fullManagement = management(full.plant());
         full.houseAsks(-200.0);
         RuntimeException ranFull = assertThrows(RuntimeException.class, () -> fullManagement.manageHeating(full.tv()));
@@ -109,31 +109,31 @@ public class ATESHeatPlantTest {
         assertThrows(RuntimeException.class, () -> noAtesManagement.manageHeating(noAtes.tv()));
 
         Network withBurner = network();
-        new J_EAStorageHeatATES(withBurner.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
-        new J_EAConversionGasBurner(withBurner.plant(), 500.0, 0.9, TIME_PARAMS, 70.0);
+        new EAStorageHeatATES(withBurner.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
+        new EAConversionGasBurner(withBurner.plant(), 500.0, 0.9, TIME_PARAMS, 70.0);
         var withBurnerManagement = management(withBurner.plant());
         withBurner.houseAsks(100.0);
         assertThrows(RuntimeException.class, () -> withBurnerManagement.manageHeating(withBurner.tv()));
 
-        assertThrows(RuntimeException.class, () -> new J_HeatingManagementDistrictHeatingATES(
+        assertThrows(RuntimeException.class, () -> new HeatingManagementDistrictHeatingATES(
                 withBurner.plant(), TIME_PARAMS, OL_GridConnectionHeatingType.GAS_BURNER));
     }
 
     @Test
     void bothCategoriesAreActiveAndTheAtesHasItsOwnAssetType() {
         Network net = network();
-        new J_EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
+        new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
 
         // Like the batteries: the asset names one category, the other comes along.
         assertTrue(net.plant().v_liveData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.heatIntoATES_kW));
         assertTrue(net.plant().v_liveData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.heatOutOfATES_kW));
-        J_AssetsMetaData updated = new J_AssetsMetaData();
+        AssetsMetaData updated = new AssetsMetaData();
         updated.updateActiveAssetData(new ArrayList<GridConnection>(List.of(net.plant())));
         assertTrue(updated.activeAssetFlows.contains(OL_AssetFlowCategories.heatIntoATES_kW));
         assertTrue(updated.activeAssetFlows.contains(OL_AssetFlowCategories.heatOutOfATES_kW));
 
         // Not a heat buffer: the cost chart prices STORAGE_HEAT by the kWh, and an ATES is far bigger.
-        J_AssetsMetaData saved = new J_AssetsMetaData();
+        AssetsMetaData saved = new AssetsMetaData();
         saved.saveActiveAssetAndCapacities(new ArrayList<GridConnection>(List.of(net.plant())));
         assertFalse(saved.getActiveAssets().contains(OL_EnergyAssetType.STORAGE_HEAT));
         assertEquals(1000.0, saved.getActiveAssetCapacity_kW(OL_EnergyAssetType.STORAGE_HEAT_ATES), TOL);
@@ -143,7 +143,7 @@ public class ATESHeatPlantTest {
     @Test
     void theAtesStartsAgainFromItsInitialStateOfChargeAfterAReset() {
         Network net = network();
-        J_EAStorageHeatATES ates = new J_EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
+        EAStorageHeatATES ates = new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
         var management = management(net.plant());
         net.houseAsks(800.0);
         management.manageHeating(net.tv());
@@ -158,20 +158,20 @@ public class ATESHeatPlantTest {
     @Test
     void theConstructorRejectsImpossibleSizes() {
         Network net = network();
-        assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeatATES(net.plant(), 0.0, 10_000.0, 15.0, 1.0, TIME_PARAMS));
-        assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeatATES(net.plant(), 1000.0, 0.0, 15.0, 1.0, TIME_PARAMS));
-        assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.5, TIME_PARAMS));
-        assertThrows(IllegalArgumentException.class, () -> new J_EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, Double.NaN, TIME_PARAMS));
+        assertThrows(IllegalArgumentException.class, () -> new EAStorageHeatATES(net.plant(), 0.0, 10_000.0, 15.0, 1.0, TIME_PARAMS));
+        assertThrows(IllegalArgumentException.class, () -> new EAStorageHeatATES(net.plant(), 1000.0, 0.0, 15.0, 1.0, TIME_PARAMS));
+        assertThrows(IllegalArgumentException.class, () -> new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.5, TIME_PARAMS));
+        assertThrows(IllegalArgumentException.class, () -> new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, Double.NaN, TIME_PARAMS));
     }
 
-    private static J_HeatingManagementDistrictHeatingATES management(GCDistrictHeating plant) {
-        return new J_HeatingManagementDistrictHeatingATES(plant, TIME_PARAMS, OL_GridConnectionHeatingType.ATES);
+    private static HeatingManagementDistrictHeatingATES management(GCDistrictHeating plant) {
+        return new HeatingManagementDistrictHeatingATES(plant, TIME_PARAMS, OL_GridConnectionHeatingType.ATES);
     }
 
     private static Network network() {
         EnergyModel em = new EnergyModel();
         em.p_timeParameters = TIME_PARAMS;
-        J_TimeVariables tv = new J_TimeVariables(0, TIME_PARAMS);
+        TimeVariables tv = new TimeVariables(0, TIME_PARAMS);
         em.p_timeVariables = tv;
         em.b_isInitialized = true;
 

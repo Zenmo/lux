@@ -6,12 +6,12 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
-import energy.lux.engine.dataclasses.J_TimeVariables;
-import energy.lux.engine.energyassets.J_EAFlexProfile;
+import energy.lux.engine.dataclasses.TimeVariables;
+import energy.lux.engine.energyassets.EAFlexProfile;
 import energy.lux.engine.managementclasses.assetmanagements.I_AssetManagement;
 
 /**
- * I_FlexProfileManagement: Interface for management classes that control the J_EAFlexProfile
+ * I_FlexProfileManagement: Interface for management classes that control the EAFlexProfile
  * Assets.
  */
 public interface I_FlexProfileManagement extends I_AssetManagement {
@@ -21,5 +21,5 @@ public interface I_FlexProfileManagement extends I_AssetManagement {
     }
 
     // Manage heating (flex) assets
-    void manageFlexProfiles(J_TimeVariables timeVariables);
+    void manageFlexProfiles(TimeVariables timeVariables);
 }

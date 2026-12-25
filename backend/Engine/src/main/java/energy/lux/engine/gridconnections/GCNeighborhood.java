@@ -1,8 +1,8 @@
 package energy.lux.engine.gridconnections;
 
 import energy.lux.engine.dataclasses.RegionScenarioData;
-import energy.lux.engine.energyassets.J_EAConversionGasCHP;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAConversionGasCHP;
+import energy.lux.engine.energyassets.EAProduction;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,11 +19,11 @@ public class GCNeighborhood extends GridConnection {
     public int p_nbAgriculture;
 
     //Assets
-    public J_EAConversionGasCHP p_chpAsset;
+    public EAConversionGasCHP p_chpAsset;
 
     //Slider starting points
-    public List<J_EAProduction> existingSolarfarms = new ArrayList<>();
-    public List<J_EAProduction> existingWindfarms = new ArrayList<>();
+    public List<EAProduction> existingSolarfarms = new ArrayList<>();
+    public List<EAProduction> existingWindfarms = new ArrayList<>();
     public int v_nbCurrentHouseholdsWithBattery;
     public double householdsWithBattery_pct;
     //Size of one home battery (the neighbourhood battery holds all of them)

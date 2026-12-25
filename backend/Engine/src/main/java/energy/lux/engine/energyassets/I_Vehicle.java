@@ -7,8 +7,8 @@ import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.*;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.activitytrackers.ActivityTrackerTrips;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.engine.optionlists.*;
 
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
@@ -23,17 +23,17 @@ public interface I_Vehicle {
     // These methods can't have default implementations because they use the Object States.
     I_AssetOwner getOwner();
 
-    boolean startTrip(J_TimeVariables timeVariables);
+    boolean startTrip(TimeVariables timeVariables);
 
     boolean endTrip(double tripDist_km);
 
     void setVehicleScaling(double vehicleScaling);
 
-    void setTripTracker(J_ActivityTrackerTrips tracker);
+    void setTripTracker(ActivityTrackerTrips tracker);
 
     void setAvailability(boolean available);
 
-    J_ActivityTrackerTrips getTripTracker();
+    ActivityTrackerTrips getTripTracker();
 
     boolean getAvailability();
 

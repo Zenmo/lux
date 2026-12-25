@@ -1,6 +1,6 @@
 package energy.lux.uiservices.inputs;
 
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import java.util.ArrayList;

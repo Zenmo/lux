@@ -11,7 +11,7 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.actors.GridOperator;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -169,7 +169,7 @@ public class GridNodeBuilder {
 
     /**
      * Stores coordinates on {@code GN} for engine physics and heat-loss distance calculations,
-     * creates its {@code GIS_Object}, and records whether it should be shown on the map.
+     * creates its {@code GISObject}, and records whether it should be shown on the map.
      */
     protected void f_placeGridNode(
             GridNode GN,
@@ -184,7 +184,7 @@ public class GridNodeBuilder {
         GN.gisObject = f_createGridNodeGISObject(GN, latitude, longitude, f_overrideGridNodePolygonString(GN), showOnMap, gisBuilder, energyModel);
     }
 
-    protected GIS_Object f_createGridNodeGISObject(
+    protected GISObject f_createGridNodeGISObject(
             GridNode GN,
             double latitude,
             double longitude,
@@ -192,7 +192,7 @@ public class GridNodeBuilder {
             Boolean showOnMap,
             GISBuilder gisBuilder,
             EnergyModel energyModel) {
-        GIS_Object gisObject = gisBuilder.f_createGISObject(
+        GISObject gisObject = gisBuilder.f_createGISObject(
                 GN.p_gridNodeID, latitude, longitude, polygonString, OL_GISObjectType.GRIDNODE, energyModel);
         if (showOnMap != null) {
             gisObject.p_showOnMap = showOnMap;

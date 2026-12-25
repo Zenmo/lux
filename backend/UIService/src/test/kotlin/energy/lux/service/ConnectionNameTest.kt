@@ -1,7 +1,7 @@
 package energy.lux.service
 
 import energy.lux.engine.EnergyModel
-import energy.lux.engine.dataclasses.J_Address
+import energy.lux.engine.dataclasses.Address
 import energy.lux.engine.gridconnections.GCUtility
 import energy.lux.mapper.ResultsBuilder
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -17,7 +17,7 @@ class ConnectionNameTest {
     fun theConnectionRowCarriesTheNameTheEngineGivesIt() {
         val company = GCUtility().apply {
             p_gridConnectionID = "addressuid.0505010000050472"
-            p_address = J_Address("Rijksstraatweg", 52, null, null, "3316EH", "Dordrecht")
+            p_address = Address("Rijksstraatweg", 52, null, null, "3316EH", "Dordrecht")
         }
 
         val row = ResultsBuilder().gridConnectionSummary(company)
@@ -32,7 +32,7 @@ class ConnectionNameTest {
         val energyModel = EnergyModel()
         val company = GCUtility().apply {
             p_gridConnectionID = "addressuid.0505010000050472"
-            p_address = J_Address("Rijksstraatweg", 52, null, null, "3316EH", "Dordrecht")
+            p_address = Address("Rijksstraatweg", 52, null, null, "3316EH", "Dordrecht")
             p_latitude = 51.7953
             p_longitude = 4.6781
         }

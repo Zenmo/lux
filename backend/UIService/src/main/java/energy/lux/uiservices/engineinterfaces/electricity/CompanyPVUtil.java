@@ -1,8 +1,8 @@
 package energy.lux.uiservices.engineinterfaces.electricity;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.J_ProfilePointer;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.ProfilePointer;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
@@ -24,15 +24,15 @@ public class CompanyPVUtil {
         }
         // The PV inside the measured load has no asset, so only the rest is placed.
         capacity_kWp = Math.max(0, capacity_kWp - gc.f_getPVInsideMeasuredLoad_kW());
-        J_EAProduction ea = pvAsset(gc);
+        EAProduction ea = pvAsset(gc);
         if (ea == null && capacity_kWp == 0) {
             // nothing to do, return so ordering remains the same
             return;
         }
         else if (ea == null && capacity_kWp > 0) {
             // create a new asset
-            J_ProfilePointer profilePointer = profilePointerFor(em, gc);
-            new J_EAProduction(
+            ProfilePointer profilePointer = profilePointerFor(em, gc);
+            new EAProduction(
                     gc,
                     OL_EnergyAssetType.PHOTOVOLTAIC,
                     "Rooftop PV",
@@ -68,20 +68,20 @@ public class CompanyPVUtil {
         orderedPVSystemsCompanies.add(0, (GCUtility) gc);
     }
 
-    private static J_EAProduction pvAsset(GridConnection gc) {
+    private static EAProduction pvAsset(GridConnection gc) {
         return findFirst(gc.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
     }
 
-    private static J_ProfilePointer profilePointerFor(EnergyModel em, GridConnection gc) {
+    private static ProfilePointer profilePointerFor(EnergyModel em, GridConnection gc) {
         return getPVProfilePointer(em, gc.v_scenarioMetaData.PVOrientation, gc.p_gridConnectionID);
     }
 
-    static J_ProfilePointer getPVProfilePointer(
+    static ProfilePointer getPVProfilePointer(
             EnergyModel em,
             OL_PVOrientation pvtOrientation,
             String gridConnectionID
     ) {
-        J_ProfilePointer profilePointer = null;
+        ProfilePointer profilePointer = null;
         switch (pvtOrientation) {
             case EASTWEST:
                 profilePointer = em.pp_PVProduction15DegEastWest_fr;

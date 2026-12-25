@@ -8,7 +8,7 @@ import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.I_StoreStatesAndReset;
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.I_AssetManagement;
@@ -41,32 +41,32 @@ public interface I_EnergyManagement extends I_StoreStatesAndReset {
 
     // Submanagements that actively support the EMS code
     // Manage EMS (Called by GC)
-    public void manageFlexAssets(J_TimeVariables timeVariables);
+    public void manageFlexAssets(TimeVariables timeVariables);
 
     //// Checks
     // Check configuration: Should be called whenever a management or asset has been
     // removed/added/changed.
-    public default void checkConfiguration(List<J_EAFlex> flexAssetsGCList) {
+    public default void checkConfiguration(List<EAFlex> flexAssetsGCList) {
         // Check if all active flex assets are managed by the EMS
-        List<J_EAFlex> flexAssets = new ArrayList<>(flexAssetsGCList);
+        List<EAFlex> flexAssets = new ArrayList<>(flexAssetsGCList);
 
         while (flexAssets.size() > 0) {
-            // While loop to prevent checking the same J_EAFlex type multiple times.
-            for (J_EAFlex asset : flexAssets) {
-                if (asset instanceof J_EAEV || asset instanceof J_EAChargingSession) {
+            // While loop to prevent checking the same EAFlex type multiple times.
+            for (EAFlex asset : flexAssets) {
+                if (asset instanceof EAElectricVehicle || asset instanceof EAChargingSession) {
                     if (!isAssetManagementActive(I_ChargingManagement.class)) {
                         throw new RuntimeException(
                                 "An " + asset.getEAType() + " is found at GC that has an EMS that does not have active charging management."
                         );
                     }
                     flexAssets.removeAll(
-                            findAll(flexAssets, vehicle -> vehicle instanceof J_EAEV
-                            || vehicle instanceof J_EAChargingSession)
+                            findAll(flexAssets, vehicle -> vehicle instanceof EAElectricVehicle
+                            || vehicle instanceof EAChargingSession)
                     );
                     break;
                 } else if (asset instanceof I_HeatingAsset
-                        || asset instanceof J_EAStorageHeat
-                        || asset instanceof J_EAConversionAirConditioner) {
+                        || asset instanceof EAStorageHeat
+                        || asset instanceof EAConversionAirConditioner) {
                     if (!isAssetManagementActive(I_HeatingManagement.class)) {
                         throw new RuntimeException(
                                 "A heating asset of type "
@@ -81,26 +81,26 @@ public interface I_EnergyManagement extends I_StoreStatesAndReset {
                     }
                     flexAssets.removeAll(
                             findAll(flexAssets, heatAsset -> heatAsset instanceof I_HeatingAsset
-                            || heatAsset instanceof J_EAStorageHeat
-                            || heatAsset instanceof J_EAConversionAirConditioner)
+                            || heatAsset instanceof EAStorageHeat
+                            || heatAsset instanceof EAConversionAirConditioner)
                     );
                     break;
-                } else if (asset instanceof J_EAStorageElectric) {
+                } else if (asset instanceof EAStorageElectric) {
                     if (!isAssetManagementActive(I_BatteryManagement.class)) {
                         throw new RuntimeException(
                                 "A battery is found at a GC that has an EMS that does not have active battery management."
                         );
                     }
-                    flexAssets.removeAll(findAll(flexAssets, battery -> battery instanceof J_EAStorageElectric));
+                    flexAssets.removeAll(findAll(flexAssets, battery -> battery instanceof EAStorageElectric));
                     break;
-                } else if (asset instanceof J_EAConversionElectrolyser) {
+                } else if (asset instanceof EAConversionElectrolyser) {
                     if (!isAssetManagementActive(I_ElectrolyserManagement.class)) {
                         throw new RuntimeException(
                                 "An electrolyser is found at a GC that has an EMS that does not have active electrolyser management."
                         );
                     }
                     flexAssets.removeAll(
-                            findAll(flexAssets, electrolyser -> electrolyser instanceof J_EAConversionElectrolyser)
+                            findAll(flexAssets, electrolyser -> electrolyser instanceof EAConversionElectrolyser)
                     );
                     break;
                 } else if (asset.getEAType() == OL_EnergyAssetType.DIESEL_GENERATOR
@@ -117,13 +117,13 @@ public interface I_EnergyManagement extends I_StoreStatesAndReset {
                             || generator.getEAType() == OL_EnergyAssetType.FUEL_CELL)
                     );
                     break;
-                } else if (asset instanceof J_EAFlexProfile) {
+                } else if (asset instanceof EAFlexProfile) {
                     if (!isAssetManagementActive(I_FlexProfileManagement.class)) {
                         throw new RuntimeException(
-                                "A J_EAFlexProfile is found at a GC that has an EMS that does not have an active FlexProfileManagement."
+                                "An EAFlexProfile is found at a GC that has an EMS that does not have an active FlexProfileManagement."
                         );
                     }
-                    flexAssets.removeAll(findAll(flexAssets, flexProfile -> flexProfile instanceof J_EAFlexProfile));
+                    flexAssets.removeAll(findAll(flexAssets, flexProfile -> flexProfile instanceof EAFlexProfile));
                     break;
                 } else {
                     throw new RuntimeException(
@@ -140,7 +140,7 @@ public interface I_EnergyManagement extends I_StoreStatesAndReset {
     }
 
     // Function used to add specific checks to EMS class
-    public void checkConfigurationEMSSpecific(List<J_EAFlex> flexAssetsGCList);
+    public void checkConfigurationEMSSpecific(List<EAFlex> flexAssetsGCList);
 
     // Boolean setting
     public void setChecked(boolean checked);

@@ -12,7 +12,7 @@ import energy.lux.dto.SankeyNodeId;
 import energy.lux.dto.SankeyTotals;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.EnergyCoop;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -108,7 +108,7 @@ public class SankeyChartTest {
     void aConnectionThatOnlyTakesFromTheGridHasNoOwnGenerationBar() {
         GridConnection onlyTakes = null;
         for (GridConnection gridConnection : energyModel.c_gridConnections) {
-            J_RapidRunData yearResults = gridConnection.getRapidRunData();
+            RapidRunData yearResults = gridConnection.getRapidRunData();
             if (yearResults != null
                     && yearResults.getTotalEnergyProduced_MWh() == 0
                     && yearResults.getTotalEnergyImport_MWh() > ONE_KILOWATT_HOUR_MWH) {
@@ -160,7 +160,7 @@ public class SankeyChartTest {
     // ------------------------------------------------------------------ helpers
 
     /** The chart as the results carry it: its flows, and the bars that follow from them. */
-    private static SankeyTotals chartOf(J_RapidRunData yearResults) {
+    private static SankeyTotals chartOf(RapidRunData yearResults) {
         return new SankeyTotals(SankeyChart.of(yearResults).getFlows().toArray(new SankeyFlow[0]));
     }
 
@@ -168,7 +168,7 @@ public class SankeyChartTest {
         return Arrays.stream(chart.getNodes()).map(SankeyNode::getNode).toList();
     }
 
-    private static void assertFlowsAreYearTotals(String scope, J_RapidRunData yearResults) {
+    private static void assertFlowsAreYearTotals(String scope, RapidRunData yearResults) {
         for (SankeyFlow flow : SankeyChart.of(yearResults).getFlows()) {
             assertEquals(yearTotalOf(yearResults, flow), flow.getValue_MWh(), 0.0, scope + ": " + nameOf(flow));
             assertTrue(flow.getValue_MWh() > ONE_KILOWATT_HOUR_MWH, scope + ": " + nameOf(flow) + " is drawn");
@@ -176,7 +176,7 @@ public class SankeyChartTest {
     }
 
     /** The model's own year total behind a flow, found from the names of the two bars it runs between. */
-    private static double yearTotalOf(J_RapidRunData yearResults, SankeyFlow flow) {
+    private static double yearTotalOf(RapidRunData yearResults, SankeyFlow flow) {
         String source = flow.getSource().name();
         String target = flow.getTarget().name();
         if (source.startsWith("IMPORT_")) {

@@ -1,7 +1,7 @@
 package energy.lux.loader;
 import static com.anylogic.engine.UtilitiesCollection.findAll;
 import energy.lux.engine.*;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
+import energy.lux.engine.activitytrackers.ActivityTrackerTrips;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.optionlists.*;
@@ -74,19 +74,19 @@ public final class InterfaceStartup {
      */
     static void f_initialElectricVehiclesOrder(EnergyModel energyModel) {
         // First we make a copy of all the vehicle energy assets
-        List<J_EA> EAs = new ArrayList<>(findAll(energyModel.f_getEnergyAssets(), ea -> !(ea.getOwner() instanceof GCPublicCharger)));
+        List<EA> EAs = new ArrayList<>(findAll(energyModel.f_getEnergyAssets(), ea -> !(ea.getOwner() instanceof GCPublicCharger)));
         EAs = EAs.stream().filter(ea -> ea instanceof I_Vehicle).collect(Collectors.toList());
         // Find all the EVs at the start of the simulation
-        ArrayList<J_EA> otherEAs = EAs.stream().filter(ea -> !(ea instanceof J_EAEV)).collect(Collectors.toCollection(ArrayList::new));
+        ArrayList<EA> otherEAs = EAs.stream().filter(ea -> !(ea instanceof EAElectricVehicle)).collect(Collectors.toCollection(ArrayList::new));
         // We make sure that the EVs at the start of the simulation are the last in the list
-        for (J_EA vehicle : EAs) {
-            if (vehicle instanceof J_EAEV && !(vehicle.getOwner() instanceof GCUtility)) {
+        for (EA vehicle : EAs) {
+            if (vehicle instanceof EAElectricVehicle && !(vehicle.getOwner() instanceof GCUtility)) {
                 // Companies can not get lower EV then current situation
-                otherEAs.add((J_EAEV) vehicle);
+                otherEAs.add((EAElectricVehicle) vehicle);
             }
         }
         ArrayList<I_Vehicle> orderedVehicleList = new ArrayList<>();
-        for (J_EA vehicle : otherEAs) {
+        for (EA vehicle : otherEAs) {
             orderedVehicleList.add((I_Vehicle) vehicle);
         }
         energyModel.orderedCollections.orderedVehicles = orderedVehicleList;
@@ -299,7 +299,7 @@ public final class InterfaceStartup {
         // (including the public-parked-car shuffle on the next line) depends on that cursor. Deleting it
         // would silently move both demos off their anchors. Do not "clean it up".
         List<I_Vehicle> orderedVehiclesPrivateParking = new ArrayList<>();
-        List<J_EAFuelVehicle> allPublicParkedCars = new ArrayList<>();
+        List<EAFuelVehicle> allPublicParkedCars = new ArrayList<>();
         for (GCHouse house : energyModel.Houses) {
             if (house.p_eigenOprit) {
                 orderedVehiclesPrivateParking.addAll(house.c_vehicleAssets);
@@ -326,13 +326,13 @@ public final class InterfaceStartup {
                 GCPublicCharger charger = orderedPublicChargers.get(i);
                 int numberOfCars = numberOfCarsPerCharger.get(i);
 
-                List<J_EAFuelVehicle> assignedCars = new ArrayList<>(allPublicParkedCars.subList(index, index + numberOfCars));
+                List<EAFuelVehicle> assignedCars = new ArrayList<>(allPublicParkedCars.subList(index, index + numberOfCars));
                 energyModel.orderedCollections.mappingOfVehiclesPerCharger.put(charger.p_uid, assignedCars);
 
                 // Place vehicles depending on whether the charger is active
                 if (charger.v_isActive) {
-                    for (J_EAFuelVehicle car : assignedCars) {
-                        J_ActivityTrackerTrips tripTracker = car.getTripTracker(); //Needed, as triptracker is removed when removeEnergyAsset is called.
+                    for (EAFuelVehicle car : assignedCars) {
+                        ActivityTrackerTrips tripTracker = car.getTripTracker(); //Needed, as triptracker is removed when removeEnergyAsset is called.
                         car.removeEnergyAsset();
                         car.setTripTracker(tripTracker);//Re-set the triptracker again, for storing.
                     }

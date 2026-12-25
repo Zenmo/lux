@@ -13,15 +13,15 @@ import com.zenmo.zummon.companysurvey.Trip;
 import com.zenmo.zummon.companysurvey.Trucks;
 import com.zenmo.zummon.companysurvey.Vans;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips.TripRecord;
-import energy.lux.engine.dataclasses.J_AVGC_data;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.dataclasses.J_TimeVariables;
-import energy.lux.engine.dataclasses.J_scenario_Current;
-import energy.lux.engine.dataclasses.J_scenario_Future;
-import energy.lux.engine.energyassets.J_EAEV;
-import energy.lux.engine.energyassets.J_EAFuelVehicle;
+import energy.lux.engine.activitytrackers.ActivityTrackerTrips;
+import energy.lux.engine.activitytrackers.ActivityTrackerTrips.TripRecord;
+import energy.lux.engine.dataclasses.AverageGCData;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
+import energy.lux.engine.dataclasses.CompanyScenarioCurrent;
+import energy.lux.engine.dataclasses.CompanyScenarioFuture;
+import energy.lux.engine.energyassets.EAElectricVehicle;
+import energy.lux.engine.energyassets.EAFuelVehicle;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -48,7 +48,7 @@ public class ZormDriveSchedulesTest {
     private final ZormCompanyBuilder builder = new ZormCompanyBuilder();
     private final RecordingAssetCreator creator = new RecordingAssetCreator();
     private final GridConnection companyGC = new GCUtility();
-    private final J_AVGC_data avgc = J_AVGC_data.builder()
+    private final AverageGCData avgc = AverageGCData.builder()
             .minAnnualTravelDistanceSurveyVehicle_km(1_000)
             .avgAnnualTravelDistancePrivateCar_km(13_000)
             .avgAnnualTravelDistanceVan_km(18_000)
@@ -64,8 +64,8 @@ public class ZormDriveSchedulesTest {
     @BeforeEach
     void createModel() {
         em = new EnergyModel();
-        em.p_timeParameters = new J_TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
-        em.p_timeVariables = new J_TimeVariables(0, em.p_timeParameters);
+        em.p_timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
+        em.p_timeVariables = new TimeVariables(0, em.p_timeParameters);
     }
 
     @Test
@@ -142,8 +142,8 @@ public class ZormDriveSchedulesTest {
     @Test
     void eachVehicleTypeUsesItsOwnSchedulesAndAverageDistance() {
         List<DriveSchedule> schedules = List.of(schedule(1, trip(MONDAY, 8, 0, 9, 0)));
-        J_scenario_Current current = new J_scenario_Current();
-        J_scenario_Future future = new J_scenario_Future();
+        CompanyScenarioCurrent current = new CompanyScenarioCurrent();
+        CompanyScenarioFuture future = new CompanyScenarioFuture();
 
         addCars(new Cars(1, 0, null, null, null, null, null, schedules), true);
         builder.addVans(companyGC, new Vans(1, 0, null, null, null, null, null, schedules), true, current, future, em, creator, avgc, remainingTotals, null);
@@ -164,7 +164,7 @@ public class ZormDriveSchedulesTest {
     }
 
     private void addCars(Cars cars, boolean createElectricEA) {
-        builder.addCars(companyGC, cars, createElectricEA, new J_scenario_Current(), new J_scenario_Future(), em, creator, avgc, remainingTotals, null);
+        builder.addCars(companyGC, cars, createElectricEA, new CompanyScenarioCurrent(), new CompanyScenarioFuture(), em, creator, avgc, remainingTotals, null);
     }
 
     private List<TripRecord> tripRecords(double annualDistance_km, Trip... trips) {
@@ -186,20 +186,20 @@ public class ZormDriveSchedulesTest {
     }
 
     private static final class RecordingAssetCreator extends EnergyAssetCreator {
-        private final List<J_ActivityTrackerTrips> electric = new ArrayList<>();
-        private final List<J_ActivityTrackerTrips> petroleum = new ArrayList<>();
+        private final List<ActivityTrackerTrips> electric = new ArrayList<>();
+        private final List<ActivityTrackerTrips> petroleum = new ArrayList<>();
         private final List<OL_VehicleType> petroleumTypes = new ArrayList<>();
 
         @Override
-        public J_EAEV f_addElectricVehicle(GridConnection gc, OL_VehicleType type, boolean isDefault, double distance_km, double power_kW,
-                                           EnergyModel em, J_AVGC_data avgc, J_ActivityTrackerTrips tripTracker) {
+        public EAElectricVehicle f_addElectricVehicle(GridConnection gc, OL_VehicleType type, boolean isDefault, double distance_km, double power_kW,
+                                           EnergyModel em, AverageGCData avgc, ActivityTrackerTrips tripTracker) {
             electric.add(tripTracker);
             return null;
         }
 
         @Override
-        public J_EAFuelVehicle f_addFuelVehicle(GridConnection gc, OL_VehicleType type, Boolean isDefault, double distance_km, OL_EnergyCarriers fuel,
-                                                EnergyModel em, J_AVGC_data avgc, LoaderRandom random, J_ActivityTrackerTrips tripTracker) {
+        public EAFuelVehicle f_addFuelVehicle(GridConnection gc, OL_VehicleType type, Boolean isDefault, double distance_km, OL_EnergyCarriers fuel,
+                                                EnergyModel em, AverageGCData avgc, LoaderRandom random, ActivityTrackerTrips tripTracker) {
             petroleum.add(tripTracker);
             petroleumTypes.add(type);
             return null;
@@ -213,9 +213,9 @@ public class ZormDriveSchedulesTest {
             return starts_h(petroleum);
         }
 
-        private static List<Integer> starts_h(List<J_ActivityTrackerTrips> trackers) {
+        private static List<Integer> starts_h(List<ActivityTrackerTrips> trackers) {
             List<Integer> starts_h = new ArrayList<>();
-            for (J_ActivityTrackerTrips tracker : trackers) {
+            for (ActivityTrackerTrips tracker : trackers) {
                 starts_h.add(tracker == null ? null : (int) tracker.getTripRecords().get(0).startTime_h());
             }
             return starts_h;

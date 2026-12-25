@@ -2,7 +2,7 @@ package energy.lux.uiservices.engineinterfaces.mobility.companydashboard;
 
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargingManagement;
-import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementMaxAvailablePower;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.ChargingManagementMaximumAvailablePower;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDefDefault;
@@ -53,6 +53,6 @@ public class DashboardSmartChargingCheckbox implements I_InputDefImplementation 
         if (!gc.f_isAssetManagementActive(I_ChargingManagement.class)) {
             return false;
         }
-        return gc.f_getExternalAssetManagement(I_ChargingManagement.class) instanceof J_ChargingManagementMaxAvailablePower;
+        return gc.f_getExternalAssetManagement(I_ChargingManagement.class) instanceof ChargingManagementMaximumAvailablePower;
     }
 }

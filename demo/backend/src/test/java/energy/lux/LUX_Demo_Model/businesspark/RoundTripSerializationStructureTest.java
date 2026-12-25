@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.dataclasses.I_GridOperatorTariffs;
-import energy.lux.engine.dataclasses.J_ConnectionMetaData;
+import energy.lux.engine.dataclasses.ConnectionMetaData;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.loader.Loader;
 import energy.lux.loader.User;
@@ -71,7 +71,7 @@ public class RoundTripSerializationStructureTest {
         assertNotNull(after, "grid operator tariffs must survive deserialisation");
         assertEquals(before.getClass(), after.getClass(), "tariff implementation class preserved");
 
-        J_ConnectionMetaData md = em.c_gridConnections.get(0).v_liveConnectionMetaData;
+        ConnectionMetaData md = em.c_gridConnections.get(0).v_liveConnectionMetaData;
         assertEquals(before.getPhysicalCapacityCost_eurpyr(md), after.getPhysicalCapacityCost_eurpyr(md), "physicalCapacityCost");
         assertEquals(before.getContractCapacityFixedCost_eurpyr(md), after.getContractCapacityFixedCost_eurpyr(md), "contractCapacityFixedCost");
         assertEquals(before.getContractCapacityPrice_eurpkWpyr(md), after.getContractCapacityPrice_eurpkWpyr(md), "contractCapacityPrice");

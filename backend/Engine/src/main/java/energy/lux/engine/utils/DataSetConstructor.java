@@ -19,7 +19,7 @@ public class DataSetConstructor {
    * Returns a new "empty" DataSet.
    * It is empty in the sense that it has value zero for all timesteps that are before the current model time.
    */
-    public static DataSet getNewLiveWeekDataSet(J_TimeParameters timeParameters, J_TimeVariables timeVariables) {
+    public static DataSet getNewLiveWeekDataSet(TimeParameters timeParameters, TimeVariables timeVariables) {
         DataSet ds = new DataSet(roundToInt(HOURS_IN_WEEK / timeParameters.getTimeStep_h()));
 
         double endTime = timeVariables.getAnyLogicTime_h();

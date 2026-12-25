@@ -1,9 +1,9 @@
 package energy.lux.uiservices.engineinterfaces.heat.households;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EA;
-import energy.lux.engine.energyassets.J_EAProduction;
-import energy.lux.engine.energyassets.J_EAStorageHeat;
+import energy.lux.engine.energyassets.EA;
+import energy.lux.engine.energyassets.EAProduction;
+import energy.lux.engine.energyassets.EAStorageHeat;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.optionlists.OL_AmbientTempType;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
@@ -94,7 +94,7 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
             GCHouse house = findFirst(houses, x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
                     OL_AssetFlowCategories.ptProductionHeat_kW
             ));
-            J_EA ptAsset = findFirst(house.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOTHERMAL);
+            EA ptAsset = findFirst(house.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOTHERMAL);
             if (ptAsset != null) {
                 ptAsset.removeEnergyAsset();
                 houses.remove(house);
@@ -105,7 +105,7 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
                     house.p_heatBuffer.removeEnergyAsset();
                 }
                 if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
-                    J_EAProduction pvAsset =
+                    EAProduction pvAsset =
                             findFirst(house.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
                     if (pvAsset != null) {
                         double newInstalledPVCapacity = min(
@@ -131,7 +131,7 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
                 double installedPTCapacity_kW = em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPTPower_kWpm2();
                 // Compensate for pt if it is present (PT verdringt 1 PV-paneel-equivalent)
                 if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
-                    J_EAProduction pvAsset =
+                    EAProduction pvAsset =
                             findFirst(house.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
                     if (pvAsset != null) {
                         double newInstalledPVCapacity = max(
@@ -141,7 +141,7 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
                         pvAsset.setCapacityElectric_kW(newInstalledPVCapacity);
                     }
                 }
-                new J_EAProduction(
+                new EAProduction(
                         house,
                         OL_EnergyAssetType.PHOTOTHERMAL,
                         assetName,
@@ -161,7 +161,7 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
                 double heatCapacity_JpK =
                         em.avgc_data.waterHeatCapacity_JpkgK() * (heatBufferStorageCapacity_m3 * em.avgc_data.waterDensity_kgpm3());
 
-                new J_EAStorageHeat(
+                new EAStorageHeat(
                         house,
                         OL_EnergyAssetType.STORAGE_HEAT,
                         installedPTCapacity_kW,

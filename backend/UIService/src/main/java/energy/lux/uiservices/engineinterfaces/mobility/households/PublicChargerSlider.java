@@ -1,10 +1,10 @@
 package energy.lux.uiservices.engineinterfaces.mobility.households;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
-import energy.lux.engine.energyassets.J_EAFuelVehicle;
+import energy.lux.engine.activitytrackers.ActivityTrackerTrips;
+import energy.lux.engine.energyassets.EAFuelVehicle;
 import energy.lux.engine.gridconnections.GCPublicCharger;
-import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargePoint;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.ChargePoint;
 import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDefDefault;
@@ -59,7 +59,7 @@ public class PublicChargerSlider implements I_InputDefImplementation {
     }
 
     public static boolean isChargingCentre(EnergyModel em, GCPublicCharger charger) {
-        J_ChargePoint chargePoint = charger.f_getChargePoint();
+        ChargePoint chargePoint = charger.f_getChargePoint();
         return chargePoint != null && chargePoint.getNbSockets() != null && chargePoint.getNbSockets() > em.avgc_data.defaultNrOfSocketsPerCharger();
     }
 
@@ -139,7 +139,7 @@ public class PublicChargerSlider implements I_InputDefImplementation {
                 orderedPublicChargers.add(0, gc);
                 currentNbChargers--;
 
-                for (J_EAFuelVehicle car : em.orderedCollections.mappingOfVehiclesPerCharger.get(gc.p_uid)) {
+                for (EAFuelVehicle car : em.orderedCollections.mappingOfVehiclesPerCharger.get(gc.p_uid)) {
                     car.reRegisterEnergyAsset(em.p_timeParameters);
                 }
             } else {
@@ -154,9 +154,9 @@ public class PublicChargerSlider implements I_InputDefImplementation {
                 orderedPublicChargers.add(0, gc);
                 currentNbChargers++;
 
-                for (J_EAFuelVehicle car : em.orderedCollections.mappingOfVehiclesPerCharger.get(gc.p_uid)) {
+                for (EAFuelVehicle car : em.orderedCollections.mappingOfVehiclesPerCharger.get(gc.p_uid)) {
                     //Needed, as triptracker is removed when removeEnergyAsset is called.
-                    J_ActivityTrackerTrips tripTracker = car.getTripTracker();
+                    ActivityTrackerTrips tripTracker = car.getTripTracker();
                     car.removeEnergyAsset();
                     //Re-set the triptracker again, for storing.
                     car.setTripTracker(tripTracker);

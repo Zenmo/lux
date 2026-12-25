@@ -4,7 +4,7 @@ import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.*;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.*;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.*;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -20,7 +20,7 @@ public class ChargingStationBuilder {
     }
 
     /** f_createChargingStations (Functions.java:1645). CS1 is the single active charger; GIS stripped. */
-    public void f_createChargingStations(List<ChargingstationData> c_chargingstation_data, List<ChargerProfileData> c_chargerProfiles_data, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, LoaderRandom random, J_AVGC_data avgc_data) {
+    public void f_createChargingStations(List<ChargingstationData> c_chargingstation_data, List<ChargerProfileData> c_chargerProfiles_data, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, LoaderRandom random, AverageGCData avgc_data) {
         int laadpaal_nr = 1;
         for (ChargingstationData dataChargingStation : c_chargingstation_data) {
             GCPublicCharger chargingStation = energyModel.add_PublicChargers();
@@ -38,7 +38,7 @@ public class ChargingStationBuilder {
             owner.p_actorID = chargingStation.p_ownerID;
             owner.b_dataSharingAgreed = true;
             chargingStation.p_owner = owner;
-            chargingStation.p_address = new J_Address(dataChargingStation.streetname(), dataChargingStation.house_number(),
+            chargingStation.p_address = new Address(dataChargingStation.streetname(), dataChargingStation.house_number(),
                     dataChargingStation.house_letter(), dataChargingStation.house_addition(),
                     dataChargingStation.postalcode(), dataChargingStation.city());
             if (dataChargingStation.connection_capacity_kw() != null) {
@@ -59,19 +59,19 @@ public class ChargingStationBuilder {
             // V1G/V2G capability is hardcoded true in the source (the randomTrue draws are commented out).
             boolean V1GCapable = true;
             boolean V2GCapable = true;
-            chargingStation.f_setChargePoint(new J_ChargePoint(V1GCapable, V2GCapable, numberOfSockets, maxPowerPerSocket_kW));
-            chargingStation.f_setChargingManagement(new J_ChargingManagementSimple(chargingStation, energyModel.p_timeParameters));
+            chargingStation.f_setChargePoint(new ChargePoint(V1GCapable, V2GCapable, numberOfSockets, maxPowerPerSocket_kW));
+            chargingStation.f_setChargingManagement(new ChargingManagementSimple(chargingStation, energyModel.p_timeParameters));
 
             if (dataChargingStation.uses_charging_sessions()) {
                 if (!c_chargerProfiles_data.isEmpty() || !energyModel.c_chargerProfiles.isEmpty()) {
                     int sessionSocketNr = 0;
-                    List<J_ChargingSessionData> chargerProfile = f_getChargerProfile(c_chargerProfiles_data, energyModel, random, avgc_data);
+                    List<ChargingSessionData> chargerProfile = f_getChargerProfile(c_chargerProfiles_data, energyModel, random, avgc_data);
                     for (int i = 0; i < numberOfSockets; i++) {
                         if (i != 0 && numberOfSockets % i == 0) {      // double-modulo re-draw quirk (bug-for-bug)
                             chargerProfile = f_getChargerProfile(c_chargerProfiles_data, energyModel, random, avgc_data);
                             sessionSocketNr = 0;
                         }
-                        new J_EAChargingSession(chargingStation, chargerProfile, sessionSocketNr, energyModel.p_timeParameters);
+                        new EAChargingSession(chargingStation, chargerProfile, sessionSocketNr, energyModel.p_timeParameters);
                         sessionSocketNr++;
                     }
                 } 
@@ -84,7 +84,7 @@ public class ChargingStationBuilder {
                 }
             }
             //Create EA GIS object (building) for the charging centre: it holds the position, and a shape only when the data gives one
-            GIS_Object gisObject = gisBuilder.f_createGISObject( dataChargingStation.gc_name(), dataChargingStation.latitude(), dataChargingStation.longitude(), dataChargingStation.polygon(), OL_GISObjectType.CHARGER, energyModel);
+            GISObject gisObject = gisBuilder.f_createGISObject( dataChargingStation.gc_name(), dataChargingStation.latitude(), dataChargingStation.longitude(), dataChargingStation.polygon(), OL_GISObjectType.CHARGER, energyModel);
             
             //Add to collections
             gisObject.c_containedGridConnections.add(chargingStation);
@@ -94,8 +94,8 @@ public class ChargingStationBuilder {
 
     /** f_getChargerProfile (Functions.java:3232). uniform_discr pool pick WITH removal (branch A) or shared
      *  reference (branch B). The pool {@code db.c_chargerProfiles_data} is mutated by removal. */
-    public List<J_ChargingSessionData> f_getChargerProfile(List<ChargerProfileData> c_chargerProfiles_data, EnergyModel energyModel, LoaderRandom random, J_AVGC_data avgc_data) {
-        List<J_ChargingSessionData> chargerProfile;
+    public List<ChargingSessionData> f_getChargerProfile(List<ChargerProfileData> c_chargerProfiles_data, EnergyModel energyModel, LoaderRandom random, AverageGCData avgc_data) {
+        List<ChargingSessionData> chargerProfile;
         if (c_chargerProfiles_data.size() > 0) {
             chargerProfile = f_createNewChargerProfile(random.removeRandom(c_chargerProfiles_data), random, avgc_data);
             energyModel.c_chargerProfiles.add(chargerProfile);
@@ -105,10 +105,10 @@ public class ChargingStationBuilder {
         return chargerProfile;
     }
 
-    /** f_createNewChargerProfile (Functions.java:3219): one J_ChargingSessionData per session-string. */
-    public List<J_ChargingSessionData> f_createNewChargerProfile(ChargerProfileData chargerProfileData, LoaderRandom random, J_AVGC_data avgc_data) {
+    /** f_createNewChargerProfile (Functions.java:3219): one ChargingSessionData per session-string. */
+    public List<ChargingSessionData> f_createNewChargerProfile(ChargerProfileData chargerProfileData, LoaderRandom random, AverageGCData avgc_data) {
         List<String> chargerProfileDataValues = chargerProfileData.valuesList();
-        List<J_ChargingSessionData> chargerProfile = new ArrayList<>();
+        List<ChargingSessionData> chargerProfile = new ArrayList<>();
         for (int i = 0; i < chargerProfileDataValues.size(); i++) {
             chargerProfile.add(f_createChargingSession(chargerProfileDataValues.get(i), random, avgc_data));
         }
@@ -117,7 +117,7 @@ public class ChargingStationBuilder {
 
     /** f_createChargingSession (Functions.java:3200): decode 7 slash fields (field[4] unused), cap the demand,
      *  and draw the per-session V2G capability. */
-    public J_ChargingSessionData f_createChargingSession(String chargingSessionData, LoaderRandom random, J_AVGC_data avgc_data) {
+    public ChargingSessionData f_createChargingSession(String chargingSessionData, LoaderRandom random, AverageGCData avgc_data) {
         String[] chargingSessionInfo = chargingSessionData.split("/");
         double startIndex = Double.parseDouble(chargingSessionInfo[0]);
         double endIndex = Double.parseDouble(chargingSessionInfo[1]);
@@ -129,7 +129,7 @@ public class ChargingStationBuilder {
         double timeStep_h = 0.25;
         // Cap charging demand to what is actually possible: power * (charge interval in quarter-hours) * 0.25 h.
         chargingDemand_kWh = Math.min(chargingPower_kW * (endIndex - startIndex) * 0.25, chargingDemand_kWh);
-        return new J_ChargingSessionData(startIndex, endIndex, chargingDemand_kWh, batteryCap_kWh, chargingPower_kW, socket, isV2GCapable, timeStep_h);
+        return new ChargingSessionData(startIndex, endIndex, chargingDemand_kWh, batteryCap_kWh, chargingPower_kW, socket, isV2GCapable, timeStep_h);
     }
 
 

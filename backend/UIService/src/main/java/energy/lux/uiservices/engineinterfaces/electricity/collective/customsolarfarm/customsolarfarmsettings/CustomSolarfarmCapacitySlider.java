@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.electricity.collective.customsolarfarm.customsolarfarmsettings;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -48,7 +48,7 @@ public class CustomSolarfarmCapacitySlider implements I_InputDefImplementation {
     }
 
     public static double capacity_kW(GridConnection gc) {
-        J_EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+        EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
         return pv != null ? pv.getCapacityElectric_kW() : 0.0;
     }
 
@@ -65,7 +65,7 @@ public class CustomSolarfarmCapacitySlider implements I_InputDefImplementation {
 
     // Effect
     public static void setCapacity_kWpha(GridConnection gc, double capacity_kWpha) {
-        J_EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
+        EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
         if (pv == null) {
             return;
         }

@@ -7,9 +7,9 @@ import energy.lux.dto.TotalsItem
 import energy.lux.dto.TotalsPart
 import energy.lux.dto.TotalsPeriod
 import energy.lux.dto.TotalsSplit
-import energy.lux.engine.dataclasses.J_AssetsMetaData
-import energy.lux.engine.dataclasses.J_RapidRunData
-import energy.lux.engine.dataclasses.J_TimeParameters
+import energy.lux.engine.dataclasses.AssetsMetaData
+import energy.lux.engine.dataclasses.RapidRunData
+import energy.lux.engine.dataclasses.TimeParameters
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import energy.lux.uiservices.charts.NetLoadHeatmapChart
@@ -27,11 +27,11 @@ import org.junit.jupiter.api.Test
 class ChartClassesTest {
     private val timeParameters = timeParametersOf(14 * 24)
 
-    private fun timeParametersOf(hours: Int) = J_TimeParameters(1.0, 2023, 0.0, hours.toDouble(), 26, 2)
+    private fun timeParametersOf(hours: Int) = TimeParameters(1.0, 2023, 0.0, hours.toDouble(), 26, 2)
 
-    private fun run(hours: Int = 14 * 24, timeParameters: J_TimeParameters = this.timeParameters): J_RapidRunData {
-        val data = J_RapidRunData(timeParameters, true)
-        data.assetsMetaData = J_AssetsMetaData()
+    private fun run(hours: Int = 14 * 24, timeParameters: TimeParameters = this.timeParameters): RapidRunData {
+        val data = RapidRunData(timeParameters, true)
+        data.assetsMetaData = AssetsMetaData()
         val electricity = EnumSet.of(OL_EnergyCarriers.ELECTRICITY)
         data.initializeAccumulators(
             electricity,
@@ -171,9 +171,9 @@ class ChartClassesTest {
         assertTrue(profiles.windows.all { window -> window.stacks.none { it.carrier == CarrierSelection.HEAT } })
     }
 
-    private fun atesRun(): J_RapidRunData {
-        val data = J_RapidRunData(timeParameters, true)
-        data.assetsMetaData = J_AssetsMetaData()
+    private fun atesRun(): RapidRunData {
+        val data = RapidRunData(timeParameters, true)
+        data.assetsMetaData = AssetsMetaData()
         val carriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY, OL_EnergyCarriers.HEAT)
         val flows = mapOf(
             OL_AssetFlowCategories.spaceHeating_kW to 10.0,

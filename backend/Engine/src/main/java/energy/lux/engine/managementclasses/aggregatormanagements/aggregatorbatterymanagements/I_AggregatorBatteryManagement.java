@@ -7,7 +7,7 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.engine.managementclasses.aggregatormanagements.I_AggregatorAssetManagement;
 
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
@@ -23,5 +23,5 @@ public interface I_AggregatorBatteryManagement extends I_AggregatorAssetManageme
         return I_AggregatorBatteryManagement.class;
     }
 
-    void manageExternalBatterySetpoints(J_TimeVariables timeVariables);
+    void manageExternalBatterySetpoints(TimeVariables timeVariables);
 }

@@ -3,8 +3,8 @@ package energy.lux.loader;
 import java.util.List;
 import energy.lux.engine.EnergyModel;
 import energy.lux.loader.utils.ConversionUtil;
-import energy.lux.engine.J_ProfilePointer;
-import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.ProfilePointer;
+import energy.lux.engine.dataclasses.TimeParameters;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
 import energy.lux.loader.datarecords.CustomProfileData;
 import energy.lux.loader.datarecords.DefaultProfilesData;
@@ -65,15 +65,15 @@ public class EngineProfileBuilder {
         energyModel.p_cookingPatternCsv = d.cookingPatternCSV();
     }
 
-    public static J_ProfilePointer f_createEngineProfile(EnergyModel energyModel, String id, double[] args,
+    public static ProfilePointer f_createEngineProfile(EnergyModel energyModel, String id, double[] args,
                                                          double[] vals, OL_ProfileUnits units) {
-        J_ProfilePointer pp = f_createProfilePointer(id, args, vals, units, null, energyModel.p_timeParameters);
+        ProfilePointer pp = f_createProfilePointer(id, args, vals, units, null, energyModel.p_timeParameters);
         energyModel.f_addProfile(pp);
         return pp;
     }
 
-    public static J_ProfilePointer f_createProfilePointer(String profileID, double[] arguments, double[] values,
-                                                          OL_ProfileUnits units, Double offset_h, J_TimeParameters timeParameters) {
+    public static ProfilePointer f_createProfilePointer(String profileID, double[] arguments, double[] values,
+                                                          OL_ProfileUnits units, Double offset_h, TimeParameters timeParameters) {
         double simTimeStep_h = timeParameters.getTimeStep_h();
         double dataTimeStep_h = (arguments[arguments.length - 1] - arguments[0]) / (arguments.length - 1);
         double dataStartTime_h = (offset_h != null) ? arguments[0] - offset_h : arguments[0]; // :5255
@@ -93,7 +93,7 @@ public class EngineProfileBuilder {
         } else {                                                                  // :5271 equal -> store as-is
             a_profile = values;
         }
-        return new J_ProfilePointer(profileID, a_profile, dataTimeStep_h, dataStartTime_h, units); // :5274
+        return new ProfilePointer(profileID, a_profile, dataTimeStep_h, dataStartTime_h, units); // :5274
     }
 
     /**

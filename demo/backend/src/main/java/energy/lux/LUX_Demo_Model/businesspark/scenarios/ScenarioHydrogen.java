@@ -5,8 +5,8 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import static java.lang.Math.ceil;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_scenario_Current;
-import energy.lux.engine.dataclasses.J_scenario_Future;
+import energy.lux.engine.dataclasses.CompanyScenarioCurrent;
+import energy.lux.engine.dataclasses.CompanyScenarioFuture;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.uiservices.scenarios.I_Scenario;
 import energy.lux.uiservices.scenarios.ScenarioFuturePlansCompanies;
@@ -65,8 +65,8 @@ public class ScenarioHydrogen implements I_Scenario {
     private void f_convertEVTrucksToHydrogen(EnergyModel energyModel) {
         if (energyModel.UtilityConnections.isEmpty()) { return; }
         for (GridConnection GC : energyModel.UtilityConnections) {
-            J_scenario_Current cur = energyModel.c_scenarioMap_Current.get(GC.p_uid);
-            J_scenario_Future fut = energyModel.c_scenarioMap_Future.get(GC.p_uid);
+            CompanyScenarioCurrent cur = energyModel.c_scenarioMap_Current.get(GC.p_uid);
+            CompanyScenarioFuture fut = energyModel.c_scenarioMap_Future.get(GC.p_uid);
             if (cur == null || fut == null) { continue; }
 
             int newEVTrucksFutureScenario = fut.getPlannedEVTrucks() - cur.getCurrentEVTrucks();

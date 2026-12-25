@@ -4,10 +4,10 @@ import energy.lux.dto.AssetDataResponse
 import energy.lux.dto.dtoJson
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.I_AssetOwner
-import energy.lux.engine.J_ProfilePointer
-import energy.lux.engine.dataclasses.J_TimeParameters
-import energy.lux.engine.energyassets.J_EA
-import energy.lux.engine.energyassets.J_EAProduction
+import energy.lux.engine.ProfilePointer
+import energy.lux.engine.dataclasses.TimeParameters
+import energy.lux.engine.energyassets.EA
+import energy.lux.engine.energyassets.EAProduction
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_EnergyAssetType
 import energy.lux.engine.optionlists.OL_EnergyCarriers
@@ -32,15 +32,15 @@ class AssetDataEndpointTest {
 
     /** Lets a PV asset be made without the connection wiring it into the model, which needs a full setup. */
     private val noOwner = object : I_AssetOwner {
-        override fun f_connectToJ_EA(ea: J_EA, timeParameters: J_TimeParameters?) {}
-        override fun f_removeTheJ_EA(ea: J_EA) {}
+        override fun f_connectToJ_EA(ea: EA, timeParameters: TimeParameters?) {}
+        override fun f_removeTheJ_EA(ea: EA) {}
         override fun f_isActive() = true
     }
 
     private fun GridConnection.placePV(capacity_kW: Double) {
-        val profile = J_ProfilePointer(null, null, 0.25, 0.0, OL_ProfileUnits.NORMALIZEDPOWER)
+        val profile = ProfilePointer(null, null, 0.25, 0.0, OL_ProfileUnits.NORMALIZEDPOWER)
         c_productionAssets.add(
-            J_EAProduction(noOwner, OL_EnergyAssetType.PHOTOVOLTAIC, null, OL_EnergyCarriers.ELECTRICITY, capacity_kW, null, profile)
+            EAProduction(noOwner, OL_EnergyAssetType.PHOTOVOLTAIC, null, OL_EnergyCarriers.ELECTRICITY, capacity_kW, null, profile)
         )
     }
 

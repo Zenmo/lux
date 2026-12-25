@@ -1,8 +1,8 @@
 package energy.lux.uiservices.engineinterfaces.electricity.households;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.J_ProfilePointer;
-import energy.lux.engine.energyassets.J_EAConsumption;
+import energy.lux.engine.ProfilePointer;
+import energy.lux.engine.energyassets.EAConsumption;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -81,13 +81,13 @@ public class HouseholdCookingSlider implements I_InputDefImplementation {
         while (nbHousesWithElectricCooking > nbHousesWithElectricCookingGoal) {
             // remove excess
             GCHouse house = randomWhere(gcListHouses, x -> x.p_cookingMethod == OL_HouseholdCookingMethod.ELECTRIC, rng);
-            J_EAConsumption cookingAsset =
+            EAConsumption cookingAsset =
                     findFirst(house.c_consumptionAssets, p -> p.getEAType() == OL_EnergyAssetType.ELECTRIC_HOB);
             if (cookingAsset != null) {
                 double yearlyCookingDemand_kWh = cookingAsset.getBaseConsumption_kWh();
                 cookingAsset.removeEnergyAsset();
-                J_ProfilePointer pp = em.f_findProfile("default_house_cooking_demand_fr");
-                new J_EAConsumption(
+                ProfilePointer pp = em.f_findProfile("default_house_cooking_demand_fr");
+                new EAConsumption(
                         house,
                         OL_EnergyAssetType.GAS_HOB,
                         "default_house_cooking_demand_fr",
@@ -107,13 +107,13 @@ public class HouseholdCookingSlider implements I_InputDefImplementation {
             if (house == null) {
                 throw new RuntimeException("No gridconnection without GAS cooking asset found! ...");
             } else {
-                J_EAConsumption cookingAsset =
+                EAConsumption cookingAsset =
                         findFirst(house.c_consumptionAssets, p -> p.getEAType() == OL_EnergyAssetType.GAS_HOB);
                 if (cookingAsset != null) {
                     double yearlyCookingDemand_kWh = cookingAsset.getBaseConsumption_kWh();
                     cookingAsset.removeEnergyAsset();
-                    J_ProfilePointer pp = em.f_findProfile("default_house_cooking_demand_fr");
-                    new J_EAConsumption(
+                    ProfilePointer pp = em.f_findProfile("default_house_cooking_demand_fr");
+                    new EAConsumption(
                             house,
                             OL_EnergyAssetType.ELECTRIC_HOB,
                             "default_house_cooking_demand_fr",

@@ -9,10 +9,10 @@ import energy.lux.dto.LiveDataScope
 import energy.lux.dto.TimeSeriesMeta
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.actors.EnergyCoop
-import energy.lux.engine.dataclasses.J_LiveData
-import energy.lux.engine.dataclasses.J_TimeVariables
-import energy.lux.engine.datastructures.J_FlowsMap
-import energy.lux.engine.datastructures.J_ValueMap
+import energy.lux.engine.dataclasses.LiveData
+import energy.lux.engine.dataclasses.TimeVariables
+import energy.lux.engine.datastructures.FlowsMap
+import energy.lux.engine.datastructures.ValueMap
 import energy.lux.engine.gridconnections.GCUtility
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
@@ -232,19 +232,19 @@ class LiveDataStreamTest {
 
     /** The clock as a step leaves it: the time variables describe that step, the step counter points at the next. */
     private fun moveClockTo(model: EnergyModel, step: Int) {
-        model.p_timeVariables = J_TimeVariables(step, model.p_timeParameters)
+        model.p_timeVariables = TimeVariables(step, model.p_timeParameters)
         model.v_timeStepsElapsed = step + 1
     }
 
     /** What [liveData] writes down at the model's current moment: [demand_kW] of electricity used. */
-    private fun log(model: EnergyModel, liveData: J_LiveData, demand_kW: Double) {
-        val demand = J_FlowsMap().addFlow(OL_EnergyCarriers.ELECTRICITY, demand_kW)
+    private fun log(model: EnergyModel, liveData: LiveData, demand_kW: Double) {
+        val demand = FlowsMap().addFlow(OL_EnergyCarriers.ELECTRICITY, demand_kW)
         liveData.addTimeStep(
             model.p_timeVariables.anyLogicTime_h,
             demand,
             demand,
-            J_FlowsMap(),
-            J_ValueMap(OL_AssetFlowCategories::class.java),
+            FlowsMap(),
+            ValueMap(OL_AssetFlowCategories::class.java),
             0.0,
             demand_kW,
             0.0,

@@ -8,11 +8,11 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
 import energy.lux.engine.actors.ConnectionOwner;
-import energy.lux.engine.dataclasses.J_Address;
-import energy.lux.engine.energyassets.J_EAConversion;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.dataclasses.Address;
+import energy.lux.engine.energyassets.EAConversion;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCEnergyConversion;
-import energy.lux.engine.managementclasses.assetmanagements.backupgeneratormanagements.J_BackupGeneratorManagementGridNodeCongestion;
+import energy.lux.engine.managementclasses.assetmanagements.backupgeneratormanagements.BackupGeneratorManagementGridNodeCongestion;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -40,7 +40,7 @@ public class BackupGeneratorGCBuilder {
 
                 backupGeneratorGC.p_gridConnectionID = dataBackupGenerator.gc_id();
 
-                backupGeneratorGC.p_address = new J_Address(dataBackupGenerator.streetname(), dataBackupGenerator.house_number(), dataBackupGenerator.house_letter(), dataBackupGenerator.house_addition(), dataBackupGenerator.postalcode(), dataBackupGenerator.city());
+                backupGeneratorGC.p_address = new Address(dataBackupGenerator.streetname(), dataBackupGenerator.house_number(), dataBackupGenerator.house_letter(), dataBackupGenerator.house_addition(), dataBackupGenerator.postalcode(), dataBackupGenerator.city());
 
                 double physicalCapacity_kW = dataBackupGenerator.connection_capacity_kw();
                 double contractedFeedinCapacity_kW = dataBackupGenerator.contracted_feedin_capacity_kw() != null ? dataBackupGenerator.contracted_feedin_capacity_kw() : physicalCapacity_kW;
@@ -83,7 +83,7 @@ public class BackupGeneratorGCBuilder {
             }
 
             if (dataBackupGenerator.polygon() != null) {
-                GIS_Object area = gisBuilder.f_createGISObject(dataBackupGenerator.gc_name(), dataBackupGenerator.latitude(), dataBackupGenerator.longitude(), dataBackupGenerator.polygon(), f_getGISObjectType(dataBackupGenerator.energycarrier()), energyModel);
+                GISObject area = gisBuilder.f_createGISObject(dataBackupGenerator.gc_name(), dataBackupGenerator.latitude(), dataBackupGenerator.longitude(), dataBackupGenerator.polygon(), f_getGISObjectType(dataBackupGenerator.energycarrier()), energyModel);
 
                 area.c_containedGridConnections.add(backupGeneratorGC);
                 backupGeneratorGC.c_connectedGISObjects.add(area);
@@ -91,18 +91,18 @@ public class BackupGeneratorGCBuilder {
         }
     }
 
-    protected J_EAConversion f_addBackupGeneratorAsset(GCEnergyConversion backupGeneratorGC, BackupGeneratorData dataBackupGenerator, EnergyModel energyModel) {
+    protected EAConversion f_addBackupGeneratorAsset(GCEnergyConversion backupGeneratorGC, BackupGeneratorData dataBackupGenerator, EnergyModel energyModel) {
         OL_EnergyCarriers energyCarrier = dataBackupGenerator.energycarrier();
         if (energyCarrier == null) {
             throw new RuntimeException("Backup generator " + dataBackupGenerator.gc_id() + " has no energycarrier.");
         }
         switch (energyCarrier) {
             case PETROLEUM_FUEL:
-                return new J_EAConversion(backupGeneratorGC, OL_EnergyAssetType.DIESEL_GENERATOR, dataBackupGenerator.capacity_electric_kw(), dataBackupGenerator.efficiency(), OL_EnergyCarriers.ELECTRICITY, energyCarrier, null, OL_AssetFlowCategories.dieselGeneratorProductionElectric_kW, energyModel.p_timeParameters);
+                return new EAConversion(backupGeneratorGC, OL_EnergyAssetType.DIESEL_GENERATOR, dataBackupGenerator.capacity_electric_kw(), dataBackupGenerator.efficiency(), OL_EnergyCarriers.ELECTRICITY, energyCarrier, null, OL_AssetFlowCategories.dieselGeneratorProductionElectric_kW, energyModel.p_timeParameters);
             case METHANE:
-                return new J_EAConversion(backupGeneratorGC, OL_EnergyAssetType.METHANE_GENERATOR, dataBackupGenerator.capacity_electric_kw(), dataBackupGenerator.efficiency(), OL_EnergyCarriers.ELECTRICITY, energyCarrier, null, OL_AssetFlowCategories.methaneGeneratorProductionElectric_kW, energyModel.p_timeParameters);
+                return new EAConversion(backupGeneratorGC, OL_EnergyAssetType.METHANE_GENERATOR, dataBackupGenerator.capacity_electric_kw(), dataBackupGenerator.efficiency(), OL_EnergyCarriers.ELECTRICITY, energyCarrier, null, OL_AssetFlowCategories.methaneGeneratorProductionElectric_kW, energyModel.p_timeParameters);
             case HYDROGEN:
-                return new J_EAConversion(backupGeneratorGC, OL_EnergyAssetType.FUEL_CELL, dataBackupGenerator.capacity_electric_kw(), dataBackupGenerator.efficiency(), OL_EnergyCarriers.ELECTRICITY, energyCarrier, null, OL_AssetFlowCategories.hydrogenFuelCellProductionElectric_kW, energyModel.p_timeParameters);
+                return new EAConversion(backupGeneratorGC, OL_EnergyAssetType.FUEL_CELL, dataBackupGenerator.capacity_electric_kw(), dataBackupGenerator.efficiency(), OL_EnergyCarriers.ELECTRICITY, energyCarrier, null, OL_AssetFlowCategories.hydrogenFuelCellProductionElectric_kW, energyModel.p_timeParameters);
             default:
                 throw new RuntimeException("Backup generator " + dataBackupGenerator.gc_id() + " has energycarrier " + energyCarrier + ", only PETROLEUM_FUEL, METHANE and HYDROGEN are supported.");
         }
@@ -113,7 +113,7 @@ public class BackupGeneratorGCBuilder {
         if (targetGridNode == null) {
             throw new RuntimeException("Backup generator " + backupGeneratorGC.p_gridConnectionID + " has no existing grid node (gridnode_id = " + backupGeneratorGC.p_parentNodeElectricID + ") to steer on.");
         }
-        backupGeneratorGC.f_setExternalAssetManagement(new J_BackupGeneratorManagementGridNodeCongestion(backupGeneratorGC, targetGridNode, energyModel.p_timeParameters));
+        backupGeneratorGC.f_setExternalAssetManagement(new BackupGeneratorManagementGridNodeCongestion(backupGeneratorGC, targetGridNode, energyModel.p_timeParameters));
     }
 
     protected OL_GISObjectType f_getGISObjectType(OL_EnergyCarriers energyCarrier) {

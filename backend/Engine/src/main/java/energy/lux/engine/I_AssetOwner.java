@@ -7,8 +7,8 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.energyassets.J_EA;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.energyassets.EA;
 
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 @JsonTypeInfo(
@@ -18,9 +18,9 @@ import energy.lux.engine.energyassets.J_EA;
 property = "type"
         )
 public interface I_AssetOwner {
-    void f_connectToJ_EA(J_EA ea, J_TimeParameters timeParameters);
+    void f_connectToJ_EA(EA ea, TimeParameters timeParameters);
 
-    void f_removeTheJ_EA(J_EA ea);
+    void f_removeTheJ_EA(EA ea);
 
     boolean f_isActive();
 }

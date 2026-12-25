@@ -4,8 +4,8 @@ import static com.anylogic.engine.Utilities.roundToInt;
 import static com.anylogic.engine.Utilities.traceln;
 
 import energy.lux.engine.energyassets.I_Vehicle;
-import energy.lux.engine.energyassets.J_EAProduction;
-import energy.lux.engine.dataclasses.J_AVGC_data;
+import energy.lux.engine.energyassets.EAProduction;
+import energy.lux.engine.dataclasses.AverageGCData;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.engine.optionlists.OL_BatteryOperationMode;
 import energy.lux.engine.optionlists.OL_ChargingAttitude;
@@ -25,7 +25,7 @@ public final class ETMScenarioSettingsBuilder {
 	private ETMScenarioSettingsBuilder() {
 	}
 
-	public static Map<String, GCNBHScenarioSettings> build(ETMScenarioData etm, Collection<GCNeighborhood> neighborhoods, J_AVGC_data avgc_data) {
+	public static Map<String, GCNBHScenarioSettings> build(ETMScenarioData etm, Collection<GCNeighborhood> neighborhoods, AverageGCData avgc_data) {
 		Map<String, GCNBHScenarioSettings> settings = new LinkedHashMap<>();
 		for (GCNeighborhood nbh : neighborhoods) {
 			settings.put(nbh.p_gridConnectionID, build(nbh, neighborhoods, etm, avgc_data));
@@ -33,7 +33,7 @@ public final class ETMScenarioSettingsBuilder {
 		return settings;
 	}
 
-	public static GCNBHScenarioSettings build(GCNeighborhood nbh, Collection<GCNeighborhood> scope, ETMScenarioData etm, J_AVGC_data avgc_data) {
+	public static GCNBHScenarioSettings build(GCNeighborhood nbh, Collection<GCNeighborhood> scope, ETMScenarioData etm, AverageGCData avgc_data) {
 		double scenarioPeriod = etm.endYear() - etm.startYear();
 
 		//Generation
@@ -319,7 +319,7 @@ public final class ETMScenarioSettingsBuilder {
 
 	static double existingSolarField_kW(GCNeighborhood nbh) {
 		double total = 0;
-		for (J_EAProduction solarfarm : nbh.existingSolarfarms) {
+		for (EAProduction solarfarm : nbh.existingSolarfarms) {
 			total += solarfarm.getCapacityElectric_kW();
 		}
 		return total;
@@ -327,7 +327,7 @@ public final class ETMScenarioSettingsBuilder {
 
 	static double existingWind_kW(GCNeighborhood nbh) {
 		double total = 0;
-		for (J_EAProduction windfarm : nbh.existingWindfarms) {
+		for (EAProduction windfarm : nbh.existingWindfarms) {
 			total += windfarm.getCapacityElectric_kW();
 		}
 		return total;

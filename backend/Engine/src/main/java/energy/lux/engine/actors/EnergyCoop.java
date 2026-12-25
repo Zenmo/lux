@@ -42,10 +42,10 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     public String v_contractEnergySupplier;
     public String v_contractGridOperator;
     public boolean v_enable_nfATO_b = false;
-    public J_DeliveryContract v_contractDelivery;
-    public J_TransportContract v_contractTransport;
-    public J_TaxContract v_contractTax;
-    public J_ConnectionContract v_contractConnection;
+    public DeliveryContract v_contractDelivery;
+    public TransportContract v_contractTransport;
+    public TaxContract v_contractTax;
+    public ConnectionContract v_contractConnection;
     public double v_balanceElectricityDelivery_eur = 0;
     public double v_balanceElectricityTransport_eur = 0;
     public double v_balanceElectricityTax_eur = 0;
@@ -64,16 +64,16 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     public double v_assetDepreciation_eur = 0;
     public double v_currentEnergyCurtailed_kW;
     public double v_currentOwnElectricityProduction_kW;
-    public ZeroAccumulator acc_totalOwnElectricityProduction_kW;
+    public Accumulator acc_totalOwnElectricityProduction_kW;
     public double v_currentCustomerFeedIn_kW;
-    public ZeroAccumulator acc_totalCustomerFeedIn_kW;
-    public J_FlowsMap fm_currentConsumptionFlows_kW = new J_FlowsMap();
-    public J_FlowsMap fm_currentProductionFlows_kW = new J_FlowsMap();
-    public J_FlowsMap fm_currentBalanceFlows_kW = new J_FlowsMap();
+    public Accumulator acc_totalCustomerFeedIn_kW;
+    public FlowsMap fm_currentConsumptionFlows_kW = new FlowsMap();
+    public FlowsMap fm_currentProductionFlows_kW = new FlowsMap();
+    public FlowsMap fm_currentBalanceFlows_kW = new FlowsMap();
     public double v_currentPrimaryEnergyProduction_kW;
     public double v_currentFinalEnergyConsumption_kW;
     public double v_currentPrimaryEnergyProductionHeatpumps_kW;
-    public ZeroAccumulator acc_totalCustomerDelivery_kW;
+    public Accumulator acc_totalCustomerDelivery_kW;
     public double v_currentCustomerDelivery_kW;
     public double v_totalCustomerFeedIn_MWh;
     public double v_totalCustomerDelivery_MWh;
@@ -86,18 +86,18 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     public double v_cumulativeIndividualSelfconsumptionEnergy_MWh;
     public double v_cumulativeIndividualPeakFeedin_kW;
     public double v_cumulativeIndividualPeakDelivery_kW;
-    public J_RapidRunData v_previousRunData = null;
-    public J_RapidRunData v_rapidRunData;
-    public J_LiveData v_liveData;
-    public J_AssetsMetaData v_liveAssetsMetaData = new J_AssetsMetaData(this);
-    public J_ConnectionMetaData v_liveConnectionMetaData = new J_ConnectionMetaData(this);
-    public J_ValueMap fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
+    public RapidRunData v_previousRunData = null;
+    public RapidRunData v_rapidRunData;
+    public LiveData v_liveData;
+    public AssetsMetaData v_liveAssetsMetaData = new AssetsMetaData(this);
+    public ConnectionMetaData v_liveConnectionMetaData = new ConnectionMetaData(this);
+    public ValueMap fm_currentAssetFlows_kW = new ValueMap(OL_AssetFlowCategories.class);
     public double v_batteryStoredEnergy_kWh;
-    public J_RapidRunData v_originalRapidRunData;
+    public RapidRunData v_originalRapidRunData;
     public double v_cumulativeIndividualPeakFeedinOriginal_kW;
     public double v_cumulativeIndividualPeakDeliveryOriginal_kW;
-    public J_FlowsMap fm_consumptionForHeating_kW = new J_FlowsMap();
-    public J_FlowsMap fm_heatFromEnergyCarrier_kW = new J_FlowsMap();
+    public FlowsMap fm_consumptionForHeating_kW = new FlowsMap();
+    public FlowsMap fm_heatFromEnergyCarrier_kW = new FlowsMap();
     public I_AggregatorEnergyManagement p_aggregatorEnergyManagement;
     @JsonIgnore public tools.jackson.databind.node.ArrayNode p_actorContractList;
     public double p_connectionCapacity_kW;
@@ -113,7 +113,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     public Actor p_heatSupplier;
     public double p_yearlyOperationalCosts_eur;
     public boolean p_applyKostprijsPlus;
-    public ArrayList<J_Contract> c_actorContracts = new ArrayList<>();
+    public ArrayList<Contract> c_actorContracts = new ArrayList<>();
     public ArrayList<Actor> c_coopMembers = new ArrayList<>();
     public ArrayList<Actor> c_coopCustomers = new ArrayList<>();
     public ArrayList<GridConnection> c_memberGridConnections = new ArrayList<>();
@@ -125,15 +125,15 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         super(uid);
     }
 
-    public J_RapidRunData getRapidRunData() {
+    public RapidRunData getRapidRunData() {
         return v_rapidRunData;
     }
 
-    public J_LiveData getLiveData() {
+    public LiveData getLiveData() {
         return v_liveData;
     }
 
-    public J_RapidRunData getPreviousRapidRunData() {
+    public RapidRunData getPreviousRapidRunData() {
         return v_previousRunData;
     }
 
@@ -141,7 +141,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     public void onCreate() {
         super.onCreate();
 
-        v_liveData = new J_LiveData();
+        v_liveData = new LiveData();
         v_liveData.activeEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         v_liveData.activeProductionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         v_liveData.activeConsumptionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
@@ -187,11 +187,11 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         v_totalOwnElectricityProduction_MWh = acc_totalOwnElectricityProduction_kW.getIntegral_kWh() / 1000;
     }
 
-    public double f_getGroupContractDeliveryCapacity_kW(J_RapidRunData rapidRunData, J_TimeParameters timeParameters) {
+    public double f_getGroupContractDeliveryCapacity_kW(RapidRunData rapidRunData, TimeParameters timeParameters) {
         return f_getGroupContractDeliveryCapacity_kW(rapidRunData.getLoadDurationCurves(), timeParameters);
     }
 
-    public static double f_getGroupContractDeliveryCapacity_kW(J_LoadDurationCurves loadDurationCurves, J_TimeParameters timeParameters) {
+    public static double f_getGroupContractDeliveryCapacity_kW(LoadDurationCurves loadDurationCurves, TimeParameters timeParameters) {
         DataSet data_netbelastingDuurkromme_kW = loadDurationCurves.ds_loadDurationCurveTotal_kW;
         int arraySize = data_netbelastingDuurkromme_kW.size();
         if (arraySize < 8760 / timeParameters.getTimeStep_h()) {
@@ -202,7 +202,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         }
     }
 
-    public double f_getGroupContractFeedinCapacity_kW(J_RapidRunData rapidRunData, J_TimeParameters timeParameters) {
+    public double f_getGroupContractFeedinCapacity_kW(RapidRunData rapidRunData, TimeParameters timeParameters) {
         DataSet data_netbelastingDuurkromme_kW = rapidRunData.getLoadDurationCurves().ds_loadDurationCurveTotal_kW;
         int arraySize = data_netbelastingDuurkromme_kW.size();
         if (arraySize < 8760 / timeParameters.getTimeStep_h()) {
@@ -250,9 +250,9 @@ public class EnergyCoop extends Actor implements I_EnergyData {
 
         for (int i = 0; i < liveWeekSize; i++) {
             // Variables for each timestep
-            J_FlowsMap fm_demand_kW = new J_FlowsMap();
-            J_FlowsMap fm_supply_kW = new J_FlowsMap();
-            J_ValueMap<OL_AssetFlowCategories> fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
+            FlowsMap fm_demand_kW = new FlowsMap();
+            FlowsMap fm_supply_kW = new FlowsMap();
+            ValueMap<OL_AssetFlowCategories> fm_currentAssetFlows_kW = new ValueMap(OL_AssetFlowCategories.class);
 
             double electricityDemandCapacityLiveWeek_kW = 0;
             double electricitySupplyCapacityLiveWeek_kW = 0;
@@ -321,19 +321,19 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         return index >= 0 ? dataSet.getY(index) : 0;
     }
 
-    public void f_startAfterDeserialisation(J_TimeParameters timeParameters) {
-        acc_totalOwnElectricityProduction_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
-        acc_totalCustomerDelivery_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
-        acc_totalCustomerFeedIn_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
+    public void f_startAfterDeserialisation(TimeParameters timeParameters) {
+        acc_totalOwnElectricityProduction_kW = new Accumulator(true, timeParameters.getTimeStep_h(), 8760);
+        acc_totalCustomerDelivery_kW = new Accumulator(true, timeParameters.getTimeStep_h(), 8760);
+        acc_totalCustomerFeedIn_kW = new Accumulator(true, timeParameters.getTimeStep_h(), 8760);
 
-        fm_currentProductionFlows_kW = new J_FlowsMap();
-        fm_currentConsumptionFlows_kW = new J_FlowsMap();
-        fm_currentBalanceFlows_kW = new J_FlowsMap();
-        fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
-        fm_heatFromEnergyCarrier_kW = new J_FlowsMap();
-        fm_consumptionForHeating_kW = new J_FlowsMap();
+        fm_currentProductionFlows_kW = new FlowsMap();
+        fm_currentConsumptionFlows_kW = new FlowsMap();
+        fm_currentBalanceFlows_kW = new FlowsMap();
+        fm_currentAssetFlows_kW = new ValueMap(OL_AssetFlowCategories.class);
+        fm_heatFromEnergyCarrier_kW = new FlowsMap();
+        fm_consumptionForHeating_kW = new FlowsMap();
 
-        v_liveData = new J_LiveData();
+        v_liveData = new LiveData();
         v_liveData.activeEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         v_liveData.activeProductionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         v_liveData.activeConsumptionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
@@ -360,13 +360,13 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         return this.c_memberGridConnections;
     }
 
-    public void f_addMemberGCs(List<GridConnection> gcList, J_TimeParameters timeParameters) {
+    public void f_addMemberGCs(List<GridConnection> gcList, TimeParameters timeParameters) {
         f_initializeCustomCoop(gcList, timeParameters);
         // Adding this coop to the list of coops in the GC
         gcList.forEach(gc -> gc.c_parentCoops.add(this));
     }
 
-    public void f_removeMemberGCs(List<GridConnection> gcList, J_TimeParameters timeParameters) {
+    public void f_removeMemberGCs(List<GridConnection> gcList, TimeParameters timeParameters) {
         c_memberGridConnections.removeAll(gcList);
         List<GridConnection> newMemberGridConnectionsList = new ArrayList<GridConnection>(c_memberGridConnections);
         c_memberGridConnections.clear();
@@ -386,7 +386,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
 
     public void f_setExternalAggregatorAssetManagement(I_AggregatorAssetManagement externalAggregatorAssetManagement) {
         if (this.p_aggregatorEnergyManagement == null) {
-            this.p_aggregatorEnergyManagement = new J_AggregatorEnergyManagementDefault(
+            this.p_aggregatorEnergyManagement = new AggregatorEnergyManagementDefault(
                     this,
                     energyModel.p_timeParameters
             );
@@ -478,7 +478,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     */
     }
 
-    public void f_calculateEnergyBalance(J_TimeVariables timeVariables, boolean isRapidRun) {
+    public void f_calculateEnergyBalance(TimeVariables timeVariables, boolean isRapidRun) {
         // Only electricity production from 'members' as opposed to 'customers'.
         v_currentOwnElectricityProduction_kW = 0;
         // Feedin from customers (self-consumption behind-the-meter is not counted for customers)
@@ -593,7 +593,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         return energyPrice_eurpkWh;
     }
 
-    public void f_initialize(J_TimeParameters timeParameters) {
+    public void f_initialize(TimeParameters timeParameters) {
         double cumulativeContractedDeliveryCapacity_kW = 0;
         double cumulativeContractedFeedinCapacity_kW = 0;
         boolean cumulativeContractedDeliveryCapacityKnown = true;
@@ -638,9 +638,9 @@ public class EnergyCoop extends Actor implements I_EnergyData {
                 false
         );
 
-        acc_totalOwnElectricityProduction_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
-        acc_totalCustomerDelivery_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
-        acc_totalCustomerFeedIn_kW = new ZeroAccumulator(true, timeParameters.getTimeStep_h(), 8760);
+        acc_totalOwnElectricityProduction_kW = new Accumulator(true, timeParameters.getTimeStep_h(), 8760);
+        acc_totalCustomerDelivery_kW = new Accumulator(true, timeParameters.getTimeStep_h(), 8760);
+        acc_totalCustomerFeedIn_kW = new Accumulator(true, timeParameters.getTimeStep_h(), 8760);
         // ========== LIVE WEEK DATASETS ==========//
         v_liveData.dsm_liveDemand_kW.createEmptyDataSets(
                 v_liveData.activeConsumptionEnergyCarriers,
@@ -662,7 +662,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         v_electricitySurplusLowPassed_kW += v_lowPassFactor_fr * (v_electricitySurplus_kW - v_electricitySurplusLowPassed_kW);
     }
 
-    void f_updateLiveDataSets(J_TimeVariables timeVariables) {
+    void f_updateLiveDataSets(TimeVariables timeVariables) {
         v_liveData.addTimeStep(
                 timeVariables.getAnyLogicTime_h(),
                 fm_currentBalanceFlows_kW,
@@ -816,7 +816,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         // am_winterWeekProductionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
     }
 
-    public void f_initializeCustomCoop(List<GridConnection> gcList, J_TimeParameters timeParameters) {
+    public void f_initializeCustomCoop(List<GridConnection> gcList, TimeParameters timeParameters) {
         c_memberGridConnections.addAll(gcList);
         // Basic initialization
         f_initialize(timeParameters);
@@ -955,7 +955,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         }
     }
 
-    void f_rapidRunDataLogging(J_TimeVariables timeVariables) {
+    void f_rapidRunDataLogging(TimeVariables timeVariables) {
         // EnergyCoop specific
         acc_totalOwnElectricityProduction_kW.addStep(v_currentOwnElectricityProduction_kW);
         acc_totalCustomerDelivery_kW.addStep(v_currentCustomerDelivery_kW);
@@ -1011,10 +1011,10 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         return installedBatteryStorageCapacity_MWh;
     }
 
-    void f_createAndInitializeRapidRunDataClass(J_TimeParameters timeParameters) {
+    void f_createAndInitializeRapidRunDataClass(TimeParameters timeParameters) {
         // Create rapid run data class used to collect rapid run data of other gc
-        v_rapidRunData = new J_RapidRunData(timeParameters, true);
-        v_rapidRunData.assetsMetaData = new J_AssetsMetaData(this);
+        v_rapidRunData = new RapidRunData(timeParameters, true);
+        v_rapidRunData.assetsMetaData = new AssetsMetaData(this);
 
         EnumSet<OL_EnergyCarriers> activeEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         EnumSet<OL_EnergyCarriers> activeConsumptionEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
@@ -1066,7 +1066,7 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         );
     }
 
-    public void f_operateAggregatorEnergyManagement(J_TimeVariables timeVariables) {
+    public void f_operateAggregatorEnergyManagement(TimeVariables timeVariables) {
         if (p_aggregatorEnergyManagement != null) {
             p_aggregatorEnergyManagement.operateAggregatorEnergyManagement(timeVariables);
         }
@@ -1223,10 +1223,10 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         }
     }
 
-    void f_createAndInitializeOriginalRapidRunDataClass(J_TimeParameters timeParameters) {
+    void f_createAndInitializeOriginalRapidRunDataClass(TimeParameters timeParameters) {
         // Create rapid run data class used to collect rapid run data of other gc
-        v_originalRapidRunData = new J_RapidRunData(timeParameters, true);
-        v_originalRapidRunData.assetsMetaData = new J_AssetsMetaData(this);
+        v_originalRapidRunData = new RapidRunData(timeParameters, true);
+        v_originalRapidRunData.assetsMetaData = new AssetsMetaData(this);
 
         EnumSet<OL_EnergyCarriers> activeEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         EnumSet<OL_EnergyCarriers> activeConsumptionEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);

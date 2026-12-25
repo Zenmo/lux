@@ -1,19 +1,19 @@
 package energy.lux.uiservices.engineinterfaces.flex;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.dataclasses.TimeParameters;
 import energy.lux.engine.gridconnections.GCNeighborhood;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementLocalBalancing;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPrice;
-import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementLocalBalancing;
-import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementSimple;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementLocalBalancing;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementPrice;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.ChargingManagementLocalBalancing;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.ChargingManagementSimple;
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I_CurtailManagement;
-import energy.lux.engine.managementclasses.assetmanagements.flexprofilemanagements.J_FlexProfileManagementDefault;
-import energy.lux.engine.managementclasses.assetmanagements.flexprofilemanagements.J_FlexProfileManagementHeatprofileNBH;
+import energy.lux.engine.managementclasses.assetmanagements.flexprofilemanagements.FlexProfileManagementDefault;
+import energy.lux.engine.managementclasses.assetmanagements.flexprofilemanagements.FlexProfileManagementHeatprofileNeighborhood;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.I_HeatingManagement;
-import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementDefault;
-import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementNBHLocalBalanceExternal;
-import energy.lux.engine.managementclasses.energymanagements.J_EnergyManagementNBHLocalBalanceInternal;
+import energy.lux.engine.managementclasses.energymanagements.EnergyManagementDefault;
+import energy.lux.engine.managementclasses.energymanagements.EnergyManagementNeighborhoodLocalBalanceExternal;
+import energy.lux.engine.managementclasses.energymanagements.EnergyManagementNeighborhoodLocalBalanceInternal;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
 import energy.lux.uiservices.inputs.InputDefDefault;
@@ -94,10 +94,10 @@ public class RegionEMSRadioButton implements I_InputDefImplementation {
     }
 
     private static int emsOptionIndex(GCNeighborhood NBH) {
-        if (NBH.f_getEnergyManagement() instanceof J_EnergyManagementNBHLocalBalanceExternal || NBH.f_getEnergyManagement() instanceof J_EnergyManagementNBHLocalBalanceInternal) {
+        if (NBH.f_getEnergyManagement() instanceof EnergyManagementNeighborhoodLocalBalanceExternal || NBH.f_getEnergyManagement() instanceof EnergyManagementNeighborhoodLocalBalanceInternal) {
             return LOCAL_BALANCE;
         }
-        if (NBH.f_getEnergyManagement() instanceof J_EnergyManagementDefault) {
+        if (NBH.f_getEnergyManagement() instanceof EnergyManagementDefault) {
             return SIMPLE;
         }
         return VARYING;
@@ -105,20 +105,20 @@ public class RegionEMSRadioButton implements I_InputDefImplementation {
 
     public static void f_setDefaultEMS(EnergyModel em, GCNeighborhood GCNBH) {
         if (GCNBH.f_getEnergyManagement() != null) {
-            J_TimeParameters timeParameters = em.p_timeParameters;
+            TimeParameters timeParameters = em.p_timeParameters;
             I_HeatingManagement currentHeatingManagement = GCNBH.f_getHeatingManagement();
             I_CurtailManagement currentCurtailManagement = GCNBH.f_getExternalAssetManagement(I_CurtailManagement.class);
-            GCNBH.f_setEnergyManagement(new J_EnergyManagementDefault(GCNBH, timeParameters));
+            GCNBH.f_setEnergyManagement(new EnergyManagementDefault(GCNBH, timeParameters));
             if (currentHeatingManagement != null) {
                 GCNBH.f_setHeatingManagement(currentHeatingManagement);
             }
             if (currentCurtailManagement != null) {
                 GCNBH.f_setExternalAssetManagement(currentCurtailManagement);
             }
-            GCNBH.f_setBatteryManagement(new J_BatteryManagementPrice(GCNBH, timeParameters));
-            GCNBH.f_setChargingManagement(new J_ChargingManagementSimple(GCNBH, timeParameters));
+            GCNBH.f_setBatteryManagement(new BatteryManagementPrice(GCNBH, timeParameters));
+            GCNBH.f_setChargingManagement(new ChargingManagementSimple(GCNBH, timeParameters));
             if (GCNBH.c_flexProfileAssets.size() > 0) {
-                GCNBH.f_setExternalAssetManagement(new J_FlexProfileManagementDefault(GCNBH, timeParameters));
+                GCNBH.f_setExternalAssetManagement(new FlexProfileManagementDefault(GCNBH, timeParameters));
             }
         } else {
             traceln("GCNBH found without management!");
@@ -134,10 +134,10 @@ public class RegionEMSRadioButton implements I_InputDefImplementation {
     }
 
     public static void f_setLocalBalanceEMS_External(EnergyModel em, GCNeighborhood GCNBH) {
-        J_TimeParameters timeParameters = em.p_timeParameters;
+        TimeParameters timeParameters = em.p_timeParameters;
         I_HeatingManagement currentHeatingManagement = GCNBH.f_getHeatingManagement();
         I_CurtailManagement currentCurtailManagement = GCNBH.f_getExternalAssetManagement(I_CurtailManagement.class);
-        GCNBH.f_setEnergyManagement(new J_EnergyManagementNBHLocalBalanceExternal(GCNBH, timeParameters));
+        GCNBH.f_setEnergyManagement(new EnergyManagementNeighborhoodLocalBalanceExternal(GCNBH, timeParameters));
         if (currentHeatingManagement != null) {
             GCNBH.f_setHeatingManagement(currentHeatingManagement);
         }
@@ -145,17 +145,17 @@ public class RegionEMSRadioButton implements I_InputDefImplementation {
             GCNBH.f_setExternalAssetManagement(currentCurtailManagement);
         }
         if (GCNBH.c_flexProfileAssets.size() > 0) {
-            GCNBH.f_setExternalAssetManagement(new J_FlexProfileManagementHeatprofileNBH(GCNBH, timeParameters));
+            GCNBH.f_setExternalAssetManagement(new FlexProfileManagementHeatprofileNeighborhood(GCNBH, timeParameters));
         }
-        GCNBH.f_setBatteryManagement(new J_BatteryManagementLocalBalancing(GCNBH, timeParameters));
-        GCNBH.f_setChargingManagement(new J_ChargingManagementLocalBalancing(GCNBH, timeParameters));
+        GCNBH.f_setBatteryManagement(new BatteryManagementLocalBalancing(GCNBH, timeParameters));
+        GCNBH.f_setChargingManagement(new ChargingManagementLocalBalancing(GCNBH, timeParameters));
     }
 
     public static void f_setLocalBalanceEMS_Internal(EnergyModel em, GCNeighborhood GCNBH) {
-        J_TimeParameters timeParameters = em.p_timeParameters;
+        TimeParameters timeParameters = em.p_timeParameters;
         I_HeatingManagement currentHeatingManagement = GCNBH.f_getHeatingManagement();
         I_CurtailManagement currentCurtailManagement = GCNBH.f_getExternalAssetManagement(I_CurtailManagement.class);
-        GCNBH.f_setEnergyManagement(new J_EnergyManagementNBHLocalBalanceInternal(GCNBH, timeParameters));
+        GCNBH.f_setEnergyManagement(new EnergyManagementNeighborhoodLocalBalanceInternal(GCNBH, timeParameters));
         if (currentHeatingManagement != null) {
             GCNBH.f_setHeatingManagement(currentHeatingManagement);
         }

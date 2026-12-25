@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.electricity.collective.custombattery.customgridbatterysettings;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAStorageElectric;
+import energy.lux.engine.energyassets.EAStorageElectric;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
@@ -49,13 +49,13 @@ public class CustomBatteryStorageSlider implements I_InputDefImplementation {
     }
 
     public static double storage_MWh(GridConnection gc) {
-        J_EAStorageElectric asset = gc.p_batteryAsset;
+        EAStorageElectric asset = gc.p_batteryAsset;
         return asset != null ? asset.getStorageCapacity_kWh() / 1000.0 : 0.0;
     }
 
     // Effect
     public static void setStorage_MWh(EnergyModel em, GridConnection gc, double storage_MWh) {
-        J_EAStorageElectric asset = gc.p_batteryAsset;
+        EAStorageElectric asset = gc.p_batteryAsset;
         if (asset == null) {
             return;
         }

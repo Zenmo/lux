@@ -4,8 +4,8 @@ import energy.lux.dto.Co2CarrierDto;
 import energy.lux.dto.Co2Dto;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.dataclasses.J_RapidRunData;
-import energy.lux.engine.datastructures.ZeroAccumulator;
+import energy.lux.engine.dataclasses.RapidRunData;
+import energy.lux.engine.datastructures.Accumulator;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.ArrayList;
@@ -37,7 +37,7 @@ public final class Co2Chart {
     /**
      * The chart of a scope with year results of its own: the area, a connection or a group of connections.
      */
-    public static Co2Dto of(EnergyModel energyModel, J_RapidRunData rapidRunData) {
+    public static Co2Dto of(EnergyModel energyModel, RapidRunData rapidRunData) {
         List<OL_EnergyCarriers> carriers = new ArrayList<>();
         List<double[]> monthlyPerCarrier_kg = new ArrayList<>();
         for (OL_EnergyCarriers carrier : CARRIER_ORDER) {
@@ -51,7 +51,7 @@ public final class Co2Chart {
             )) {
                 continue;
             }
-            ZeroAccumulator balance = rapidRunData.am_totalBalanceAccumulators_kW.get(carrier);
+            Accumulator balance = rapidRunData.am_totalBalanceAccumulators_kW.get(carrier);
             if (balance == null) {
                 continue;
             }
@@ -68,7 +68,7 @@ public final class Co2Chart {
      */
     public static Co2Dto ofGridNode(EnergyModel energyModel, GridNode gridNode) {
         OL_EnergyCarriers carrier = gridNode.p_energyCarrier;
-        ZeroAccumulator balance;
+        Accumulator balance;
         if (carrier == OL_EnergyCarriers.ELECTRICITY) {
             balance = gridNode.acc_annualElectricityBalance_kW;
         } else if (carrier == OL_EnergyCarriers.HEAT) {
@@ -123,7 +123,7 @@ public final class Co2Chart {
      */
     private static double[] monthlyEmissions_kg(
             EnergyModel energyModel,
-            ZeroAccumulator balance,
+            Accumulator balance,
             OL_EnergyCarriers carrier
     ) {
         double[] balance_kW = balance.getTimeSeries_kW();

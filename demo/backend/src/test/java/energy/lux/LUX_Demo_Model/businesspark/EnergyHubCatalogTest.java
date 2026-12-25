@@ -15,7 +15,7 @@ import energy.lux.dto.CatalogTab;
 import energy.lux.dto.EnergyHubState;
 import energy.lux.dto.ValuesRequest;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
@@ -428,7 +428,7 @@ public class EnergyHubCatalogTest {
 
     private static double installedPv_kW(GridConnection gc) {
         double total = 0;
-        for (J_EAProduction ea : gc.c_productionAssets) {
+        for (EAProduction ea : gc.c_productionAssets) {
             if (ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
                 total += ea.getCapacityElectric_kW();
             }

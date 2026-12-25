@@ -88,13 +88,13 @@ public enum CompanyScenarioRadioButton {
 
     /**
      * applyCurrentToCompany — mirrors {@code f_setScenarioCurrent} (UI_company Functions.java:136-232), reading the
-     * GC's {@link J_scenario_Current} from {@code em.c_scenarioMap_Current}. Savings literally 0; PV/battery use the
+     * GC's {@link CompanyScenarioCurrent} from {@code em.c_scenarioMap_Current}. Savings literally 0; PV/battery use the
      * preset mins ({@code v_minPVSlider=roundToInt(currentPV_kW)}, {@code v_minBatSlider=roundToInt(
      * currentBatteryCapacity_kWh)}); curtailment {@code setSelected(false, notify=FALSE)} (quirk 6 — does NOT fire
      * removal). {@code f_setActive} runs LAST.
      */
     public static void applyCurrentToCompany(EnergyModel em, GridConnection GC) {
-        J_scenario_Current s = em.c_scenarioMap_Current.get(GC.p_uid);
+        CompanyScenarioCurrent s = em.c_scenarioMap_Current.get(GC.p_uid);
         if (s == null) {
             return; // not a scenario-tracked company GC
         }
@@ -148,13 +148,13 @@ public enum CompanyScenarioRadioButton {
 
     /**
      * applyFutureToCompany — drives the EXACT {@code f_setScenarioFuture} (UI_company Functions.java:1-95) order,
-     * reading the GC's {@link J_scenario_Future} from {@code em.c_scenarioMap_Future} (keyed by {@code p_uid}).
+     * reading the GC's {@link CompanyScenarioFuture} from {@code em.c_scenarioMap_Future} (keyed by {@code p_uid}).
      * Slider/radio/checkbox {@code setValue}/{@code setSelected} calls are folded into the effect functions their
      * action bodies invoke. Savings + curtailment are no-ops (fields never set, quirk 3). {@code f_setActive} runs
      * LAST (rebuilds active-asset metadata for a GC that flips active-state).
      */
     public static void applyFutureToCompany(EnergyModel em, GridConnection GC) {
-        J_scenario_Future s = em.c_scenarioMap_Future.get(GC.p_uid);
+        CompanyScenarioFuture s = em.c_scenarioMap_Future.get(GC.p_uid);
         if (s == null) {
             return; // not a scenario-tracked company GC
         }

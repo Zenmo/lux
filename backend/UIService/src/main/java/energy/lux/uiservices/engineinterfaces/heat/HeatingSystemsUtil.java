@@ -2,8 +2,8 @@ package energy.lux.uiservices.engineinterfaces.heat;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.dataclasses.J_AVGC_data;
-import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.dataclasses.AverageGCData;
+import energy.lux.engine.dataclasses.TimeParameters;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.gridconnections.GCUtility;
@@ -263,14 +263,14 @@ public class HeatingSystemsUtil {
             double maxHeatOutputPower_kW
     ) {
         maxHeatOutputPower_kW = maxHeatOutputPower_kW * 2;
-        J_AVGC_data avgc_data = em.avgc_data;
-        J_TimeParameters timeParameters = em.p_timeParameters;
+        AverageGCData avgc_data = em.avgc_data;
+        TimeParameters timeParameters = em.p_timeParameters;
         switch (heatAssetType) {
             case GAS_BURNER:
                 {
                     double heatOutputCapacityGasBurner_kW =
                             max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
-                    new J_EAConversionGasBurner(
+                    new EAConversionGasBurner(
                             parentGC,
                             heatOutputCapacityGasBurner_kW,
                             avgc_data.avgEfficiencyGasBurner_fr(),
@@ -294,7 +294,7 @@ public class HeatingSystemsUtil {
                     );
                     double heatOutputCapacityGasBurner_kW =
                             max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
-                    new J_EAConversionGasBurner(
+                    new EAConversionGasBurner(
                             parentGC,
                             heatOutputCapacityGasBurner_kW,
                             avgc_data.avgEfficiencyGasBurner_fr(),
@@ -325,7 +325,7 @@ public class HeatingSystemsUtil {
                     double outputTemperature_degC = avgc_data.avgOutputTemperatureCHP_degC();
                     double efficiency =
                             avgc_data.avgEfficiencyCHP_thermal_fr() + avgc_data.avgEfficiencyCHP_electric_fr();
-                    new J_EAConversionGasCHP(
+                    new EAConversionGasCHP(
                             parentGC,
                             outputCapacityElectric_kW,
                             maxHeatOutputPower_kW,
@@ -341,7 +341,7 @@ public class HeatingSystemsUtil {
                             max(avgc_data.minDistrictHeatingDeliverySetOutputCapacity_kW(), maxHeatOutputPower_kW);
                     double outputTemperature_degC = avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
                     double efficiency = avgc_data.avgEfficiencyDistrictHeatingDeliverySet_fr();
-                    new J_EAConversionHeatDeliverySet(
+                    new EAConversionHeatDeliverySet(
                             parentGC,
                             heatOutputCapacityDeliverySet_kW,
                             efficiency,
@@ -359,7 +359,7 @@ public class HeatingSystemsUtil {
                     }
                     double inputCapacityElectric_kW =
                             max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / cop);
-                    J_EAConversionHeatPump heatPump = addHeatPump(
+                    EAConversionHeatPump heatPump = addHeatPump(
                             parentGC,
                             timeParameters,
                             inputCapacityElectric_kW,
@@ -376,16 +376,16 @@ public class HeatingSystemsUtil {
         }
     }
 
-    private static J_EAConversionHeatPump addHeatPump(
+    private static EAConversionHeatPump addHeatPump(
             GridConnection parentGC,
-            J_TimeParameters timeParameters,
+            TimeParameters timeParameters,
             double inputCapacityElectric_kW,
             double efficiency,
             double outputTemperature_degC,
             double baseTemperature_degC,
             OL_AmbientTempType ambientTempType
     ) {
-        return new J_EAConversionHeatPump(
+        return new EAConversionHeatPump(
                 parentGC,
                 inputCapacityElectric_kW,
                 efficiency,

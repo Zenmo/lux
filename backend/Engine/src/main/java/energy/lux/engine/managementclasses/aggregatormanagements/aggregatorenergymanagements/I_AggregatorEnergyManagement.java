@@ -8,7 +8,7 @@ import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
 import energy.lux.engine.I_StoreStatesAndReset;
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.engine.managementclasses.aggregatormanagements.I_AggregatorAssetManagement;
 import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.I_ChargingManagement;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.I_HeatingManagement;
@@ -36,7 +36,7 @@ public interface I_AggregatorEnergyManagement extends I_StoreStatesAndReset {
 
     // code
     // Manage EMS (Called by GC)
-    public void operateAggregatorEnergyManagement(J_TimeVariables timeVariables);
+    public void operateAggregatorEnergyManagement(TimeVariables timeVariables);
 
     // Set sub managements
     default void setExternalAggregatorAssetManagement(I_AggregatorAssetManagement aggregatorAssetManagementInstance) {

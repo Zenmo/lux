@@ -18,8 +18,8 @@ import energy.lux.dto.ModelCostsDto;
 import energy.lux.dto.TotalCosts;
 import energy.lux.dto.TotalCostsDto;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.AverageGCEconomicData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.loader.Loader;
@@ -79,8 +79,8 @@ public class CapexMaintenanceChartTest {
     /** The investment is a price per kW plus a price per asset. The running costs follow the same two parts. */
     @Test
     void everyAssetTypeOfTheAreaGivesWhatItCostsToBuyAndToKeepRunning() {
-        J_RapidRunData area = energyModel.getRapidRunData();
-        J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
+        RapidRunData area = energyModel.getRapidRunData();
+        AverageGCEconomicData economicData = energyModel.avgc_data.economicAVGC();
         CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, area, null);
 
         assertTrue(chart.getAssets().length >= 2, "the area has solar panels and more");
@@ -161,8 +161,8 @@ public class CapexMaintenanceChartTest {
      */
     @Test
     void theCompanyWithMoreSolarPanelsEarnsItsAddedInvestmentBack() {
-        J_RapidRunData scenario = changedCompany.getRapidRunData();
-        J_RapidRunData currentSituation = changedCompany.v_originalRapidRunData;
+        RapidRunData scenario = changedCompany.getRapidRunData();
+        RapidRunData currentSituation = changedCompany.v_originalRapidRunData;
         assertNotNull(currentSituation, "the company delivered own data, so there is a current situation");
         assertFalse(scenario == currentSituation, "the second run made new results");
         double savingOnEnergyAndConnection_eurpyr = 50_000.0;

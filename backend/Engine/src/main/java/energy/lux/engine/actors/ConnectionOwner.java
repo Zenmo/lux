@@ -9,7 +9,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import energy.lux.engine.*;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.dataclasses.contracts.*;
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.gis.GISBuilding;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
 import java.util.*;
@@ -20,10 +20,10 @@ public class ConnectionOwner extends Actor {
     public double v_electricityVariablePrice_eurpkWh;
     public TreeMap<Double, Double> v_priceBandsDelivery;
     public double v_currentNodalPrice_eurpkWh = 0;
-    public J_DeliveryContract v_contractDelivery;
-    public J_TransportContract v_contractTransport;
-    public J_TaxContract v_contractTax;
-    public J_ConnectionContract v_contractConnection;
+    public DeliveryContract v_contractDelivery;
+    public TransportContract v_contractTransport;
+    public TaxContract v_contractTax;
+    public ConnectionContract v_contractConnection;
     public TreeMap<Double, Double> v_priceBandsTransport;
     public TreeMap<Double, Double> v_priceBandsTax;
     public double v_methanePrice_eurpkWh;
@@ -40,9 +40,9 @@ public class ConnectionOwner extends Actor {
     public String p_energyCoopID;
     public boolean b_dataSharingAgreed = true;
     public boolean b_dataIsAccessible = true;
-    public ArrayList<J_Contract> c_actorContracts = new ArrayList<>();
+    public ArrayList<Contract> c_actorContracts = new ArrayList<>();
     public ArrayList<GridConnection> c_ownedGridConnections = new ArrayList<>();
-    public ArrayList<GIS_Building> c_ownedBuildings = new ArrayList<>();
+    public ArrayList<GISBuilding> c_ownedBuildings = new ArrayList<>();
 
     public void f_resetStates() {
         // Reset energytotals
@@ -174,11 +174,11 @@ public class ConnectionOwner extends Actor {
         double taxFeedin_eurpkWh = 0.0;
         double proportionalTax_pct = 21;
         /*if (p_actorID.equals("logistics0owner")){
-    	v_contractDelivery = new J_DeliveryContract("coop1", OL_DeliveryContractType.ELECTRICITY_FIXED, OL_EnergyCarriers.ELECTRICITY, deliveryPrice_eurpkWh, feedinPrice_eurpkWh, annualFee_eur);
+    	v_contractDelivery = new DeliveryContract("coop1", OL_DeliveryContractType.ELECTRICITY_FIXED, OL_EnergyCarriers.ELECTRICITY, deliveryPrice_eurpkWh, feedinPrice_eurpkWh, annualFee_eur);
     } else {
-    	v_contractDelivery = new J_DeliveryContract(defaultSupplier, OL_DeliveryContractType.ELECTRICITY_FIXED, OL_EnergyCarriers.ELECTRICITY, deliveryPrice_eurpkWh, feedinPrice_eurpkWh, annualFee_eur);
+    	v_contractDelivery = new DeliveryContract(defaultSupplier, OL_DeliveryContractType.ELECTRICITY_FIXED, OL_EnergyCarriers.ELECTRICITY, deliveryPrice_eurpkWh, feedinPrice_eurpkWh, annualFee_eur);
     }*/
-        v_contractDelivery = new J_DeliveryContract(
+        v_contractDelivery = new DeliveryContract(
                 defaultSupplier,
                 OL_DeliveryContractType.ELECTRICITY_FIXED,
                 OL_EnergyCarriers.ELECTRICITY,
@@ -187,7 +187,7 @@ public class ConnectionOwner extends Actor {
                 annualFee_eur
         );
 
-        v_contractTransport = new J_TransportContract(
+        v_contractTransport = new TransportContract(
                 defaultGridOperator,
                 OL_TransportContractType.DEFAULT,
                 OL_EnergyCarriers.ELECTRICITY,
@@ -196,7 +196,7 @@ public class ConnectionOwner extends Actor {
                 annualFee_eur
         );
 
-        v_contractConnection = new J_ConnectionContract(
+        v_contractConnection = new ConnectionContract(
                 defaultGridOperator,
                 OL_ConnectionContractType.DEFAULT,
                 OL_EnergyCarriers.ELECTRICITY,
@@ -206,7 +206,7 @@ public class ConnectionOwner extends Actor {
                 annualFee_eur
         );
 
-        v_contractTax = new J_TaxContract(
+        v_contractTax = new TaxContract(
                 defaultGovernmentLayer,
                 OL_EnergyCarriers.ELECTRICITY,
                 taxDelivery_eurpkWh,

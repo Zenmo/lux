@@ -1,0 +1,55 @@
+package energy.lux.engine.managementclasses.aggregatormanagements.aggregatorbatterymanagements;
+
+import static com.anylogic.engine.Utilities.*;
+import static com.anylogic.engine.UtilitiesArray.*;
+import static com.anylogic.engine.UtilitiesCollection.*;
+
+import com.anylogic.engine.*;
+import com.anylogic.engine.analysis.*;
+import energy.lux.engine.actors.EnergyCoop;
+import energy.lux.engine.dataclasses.TimeVariables;
+
+/**
+ * AggregatorBatteryManagementOff
+ */
+public class AggregatorBatteryManagementOff implements I_AggregatorBatteryManagement {
+    /**
+     * This number is here for model snapshot storing purpose<br>
+     * It needs to be changed when this class gets changed
+     */
+    private static final long serialVersionUID = 1L;
+    EnergyCoop energyCoop;
+
+    /**
+     * Default constructor
+     */
+    public AggregatorBatteryManagementOff() {
+    }
+
+    public AggregatorBatteryManagementOff(EnergyCoop energyCoop) {
+        this.energyCoop = energyCoop;
+    }
+
+    public void manageExternalBatterySetpoints(TimeVariables timeVariables) {
+        // Do nothing
+    }
+
+    public void restoreStates() {
+        // Nothing to store/reset
+    }
+
+    @Override
+    public String toString() {
+        return super.toString();
+    }
+
+    // Get parentagent
+    public Agent getParentAgent() {
+        return this.energyCoop;
+    }
+
+    // Store and reset states
+    public void storeStatesAndReset() {
+        // Nothing to store/reset
+    }
+}

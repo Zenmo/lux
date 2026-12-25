@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
 import org.junit.jupiter.api.Test;
 
@@ -13,10 +13,10 @@ class ElectricityPriceProfileTest {
 
     private static EnergyModel modelWithPrices() {
         EnergyModel em = new EnergyModel();
-        em.p_timeVariables = new J_TimeVariables();
-        em.c_electricityPricePerScenarioYear_eurpMWh.put(2025, new J_ProfilePointer("day_ahead_price_2025_eurpMWh", new double[] {10, 20, 30, 40}, 1.0, 0.0, OL_ProfileUnits.PRICE_EURPMWH));
-        em.c_electricityPricePerScenarioYear_eurpMWh.put(2050, new J_ProfilePointer("day_ahead_price_2050_eurpMWh", new double[] {1, 2, 3, 4}, 1.0, 0.0, OL_ProfileUnits.PRICE_EURPMWH));
-        em.pp_dayAheadElectricityPricing_eurpMWh = new J_ProfilePointer("epex_price_eurpMWh", new double[] {10, 20, 30, 40}, 1.0, 0.0, OL_ProfileUnits.PRICE_EURPMWH);
+        em.p_timeVariables = new TimeVariables();
+        em.c_electricityPricePerScenarioYear_eurpMWh.put(2025, new ProfilePointer("day_ahead_price_2025_eurpMWh", new double[] {10, 20, 30, 40}, 1.0, 0.0, OL_ProfileUnits.PRICE_EURPMWH));
+        em.c_electricityPricePerScenarioYear_eurpMWh.put(2050, new ProfilePointer("day_ahead_price_2050_eurpMWh", new double[] {1, 2, 3, 4}, 1.0, 0.0, OL_ProfileUnits.PRICE_EURPMWH));
+        em.pp_dayAheadElectricityPricing_eurpMWh = new ProfilePointer("epex_price_eurpMWh", new double[] {10, 20, 30, 40}, 1.0, 0.0, OL_ProfileUnits.PRICE_EURPMWH);
         em.f_addProfile(em.pp_dayAheadElectricityPricing_eurpMWh);
         em.v_electricityPriceScenarioYear = 2025;
         return em;
@@ -25,7 +25,7 @@ class ElectricityPriceProfileTest {
     @Test
     void scenarioYearPriceReplacesTheValuesOfTheModelPrice() {
         EnergyModel em = modelWithPrices();
-        J_ProfilePointer modelPrice = em.pp_dayAheadElectricityPricing_eurpMWh;
+        ProfilePointer modelPrice = em.pp_dayAheadElectricityPricing_eurpMWh;
 
         em.f_setElectricityPriceScenarioYear(2050);
 
@@ -46,8 +46,8 @@ class ElectricityPriceProfileTest {
 
     @Test
     void profileWithAnotherResolutionIsRefused() {
-        J_ProfilePointer hourly = new J_ProfilePointer("a", new double[] {1, 2}, 1.0, 0.0, OL_ProfileUnits.PRICE_EURPMWH);
-        J_ProfilePointer quarterHourly = new J_ProfilePointer("b", new double[] {1, 2}, 0.25, 0.0, OL_ProfileUnits.PRICE_EURPMWH);
+        ProfilePointer hourly = new ProfilePointer("a", new double[] {1, 2}, 1.0, 0.0, OL_ProfileUnits.PRICE_EURPMWH);
+        ProfilePointer quarterHourly = new ProfilePointer("b", new double[] {1, 2}, 0.25, 0.0, OL_ProfileUnits.PRICE_EURPMWH);
         assertThrows(IllegalArgumentException.class, () -> hourly.copyValuesFrom(quarterHourly));
     }
 }

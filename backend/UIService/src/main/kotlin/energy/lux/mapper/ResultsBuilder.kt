@@ -4,10 +4,10 @@ import energy.lux.dto.*
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
 import energy.lux.engine.actors.EnergyCoop
-import energy.lux.engine.dataclasses.J_RapidRunData
-import energy.lux.engine.dataclasses.J_TimeParameters
-import energy.lux.engine.datastructures.ZeroAccumulator
-import energy.lux.engine.gis.GIS_Object
+import energy.lux.engine.dataclasses.RapidRunData
+import energy.lux.engine.dataclasses.TimeParameters
+import energy.lux.engine.datastructures.Accumulator
+import energy.lux.engine.gis.GISObject
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
@@ -66,7 +66,7 @@ class ResultsBuilder {
         )
     }
 
-    fun rapidRunResultsKpis(rapidRunData: J_RapidRunData?): ResultsKpis {
+    fun rapidRunResultsKpis(rapidRunData: RapidRunData?): ResultsKpis {
         if (rapidRunData == null) return ResultsKpis()
         val consumedElectricity = rapidRunData.totalElectricityConsumed_MWh
         val producedElectricity = rapidRunData.totalElectricityProduced_MWh
@@ -92,17 +92,17 @@ class ResultsBuilder {
         )
     }
 
-    fun profiles(rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters, members: List<GridConnection> = emptyList()): Profiles =
+    fun profiles(rapidRunData: RapidRunData, timeParameters: TimeParameters, members: List<GridConnection> = emptyList()): Profiles =
         ProfilesChart.of(rapidRunData, timeParameters, members)
 
-    fun nodeProfiles(gridNode: GridNode, timeParameters: J_TimeParameters): Profiles =
+    fun nodeProfiles(gridNode: GridNode, timeParameters: TimeParameters): Profiles =
         ProfilesChart.ofGridNode(nodeBalanceAccumulator(gridNode), timeParameters)
 
-    fun totals(rapidRunData: J_RapidRunData, timeParameters: J_TimeParameters, group: Boolean): Totals =
+    fun totals(rapidRunData: RapidRunData, timeParameters: TimeParameters, group: Boolean): Totals =
         TotalsChart.of(rapidRunData, timeParameters, group)
 
     fun netLoadHeatmap(
-        balance: ZeroAccumulator?,
+        balance: Accumulator?,
         timeStep_h: Double,
         netLoad: NetLoadGrowthPotentialDto?,
         household: Boolean = false,
@@ -118,17 +118,17 @@ class ResultsBuilder {
     fun nodeNetLoadHeatmap(gridNode: GridNode, timeStep_h: Double, netLoad: NetLoadGrowthPotentialDto?): NetLoadHeatmap =
         netLoadHeatmap(nodeBalanceAccumulator(gridNode), timeStep_h, netLoad)
 
-    fun sankeyDto(rapidRunData: J_RapidRunData?): SankeyDto? =
+    fun sankeyDto(rapidRunData: RapidRunData?): SankeyDto? =
         rapidRunData?.let { SankeyChart.of(it) }
 
-    fun netLoadDto(rapidRunData: J_RapidRunData, timeStep_h: Double): NetLoadGrowthPotentialDto =
+    fun netLoadDto(rapidRunData: RapidRunData, timeStep_h: Double): NetLoadGrowthPotentialDto =
         LoadDurationCurveChart.of(rapidRunData, timeStep_h)
 
     /**
      * The group contract numbers of a group of connections, as the engine holds them after the last year run.
      * The current situation is left out when the engine has none for this group.
      */
-    fun groupContract(coop: EnergyCoop, timeParameters: J_TimeParameters): GroupContract? {
+    fun groupContract(coop: EnergyCoop, timeParameters: TimeParameters): GroupContract? {
         val scenario = coop.v_rapidRunData ?: return null
         val currentSituation = coop.v_originalRapidRunData
         return GroupContract(
@@ -178,13 +178,13 @@ class ResultsBuilder {
     fun nodeYearBalanceDailyDto(gridNode: GridNode): List<Double>? =
         dailySeriesOf(nodeBalanceAccumulator(gridNode))
 
-    fun yearBalanceDailyDto(rapidRunData: J_RapidRunData?): List<Double>? =
+    fun yearBalanceDailyDto(rapidRunData: RapidRunData?): List<Double>? =
         dailySeriesOf(rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY))
 
-    fun nodeResultsLoadDto(gridNode: GridNode, timeParameters: J_TimeParameters): NetLoadGrowthPotentialDto? =
+    fun nodeResultsLoadDto(gridNode: GridNode, timeParameters: TimeParameters): NetLoadGrowthPotentialDto? =
         LoadDurationCurveChart.ofGridNode(gridNode, timeParameters)
 
-    fun co2Dto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): Co2Dto =
+    fun co2Dto(energyModel: EnergyModel, rapidRunData: RapidRunData): Co2Dto =
         Co2Chart.of(energyModel, rapidRunData)
 
     fun nodeCo2Dto(energyModel: EnergyModel, gridNode: GridNode): Co2Dto? =
@@ -195,7 +195,7 @@ class ResultsBuilder {
      * company that delivered its own data. While the scenario still is that current situation there is
      * nothing to compare.
      */
-    fun currentSituationOf(gridConnection: GridConnection): Pair<CurrentSituation, J_RapidRunData?> {
+    fun currentSituationOf(gridConnection: GridConnection): Pair<CurrentSituation, RapidRunData?> {
         val currentSituation = gridConnection.v_originalRapidRunData ?: return CurrentSituation.NOT_KEPT to null
         return if (currentSituation === gridConnection.v_rapidRunData) {
             CurrentSituation.SAME_AS_SCENARIO to null
@@ -208,7 +208,7 @@ class ResultsBuilder {
      * What the cost charts of a group compare with. A group has a current situation when every member has
      * one, and it is the same as the scenario as long as that goes for every member.
      */
-    fun currentSituationOf(coop: EnergyCoop, members: List<GridConnection>): Pair<CurrentSituation, J_RapidRunData?> {
+    fun currentSituationOf(coop: EnergyCoop, members: List<GridConnection>): Pair<CurrentSituation, RapidRunData?> {
         val currentSituation = coop.v_originalRapidRunData ?: return CurrentSituation.NOT_KEPT to null
         val unchanged = members.filter { it.v_isActive }.all { it.v_originalRapidRunData === it.v_rapidRunData }
         return if (unchanged) CurrentSituation.SAME_AS_SCENARIO to null else CurrentSituation.COMPARED to currentSituation
@@ -216,8 +216,8 @@ class ResultsBuilder {
 
     fun modelCostsDto(
         energyModel: EnergyModel,
-        rapidRunData: J_RapidRunData,
-        comparison: Pair<CurrentSituation, J_RapidRunData?> = CurrentSituation.NOT_KEPT to null,
+        rapidRunData: RapidRunData,
+        comparison: Pair<CurrentSituation, RapidRunData?> = CurrentSituation.NOT_KEPT to null,
         connection: ConnectionCosts? = null,
         members: List<GridConnection>? = null,
     ): ModelCostsDto {
@@ -244,7 +244,7 @@ class ResultsBuilder {
         )
     }
 
-    fun areaCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData): ModelCostsDto =
+    fun areaCostsDto(energyModel: EnergyModel, rapidRunData: RapidRunData): ModelCostsDto =
         modelCostsDto(energyModel, rapidRunData, connection = ConnectionCostsChart.ofConnections(energyModel, energyModel.c_gridConnections, false), members = energyModel.c_gridConnections)
             .copy(totalOverTime = groupTotalOverTime(energyModel, energyModel.c_gridConnections, null, rapidRunData))
 
@@ -256,7 +256,7 @@ class ResultsBuilder {
         energyModel: EnergyModel,
         coop: EnergyCoop,
         members: List<GridConnection>,
-        comparison: Pair<CurrentSituation, J_RapidRunData?>,
+        comparison: Pair<CurrentSituation, RapidRunData?>,
     ): ModelCostsDto {
         val costs = groupCostsDto(energyModel, coop, members, comparison)
         val energy = costs.energy ?: return costs
@@ -276,7 +276,7 @@ class ResultsBuilder {
         energyModel: EnergyModel,
         coop: EnergyCoop,
         members: List<GridConnection>,
-        comparison: Pair<CurrentSituation, J_RapidRunData?>,
+        comparison: Pair<CurrentSituation, RapidRunData?>,
     ): ModelCostsDto =
         modelCostsDto(energyModel, coop.v_rapidRunData, comparison, ConnectionCostsChart.ofConnections(energyModel, members, comparison.first == CurrentSituation.COMPARED), members)
             .copy(totalOverTime = groupTotalOverTime(energyModel, members, coop.v_originalRapidRunData, coop.v_rapidRunData))
@@ -284,8 +284,8 @@ class ResultsBuilder {
     @JvmOverloads
     fun gcCostsDto(
         energyModel: EnergyModel,
-        rapidRunData: J_RapidRunData,
-        comparison: Pair<CurrentSituation, J_RapidRunData?> = CurrentSituation.NOT_KEPT to null,
+        rapidRunData: RapidRunData,
+        comparison: Pair<CurrentSituation, RapidRunData?> = CurrentSituation.NOT_KEPT to null,
         gridConnection: GridConnection? = null,
     ): ModelCostsDto {
         val costs = modelCostsDto(energyModel, rapidRunData, comparison, connectionCostsDto(energyModel, rapidRunData, comparison.second))
@@ -298,15 +298,15 @@ class ResultsBuilder {
 
     fun totalOverTime(
         energyModel: EnergyModel,
-        runs: List<Pair<CostRun, J_RapidRunData?>>,
-        energyOf: (CostRun, J_RapidRunData) -> EnergyCosts = { _, results -> EnergyCostsChart.of(energyModel, results, null) },
-        connectionOf: (CostRun, J_RapidRunData) -> Double?,
+        runs: List<Pair<CostRun, RapidRunData?>>,
+        energyOf: (CostRun, RapidRunData) -> EnergyCosts = { _, results -> EnergyCostsChart.of(energyModel, results, null) },
+        connectionOf: (CostRun, RapidRunData) -> Double?,
     ): Array<TotalCostsOverTime> {
         val original = runs.firstOrNull { it.first == CostRun.ORIGINAL }?.second
         return runs.mapNotNull { (run, results) -> results?.let { totalOverTimeOf(energyModel, run, it, original, energyOf(run, it), connectionOf(run, it)) } }.toTypedArray()
     }
 
-    private fun totalOverTimeOf(energyModel: EnergyModel, run: CostRun, results: J_RapidRunData, original: J_RapidRunData?, energy: EnergyCosts, connection_eurpyr: Double?): TotalCostsOverTime {
+    private fun totalOverTimeOf(energyModel: EnergyModel, run: CostRun, results: RapidRunData, original: RapidRunData?, energy: EnergyCosts, connection_eurpyr: Double?): TotalCostsOverTime {
         val energy_eurpyr = energy.variant(EnergyCostVat.EXCLUDING_VAT).allCarriers.netCosts.scenario_eur ?: 0.0
         val energyWithVat_eurpyr = energy.variant(EnergyCostVat.INCLUDING_VAT).allCarriers.netCosts.scenario_eur ?: 0.0
         val capexMaintenance = CapexMaintenanceChart.of(energyModel, results, original)
@@ -326,22 +326,22 @@ class ResultsBuilder {
         )
     }
 
-    private fun groupTotalOverTime(energyModel: EnergyModel, members: List<GridConnection>, original: J_RapidRunData?, current: J_RapidRunData?): Array<TotalCostsOverTime> =
+    private fun groupTotalOverTime(energyModel: EnergyModel, members: List<GridConnection>, original: RapidRunData?, current: RapidRunData?): Array<TotalCostsOverTime> =
         totalOverTime(
             energyModel,
             listOf(CostRun.ORIGINAL to original, CostRun.CURRENT to current),
-            energyOf = { run, _ -> EnergyCostsChart.ofConnections(energyModel, members, java.util.function.Function<GridConnection, J_RapidRunData?> { member -> memberResultsOf(run, member) }) },
+            energyOf = { run, _ -> EnergyCostsChart.ofConnections(energyModel, members, java.util.function.Function<GridConnection, RapidRunData?> { member -> memberResultsOf(run, member) }) },
         ) { run, _ ->
-            ConnectionCostsChart.ofConnections(energyModel, members, java.util.function.Function<GridConnection, J_RapidRunData?> { member -> memberResultsOf(run, member) })?.total?.scenario_eur
+            ConnectionCostsChart.ofConnections(energyModel, members, java.util.function.Function<GridConnection, RapidRunData?> { member -> memberResultsOf(run, member) })?.total?.scenario_eur
         }
 
-    private fun memberResultsOf(run: CostRun, member: GridConnection): J_RapidRunData? =
+    private fun memberResultsOf(run: CostRun, member: GridConnection): RapidRunData? =
         when (run) {
             CostRun.ORIGINAL -> member.v_originalRapidRunData
             CostRun.CURRENT, CostRun.CURRENT_WITH_GTO -> member.v_rapidRunData
         }
 
-    fun connectionCostsDto(energyModel: EnergyModel, rapidRunData: J_RapidRunData, currentSituation: J_RapidRunData?): ConnectionCosts? =
+    fun connectionCostsDto(energyModel: EnergyModel, rapidRunData: RapidRunData, currentSituation: RapidRunData?): ConnectionCosts? =
         ConnectionCostsChart.of(energyModel, rapidRunData, currentSituation)
 
     @JvmOverloads
@@ -406,7 +406,7 @@ class ResultsBuilder {
         )
     }
 
-    fun buildingSummary(building: GIS_Object): BuildingSummary =
+    fun buildingSummary(building: GISObject): BuildingSummary =
         BuildingSummary(
             id = building.p_id ?: "",
             consumed_MWh = ElectricityConsumptionLayer.consumedOf(building),
@@ -419,7 +419,7 @@ class ResultsBuilder {
             originalPeakFeedin_kW = GridImpactLayer.originalPeakFeedinOf(building),
         )
 
-    private fun dailySeriesOf(accumulator: ZeroAccumulator?): List<Double>? {
+    private fun dailySeriesOf(accumulator: Accumulator?): List<Double>? {
         if (accumulator == null || !accumulator.hasTimeSeries) return null
         val dailyAverages = try {
             accumulator.getDataSet(0.0, HOURS_PER_DAY)
@@ -429,7 +429,7 @@ class ResultsBuilder {
         return List(dailyAverages.size()) { dailyAverages.getY(it) }
     }
 
-    private fun nodeBalanceAccumulator(gridNode: GridNode): ZeroAccumulator? =
+    private fun nodeBalanceAccumulator(gridNode: GridNode): Accumulator? =
         when (gridNode.p_energyCarrier) {
             OL_EnergyCarriers.ELECTRICITY -> gridNode.acc_annualElectricityBalance_kW
             OL_EnergyCarriers.HEAT -> gridNode.acc_annualHeatBalance_kW

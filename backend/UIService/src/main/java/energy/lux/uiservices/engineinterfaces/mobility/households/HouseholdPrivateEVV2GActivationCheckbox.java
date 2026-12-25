@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.mobility.households;
 
 import energy.lux.engine.energyassets.I_Vehicle;
-import energy.lux.engine.energyassets.J_EAEV;
+import energy.lux.engine.energyassets.EAElectricVehicle;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.inputs.MobilitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
@@ -63,7 +63,7 @@ public class HouseholdPrivateEVV2GActivationCheckbox implements I_InputDefImplem
             if (h.v_isActive && h.p_eigenOprit) {
                 boolean hasEv = false;
                 for (I_Vehicle v : h.c_vehicleAssets) {
-                    if (v instanceof J_EAEV) {
+                    if (v instanceof EAElectricVehicle) {
                         hasEv = true;
                         break;
                     }

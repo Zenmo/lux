@@ -11,7 +11,7 @@ import energy.lux.dto.LiveDataScope
 import energy.lux.dto.SplitOrSum
 import energy.lux.dto.TimeSeriesMeta
 import energy.lux.engine.EnergyModel
-import energy.lux.engine.dataclasses.J_TimeParameters
+import energy.lux.engine.dataclasses.TimeParameters
 import energy.lux.engine.optionlists.OL_AssetFlowCategories
 import energy.lux.engine.optionlists.OL_EnergyCarriers
 import kotlin.time.Instant
@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LiveDataReaderTest {
-    private val timeParameters = J_TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49)
+    private val timeParameters = TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49)
     private val janFirst = Instant.parse("2022-12-31T23:00:00Z")
 
     @Test

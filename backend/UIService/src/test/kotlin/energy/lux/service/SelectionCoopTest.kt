@@ -1,9 +1,9 @@
 package energy.lux.service
 
 import energy.lux.engine.EnergyModel
-import energy.lux.engine.J_ProfilePointer
-import energy.lux.engine.dataclasses.J_TimeParameters
-import energy.lux.engine.dataclasses.J_TimeVariables
+import energy.lux.engine.ProfilePointer
+import energy.lux.engine.dataclasses.TimeParameters
+import energy.lux.engine.dataclasses.TimeVariables
 import energy.lux.engine.gridconnections.GCUtility
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_ProfileUnits
@@ -68,8 +68,8 @@ class SelectionCoopTest {
 
     /** A model a scenario can be made from and put back: a restored model makes its forecasts from these profiles. */
     private fun restorableModel(): EnergyModel = EnergyModel().apply {
-        p_timeParameters = J_TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
-        p_timeVariables = J_TimeVariables()
+        p_timeParameters = TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
+        p_timeVariables = TimeVariables()
         pp_ambientTemperature_degC = flatYear("temperature", OL_ProfileUnits.TEMPERATURE_DEGC)
         pp_PVProduction35DegSouth_fr = flatYear("solar south", OL_ProfileUnits.NORMALIZEDPOWER)
         pp_PVProduction15DegEastWest_fr = flatYear("solar east west", OL_ProfileUnits.NORMALIZEDPOWER)
@@ -78,7 +78,7 @@ class SelectionCoopTest {
         pp_CO2EmissionFactorElectricityImport_kgpkWh = flatYear("co2", OL_ProfileUnits.NORMALIZEDPOWER)
     }
 
-    private fun flatYear(name: String, units: OL_ProfileUnits) = J_ProfilePointer(name, DoubleArray(8760), 1.0, 0.0, units)
+    private fun flatYear(name: String, units: OL_ProfileUnits) = ProfilePointer(name, DoubleArray(8760), 1.0, 0.0, units)
 
     /** A connection made the way the engine makes one, with its week filled up to now. */
     private fun connection(model: EnergyModel, id: String): GCUtility =

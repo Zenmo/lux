@@ -13,7 +13,7 @@ import energy.lux.engine.datastructures.*;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gis.*;
 import energy.lux.engine.gridconnections.*;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPeakShaving;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementPeakShaving;
 import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.I_HeatingManagement;
 import energy.lux.engine.optionlists.*;
 import java.lang.reflect.*;
@@ -184,39 +184,39 @@ public class EnergyModel extends Agent implements I_EnergyData {
         GridBatteries.remove(__e);
     }
 
-    public ArrayList<GIS_Building> pop_GIS_Buildings = new ArrayList<GIS_Building>();
+    public ArrayList<GISBuilding> pop_GIS_Buildings = new ArrayList<GISBuilding>();
 
-    public GIS_Building add_pop_GIS_Buildings() {
-        GIS_Building __e = new GIS_Building();
+    public GISBuilding add_pop_GIS_Buildings() {
+        GISBuilding __e = new GISBuilding();
         pop_GIS_Buildings.add(__e);
         return __e;
     }
 
-    public void remove_pop_GIS_Buildings(GIS_Building __e) {
+    public void remove_pop_GIS_Buildings(GISBuilding __e) {
         pop_GIS_Buildings.remove(__e);
     }
 
-    public ArrayList<GIS_Object> pop_GIS_Objects = new ArrayList<GIS_Object>();
+    public ArrayList<GISObject> pop_GIS_Objects = new ArrayList<GISObject>();
 
-    public GIS_Object add_pop_GIS_Objects() {
-        GIS_Object __e = new GIS_Object();
+    public GISObject add_pop_GIS_Objects() {
+        GISObject __e = new GISObject();
         pop_GIS_Objects.add(__e);
         return __e;
     }
 
-    public void remove_pop_GIS_Objects(GIS_Object __e) {
+    public void remove_pop_GIS_Objects(GISObject __e) {
         pop_GIS_Objects.remove(__e);
     }
 
-    public ArrayList<GIS_Parcel> pop_GIS_Parcels = new ArrayList<GIS_Parcel>();
+    public ArrayList<GISParcel> pop_GIS_Parcels = new ArrayList<GISParcel>();
 
-    public GIS_Parcel add_pop_GIS_Parcels() {
-        GIS_Parcel __e = new GIS_Parcel();
+    public GISParcel add_pop_GIS_Parcels() {
+        GISParcel __e = new GISParcel();
         pop_GIS_Parcels.add(__e);
         return __e;
     }
 
-    public void remove_pop_GIS_Parcels(GIS_Parcel __e) {
+    public void remove_pop_GIS_Parcels(GISParcel __e) {
         pop_GIS_Parcels.remove(__e);
     }
 
@@ -246,7 +246,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
 
     // Fraction of yearly demand in MWh per hour, multiplied by demand in MWh per year = MW for that
     // hour
-    public J_ProfilePointer pp_windProduction_fr;
+    public ProfilePointer pp_windProduction_fr;
     public int v_timeStepsElapsed = 0;
     public double v_totalBatteryChargeAmount_MWh;
     public double v_totalBatteryDischargeAmount_MWh;
@@ -291,48 +291,48 @@ public class EnergyModel extends Agent implements I_EnergyData {
     public double v_currentDLRfactor_fr = 1.0;
     public double v_minDLRfactor_fr = 2;
     public double v_maxDLRfactor_fr = 1;
-    public ZeroAccumulator acc_totalDLRfactor_f = new ZeroAccumulator(true, 0.25, 8760);
+    public Accumulator acc_totalDLRfactor_f = new Accumulator(true, 0.25, 8760);
     // Fraction of yearly demand in MWh per hour, multiplied by demand in MWh per year = MW for that
     // hour
-    public J_ProfilePointer pp_PVProduction35DegSouth_fr;
-    public J_ProfileForecaster pf_windProduction_fr;
-    public J_ProfileForecaster pf_PVProduction35DegSouth_fr;
-    public J_ProfileForecaster pf_dayAheadElectricityPricing_eurpMWh;
-    public J_ProfilePointer pp_dayAheadElectricityPricing_eurpMWh;
+    public ProfilePointer pp_PVProduction35DegSouth_fr;
+    public ProfileForecaster pf_windProduction_fr;
+    public ProfileForecaster pf_PVProduction35DegSouth_fr;
+    public ProfileForecaster pf_dayAheadElectricityPricing_eurpMWh;
+    public ProfilePointer pp_dayAheadElectricityPricing_eurpMWh;
     // The electricity price per scenario year (all with the weather year of the loaded profiles).
     // pp_dayAheadElectricityPricing_eurpMWh holds the price of v_electricityPriceScenarioYear.
     public int v_electricityPriceScenarioYear;
-    public LinkedHashMap<Integer, J_ProfilePointer> c_electricityPricePerScenarioYear_eurpMWh = new LinkedHashMap<>();
-    public J_FlowsMap fm_currentBalanceFlows_kW = new J_FlowsMap();
+    public LinkedHashMap<Integer, ProfilePointer> c_electricityPricePerScenarioYear_eurpMWh = new LinkedHashMap<>();
+    public FlowsMap fm_currentBalanceFlows_kW = new FlowsMap();
     public double v_totalEnergyImport_MWh = 0;
     public double v_totalEnergyExport_MWh = 0;
     public double v_totalEnergyConsumed_MWh = 0;
-    public J_FlowsMap fm_currentConsumptionFlows_kW = new J_FlowsMap();
-    public J_FlowsMap fm_currentProductionFlows_kW = new J_FlowsMap();
-    public J_RapidRunData v_previousRunData = null;
-    public J_RapidRunData v_rapidRunData;
-    public J_LiveData v_liveData = new J_LiveData();
-    public J_AssetsMetaData v_liveAssetsMetaData = new J_AssetsMetaData(this);
-    public J_ConnectionMetaData v_liveConnectionMetaData = new J_ConnectionMetaData(this);
+    public FlowsMap fm_currentConsumptionFlows_kW = new FlowsMap();
+    public FlowsMap fm_currentProductionFlows_kW = new FlowsMap();
+    public RapidRunData v_previousRunData = null;
+    public RapidRunData v_rapidRunData;
+    public LiveData v_liveData = new LiveData();
+    public AssetsMetaData v_liveAssetsMetaData = new AssetsMetaData(this);
+    public ConnectionMetaData v_liveConnectionMetaData = new ConnectionMetaData(this);
     // Fraction of yearly demand in MWh per hour, multiplied by demand in MWh per year = MW for that
     // hour
-    public J_ProfilePointer pp_PVProduction15DegEastWest_fr;
+    public ProfilePointer pp_PVProduction15DegEastWest_fr;
     // Fraction of yearly demand in MWh per hour, multiplied by demand in MWh per year = MW for that
     // hour
     // PORT NOTE: that AnyLogic description is copied from the production profiles and does not
     // describe
     // this field - this pointer carries ambient temperature in degC, not a fraction of yearly demand.
-    public J_ProfilePointer pp_ambientTemperature_degC;
-    public J_ProfileForecaster pf_PVProduction15DegEastWest_fr;
-    public J_ProfileForecaster pf_ambientTemperature_degC;
-    public J_ValueMap<OL_AssetFlowCategories> fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
+    public ProfilePointer pp_ambientTemperature_degC;
+    public ProfileForecaster pf_PVProduction15DegEastWest_fr;
+    public ProfileForecaster pf_ambientTemperature_degC;
+    public ValueMap<OL_AssetFlowCategories> fm_currentAssetFlows_kW = new ValueMap(OL_AssetFlowCategories.class);
     public double v_batteryStoredEnergy_kWh;
-    public J_FlowsMap fm_consumptionForHeating_kW = new J_FlowsMap();
-    public J_FlowsMap fm_heatFromEnergyCarrier_kW = new J_FlowsMap();
+    public FlowsMap fm_consumptionForHeating_kW = new FlowsMap();
+    public FlowsMap fm_heatFromEnergyCarrier_kW = new FlowsMap();
     public int v_liveSimLoopCount = 0;
-    public J_ProfilePointer pp_CO2EmissionFactorElectricityImport_kgpkWh;
-    public J_ProfileForecaster pf_CO2EmissionFactorElectricityImport_kgpkWh;
-    public Map<Integer, List<J_ProfilePointer>> map_nrOfResidentsToDHWprofiles = new HashMap<>();
+    public ProfilePointer pp_CO2EmissionFactorElectricityImport_kgpkWh;
+    public ProfileForecaster pf_CO2EmissionFactorElectricityImport_kgpkWh;
+    public Map<Integer, List<ProfilePointer>> map_nrOfResidentsToDHWprofiles = new HashMap<>();
     // Schakelaar om optionele visualisatie-agent te creëren.
     //
     // @since: Sprint 6
@@ -349,7 +349,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
     @JsonIgnore public TextFile p_truckTripsCsv;
     @JsonIgnore public TextFile p_householdTripsCsv;
     @JsonIgnore public TextFile p_cookingPatternCsv;
-    public J_AVGC_data avgc_data;
+    public AverageGCData avgc_data;
     // Schakelaar om optionele visualisatie-agent te creëren.
     //
     // @since: Sprint 6
@@ -370,8 +370,8 @@ public class EnergyModel extends Agent implements I_EnergyData {
     // This is an AnyLogic parameter, instead of a variable as the name might suggest, because there
     // should
     // only be one instance of this class, created at initialisation.
-    public J_TimeVariables p_timeVariables;
-    public J_TimeParameters p_timeParameters;
+    public TimeVariables p_timeVariables;
+    public TimeParameters p_timeParameters;
     public double p_pvForecastTime_h;
     public double p_windForecastTime_h;
     public double p_epexForecastTime_h;
@@ -379,18 +379,18 @@ public class EnergyModel extends Agent implements I_EnergyData {
     public ArrayList<ConnectionOwner> c_connectionOwners = new ArrayList<>();
     public ArrayList<GridConnection> c_gridConnections = new ArrayList<>();
     public ArrayList<GridNode> c_gridNodesHeat = new ArrayList<>();
-    public ArrayList<J_EAProduction> c_productionAssets = new ArrayList<>();
-    public ArrayList<J_EA> c_ambientDependentAssets = new ArrayList<>();
-    public ArrayList<J_EA> c_energyAssets = new ArrayList<>();
-    public ArrayList<J_EAStorage> c_storageAssets = new ArrayList<>();
+    public ArrayList<EAProduction> c_productionAssets = new ArrayList<>();
+    public ArrayList<EA> c_ambientDependentAssets = new ArrayList<>();
+    public ArrayList<EA> c_energyAssets = new ArrayList<>();
+    public ArrayList<EAStorage> c_storageAssets = new ArrayList<>();
     // BP-Future port (PHASE 1, blueprint docs/handoffs/BP_FUTURE_MACHINERY_BLUEPRINT.md): per-company
     // Current/Future scenario plans, keyed by GridConnection.p_uid. Populated in PHASE 2, read in
     // PHASE 3+.
     // Dormant until the scenario apply/dispatch land -> no effect on any current run.
-    public LinkedHashMap<String, J_scenario_Current> c_scenarioMap_Current = new LinkedHashMap<>();
-    public LinkedHashMap<String, J_scenario_Future> c_scenarioMap_Future = new LinkedHashMap<>();
+    public LinkedHashMap<String, CompanyScenarioCurrent> c_scenarioMap_Current = new LinkedHashMap<>();
+    public LinkedHashMap<String, CompanyScenarioFuture> c_scenarioMap_Future = new LinkedHashMap<>();
     public OrderedCollections orderedCollections = new OrderedCollections();
-    public ArrayList<J_EAEV> c_EVs = new ArrayList<>();
+    public ArrayList<EAElectricVehicle> c_EVs = new ArrayList<>();
     public ArrayList<Actor> c_actors = new ArrayList<>();
     // A subGridConnections are a subset of (children of) of GridConnections that are "part" of
     // another GC
@@ -401,9 +401,9 @@ public class EnergyModel extends Agent implements I_EnergyData {
     // Paused
     // GridConnections are not operated or counted towards totals.
     public ArrayList<GridConnection> c_pausedGridConnections = new ArrayList<>();
-    public ArrayList<J_ProfilePointer> c_profiles = new ArrayList<>();
-    public ArrayList<J_ProfileForecaster> c_forecasts = new ArrayList<>();
-    public ArrayList<List<J_ChargingSessionData>> c_chargerProfiles = new ArrayList<>();
+    public ArrayList<ProfilePointer> c_profiles = new ArrayList<>();
+    public ArrayList<ProfileForecaster> c_forecasts = new ArrayList<>();
+    public ArrayList<List<ChargingSessionData>> c_chargerProfiles = new ArrayList<>();
     // The keys are triples: ( heatingType, boolean hasBuildingThermalModel, boolean hasHeatBuffer ).
     // These
     // map to classes (not instances!) that implement the heating interface. The classes are usually
@@ -420,15 +420,15 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return OL_ResultScope.ENERGYMODEL;
     }
 
-    public J_RapidRunData getRapidRunData() {
+    public RapidRunData getRapidRunData() {
         return v_rapidRunData;
     }
 
-    public J_LiveData getLiveData() {
+    public LiveData getLiveData() {
         return v_liveData;
     }
 
-    public J_RapidRunData getPreviousRapidRunData() {
+    public RapidRunData getPreviousRapidRunData() {
         return v_previousRunData;
     }
 
@@ -457,7 +457,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
      * constructor body executes.
      */
     public EnergyModel() {
-        v_liveData = new J_LiveData();
+        v_liveData = new LiveData();
         v_liveData.activeEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         v_liveData.activeProductionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
         v_liveData.activeConsumptionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
@@ -550,21 +550,21 @@ public class EnergyModel extends Agent implements I_EnergyData {
         v_totalBatteryChargeAmount_MWh = 0;
         v_totalBatteryEnergyUsed_MWh = 0;
 
-        for (J_EA ea : c_energyAssets) {
+        for (EA ea : c_energyAssets) {
             // Single loop of all assets without using c_EVs and c_storageAssets
             if (ea.ownerIsActive()) {
-                // J_EAStorageHeat (incl. J_EABuilding) does not track charged/discharged and is
+                // EAStorageHeat (incl. EABuilding) does not track charged/discharged and is
                 // already counted via its state of charge in f_performEnergyBalanceCheck.
-                // Other storage (J_EAStorageElectric, J_EAStorageGas) is counted here.
-                if (ea instanceof J_EAStorage storage && !(ea instanceof J_EAStorageHeat)) {
+                // Other storage (EAStorageElectric, EAStorageGas) is counted here.
+                if (ea instanceof EAStorage storage && !(ea instanceof EAStorageHeat)) {
                     v_totalBatteryDischargeAmount_MWh += storage.getTotalDischargeAmount_kWh() / 1000;
                     v_totalBatteryChargeAmount_MWh += storage.getTotalChargeAmount_kWh() / 1000;
                     v_totalBatteryEnergyUsed_MWh += storage.getEnergyUsed_kWh() / 1000;
-                } else if (ea instanceof J_EAEV ev) {
+                } else if (ea instanceof EAElectricVehicle ev) {
                     v_totalBatteryDischargeAmount_MWh += ev.getTotalDischargeAmount_kWh() / 1000;
                     v_totalBatteryChargeAmount_MWh += ev.getTotalChargeAmount_kWh() / 1000;
                     v_totalBatteryEnergyUsed_MWh += ev.getEnergyUsed_kWh() / 1000;
-                } else if (ea instanceof J_EAChargingSession cs) {
+                } else if (ea instanceof EAChargingSession cs) {
                     v_totalBatteryDischargeAmount_MWh += cs.getTotalDischargeAmount_kWh() / 1000;
                     v_totalBatteryChargeAmount_MWh += cs.getTotalChargeAmount_kWh() / 1000;
                     v_totalBatteryEnergyUsed_MWh += cs.getEnergyUsed_kWh() / 1000;
@@ -649,7 +649,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
 
     private void f_initializeForecasts() {
         c_forecasts.clear();
-        pf_ambientTemperature_degC = new J_ProfileForecaster(
+        pf_ambientTemperature_degC = new ProfileForecaster(
                 null,
                 pp_ambientTemperature_degC,
                 p_tempForecastTime_h,
@@ -658,7 +658,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         );
         c_forecasts.add(pf_ambientTemperature_degC);
 
-        pf_PVProduction35DegSouth_fr = new J_ProfileForecaster(
+        pf_PVProduction35DegSouth_fr = new ProfileForecaster(
                 null,
                 pp_PVProduction35DegSouth_fr,
                 p_pvForecastTime_h,
@@ -667,7 +667,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         );
         c_forecasts.add(pf_PVProduction35DegSouth_fr);
 
-        pf_PVProduction15DegEastWest_fr = new J_ProfileForecaster(
+        pf_PVProduction15DegEastWest_fr = new ProfileForecaster(
                 null,
                 pp_PVProduction15DegEastWest_fr,
                 p_pvForecastTime_h,
@@ -676,7 +676,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         );
         c_forecasts.add(pf_PVProduction15DegEastWest_fr);
 
-        pf_windProduction_fr = new J_ProfileForecaster(
+        pf_windProduction_fr = new ProfileForecaster(
                 null,
                 pp_windProduction_fr,
                 p_windForecastTime_h,
@@ -685,7 +685,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         );
         c_forecasts.add(pf_windProduction_fr);
 
-        pf_dayAheadElectricityPricing_eurpMWh = new J_ProfileForecaster(
+        pf_dayAheadElectricityPricing_eurpMWh = new ProfileForecaster(
                 null,
                 pp_dayAheadElectricityPricing_eurpMWh,
                 p_epexForecastTime_h,
@@ -694,7 +694,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         );
         c_forecasts.add(pf_dayAheadElectricityPricing_eurpMWh);
 
-        pf_CO2EmissionFactorElectricityImport_kgpkWh = new J_ProfileForecaster(
+        pf_CO2EmissionFactorElectricityImport_kgpkWh = new ProfileForecaster(
                 null,
                 pp_CO2EmissionFactorElectricityImport_kgpkWh,
                 p_CO2EmissionFactorForecastTime_h,
@@ -718,14 +718,14 @@ public class EnergyModel extends Agent implements I_EnergyData {
         for (GridConnection GC : c_gridConnections) {
             if (GC.v_rapidRunData != null) {
                 // Every connection type but the houses: a project has thousands of those and nothing compares
-                // one house against its own previous run, so keeping a second J_RapidRunData for each is memory
+                // one house against its own previous run, so keeping a second RapidRunData for each is memory
                 // spent on a picture no screen draws.
                 if (b_storePreviousRapidRunData && !(GC instanceof GCHouse)) {
                     GC.v_previousRunData = GC.v_rapidRunData;
                 }
             }
             // TODO: Fix Boolean store assets here?
-            GC.v_rapidRunData = new J_RapidRunData(p_timeParameters, true);
+            GC.v_rapidRunData = new RapidRunData(p_timeParameters, true);
             GC.v_rapidRunData.assetsMetaData = GC.v_liveAssetsMetaData.getClone();
             GC.v_rapidRunData.assetsMetaData.saveActiveAssetAndCapacities(new ArrayList<>(List.of(GC)));
             GC.v_rapidRunData.connectionMetaData = GC.v_liveConnectionMetaData.getClone();
@@ -758,7 +758,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
                     EC.v_previousRunData = EC.v_rapidRunData;
                 }
             }
-            EC.v_rapidRunData = new J_RapidRunData(p_timeParameters, true);
+            EC.v_rapidRunData = new RapidRunData(p_timeParameters, true);
             EC.v_rapidRunData.assetsMetaData = EC.v_liveAssetsMetaData.getClone();
             EC.v_rapidRunData.assetsMetaData.saveActiveAssetAndCapacities(EC.f_getAllChildMemberGridConnections());
             EC.v_rapidRunData.connectionMetaData = EC.v_liveConnectionMetaData.getClone();
@@ -778,7 +778,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         if (v_rapidRunData != null && b_storePreviousRapidRunData) {
             v_previousRunData = v_rapidRunData;
         }
-        v_rapidRunData = new J_RapidRunData(p_timeParameters, true);
+        v_rapidRunData = new RapidRunData(p_timeParameters, true);
         v_rapidRunData.assetsMetaData = v_liveAssetsMetaData.getClone();
         v_rapidRunData.assetsMetaData.saveActiveAssetAndCapacities(c_gridConnections);
         v_rapidRunData.connectionMetaData = v_liveConnectionMetaData.getClone();
@@ -1109,7 +1109,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return v_liveConnectionMetaData.getPhysicalCapacity_kW();
     }
 
-    public ArrayList<J_EA> f_getEnergyAssets() {
+    public ArrayList<EA> f_getEnergyAssets() {
         return c_energyAssets;
     }
 
@@ -1158,7 +1158,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
     }
 
-    public void f_addProfile(J_ProfilePointer profile) {
+    public void f_addProfile(ProfilePointer profile) {
         c_profiles.add(profile);
     }
 
@@ -1166,9 +1166,9 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return c_pausedGridConnections;
     }
 
-    public J_ProfilePointer f_findProfile(String assetName) {
-        J_ProfilePointer profilePointer = findFirst(c_profiles, p -> p.getName().equals(assetName));
-        // traceln("J_EAConsumption with name %s found profile asset: %s", assetName, profilePointer);
+    public ProfilePointer f_findProfile(String assetName) {
+        ProfilePointer profilePointer = findFirst(c_profiles, p -> p.getName().equals(assetName));
+        // traceln("EAConsumption with name %s found profile asset: %s", assetName, profilePointer);
         if (profilePointer == null) {
             traceln("No profilePointer with name %s found", assetName);
             throw new RuntimeException(String.format("Consumption or production asset without valid profile!"));
@@ -1182,7 +1182,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
      * scenario; the reset to the current scenario brings the original price back.
      */
     public void f_setElectricityPriceScenarioYear(int scenarioYear) {
-        J_ProfilePointer price = c_electricityPricePerScenarioYear_eurpMWh.get(scenarioYear);
+        ProfilePointer price = c_electricityPricePerScenarioYear_eurpMWh.get(scenarioYear);
         if (price == null) {
             throw new IllegalArgumentException("No electricity price for scenario year " + scenarioYear + "; there are " + c_electricityPricePerScenarioYear_eurpMWh.keySet());
         }
@@ -1271,13 +1271,13 @@ public class EnergyModel extends Agent implements I_EnergyData {
     }
 
     public EnergyCoop f_addEnergyCoop(
-            List<GridConnection> gcList, J_TimeParameters timeParameters, String actorId) {
+            List<GridConnection> gcList, TimeParameters timeParameters, String actorId) {
         return f_addEnergyCoop(gcList, timeParameters, actorId, UUID.randomUUID().toString());
     }
 
     /** With the id the coop goes by, for a coop that takes the place of an earlier one. */
     public EnergyCoop f_addEnergyCoop(
-            List<GridConnection> gcList, J_TimeParameters timeParameters, String actorId, String uid) {
+            List<GridConnection> gcList, TimeParameters timeParameters, String actorId, String uid) {
         // Add energyCoop
         EnergyCoop energyCoop = add_pop_energyCoops(uid);
         energyCoop.p_actorID = actorId;
@@ -1301,8 +1301,8 @@ public class EnergyModel extends Agent implements I_EnergyData {
 
     public void f_removeEnergyCoop(
             EnergyCoop energyCoop,
-            J_TimeParameters timeParameters,
-            J_TimeVariables timeVariables
+            TimeParameters timeParameters,
+            TimeVariables timeVariables
     ) {
         // Connect GCs, connectionOwners and energyCoop and gather data
         for (Agent CO : energyCoop.c_coopCustomers) {
@@ -1322,10 +1322,10 @@ public class EnergyModel extends Agent implements I_EnergyData {
         for (GridConnection GC : energyCoop.f_getAllChildMemberGridConnections()) {
             GC.c_parentCoops.remove(energyCoop);
             if (GC instanceof GCGridBattery
-                    && GC.f_getBatteryManagement() instanceof J_BatteryManagementPeakShaving
-                    && ((J_BatteryManagementPeakShaving) GC.f_getBatteryManagement()).getTargetType() == OL_ResultScope.ENERGYCOOP) {
-                ((J_BatteryManagementPeakShaving) GC.f_getBatteryManagement()).setTarget(null);
-                ((J_BatteryManagementPeakShaving) GC.f_getBatteryManagement()).setTargetType(OL_ResultScope.ENERGYCOOP);
+                    && GC.f_getBatteryManagement() instanceof BatteryManagementPeakShaving
+                    && ((BatteryManagementPeakShaving) GC.f_getBatteryManagement()).getTargetType() == OL_ResultScope.ENERGYCOOP) {
+                ((BatteryManagementPeakShaving) GC.f_getBatteryManagement()).setTarget(null);
+                ((BatteryManagementPeakShaving) GC.f_getBatteryManagement()).setTargetType(OL_ResultScope.ENERGYCOOP);
                 GC.f_setActive(false, timeParameters, timeVariables);
             }
         }
@@ -1351,76 +1351,76 @@ public class EnergyModel extends Agent implements I_EnergyData {
 
     void f_updateAmbientDependentAssets() {
         // Update environmental conditions for relevant energy assets
-        for (J_EA e : c_ambientDependentAssets) {
-            if (e instanceof J_EAStorageHeat) {
-                // includes J_EABuilding
-                switch (((J_EAStorageHeat) e).getAmbientTempType()) {
+        for (EA e : c_ambientDependentAssets) {
+            if (e instanceof EAStorageHeat) {
+                // includes EABuilding
+                switch (((EAStorageHeat) e).getAmbientTempType()) {
                     case FIXED:
                         // Do nothing, use preset ambient temp
                         break;
                     case AMBIENT_AIR:
-                        ((J_EAStorageHeat) e).updateAmbientTemperature(pp_ambientTemperature_degC.getCurrentValue());
+                        ((EAStorageHeat) e).updateAmbientTemperature(pp_ambientTemperature_degC.getCurrentValue());
                         break;
                     case BUILDING:
                         throw new RuntimeException(
-                                "AmbientTempType 'BUILDING' is not supported yet for J_EAStorageHeat!"
+                                "AmbientTempType 'BUILDING' is not supported yet for EAStorageHeat!"
                         );
                     /*
           GridConnection parentGC = (GridConnection)e.getParentAgent();
           if(parentGC.p_BuildingThermalAsset == null){
-          	new RuntimeException("GC has heat storage with AmbientTempType 'Building', with no J_EABuilding present");
+          	new RuntimeException("GC has heat storage with AmbientTempType 'Building', with no EABuilding present");
           }
           else{
-          	((J_EAStorageHeat)e).updateAmbientTemperature(parentGC.p_BuildingThermalAsset.getCurrentTemperature());
+          	((EAStorageHeat)e).updateAmbientTemperature(parentGC.p_BuildingThermalAsset.getCurrentTemperature());
           }
           */
                     case HEAT_GRID:
                         // Do Nothing, keep fixed temp for now
                         // throw new RuntimeException("AmbientTempType 'HEAT_GRID' is not supported yet for
-                        // J_EAStorageHeat!");
+                        // EAStorageHeat!");
                         break;
                     case HEAT_STORAGE:
                         throw new RuntimeException(
-                                "AmbientTempType 'HEAT_STORAGE' is not supported yet for J_EAStorageHeat!"
+                                "AmbientTempType 'HEAT_STORAGE' is not supported yet for EAStorageHeat!"
                         );
                 }
             }
-            if (e instanceof J_EAConversionHeatPump hp) {
-                switch (((J_EAConversionHeatPump) e).getAmbientTempType()) {
+            if (e instanceof EAConversionHeatPump hp) {
+                switch (((EAConversionHeatPump) e).getAmbientTempType()) {
                     case FIXED:
                         // Do nothing, use preset ambient temp
                         break;
                     case AMBIENT_AIR:
-                        ((J_EAConversionHeatPump) e).updateAmbientTemperature(pp_ambientTemperature_degC.getCurrentValue()
+                        ((EAConversionHeatPump) e).updateAmbientTemperature(pp_ambientTemperature_degC.getCurrentValue()
                         );
                         break;
                     case BUILDING:
                         throw new RuntimeException(
-                                "AmbientTempType 'BUILDING' is not supported yet for J_EAConversionHeatPump!"
+                                "AmbientTempType 'BUILDING' is not supported yet for EAConversionHeatPump!"
                         );
                     /*
           GridConnection parentGC = (GridConnection)e.getParentAgent();
           if(parentGC.p_BuildingThermalAsset == null){
-          	new RuntimeException("GC has heatpump with AmbientTempType 'Building', with no J_EABuilding present");
+          	new RuntimeException("GC has heatpump with AmbientTempType 'Building', with no EABuilding present");
           }
           else{
-          	((J_EAConversionHeatPump)e).updateAmbientTemperature(parentGC.p_BuildingThermalAsset.getCurrentTemperature());
+          	((EAConversionHeatPump)e).updateAmbientTemperature(parentGC.p_BuildingThermalAsset.getCurrentTemperature());
           }
           */
                     case HEAT_GRID:
                         // Do Nothing, keep fixed temp for now
                         // throw new RuntimeException("AmbientTempType 'HEAT_GRID' is not supported yet for
-                        // J_EAConversionHeatPump!");
+                        // EAConversionHeatPump!");
                         break;
                     case HEAT_STORAGE:
                         throw new RuntimeException(
-                                "AmbientTempType 'HEAT_STORAGE' is not supported yet for J_EAConversionHeatPump!"
+                                "AmbientTempType 'HEAT_STORAGE' is not supported yet for EAConversionHeatPump!"
                         );
                 }
             }
-            if (e instanceof J_EABuilding) {
+            if (e instanceof EABuilding) {
                 // traceln("v_currentSolarPowerNormalized_r: %s", v_currentSolarPowerNormalized_r);
-                ((J_EABuilding) e).updateSolarRadiation(pp_PVProduction35DegSouth_fr.getCurrentValue() * 1000);
+                ((EABuilding) e).updateSolarRadiation(pp_PVProduction35DegSouth_fr.getCurrentValue() * 1000);
             }
         }
     }
@@ -1436,36 +1436,36 @@ public class EnergyModel extends Agent implements I_EnergyData {
         double totalEnergyUsed_MWh = 0;
         double totalEnergyChargedOutsideModel_MWh = 0;
         double totalHeatProduced_MWh = 0;
-        for (J_EA e : c_energyAssets) {
+        for (EA e : c_energyAssets) {
             if (e.ownerIsActive()) {
                 double EnergyUsed_kWh = e.getEnergyUsed_kWh();
                 if (EnergyUsed_kWh > 0) {
-                    if (e instanceof J_EAConversionGasCHP) {
+                    if (e instanceof EAConversionGasCHP) {
                         totalEnergyUsed_MWh += EnergyUsed_kWh / 1000;
-                        // electricityProduced_kWh = ((J_EAConversionGasCHP)e).getElectricityProduced_kWh();
+                        // electricityProduced_kWh = ((EAConversionGasCHP)e).getElectricityProduced_kWh();
                         // electricityProduced_MWh += electricityProduced_kWh/1000;
                     } else {
                         totalEnergyUsed_MWh += EnergyUsed_kWh / 1000;
                     }
                 } else {
                     totalEnergyProduced_MWh -= EnergyUsed_kWh / 1000;
-                    if (e instanceof J_EABuilding) {
+                    if (e instanceof EABuilding) {
                         traceln("Building has produced more energy than it has used?? Is lossfactor too low?");
-                        traceln("Lossfactor: %s", ((J_EABuilding) e).getLossFactor_WpK());
+                        traceln("Lossfactor: %s", ((EABuilding) e).getLossFactor_WpK());
                     }
                 }
-                if (e instanceof J_EAStorageHeat) {
-                    // includes J_EABuilding
-                    totalAmbientHeating_MWh += ((J_EAStorageHeat) e).getAmbientEnergyAbsorbed_kWh() / 1000;
-                    totalHeatProduced_MWh += ((J_EAStorageHeat) e).getAmbientEnergyAbsorbed_kWh() / 1000;
-                    totalEnergyProduced_MWh += ((J_EAStorageHeat) e).getAmbientEnergyAbsorbed_kWh() / 1000;
-                    deltaThermalEnergySinceStart_MWh += (((J_EAStorageHeat) e).getRemainingHeatStorageHeat_kWh() - ((J_EAStorageHeat) e)
+                if (e instanceof EAStorageHeat) {
+                    // includes EABuilding
+                    totalAmbientHeating_MWh += ((EAStorageHeat) e).getAmbientEnergyAbsorbed_kWh() / 1000;
+                    totalHeatProduced_MWh += ((EAStorageHeat) e).getAmbientEnergyAbsorbed_kWh() / 1000;
+                    totalEnergyProduced_MWh += ((EAStorageHeat) e).getAmbientEnergyAbsorbed_kWh() / 1000;
+                    deltaThermalEnergySinceStart_MWh += (((EAStorageHeat) e).getRemainingHeatStorageHeat_kWh() - ((EAStorageHeat) e)
                         .getStartingHeatStorageHeat_kWh()) / 1000;
                 }
-                if (e instanceof J_EAEV) {
-                    totalEnergyChargedOutsideModel_MWh += ((J_EAEV) e).getEnergyChargedOutsideModelArea_kWh() / 1000;
+                if (e instanceof EAElectricVehicle) {
+                    totalEnergyChargedOutsideModel_MWh += ((EAElectricVehicle) e).getEnergyChargedOutsideModelArea_kWh() / 1000;
                 }
-                if (e instanceof J_EAConversionHeatPump) {
+                if (e instanceof EAConversionHeatPump) {
                     totalHeatProduced_MWh -= EnergyUsed_kWh / 1000;
                 }
             }
@@ -1567,23 +1567,23 @@ public class EnergyModel extends Agent implements I_EnergyData {
 
     public void f_startAfterDeserialisation() {
         // Reconstruct the LiveData class
-        /*v_liveData = new J_LiveData(this);
+        /*v_liveData = new LiveData(this);
     v_liveData.activeEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
     v_liveData.activeProductionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
     v_liveData.activeConsumptionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
 
-    //v_liveConnectionMetaData = new J_ConnectionMetaData(this);
-    //v_liveAssetsMetaData = new J_AssetsMetaData(this);
+    //v_liveConnectionMetaData = new ConnectionMetaData(this);
+    //v_liveAssetsMetaData = new AssetsMetaData(this);
     v_liveData.connectionMetaData = v_liveConnectionMetaData;
     v_liveData.assetsMetaData = v_liveAssetsMetaData;*/
         v_liveData.createNewLiveDataSets(p_timeParameters, p_timeVariables);
 
-        fm_currentProductionFlows_kW = new J_FlowsMap();
-        fm_currentConsumptionFlows_kW = new J_FlowsMap();
-        fm_currentBalanceFlows_kW = new J_FlowsMap();
-        fm_currentAssetFlows_kW = new J_ValueMap(OL_AssetFlowCategories.class);
-        fm_heatFromEnergyCarrier_kW = new J_FlowsMap();
-        fm_consumptionForHeating_kW = new J_FlowsMap();
+        fm_currentProductionFlows_kW = new FlowsMap();
+        fm_currentConsumptionFlows_kW = new FlowsMap();
+        fm_currentBalanceFlows_kW = new FlowsMap();
+        fm_currentAssetFlows_kW = new ValueMap(OL_AssetFlowCategories.class);
+        fm_heatFromEnergyCarrier_kW = new FlowsMap();
+        fm_consumptionForHeating_kW = new FlowsMap();
         // Reconstruct the LiveData class in the EnergyCoops
         pop_energyCoops.forEach(ec -> ec.f_startAfterDeserialisation(p_timeParameters));
         // Reconstruct the LiveData class in the GridConnections and add EnergyCarriers
@@ -1636,7 +1636,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         b_isDeserialised = true;
     }
 
-    public Pair<J_DataSetMap, J_DataSetMap> f_getPeakWeekDataSets() {
+    public Pair<DataSetMap, DataSetMap> f_getPeakWeekDataSets() {
         double[] elecBalance_kW =
                 v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW();
         double timeStep_h = p_timeParameters.getTimeStep_h();
@@ -1644,7 +1644,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
 
         int startIdx = roundToInt(v_rapidRunData.getHighestBalanceWeekStart_h(OL_EnergyCarriers.ELECTRICITY) / timeStep_h);
         int endIdx = min(startIdx + weekSteps, elecBalance_kW.length);
-        J_DataSetMap peakImportWeekAssetFlows = new J_DataSetMap(OL_AssetFlowCategories.class);
+        DataSetMap peakImportWeekAssetFlows = new DataSetMap(OL_AssetFlowCategories.class);
         for (OL_AssetFlowCategories AC : v_rapidRunData.am_assetFlowsAccumulators_kW.keySet()) {
             double[] assetFlowArray_kW = v_rapidRunData.am_assetFlowsAccumulators_kW.get(AC).getTimeSeries_kW();
             for (int i = startIdx; i < endIdx; i++) {
@@ -1654,7 +1654,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
 
         startIdx = roundToInt(v_rapidRunData.getLowestBalanceWeekStart_h(OL_EnergyCarriers.ELECTRICITY) / timeStep_h);
         endIdx = min(startIdx + weekSteps, elecBalance_kW.length);
-        J_DataSetMap peakExportWeekAssetFlows = new J_DataSetMap(OL_AssetFlowCategories.class);
+        DataSetMap peakExportWeekAssetFlows = new DataSetMap(OL_AssetFlowCategories.class);
         for (OL_AssetFlowCategories AC : v_rapidRunData.am_assetFlowsAccumulators_kW.keySet()) {
             double[] assetFlowArray_kW = v_rapidRunData.am_assetFlowsAccumulators_kW.get(AC).getTimeSeries_kW();
             for (int i = startIdx; i < endIdx; i++) {

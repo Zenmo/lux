@@ -3,7 +3,7 @@ package energy.lux.loader.dataclasses.gridoperatortariffs;
 import java.util.Map;
 
 import energy.lux.engine.dataclasses.I_GridOperatorTariffs;
-import energy.lux.engine.dataclasses.J_ConnectionMetaData;
+import energy.lux.engine.dataclasses.ConnectionMetaData;
 import energy.lux.engine.optionlists.OL_ConnectionSizeType;
 
 /**
@@ -104,7 +104,7 @@ public class GridOperatorTariffsStedin_2026 implements I_GridOperatorTariffs {
     public GridOperatorTariffsStedin_2026() {
     }
 
-    public double getPhysicalCapacityCost_eurpyr(J_ConnectionMetaData connectionMetaData){
+    public double getPhysicalCapacityCost_eurpyr(ConnectionMetaData connectionMetaData){
     	if(connectionMetaData.getPhysicalCapacity_kW() <= 0) {
     		return 0;
     	}
@@ -113,14 +113,14 @@ public class GridOperatorTariffsStedin_2026 implements I_GridOperatorTariffs {
     	}
     }
 
-    public double getTransportFixedCost_eurpyr(J_ConnectionMetaData connectionMetaData){
+    public double getTransportFixedCost_eurpyr(ConnectionMetaData connectionMetaData){
     	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
     		return 365 * transportCostsTable_smallConnections_eurpday.get(getPhysicalConnectionKey(connectionMetaData));
     	}
     	return 0.0;
     }
     
-    public double getContractCapacityFixedCost_eurpyr(J_ConnectionMetaData connectionMetaData){
+    public double getContractCapacityFixedCost_eurpyr(ConnectionMetaData connectionMetaData){
     	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
     		return 365 * transportCostsVastRecht_smallConnections_eurpday;
     	}
@@ -130,28 +130,28 @@ public class GridOperatorTariffsStedin_2026 implements I_GridOperatorTariffs {
     	return baseContractCapacityCostsTable_eurpyr.get(getLargeConnectionContractKey(connectionMetaData));
     }
     
-    public double getContractCapacityPrice_eurpkWpyr(J_ConnectionMetaData connectionMetaData){
+    public double getContractCapacityPrice_eurpkWpyr(ConnectionMetaData connectionMetaData){
     	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
     		return 0.0;
     	}
     	return contractCapacityCostsTable_eurpkWpyr.get(getLargeConnectionContractKey(connectionMetaData)); //Bij zowel afname als teruglevering is de contractwaarde levering leidend.
     }
     
-    public double getTransportPrice_eurpkWh(J_ConnectionMetaData connectionMetaData){
+    public double getTransportPrice_eurpkWh(ConnectionMetaData connectionMetaData){
     	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
     		return 0.0;
     	}
     	return transportCostsTable_largeConnections_normalTarif_eurpkWh.get(getLargeConnectionContractKey(connectionMetaData)); //NOTE: EVERYTHING IS COUNTED AS NORMAL TARIF FOR NOW: ONLY SMALLEST GROUP HAS DIFFERENCE IN COST
     }
     
-    public double getMonthlyPeakPrice_eurpkWpmonth(J_ConnectionMetaData connectionMetaData){
+    public double getMonthlyPeakPrice_eurpkWpmonth(ConnectionMetaData connectionMetaData){
     	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {
     		return 0.0;
     	}
     	return maxPeakPowerCostsTable_eurpkWpmonth.get(getLargeConnectionContractKey(connectionMetaData));
     }
     
-    private String getPhysicalConnectionKey(J_ConnectionMetaData connectionMetaData) {
+    private String getPhysicalConnectionKey(ConnectionMetaData connectionMetaData) {
     	String keyString = null;
     	double physicalCapacity_kW = connectionMetaData.getPhysicalCapacity_kW();
     	if(physicalCapacity_kW <=1.38) {
@@ -193,7 +193,7 @@ public class GridOperatorTariffsStedin_2026 implements I_GridOperatorTariffs {
     	return keyString;
     }
 
-    private String getLargeConnectionContractKey(J_ConnectionMetaData connectionMetaData) {
+    private String getLargeConnectionContractKey(ConnectionMetaData connectionMetaData) {
     	String keyString = null;
 
     	if(connectionMetaData.getConnectionSizeType() == OL_ConnectionSizeType.SMALL_CONNECTION) {

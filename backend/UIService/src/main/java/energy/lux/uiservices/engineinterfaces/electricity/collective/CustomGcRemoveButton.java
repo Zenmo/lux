@@ -1,8 +1,8 @@
 package energy.lux.uiservices.engineinterfaces.electricity.collective;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EA;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.energyassets.EA;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.engine.gridconnections.GridConnection;
@@ -48,11 +48,11 @@ public class CustomGcRemoveButton implements I_InputDefImplementation {
 
         gc.f_setActive(false, energyModel.p_timeParameters, energyModel.p_timeVariables);
 
-        for (J_EA ea : new ArrayList<>(gc.c_energyAssets)) {
+        for (EA ea : new ArrayList<>(gc.c_energyAssets)) {
             ea.removeEnergyAsset();
         }
 
-        for (GIS_Object obj : new ArrayList<>(gc.c_connectedGISObjects)) {
+        for (GISObject obj : new ArrayList<>(gc.c_connectedGISObjects)) {
             obj.c_containedGridConnections.remove(gc);
             energyModel.remove_pop_GIS_Objects(obj);
         }

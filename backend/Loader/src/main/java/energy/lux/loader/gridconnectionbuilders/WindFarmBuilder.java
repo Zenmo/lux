@@ -7,8 +7,8 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.actors.ConnectionOwner;
-import energy.lux.engine.dataclasses.J_Address;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.dataclasses.Address;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.optionlists.OL_GISObjectType;
 import energy.lux.engine.utils.GISUtil;
@@ -38,7 +38,7 @@ public class WindFarmBuilder {
                 windfarm.p_gridConnectionID = dataWindfarm.gc_id();
 
                 //Set Address
-                windfarm.p_address = new J_Address(dataWindfarm.streetname(),
+                windfarm.p_address = new Address(dataWindfarm.streetname(),
                                                    dataWindfarm.house_number(),
                                                    dataWindfarm.house_letter(),
                                                    dataWindfarm.house_addition(),
@@ -93,7 +93,7 @@ public class WindFarmBuilder {
             //Create GIS object for the windfarm
             String polygon = f_getPolygonString(dataWindfarm);
             if (polygon != null) {
-                GIS_Object area = gisBuilder.f_createGISObject( dataWindfarm.gc_name(), dataWindfarm.latitude(), dataWindfarm.longitude(), polygon, OL_GISObjectType.WINDFARM, energyModel );
+                GISObject area = gisBuilder.f_createGISObject( dataWindfarm.gc_name(), dataWindfarm.latitude(), dataWindfarm.longitude(), polygon, OL_GISObjectType.WINDFARM, energyModel );
 
                 //Add to collections
                 area.c_containedGridConnections.add(windfarm);

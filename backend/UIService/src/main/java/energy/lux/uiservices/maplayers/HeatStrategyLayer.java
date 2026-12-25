@@ -1,7 +1,7 @@
 package energy.lux.uiservices.maplayers;
 
 import energy.lux.dto.HeatStrategy;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.engine.gridconnections.GridConnection;
 import java.util.Locale;
@@ -11,7 +11,7 @@ public final class HeatStrategyLayer {
     private HeatStrategyLayer() {
     }
 
-    public static HeatStrategy of(GIS_Object gisObject) {
+    public static HeatStrategy of(GISObject gisObject) {
         for (GridConnection gridConnection : gisObject.c_containedGridConnections) {
             if (!gridConnection.v_isActive) {
                 continue;

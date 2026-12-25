@@ -4,9 +4,9 @@ import energy.lux.dto.EnergyCostAmounts;
 import energy.lux.dto.EnergyCostCarrier;
 import energy.lux.dto.EnergyCosts;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
-import energy.lux.engine.dataclasses.J_RapidRunData;
-import energy.lux.engine.datastructures.ZeroAccumulator;
+import energy.lux.engine.dataclasses.AverageGCEconomicData;
+import energy.lux.engine.dataclasses.RapidRunData;
+import energy.lux.engine.datastructures.Accumulator;
 import energy.lux.engine.gridconnections.GCDistrictHeating;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
@@ -51,7 +51,7 @@ public final class EnergyCostsChart {
     /**
      * The chart of one connection. The current situation is left out when there is none to compare with.
      */
-    public static EnergyCosts of(EnergyModel energyModel, J_RapidRunData scenario, J_RapidRunData currentSituation) {
+    public static EnergyCosts of(EnergyModel energyModel, RapidRunData scenario, RapidRunData currentSituation) {
         return chartOf(energyModel, List.of(scenario), currentSituation == null ? null : List.of(currentSituation));
     }
 
@@ -67,11 +67,11 @@ public final class EnergyCostsChart {
         );
     }
 
-    public static EnergyCosts ofConnections(EnergyModel energyModel, List<GridConnection> connections, Function<GridConnection, J_RapidRunData> resultsOf) {
+    public static EnergyCosts ofConnections(EnergyModel energyModel, List<GridConnection> connections, Function<GridConnection, RapidRunData> resultsOf) {
         return chartOf(energyModel, resultsOf(connections, resultsOf), null);
     }
 
-    private static EnergyCosts chartOf(EnergyModel energyModel, List<J_RapidRunData> scenarios, List<J_RapidRunData> currentSituations) {
+    private static EnergyCosts chartOf(EnergyModel energyModel, List<RapidRunData> scenarios, List<RapidRunData> currentSituations) {
         // A carrier that only the current situation uses is listed too, so the comparison is complete.
         List<EnergyCostCarrier> carriers = new ArrayList<>();
         for (OL_EnergyCarriers carrier : CARRIER_ORDER) {
@@ -98,7 +98,7 @@ public final class EnergyCostsChart {
         );
     }
 
-    private static boolean anyHasCosts(List<J_RapidRunData> results, OL_EnergyCarriers carrier) {
+    private static boolean anyHasCosts(List<RapidRunData> results, OL_EnergyCarriers carrier) {
         return results != null && results.stream().anyMatch(connectionResults -> hasCosts(connectionResults, carrier));
     }
 
@@ -106,7 +106,7 @@ public final class EnergyCostsChart {
      * Whether the chart counts costs for this carrier. Heat only counts on a heat grid: for a connection that a
      * heat grid delivers to, and for the heat plant that delivers into it.
      */
-    private static boolean hasCosts(J_RapidRunData rapidRunData, OL_EnergyCarriers carrier) {
+    private static boolean hasCosts(RapidRunData rapidRunData, OL_EnergyCarriers carrier) {
         if (rapidRunData == null || !rapidRunData.activeEnergyCarriers.contains(carrier)) {
             return false;
         }
@@ -118,10 +118,10 @@ public final class EnergyCostsChart {
         return rapidRunData.am_totalBalanceAccumulators_kW.get(carrier) != null;
     }
 
-    private static CarrierMonths addedUp(EnergyModel energyModel, List<J_RapidRunData> results, OL_EnergyCarriers carrier) {
+    private static CarrierMonths addedUp(EnergyModel energyModel, List<RapidRunData> results, OL_EnergyCarriers carrier) {
         double[] importCosts_eur = new double[MONTHS_PER_YEAR];
         double[] exportRevenue_eur = new double[MONTHS_PER_YEAR];
-        for (J_RapidRunData connectionResults : results) {
+        for (RapidRunData connectionResults : results) {
             CarrierMonths months = monthsOf(energyModel, connectionResults, carrier);
             for (int month = 0; month < MONTHS_PER_YEAR; month++) {
                 importCosts_eur[month] += months.importCosts_eur()[month];
@@ -138,18 +138,18 @@ public final class EnergyCostsChart {
      * the price of the carrier. The price of electricity changes through the year, that of the other carriers
      * is fixed.
      */
-    private static CarrierMonths monthsOf(EnergyModel energyModel, J_RapidRunData rapidRunData, OL_EnergyCarriers carrier) {
+    private static CarrierMonths monthsOf(EnergyModel energyModel, RapidRunData rapidRunData, OL_EnergyCarriers carrier) {
         double[] importCosts_eur = new double[MONTHS_PER_YEAR];
         double[] exportRevenue_eur = new double[MONTHS_PER_YEAR];
         if (!hasCosts(rapidRunData, carrier)) {
             return new CarrierMonths(importCosts_eur, exportRevenue_eur);
         }
-        ZeroAccumulator balance = rapidRunData.am_totalBalanceAccumulators_kW.get(carrier);
+        Accumulator balance = rapidRunData.am_totalBalanceAccumulators_kW.get(carrier);
         double[] balance_kW = balance.getTimeSeries_kW();
         double timeStep_h = balance.getSignalResolution_h();
         double[] monthStartHours = energyModel.p_timeParameters.getMonthStartHours();
         double runStartTime_h = energyModel.p_timeParameters.getRunStartTime_h();
-        J_AVGC_Economic_data economicData = energyModel.avgc_data.economicAVGC();
+        AverageGCEconomicData economicData = energyModel.avgc_data.economicAVGC();
         double price_eurpkWh = economicData.getAvgCostOfEnergyCarrier_eurpkWh(carrier);
         double[] taken_kWh = new double[MONTHS_PER_YEAR];
 
@@ -197,10 +197,10 @@ public final class EnergyCostsChart {
     /**
      * The results of the active connections.
      */
-    private static List<J_RapidRunData> resultsOf(List<GridConnection> connections, Function<GridConnection, J_RapidRunData> resultsOf) {
-        List<J_RapidRunData> results = new ArrayList<>();
+    private static List<RapidRunData> resultsOf(List<GridConnection> connections, Function<GridConnection, RapidRunData> resultsOf) {
+        List<RapidRunData> results = new ArrayList<>();
         for (GridConnection connection : connections) {
-            J_RapidRunData connectionResults = connection.v_isActive ? resultsOf.apply(connection) : null;
+            RapidRunData connectionResults = connection.v_isActive ? resultsOf.apply(connection) : null;
             if (connectionResults != null) {
                 results.add(connectionResults);
             }

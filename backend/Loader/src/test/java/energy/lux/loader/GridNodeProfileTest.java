@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.dataclasses.J_TimeParameters;
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.dataclasses.TimeParameters;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_GridNodeProfileLoaderType;
 import energy.lux.loader.datareader.DataReader;
@@ -27,8 +27,8 @@ public class GridNodeProfileTest {
 
     private static EnergyModel modelWithOneNode() {
         EnergyModel em = new EnergyModel();
-        em.p_timeParameters = new J_TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
-        em.p_timeVariables = new J_TimeVariables();
+        em.p_timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
+        em.p_timeVariables = new TimeVariables();
         GridNode node = em.add_pop_gridNodes();
         node.energyModel = em;
         node.onCreate();

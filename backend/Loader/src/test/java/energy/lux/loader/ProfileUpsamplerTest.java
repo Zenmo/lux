@@ -2,8 +2,8 @@ package energy.lux.loader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import energy.lux.engine.J_ProfilePointer;
-import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.ProfilePointer;
+import energy.lux.engine.dataclasses.TimeParameters;
 import energy.lux.engine.optionlists.OL_ProfileUnits;
 import org.junit.jupiter.api.Test;
 
@@ -29,21 +29,21 @@ public class ProfileUpsamplerTest {
         return v;
     }
 
-    private static J_ProfilePointer upsample(double[] hours, double[] values) {
-        J_TimeParameters tp = new J_TimeParameters(0.25, 2023, 0, HOURS_PER_YEAR, 0, 0); // only getTimeStep_h() is read
+    private static ProfilePointer upsample(double[] hours, double[] values) {
+        TimeParameters tp = new TimeParameters(0.25, 2023, 0, HOURS_PER_YEAR, 0, 0); // only getTimeStep_h() is read
         return EngineProfileBuilder.f_createProfilePointer("synthetic", hours, values, OL_ProfileUnits.NORMALIZEDPOWER, null, tp);
     }
 
     @Test
     void hourlyProfileBecomesQuarterHourly() {
-        J_ProfilePointer pp = upsample(hourIndices(), dailyShape());
+        ProfilePointer pp = upsample(hourIndices(), dailyShape());
         assertEquals(QUARTERS_PER_YEAR, pp.getAllValues().length, "quarter-hour points");
     }
 
     @Test
     void valuesBetweenTwoHoursAreLinearlyInterpolated() {
         double[] v = dailyShape();
-        J_ProfilePointer pp = upsample(hourIndices(), v);
+        ProfilePointer pp = upsample(hourIndices(), v);
         assertEquals(v[12], pp.getValue(12.00), TOL, "node value at t=12.00");
         assertEquals(v[12] + (v[13] - v[12]) * 0.25, pp.getValue(12.25), TOL, "linear interp at t=12.25");
         assertEquals(v[12] + (v[13] - v[12]) * 0.50, pp.getValue(12.50), TOL, "linear interp at t=12.50");
@@ -52,7 +52,7 @@ public class ProfileUpsamplerTest {
     @Test
     void theLastHourWrapsBackToTheFirstInsteadOfClamping() {
         double[] v = dailyShape();
-        J_ProfilePointer pp = upsample(hourIndices(), v);
+        ProfilePointer pp = upsample(hourIndices(), v);
         assertEquals(v[HOURS_PER_YEAR - 1], pp.getValue(8759.00), TOL, "node value at t=8759.00");
         assertEquals(v[0] + (v[1] - v[0]) * 0.25, pp.getValue(8759.25), TOL, "REPEAT wrap at t=8759.25 must interpolate hour0->hour1");
     }

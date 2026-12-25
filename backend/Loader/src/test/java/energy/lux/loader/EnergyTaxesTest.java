@@ -1,8 +1,8 @@
 package energy.lux.loader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import energy.lux.engine.dataclasses.J_AVGC_Economic_data;
-import energy.lux.engine.dataclasses.J_AVGC_data;
+import energy.lux.engine.dataclasses.AverageGCEconomicData;
+import energy.lux.engine.dataclasses.AverageGCData;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.engine.optionlists.OL_GridOperator;
 import energy.lux.loader.datareader.AVGCDataReader;
@@ -24,7 +24,7 @@ public class EnergyTaxesTest {
     void aHouseOnGasPaysThePublishedTaxPerCubicMetre() {
         Map<Integer, Double> publishedTax_eurpm3 = Map.of(2023, 0.4898, 2024, 0.58301, 2025, 0.57816, 2026, 0.60066);
         for (Map.Entry<Integer, Double> year : publishedTax_eurpm3.entrySet()) {
-            J_AVGC_Economic_data costs = averagesFor(year.getKey()).economicAVGC();
+            AverageGCEconomicData costs = averagesFor(year.getKey()).economicAVGC();
 
             double expectedTax_eur = year.getValue() * AVG_HOUSE_GAS_M3;
             assertEquals(expectedTax_eur, gasTax_eur(costs, AVG_HOUSE_GAS_M3), expectedTax_eur * 1e-4, "gas tax of an average house in " + year.getKey());
@@ -33,7 +33,7 @@ public class EnergyTaxesTest {
 
     @Test
     void eachGasRateOnlyCountsForTheGasWithinItsBracket() {
-        J_AVGC_Economic_data costs = averagesFor(2025).economicAVGC();
+        AverageGCEconomicData costs = averagesFor(2025).economicAVGC();
 
         double expectedAt200_000m3_eur = 170_000 * 0.57816 + 30_000 * 0.31573;
         assertEquals(expectedAt200_000m3_eur, gasTax_eur(costs, 200_000), expectedAt200_000m3_eur * 1e-4);
@@ -44,7 +44,7 @@ public class EnergyTaxesTest {
 
     @Test
     void eachElectricityRateOnlyCountsForTheElectricityWithinItsBracket() {
-        J_AVGC_Economic_data costs = averagesFor(2025).economicAVGC();
+        AverageGCEconomicData costs = averagesFor(2025).economicAVGC();
         double yearly_kWh = 25_000;
 
         double tax_eur = costs.getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers.ELECTRICITY, yearly_kWh) * yearly_kWh;
@@ -55,7 +55,7 @@ public class EnergyTaxesTest {
 
     @Test
     void withoutUseTheRateIsThatOfTheFirstBracket() {
-        J_AVGC_Economic_data costs = averagesFor(2025).economicAVGC();
+        AverageGCEconomicData costs = averagesFor(2025).economicAVGC();
 
         assertEquals(0.10154, costs.getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers.ELECTRICITY, 0), 0.0);
         assertEquals(0.59177, costs.getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers.METHANE, 0) * 10, 1e-9);
@@ -66,12 +66,12 @@ public class EnergyTaxesTest {
         assertEquals(GAS_KWHPM3, averagesFor(2025).gas_kWhpm3(), 0.0);
     }
 
-    private static double gasTax_eur(J_AVGC_Economic_data costs, double yearlyGas_m3) {
+    private static double gasTax_eur(AverageGCEconomicData costs, double yearlyGas_m3) {
         double yearlyGas_kWh = yearlyGas_m3 * GAS_KWHPM3;
         return costs.getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers.METHANE, yearlyGas_kWh) * yearlyGas_kWh;
     }
 
-    private static J_AVGC_data averagesFor(int year) {
+    private static AverageGCData averagesFor(int year) {
         Path genericDir = Files.isDirectory(DataReader.GENERIC_DATA_DIR) ? DataReader.GENERIC_DATA_DIR : Path.of("data");
         AVGCDataReader reader = new AVGCDataReader() {
             @Override

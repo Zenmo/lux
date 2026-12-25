@@ -4,8 +4,8 @@ import energy.lux.dto.*
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
 import energy.lux.engine.actors.EnergyCoop
-import energy.lux.engine.gis.GIS_Building
-import energy.lux.engine.gis.GIS_Object
+import energy.lux.engine.gis.GISBuilding
+import energy.lux.engine.gis.GISObject
 import energy.lux.engine.gridconnections.GCHouse
 import energy.lux.engine.gridconnections.GridConnection
 import energy.lux.engine.optionlists.OL_ConnectionSizeType
@@ -241,7 +241,7 @@ open class SimulationSession @JvmOverloads constructor(
      * run held the lock. `StateFlow` conflates, so a slow collector never slows the simulation.
      *
      * When the model loops at the end of the year, or is replaced by a scenario, the stream continues
-     * from the current model time. It reads the current instant from `J_TimeVariables` rather than
+     * from the current model time. It reads the current instant from `TimeVariables` rather than
      * comparing counters or model instances.
      *
      * Cancelling the collector is enough cleanup: nothing is registered. The scope is looked up again on
@@ -470,7 +470,7 @@ open class SimulationSession @JvmOverloads constructor(
     /**
      * One transformer/station — the scope that is not like the other three.
      *
-     * A [GridNode] has no `J_RapidRunData`: its rapid-run results are its own fields, so the eight blocks
+     * A [GridNode] has no `RapidRunData`: its rapid-run results are its own fields, so the eight blocks
      * the other scopes share cannot be built for it at all. Three of them have a node equivalent, and this
      * builds exactly those:
      *
@@ -492,7 +492,7 @@ open class SimulationSession @JvmOverloads constructor(
      * connections they feed that are switched on. The map lights those up while the node is selected.
      *
      * Nothing is recomputed and nothing in the model moves — unlike the coop scope, this reads fields in
-     * place, and `J_LoadDurationCurves` copies before sorting.
+     * place, and `LoadDurationCurves` copies before sorting.
      */
     private fun nodeResults(gridNodeId: String): ResultsData = lock.withLock {
         val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == gridNodeId }
@@ -977,12 +977,12 @@ open class SimulationSession @JvmOverloads constructor(
     private fun buildings3dPayload(): Buildings3dResponse {
         val out = ArrayList<Building3d>()
         // ONE ENTRY PER PAND, first wins. `pop_GIS_Buildings` can hold the same pand twice — a pand with
-        // addresses on both sides of the project's company/remaining split gets a GIS_Building from each
+        // addresses on both sides of the project's company/remaining split gets a GISBuilding from each
         // branch, and both carry the same p_id and the same shell. Measured on businesspark: 151 entries
         // for 149 distinct panden. Serving both would draw the same geometry twice, which costs triangles
         // and makes the two copies z-fight.
         val served = HashSet<String>()
-        for (b: GIS_Building in em.pop_GIS_Buildings) {
+        for (b: GISBuilding in em.pop_GIS_Buildings) {
             val id = b.p_id ?: continue
             if (!isDrawn(b)) continue
             if (!served.add(id)) continue
@@ -1015,12 +1015,12 @@ open class SimulationSession @JvmOverloads constructor(
      * connection pauses or resumes. `v_isActive` is read rather than collection membership because the two
      * are kept in lockstep and this is the field `/geo` already reports.
      */
-    private fun isDrawn(b: GIS_Building): Boolean =
+    private fun isDrawn(b: GISBuilding): Boolean =
         b.p_showOnMap && b.c_containedGridConnections.any { it.v_isActive }
 
-    private fun mapObjects(): List<GIS_Object> {
-        val out = ArrayList<GIS_Object>()
-        for (b: GIS_Building in em.pop_GIS_Buildings) {
+    private fun mapObjects(): List<GISObject> {
+        val out = ArrayList<GISObject>()
+        for (b: GISBuilding in em.pop_GIS_Buildings) {
             if (isDrawn(b)) {
                 out.add(b)
             }
@@ -1033,8 +1033,8 @@ open class SimulationSession @JvmOverloads constructor(
         return out
     }
 
-    private fun drawnGisObjects(): Map<GIS_Object, List<GridConnection>> {
-        val connectionsOf = LinkedHashMap<GIS_Object, ArrayList<GridConnection>>()
+    private fun drawnGisObjects(): Map<GISObject, List<GridConnection>> {
+        val connectionsOf = LinkedHashMap<GISObject, ArrayList<GridConnection>>()
         for (gc: GridConnection in em.c_gridConnections) {
             for (gisObject in assetShapes(gc)) {
                 connectionsOf.getOrPut(gisObject) { ArrayList() }.add(gc)
@@ -1120,7 +1120,7 @@ open class SimulationSession @JvmOverloads constructor(
         // A grid node is on the map through its GIS object: the place is the object's, and so is the shape
         // when a project gave it one. Without a shape the map draws the grid node itself.
         val nodes = ArrayList<GeoGridNode>()
-        for (obj: GIS_Object in em.pop_GIS_Objects) {
+        for (obj: GISObject in em.pop_GIS_Objects) {
             if (obj.p_GISObjectType != OL_GISObjectType.GRIDNODE) continue
             if (!obj.p_showOnMap) continue
             if (obj.p_latitude == 0.0 && obj.p_longitude == 0.0) continue
@@ -1201,7 +1201,7 @@ open class SimulationSession @JvmOverloads constructor(
      */
     private fun parkingSpaces(): List<GeoParkingSpace> {
         val out = ArrayList<GeoParkingSpace>()
-        for (obj: GIS_Object in em.pop_GIS_Objects) {
+        for (obj: GISObject in em.pop_GIS_Objects) {
             if (obj.p_GISObjectType != OL_GISObjectType.PARKING) continue
             if (!obj.p_showOnMap) continue
             val ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType) ?: continue
@@ -1231,7 +1231,7 @@ open class SimulationSession @JvmOverloads constructor(
                 && region.p_id != ""
         }
 
-        return regionGisObjects.map { regionGisObject: GIS_Object ->
+        return regionGisObjects.map { regionGisObject: GISObject ->
             with (regionGisObject) {
                 val points = regionRing(regionGisObject)
                 val gcIds: MutableList<String?> = java.util.ArrayList<String?>()
@@ -1261,7 +1261,7 @@ open class SimulationSession @JvmOverloads constructor(
         }
     }
 
-    private fun regionRing(region: GIS_Object): DoubleArray? {
+    private fun regionRing(region: GISObject): DoubleArray? {
         if (region.p_GISRegion_coords == null || region.p_GISRegion_coords.isBlank()) {
             return null
         }
@@ -1274,7 +1274,7 @@ open class SimulationSession @JvmOverloads constructor(
 
     private fun buildingPolygons(): List<GeoBuilding> {
         val out = ArrayList<GeoBuilding>()
-        for (b: GIS_Building in em.pop_GIS_Buildings) {
+        for (b: GISBuilding in em.pop_GIS_Buildings) {
             // SAME RULE AS `/buildings-3d`, so the two routes cannot disagree about which buildings exist.
             // It also settles the REMAINING_BUILDING question on its own: those carry no grid connections
             // at all, so `isDrawn` already excludes them and no type check is needed.
@@ -1326,8 +1326,8 @@ open class SimulationSession @JvmOverloads constructor(
      * The map objects that make a connection a loose asset on the map. One without a shape counts too: the
      * map then draws the asset itself around its position.
      */
-    private fun assetShapes(gc: GridConnection): List<GIS_Object> {
-        val out = ArrayList<GIS_Object>()
+    private fun assetShapes(gc: GridConnection): List<GISObject> {
+        val out = ArrayList<GISObject>()
         for (obj in gc.c_connectedGISObjects) {
             if (!obj.p_showOnMap) continue
             val type = obj.p_GISObjectType ?: continue
@@ -1358,7 +1358,7 @@ open class SimulationSession @JvmOverloads constructor(
      */
     private fun cables(): List<GeoCable> {
         val out = ArrayList<GeoCable>()
-        for (obj: GIS_Object in em.pop_GIS_Objects) {
+        for (obj: GISObject in em.pop_GIS_Objects) {
             if (!obj.p_showOnMap) continue
             val type = obj.p_GISObjectType
             if (type !in CABLE_TYPES) continue

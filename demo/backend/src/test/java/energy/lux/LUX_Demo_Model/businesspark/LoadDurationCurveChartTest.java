@@ -13,7 +13,7 @@ import energy.lux.dto.LoadDurationCurvePeriodGrouped;
 import energy.lux.dto.NetLoadGrowthPotentialDto;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.loader.Loader;
@@ -107,7 +107,7 @@ public class LoadDurationCurveChartTest {
 
     @Test
     void theYearCurveCoversTheWholeYearAndHasThePeaksOfTheYear() {
-        J_RapidRunData rapidRunData = energyModel.getRapidRunData();
+        RapidRunData rapidRunData = energyModel.getRapidRunData();
 
         NetLoadGrowthPotentialDto netLoad = LoadDurationCurveChart.of(rapidRunData, timeStep_h);
 
@@ -125,7 +125,7 @@ public class LoadDurationCurveChartTest {
     void theHoursOverTheLimitsAreTheStepsOfTheYearAboveThem() {
         int connectionsOverALimit = 0;
         for (GridConnection gridConnection : energyModel.c_gridConnections) {
-            J_RapidRunData rapidRunData = gridConnection.getRapidRunData();
+            RapidRunData rapidRunData = gridConnection.getRapidRunData();
             if (rapidRunData == null) continue;
             if (rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY) == null) continue;
             NetLoadGrowthPotentialDto netLoad = LoadDurationCurveChart.of(rapidRunData, timeStep_h);

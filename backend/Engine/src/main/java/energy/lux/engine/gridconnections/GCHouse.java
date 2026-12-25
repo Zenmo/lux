@@ -14,22 +14,22 @@ public class GCHouse extends GridConnection {
     // (kept the subtype-specific fields below).
     public boolean p_eigenOprit;
     public OL_HouseholdCookingMethod p_cookingMethod;
-    public J_PBLParameters p_PBLParameters;
+    public PBLParameters p_PBLParameters;
 
     // ---- AdditionalClassCode ----
     @Override
-    public void f_operateFlexAssets(J_TimeVariables timeVariables) {
+    public void f_operateFlexAssets(TimeVariables timeVariables) {
         f_operateFlexAssets_overwrite(timeVariables);
     }
 
     // ---- Functions ----
-    public void f_operateFlexAssets_overwrite(J_TimeVariables timeVariables) {
+    public void f_operateFlexAssets_overwrite(TimeVariables timeVariables) {
         f_manageCookingTracker(timeVariables);
         // f_manageAirco(timeVariables);
         super.f_operateFlexAssets(timeVariables);
     }
 
-    protected void f_manageCookingTracker(J_TimeVariables timeVariables) {
+    protected void f_manageCookingTracker(TimeVariables timeVariables) {
         // Add heat from cooking assets to house
         if (p_cookingTracker != null) {
             // check for presence of cooking asset

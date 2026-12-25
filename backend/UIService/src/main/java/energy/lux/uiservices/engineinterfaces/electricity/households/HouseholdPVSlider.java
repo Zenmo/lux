@@ -1,9 +1,9 @@
 package energy.lux.uiservices.engineinterfaces.electricity.households;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.J_ProfilePointer;
-import energy.lux.engine.energyassets.J_EA;
-import energy.lux.engine.energyassets.J_EAProduction;
+import energy.lux.engine.ProfilePointer;
+import energy.lux.engine.energyassets.EA;
+import energy.lux.engine.energyassets.EAProduction;
 import energy.lux.engine.gridconnections.GCHouse;
 import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.I_BatteryManagement;
 import energy.lux.engine.optionlists.OL_AssetFlowCategories;
@@ -98,7 +98,7 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
             if (house == null) {
                 break;
             }
-            J_EA pvAsset = findFirst(house.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
+            EA pvAsset = findFirst(house.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
             if (pvAsset != null) {
                 pvAsset.removeEnergyAsset();
                 houses.remove(house);
@@ -130,9 +130,9 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
                             installedPVCapacity_kW - em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()
                     );
                 }
-                J_ProfilePointer profilePointer =
+                ProfilePointer profilePointer =
                         getPVTProfilePointer(em, house.v_scenarioMetaData.PVOrientation, house.p_gridConnectionID);
-                new J_EAProduction(
+                new EAProduction(
                         house,
                         OL_EnergyAssetType.PHOTOVOLTAIC,
                         assetName,
@@ -149,12 +149,12 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
         }
     }
 
-    static J_ProfilePointer getPVTProfilePointer(
+    static ProfilePointer getPVTProfilePointer(
             EnergyModel em,
             OL_PVOrientation pvtOrientation,
             String gridConnectionID
     ) {
-        J_ProfilePointer profilePointer = null;
+        ProfilePointer profilePointer = null;
 
         switch (pvtOrientation) {
             case EASTWEST:

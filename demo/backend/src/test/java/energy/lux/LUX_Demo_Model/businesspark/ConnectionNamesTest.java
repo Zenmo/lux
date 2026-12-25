@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import energy.lux.dto.GridConnectionSummary;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.gis.GIS_Building;
+import energy.lux.engine.gis.GISBuilding;
 import energy.lux.engine.gridconnections.GCUtility;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.loader.Loader;
@@ -73,7 +73,7 @@ public class ConnectionNamesTest {
 
     @Test
     void noConnectionInABuildingIsShownByItsId() {
-        for (GIS_Building building : em.pop_GIS_Buildings) {
+        for (GISBuilding building : em.pop_GIS_Buildings) {
             for (GridConnection gc : building.c_containedGridConnections) {
                 String name = gc.getDisplayName();
                 assertNotNull(name, gc.p_gridConnectionID);

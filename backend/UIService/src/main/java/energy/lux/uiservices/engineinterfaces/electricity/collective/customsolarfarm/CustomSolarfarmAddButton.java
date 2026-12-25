@@ -2,8 +2,8 @@ package energy.lux.uiservices.engineinterfaces.electricity.collective.customsola
 
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.energyassets.J_EAProduction;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.energyassets.EAProduction;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
@@ -61,7 +61,7 @@ public class CustomSolarfarmAddButton implements I_InputDefDrawOnMapImplementati
                 null
         );
 
-        GIS_Object area = CustomGcUtil.createAndLinkGisObject(
+        GISObject area = CustomGcUtil.createAndLinkGisObject(
                 energyModel,
                 solarpark,
                 id,
@@ -78,7 +78,7 @@ public class CustomSolarfarmAddButton implements I_InputDefDrawOnMapImplementati
         solarpark.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
         solarpark.v_scenarioMetaData.PVOrientation = OL_PVOrientation.SOUTH;
 
-        new J_EAProduction(
+        new EAProduction(
                 solarpark,
                 OL_EnergyAssetType.PHOTOVOLTAIC,
                 "Custom PV",

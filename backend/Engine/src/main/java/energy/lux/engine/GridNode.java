@@ -9,12 +9,12 @@ import static java.lang.Math.min;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import energy.lux.engine.actors.*;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.dataclasses.*;
-import energy.lux.engine.datastructures.ZeroAccumulator;
+import energy.lux.engine.datastructures.Accumulator;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.J_ChargingManagementGridBalancing;
+import energy.lux.engine.managementclasses.assetmanagements.chargingmanagements.ChargingManagementGridBalancing;
 import energy.lux.engine.optionlists.*;
 import energy.lux.engine.utils.GISUtil;
 import energy.lux.engine.utils.LUXMath;
@@ -68,8 +68,8 @@ public class GridNode extends Agent {
     public double v_weekdayExcessExport_MWh = 0;
     public double v_weekendExcessImport_MWh = 0;
     public double v_weekendExcessExport_MWh = 0;
-    public ZeroAccumulator acc_annualElectricityBalance_kW;
-    // PHASE2: was `= new ZeroAccumulator(true, energyModel.p_timeStep_h, 8760)` — an eager field
+    public Accumulator acc_annualElectricityBalance_kW;
+    // PHASE2: was `= new Accumulator(true, energyModel.p_timeStep_h, 8760)` — an eager field
     // initializer
     // that dereferences the container link `energyModel` during `new GridNode()`, before the loader
     // sets it
@@ -79,7 +79,7 @@ public class GridNode extends Agent {
     // lazily
     // like the sibling acc_annualElectricityBalance_kW (line 123). Faithful: never read in the active
     // calc.
-    public ZeroAccumulator acc_DLR_kW;
+    public Accumulator acc_DLR_kW;
     public double v_currentLoad_kW;
     public double v_totalImport_MWh;
     public double v_totalExport_MWh;
@@ -99,7 +99,7 @@ public class GridNode extends Agent {
     public int v_currentNumberOfChargeRequestsBalancingThisGN = 0;
     public double v_nextNumberOfChargingChargePoints;
     public double v_lowPassedLoadFilter_kW = 0;
-    public ZeroAccumulator acc_annualHeatBalance_kW;
+    public Accumulator acc_annualHeatBalance_kW;
     public double v_currentLoss_kW = 0;
     public String p_gridNodeID;
     public String p_parentNodeID;
@@ -107,13 +107,13 @@ public class GridNode extends Agent {
     public OL_HeatNodeType p_heatNodeType;
     public OL_EnergyCarriers p_energyCarrier;
     public double p_capacity_kW;
-    public J_EAStorageHeat p_transportBuffer;
+    public EAStorageHeat p_transportBuffer;
     public GridOperator p_ownerGridOperator;
     public String p_gridNodeOwnerID;
     public boolean b_transportBufferValid;
     public double p_longitude;
     public double p_latitude;
-    public GIS_Object gisObject;
+    public GISObject gisObject;
     public String p_serviceAreaGisRegionString;
     public String p_description;
     public boolean p_realCapacityAvailable;
@@ -180,20 +180,20 @@ public class GridNode extends Agent {
             c_energyCoops.add((EnergyCoop) ConnectingChildNode);
         }
         /*if( ConnectingChildNode instanceof EnergyAsset ) {
-    	J_EA j_ea = (J_EA) ConnectingChildNode;
+    	EA j_ea = (EA) ConnectingChildNode;
     	c_connectedEnergyAssets.add(j_ea);
-    	if (j_ea instanceof J_EAConsumption) {
-    		c_connectedConsumptionAssets.add((J_EAConsumption)j_ea);
-    	} else if (j_ea instanceof J_EAProduction ) {
-    		c_connectedProductionAssets.add((J_EAProduction)j_ea);
-    	} else if (j_ea instanceof J_EAStorage ) {
-    		c_connectedStorageAssets.add((J_EAStorage)j_ea);
-    		if (j_ea instanceof J_EAStorageHeat) {
-    			p_transportBuffer = (J_EAStorageHeat)j_ea;
+    	if (j_ea instanceof EAConsumption) {
+    		c_connectedConsumptionAssets.add((EAConsumption)j_ea);
+    	} else if (j_ea instanceof EAProduction ) {
+    		c_connectedProductionAssets.add((EAProduction)j_ea);
+    	} else if (j_ea instanceof EAStorage ) {
+    		c_connectedStorageAssets.add((EAStorage)j_ea);
+    		if (j_ea instanceof EAStorageHeat) {
+    			p_transportBuffer = (EAStorageHeat)j_ea;
     		}
-    	} else if (j_ea instanceof J_EAConversion) {
-    		c_connectedConversionAssets.add((J_EAConversion)j_ea);
-    //	if (EA.j_ea instanceof J_EAConversionGasBurner || EA.j_ea instanceof J_EAConversionHeatPump || EA.j_ea instanceof J_EAConversionHeatDeliverySet ) {
+    	} else if (j_ea instanceof EAConversion) {
+    		c_connectedConversionAssets.add((EAConversion)j_ea);
+    //	if (EA.j_ea instanceof EAConversionGasBurner || EA.j_ea instanceof EAConversionHeatPump || EA.j_ea instanceof EAConversionHeatDeliverySet ) {
     	//	p_HeatingAsset = EA;
     //		//traceln("heatingAsset class " + p_spaceHeatingAsset.getClass().toString());
     //	}
@@ -203,7 +203,7 @@ public class GridNode extends Agent {
     }*/
     }
 
-    void f_nodeMetering(J_TimeVariables timeVariables, J_TimeParameters timeParameters, boolean isRapidRun) {
+    void f_nodeMetering(TimeVariables timeVariables, TimeParameters timeParameters, boolean isRapidRun) {
         // v_averageAbsoluteLoadElectricity_kW = ( v_electricityDrawn_kWh + v_electricityDelivered_kWh )
         // / energyModel.t_h;
         // v_loadFactor_fr = v_averageAbsoluteLoadElectricity_kW /
@@ -291,7 +291,7 @@ public class GridNode extends Agent {
         }
     }
 
-    void f_calculateEnergyBalance(J_TimeVariables timeVariables, J_TimeParameters timeParameters, boolean isRapidRun) {
+    void f_calculateEnergyBalance(TimeVariables timeVariables, TimeParameters timeParameters, boolean isRapidRun) {
         f_sumLoads();
         // Low-pass filtered grid load
         // double lowPassFraction = min(1,1*1.2*energyModel.p_timeStep_h); // smaller value results in
@@ -356,7 +356,7 @@ public class GridNode extends Agent {
         f_getCurrentChargingInformation(timeParameters);
     }
 
-    void f_resetStates(J_TimeParameters timeParameters) {
+    void f_resetStates(TimeParameters timeParameters) {
         // Current status
         v_currentLoad_kW = 0;
         v_currentLoadElectricityLowPassed_kW = 0;
@@ -411,12 +411,12 @@ public class GridNode extends Agent {
         v_weekendExcessImport_MWh = 0;
         v_weekendExcessExport_MWh = 0;
         // Reset Accumulators
-        acc_annualElectricityBalance_kW = new ZeroAccumulator(
+        acc_annualElectricityBalance_kW = new Accumulator(
                 true,
                 timeParameters.getTimeStep_h(),
                 timeParameters.getRunDuration_h()
         );
-        acc_annualHeatBalance_kW = new ZeroAccumulator(
+        acc_annualHeatBalance_kW = new Accumulator(
                 true,
                 timeParameters.getTimeStep_h(),
                 timeParameters.getRunDuration_h()
@@ -463,7 +463,7 @@ public class GridNode extends Agent {
         // data_totalLoad_kW
         // (hourly) and the week sets UNCONDITIONALLY (no rapid-run guard, unlike
         // GC.f_connectionMetering), so they
-        // must be non-null. They are live-UI only — NOT part of the rapid-run results (J_RapidRunData)
+        // must be non-null. They are live-UI only — NOT part of the rapid-run results (RapidRunData)
         // — so the
         // ring-buffer capacity is not result-affecting. Sized to hold a year/week without wrapping.
         if (data_totalLoad_kW == null) {
@@ -485,7 +485,7 @@ public class GridNode extends Agent {
     	double heatCapacity_JpK = 10000 * 3.6e6;
     	double InitialStateOfCharge_degC = 60;
     	double soilTemperature_degC = energyModel.p_undergroundTemperature_degC;
-    	p_transportBuffer = new J_EAStorageHeat(null, OL_EAStorageTypes.HEATBUFFER, capacityHeat_kW, lossFactor_WpK, energyModel.p_timeStep_h, InitialStateOfCharge_degC, 10.0, 90.0, InitialStateOfCharge_degC, heatCapacity_JpK, "AIR" );
+    	p_transportBuffer = new EAStorageHeat(null, OL_EAStorageTypes.HEATBUFFER, capacityHeat_kW, lossFactor_WpK, energyModel.p_timeStep_h, InitialStateOfCharge_degC, 10.0, 90.0, InitialStateOfCharge_degC, heatCapacity_JpK, "AIR" );
     	p_transportBuffer.updateAmbientTemperature(soilTemperature_degC);
     	b_transportBufferValid = true;
     	energyModel.c_energyAssets.add(p_transportBuffer);
@@ -542,12 +542,12 @@ public class GridNode extends Agent {
         }
     }
 
-    public J_LoadDurationCurves f_getDuurkrommes(J_TimeParameters timeParameters) {
-        return new J_LoadDurationCurves(acc_annualElectricityBalance_kW.getTimeSeries_kW(), timeParameters);
+    public LoadDurationCurves f_getDuurkrommes(TimeParameters timeParameters) {
+        return new LoadDurationCurves(acc_annualElectricityBalance_kW.getTimeSeries_kW(), timeParameters);
     }
 
-    public DataSet f_getPeakImportWeekDataSet(J_TimeParameters timeParameters) {
-        ZeroAccumulator acc_annualBalance_kW;
+    public DataSet f_getPeakImportWeekDataSet(TimeParameters timeParameters) {
+        Accumulator acc_annualBalance_kW;
         if (p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
             acc_annualBalance_kW = acc_annualElectricityBalance_kW;
         } else {
@@ -560,7 +560,7 @@ public class GridNode extends Agent {
 
         double peakTime_h = maxIndex * timeParameters.getTimeStep_h();
         double duration_h = acc_annualBalance_kW.getDuration();
-        double accStartTime_h = J_RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
+        double accStartTime_h = RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
         DataSet ds =
                 acc_annualBalance_kW.getDataSet(
                         timeParameters.getRunStartTime_h(),
@@ -571,8 +571,8 @@ public class GridNode extends Agent {
         return ds;
     }
 
-    public DataSet f_getPeakExportWeekDataSet(J_TimeParameters timeParameters) {
-        ZeroAccumulator acc_annualBalance_kW;
+    public DataSet f_getPeakExportWeekDataSet(TimeParameters timeParameters) {
+        Accumulator acc_annualBalance_kW;
         if (p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
             acc_annualBalance_kW = acc_annualElectricityBalance_kW;
         } else {
@@ -585,7 +585,7 @@ public class GridNode extends Agent {
 
         double peakTime_h = minIndex * timeParameters.getTimeStep_h();
         double duration_h = acc_annualBalance_kW.getDuration();
-        double accStartTime_h = J_RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
+        double accStartTime_h = RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
         DataSet ds =
                 acc_annualBalance_kW.getDataSet(
                         timeParameters.getRunStartTime_h(),
@@ -596,16 +596,16 @@ public class GridNode extends Agent {
         return ds;
     }
 
-    void f_getCurrentChargingInformation(J_TimeParameters timeParameters) {
+    void f_getCurrentChargingInformation(TimeParameters timeParameters) {
         v_currentChargingPowerBalancingThisGN_kW = 0;
         v_currentNumberOfChargeRequestsBalancingThisGN = 0;
 
         for (GridConnection GC : c_connectedGridConnections) {
-            if (GC.f_getChargingManagement() instanceof J_ChargingManagementGridBalancing) {
-                for (J_EAEV ev : GC.c_electricVehicles) {
+            if (GC.f_getChargingManagement() instanceof ChargingManagementGridBalancing) {
+                for (EAElectricVehicle ev : GC.c_electricVehicles) {
                     v_currentChargingPowerBalancingThisGN_kW += ev.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY);
                 }
-                for (J_EAChargingSession cs : GC.c_chargingSessions) {
+                for (EAChargingSession cs : GC.c_chargingSessions) {
                     v_currentChargingPowerBalancingThisGN_kW += cs.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY);
                 }
                 v_currentNumberOfChargeRequestsBalancingThisGN += GC

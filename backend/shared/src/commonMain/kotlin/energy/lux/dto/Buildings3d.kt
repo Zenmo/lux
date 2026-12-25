@@ -39,7 +39,7 @@ data class Buildings3dResponse(
 @JsExport
 @Serializable
 data class Building3d(
-    /** `GIS_Building.p_id` — the BAG pand id, the same key `GeoBuilding.id` uses. */
+    /** `GISBuilding.p_id` — the BAG pand id, the same key `GeoBuilding.id` uses. */
     val id: String?,
     val surfaces: List<Surface3d> = emptyList(),
 ) {

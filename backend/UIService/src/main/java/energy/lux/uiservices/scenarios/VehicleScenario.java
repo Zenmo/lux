@@ -4,7 +4,7 @@ import static com.anylogic.engine.UtilitiesCollection.findFirst;
 
 import com.anylogic.engine.Utilities;
 import energy.lux.engine.*;
-import energy.lux.engine.activitytrackers.J_ActivityTrackerTrips;
+import energy.lux.engine.activitytrackers.ActivityTrackerTrips;
 import energy.lux.engine.dataclasses.*;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
@@ -82,8 +82,8 @@ public final class VehicleScenario {
      * apply the ABSOLUTE planned targets in the fixed H2-then-EV order per class (cars, vans, trucks). The trip-
      * tracker reset ({@code f_resetAllVehiclesToOriginalTripTracker}) is fired by the caller AFTER {@code f_setActive}.
      */
-    public static void applyFutureVehicles(EnergyModel em, GridConnection GC, J_scenario_Future s) {
-        J_scenario_Current cur = em.c_scenarioMap_Current.get(GC.p_uid);
+    public static void applyFutureVehicles(EnergyModel em, GridConnection GC, CompanyScenarioFuture s) {
+        CompanyScenarioCurrent cur = em.c_scenarioMap_Current.get(GC.p_uid);
         Counters c = new Counters();
         f_setVehicleSliderPresets(c, cur);
 
@@ -106,7 +106,7 @@ public final class VehicleScenario {
      * increase nor decrease branch of any setter fires -> ZERO vehicle creation/removal, ZERO collection mutation,
      * ZERO RNG. This is the idempotence that keeps BP-Huidige byte-identical.
      */
-    public static void applyCurrentVehicles(EnergyModel em, GridConnection GC, J_scenario_Current s) {
+    public static void applyCurrentVehicles(EnergyModel em, GridConnection GC, CompanyScenarioCurrent s) {
         Counters c = new Counters();
         f_setVehicleSliderPresets(c, s);
 
@@ -164,7 +164,7 @@ public final class VehicleScenario {
      * <p>Only trucks are re-synced (cars/vans are irrelevant — {@code f_setHydrogenVehicleSliders(TRUCK, ...)} reads
      * only the truck counters). {@code mobilityReduction_pct = 0} (quirk 3), matching {@link #applyFutureVehicles}.
      */
-    public static void convertTrucksToHydrogen(EnergyModel em, GridConnection GC, J_scenario_Current cur, int nrToConvert) {
+    public static void convertTrucksToHydrogen(EnergyModel em, GridConnection GC, CompanyScenarioCurrent cur, int nrToConvert) {
         Counters c = new Counters();
         // f_setCompanyUI -> f_setSliderPresets -> f_setTruckSliderPresets: v_min*/v_max* bounds + v_nb* = DTO current.
         f_setVehicleSliderPresets(c, cur);
@@ -211,7 +211,7 @@ public final class VehicleScenario {
      * reproduces at :161-173; this is the same two steps for all three classes.
      *
      * <p><b>Where the bounds come from, stated per row.</b> {@code boundsSource = "scenario-record"} when the
-     * connection has a {@link J_scenario_Current} (then the bounds are the source's, to the number).
+     * connection has a {@link CompanyScenarioCurrent} (then the bounds are the source's, to the number).
      * {@code "live-fleet"} when it has none: the SAME three formulas, fed the live fleet instead of the scenario
      * record, because a connection the project file gave no scenario record has no other baseline. Declared on
      * the row rather than hidden — nothing is invented, and the old hardcoded {@code 0..500} range is gone.
@@ -246,7 +246,7 @@ public final class VehicleScenario {
     }
 
     private static Counters sliderPresets(EnergyModel em, GridConnection GC) {
-        J_scenario_Current cur = em.c_scenarioMap_Current.get(GC.p_uid);
+        CompanyScenarioCurrent cur = em.c_scenarioMap_Current.get(GC.p_uid);
         Counters c = new Counters();
         if (cur != null) {
             f_setVehicleSliderPresets(c, cur);
@@ -288,7 +288,7 @@ public final class VehicleScenario {
         OL_VehicleType type = OL_VehicleType.valueOf(row[1]);
         OL_EnergyCarriers fuel = OL_EnergyCarriers.valueOf(row[2]);
 
-        J_scenario_Current cur = em.c_scenarioMap_Current.get(GC.p_uid);
+        CompanyScenarioCurrent cur = em.c_scenarioMap_Current.get(GC.p_uid);
         Counters c = new Counters();
         if (cur != null) f_setVehicleSliderPresets(c, cur); else presetsFromLiveFleet(c, GC);
         int min = sliderMin(c, type, fuel), max = sliderMax(c, type, fuel);
@@ -299,7 +299,7 @@ public final class VehicleScenario {
         // f_setSelectedGCSliders: the counters the setter reads are the LIVE asset counts, not the presets.
         overwriteCountersFromLiveFleet(c, GC);
 
-        // A connection without a scenario record still needs a J_scenario_Current for f_createVehicle's
+        // A connection without a scenario record still needs a CompanyScenarioCurrent for f_createVehicle's
         // per-class charge-power/consumption lookups; the source has one for every UI_company connection.
         // Without one there is nothing to build a new vehicle from, so such a connection can only convert
         // between the vehicles it already has — enforced here rather than NPE-ing inside f_createVehicle.
@@ -496,7 +496,7 @@ public final class VehicleScenario {
      * VERBATIM. Resets the per-GC counters to the CURRENT fleet and computes the EV min / EV max / petroleum max
      * bounds the setters clamp against. {@code max = current(EV+petroleum+hydrogen) + p_maxAddedVehicles}.
      */
-    static void f_setVehicleSliderPresets(Counters c, J_scenario_Current s) {
+    static void f_setVehicleSliderPresets(Counters c, CompanyScenarioCurrent s) {
         // --- Cars (f_setCarSliderPresets :557-593) ---
         int default_nbEVCars = s.getCurrentEVCars();
         int default_nbPetroleumFuelCars = s.getCurrentPetroleumFuelCars();
@@ -540,7 +540,7 @@ public final class VehicleScenario {
      * to petroleum (up to the petroleum max). Conversions REUSE the removed vehicle's trip tracker; only brand-new
      * additional EVs get a fresh (default) tracker.
      */
-    static void f_setElectricVehicleSliders(EnergyModel em, GridConnection GC, Counters c, J_scenario_Current cur,
+    static void f_setElectricVehicleSliders(EnergyModel em, GridConnection GC, Counters c, CompanyScenarioCurrent cur,
                                             OL_VehicleType vehicleType, int setAmountOfVehicles, int mobilityReduction_pct) {
         int local_EV_nb;
         int local_PetroleumFuelV_nb;
@@ -581,10 +581,10 @@ public final class VehicleScenario {
             int nbOfOtherAdditionalVehiclesOfThisClass = findAll(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && (vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL || vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN)).size();
             while (setAmountOfVehicles > local_EV_nb && nbOfOtherAdditionalVehiclesOfThisClass > 0 && g.tick()) {
                 // Find an additional PetroleumFuel vehicle
-                J_EAFuelVehicle petroleumFuelVehicle = (J_EAFuelVehicle) findFirst(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL);
+                EAFuelVehicle petroleumFuelVehicle = (EAFuelVehicle) findFirst(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL);
 
                 if (petroleumFuelVehicle != null) {
-                    J_ActivityTrackerTrips tripTracker = petroleumFuelVehicle.getTripTracker();
+                    ActivityTrackerTrips tripTracker = petroleumFuelVehicle.getTripTracker();
 
                     // Remove PetroleumFuel vehicle
                     boolean available = petroleumFuelVehicle.getAvailability();
@@ -601,9 +601,9 @@ public final class VehicleScenario {
                     nbOfOtherAdditionalVehiclesOfThisClass--;
                 } else {
                     // Find an additional Hydrogen vehicle
-                    J_EAFuelVehicle hydrogenVehicle = (J_EAFuelVehicle) findFirst(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN);
+                    EAFuelVehicle hydrogenVehicle = (EAFuelVehicle) findFirst(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN);
                     if (hydrogenVehicle == null) { g.missing("hydrogenVehicle"); break; } // G5-B4 guard: see VehicleLoopGuard
-                    J_ActivityTrackerTrips tripTracker = hydrogenVehicle.getTripTracker();
+                    ActivityTrackerTrips tripTracker = hydrogenVehicle.getTripTracker();
 
                     // Remove Hydrogen vehicle
                     boolean available = hydrogenVehicle.getAvailability();
@@ -623,9 +623,9 @@ public final class VehicleScenario {
 
             while (setAmountOfVehicles > local_EV_nb && local_PetroleumFuelV_nb > 0 && g.tick()) {
                 // Find a PetroleumFuel vehicle
-                J_EAFuelVehicle petroleumFuelVehicle = (J_EAFuelVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL && vehicle.getOwner() == GC);
+                EAFuelVehicle petroleumFuelVehicle = (EAFuelVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL && vehicle.getOwner() == GC);
                 if (petroleumFuelVehicle == null) { g.missing("petroleumFuelVehicle"); break; } // G5-B4 guard: see VehicleLoopGuard
-                J_ActivityTrackerTrips tripTracker = petroleumFuelVehicle.getTripTracker();
+                ActivityTrackerTrips tripTracker = petroleumFuelVehicle.getTripTracker();
 
                 // Remove PetroleumFuel vehicle
                 boolean available = petroleumFuelVehicle.getAvailability();
@@ -641,9 +641,9 @@ public final class VehicleScenario {
             }
             while (setAmountOfVehicles > local_EV_nb && local_HydrogenV_nb > 0 && g.tick()) {
                 // Find a Hydrogen vehicle
-                J_EAFuelVehicle hydrogenVehicle = (J_EAFuelVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN && vehicle.getOwner() == GC);
+                EAFuelVehicle hydrogenVehicle = (EAFuelVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN && vehicle.getOwner() == GC);
                 if (hydrogenVehicle == null) { g.missing("hydrogenVehicle"); break; } // G5-B4 guard: see VehicleLoopGuard
-                J_ActivityTrackerTrips tripTracker = hydrogenVehicle.getTripTracker();
+                ActivityTrackerTrips tripTracker = hydrogenVehicle.getTripTracker();
 
                 // Remove Hydrogen vehicle
                 boolean available = hydrogenVehicle.getAvailability();
@@ -669,7 +669,7 @@ public final class VehicleScenario {
             ArrayList<I_Vehicle> additionalVehicles = new ArrayList<>(findAll(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY));
             while (setAmountOfVehicles < local_EV_nb && additionalVehicles.size() > 0 && g.tick()) { //If there are additional EV, remove them first
                 //Find additional created vehicle
-                J_EAEV ev = (J_EAEV) additionalVehicles.get(additionalVehicles.size() - 1); // Get latest added
+                EAElectricVehicle ev = (EAElectricVehicle) additionalVehicles.get(additionalVehicles.size() - 1); // Get latest added
 
                 // Remove electric vehicle
                 additionalVehicles.remove(ev);
@@ -682,9 +682,9 @@ public final class VehicleScenario {
             }
             while (setAmountOfVehicles < local_EV_nb && local_PetroleumFuelV_nb < max_amount_petroleumFuel_vehicles && g.tick()) {
                 //Find a to be removed EV
-                J_EAEV ev = (J_EAEV) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY && !em.orderedCollections.additionalVehicles.get(GC.p_uid).contains(vehicle) && vehicle.getOwner() == GC);
+                EAElectricVehicle ev = (EAElectricVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY && !em.orderedCollections.additionalVehicles.get(GC.p_uid).contains(vehicle) && vehicle.getOwner() == GC);
                 if (ev == null) { g.missing("ev"); break; } // G5-B4 guard: see VehicleLoopGuard
-                J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
+                ActivityTrackerTrips tripTracker = ev.getTripTracker();
 
                 //Remove EV
                 boolean available = ev.getAvailability();
@@ -728,7 +728,7 @@ public final class VehicleScenario {
      * (planned petroleum sliders are commented out in {@code f_setScenarioFuture}) but ported for faithfulness and
      * because the EV/H2 setters share its inverse conversions.
      */
-    static void f_setPetroleumFuelVehicleSliders(EnergyModel em, GridConnection GC, Counters c, J_scenario_Current cur,
+    static void f_setPetroleumFuelVehicleSliders(EnergyModel em, GridConnection GC, Counters c, CompanyScenarioCurrent cur,
                                                  OL_VehicleType vehicleType, int setAmountOfVehicles, int mobilityReduction_pct) {
         int local_EV_nb;
         int local_PetroleumFuelV_nb;
@@ -772,10 +772,10 @@ public final class VehicleScenario {
             int nbOfOtherAdditionalVehiclesOfThisClass = findAll(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && (vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN || vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY)).size();
             while (setAmountOfVehicles > local_PetroleumFuelV_nb && nbOfOtherAdditionalVehiclesOfThisClass > 0 && g.tick()) {
                 // Find an additional EV vehicle
-                J_EAEV ev = (J_EAEV) findFirst(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY);
+                EAElectricVehicle ev = (EAElectricVehicle) findFirst(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY);
 
                 if (ev != null) {
-                    J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
+                    ActivityTrackerTrips tripTracker = ev.getTripTracker();
 
                     // Remove EV
                     boolean available = ev.getAvailability();
@@ -792,9 +792,9 @@ public final class VehicleScenario {
                     nbOfOtherAdditionalVehiclesOfThisClass--;
                 } else {
                     // Find an additional Hydrogen vehicle
-                    J_EAFuelVehicle hydrogenVehicle = (J_EAFuelVehicle) findFirst(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN);
+                    EAFuelVehicle hydrogenVehicle = (EAFuelVehicle) findFirst(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN);
                     if (hydrogenVehicle == null) { g.missing("hydrogenVehicle"); break; } // G5-B4 guard: see VehicleLoopGuard
-                    J_ActivityTrackerTrips tripTracker = hydrogenVehicle.getTripTracker();
+                    ActivityTrackerTrips tripTracker = hydrogenVehicle.getTripTracker();
 
                     // Remove Hydrogen vehicle
                     boolean available = hydrogenVehicle.getAvailability();
@@ -813,9 +813,9 @@ public final class VehicleScenario {
             }
             while (setAmountOfVehicles > local_PetroleumFuelV_nb && local_EV_nb > min_amount_EV && g.tick()) {
                 // Find an EV
-                J_EAEV ev = (J_EAEV) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY && vehicle.getOwner() == GC);
+                EAElectricVehicle ev = (EAElectricVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY && vehicle.getOwner() == GC);
                 if (ev == null) { g.missing("ev"); break; } // G5-B4 guard: see VehicleLoopGuard
-                J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
+                ActivityTrackerTrips tripTracker = ev.getTripTracker();
 
                 //Remove one EV
                 boolean available = ev.getAvailability();
@@ -831,9 +831,9 @@ public final class VehicleScenario {
             }
             while (setAmountOfVehicles > local_PetroleumFuelV_nb && local_HydrogenV_nb > 0 && g.tick()) {
                 // Find a Hydrogen vehicle
-                J_EAFuelVehicle hydrogenVehicle = (J_EAFuelVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN && vehicle.getOwner() == GC);
+                EAFuelVehicle hydrogenVehicle = (EAFuelVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN && vehicle.getOwner() == GC);
                 if (hydrogenVehicle == null) { g.missing("hydrogenVehicle"); break; } // G5-B4 guard: see VehicleLoopGuard
-                J_ActivityTrackerTrips tripTracker = hydrogenVehicle.getTripTracker();
+                ActivityTrackerTrips tripTracker = hydrogenVehicle.getTripTracker();
 
                 // Remove hydrogen vehicle
                 boolean available = hydrogenVehicle.getAvailability();
@@ -856,7 +856,7 @@ public final class VehicleScenario {
             ArrayList<I_Vehicle> additionalVehicles = new ArrayList<>(findAll(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL));
             while (setAmountOfVehicles < local_PetroleumFuelV_nb && additionalVehicles.size() > 0 && g.tick()) { //Remove additional PetroleumFuel vehicles first
                 //Find additional created vehicle
-                J_EAFuelVehicle petroleumFuelVehicle = (J_EAFuelVehicle) additionalVehicles.get(additionalVehicles.size() - 1); // Get latest added
+                EAFuelVehicle petroleumFuelVehicle = (EAFuelVehicle) additionalVehicles.get(additionalVehicles.size() - 1); // Get latest added
 
                 // Remove petroleumFuel vehicle
                 additionalVehicles.remove(petroleumFuelVehicle);
@@ -869,9 +869,9 @@ public final class VehicleScenario {
             }
             while (setAmountOfVehicles < local_PetroleumFuelV_nb && local_EV_nb < max_amount_EV && g.tick()) {
                 // Find a to be removed PetroleumFuel vehicle
-                J_EAFuelVehicle petroleumFuelVehicle = (J_EAFuelVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL && !em.orderedCollections.additionalVehicles.get(GC.p_uid).contains(vehicle) && vehicle.getOwner() == GC);
+                EAFuelVehicle petroleumFuelVehicle = (EAFuelVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL && !em.orderedCollections.additionalVehicles.get(GC.p_uid).contains(vehicle) && vehicle.getOwner() == GC);
                 if (petroleumFuelVehicle == null) { g.missing("petroleumFuelVehicle"); break; } // G5-B4 guard: see VehicleLoopGuard
-                J_ActivityTrackerTrips tripTracker = petroleumFuelVehicle.getTripTracker();
+                ActivityTrackerTrips tripTracker = petroleumFuelVehicle.getTripTracker();
 
                 // Remove petroleumFuel vehicle
                 boolean available = petroleumFuelVehicle.getAvailability();
@@ -915,7 +915,7 @@ public final class VehicleScenario {
      * then creating brand-new additional H2; or lowers H2 by removing additional H2 then converting ordered H2 back
      * to EV (up to the EV max). Called BEFORE the EV setter per class (quirk 7).
      */
-    static void f_setHydrogenVehicleSliders(EnergyModel em, GridConnection GC, Counters c, J_scenario_Current cur,
+    static void f_setHydrogenVehicleSliders(EnergyModel em, GridConnection GC, Counters c, CompanyScenarioCurrent cur,
                                             OL_VehicleType vehicleType, int setAmountOfVehicles, int mobilityReduction_pct) {
         int local_EV_nb;
         int local_PetroleumFuelV_nb;
@@ -960,10 +960,10 @@ public final class VehicleScenario {
             int nbOfOtherAdditionalVehiclesOfThisClass = findAll(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && (vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL || vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY)).size();
             while (setAmountOfVehicles > local_HydrogenV_nb && nbOfOtherAdditionalVehiclesOfThisClass > 0 && g.tick()) {
                 // Find an additional PetroleumFuel vehicle
-                J_EAFuelVehicle petroleumFuelVehicle = (J_EAFuelVehicle) findFirst(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL);
+                EAFuelVehicle petroleumFuelVehicle = (EAFuelVehicle) findFirst(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL);
 
                 if (petroleumFuelVehicle != null) {
-                    J_ActivityTrackerTrips tripTracker = petroleumFuelVehicle.getTripTracker();
+                    ActivityTrackerTrips tripTracker = petroleumFuelVehicle.getTripTracker();
 
                     // Remove PetroleumFuel vehicle
                     boolean available = petroleumFuelVehicle.getAvailability();
@@ -980,9 +980,9 @@ public final class VehicleScenario {
                     nbOfOtherAdditionalVehiclesOfThisClass--;
                 } else {
                     // Find an additional EV vehicle
-                    J_EAEV ev = (J_EAEV) findFirst(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY);
+                    EAElectricVehicle ev = (EAElectricVehicle) findFirst(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY);
                     if (ev == null) { g.missing("ev"); break; } // G5-B4 guard: see VehicleLoopGuard
-                    J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
+                    ActivityTrackerTrips tripTracker = ev.getTripTracker();
 
                     // Remove EV
                     boolean available = ev.getAvailability();
@@ -1001,9 +1001,9 @@ public final class VehicleScenario {
             }
             while (setAmountOfVehicles > local_HydrogenV_nb && local_PetroleumFuelV_nb > 0 && g.tick()) {
                 // Find a to be removed PetroleumFuel vehicle
-                J_EAFuelVehicle petroleumFuelVehicle = (J_EAFuelVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL && vehicle.getOwner() == GC);
+                EAFuelVehicle petroleumFuelVehicle = (EAFuelVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.PETROLEUM_FUEL && vehicle.getOwner() == GC);
                 if (petroleumFuelVehicle == null) { g.missing("petroleumFuelVehicle"); break; } // G5-B4 guard: see VehicleLoopGuard
-                J_ActivityTrackerTrips tripTracker = petroleumFuelVehicle.getTripTracker();
+                ActivityTrackerTrips tripTracker = petroleumFuelVehicle.getTripTracker();
 
                 //Remove petroleumFuel vehicle
                 boolean available = petroleumFuelVehicle.getAvailability();
@@ -1020,9 +1020,9 @@ public final class VehicleScenario {
             }
             while (setAmountOfVehicles > local_HydrogenV_nb && local_EV_nb > min_amount_EV && g.tick()) {
                 // Find a to be removed EV
-                J_EAEV ev = (J_EAEV) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY && vehicle.getOwner() == GC);
+                EAElectricVehicle ev = (EAElectricVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.ELECTRICITY && vehicle.getOwner() == GC);
                 if (ev == null) { g.missing("ev"); break; } // G5-B4 guard: see VehicleLoopGuard
-                J_ActivityTrackerTrips tripTracker = ev.getTripTracker();
+                ActivityTrackerTrips tripTracker = ev.getTripTracker();
 
                 // Remove EV
                 boolean available = ev.getAvailability();
@@ -1045,7 +1045,7 @@ public final class VehicleScenario {
             ArrayList<I_Vehicle> additionalVehicles = new ArrayList<>(findAll(em.orderedCollections.additionalVehicles.get(GC.p_uid), vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN));
             while (setAmountOfVehicles < local_HydrogenV_nb && additionalVehicles.size() > 0 && g.tick()) { //Remove additional Hydrogen vehicles first
                 //Find additional created vehicle
-                J_EAFuelVehicle hydrogenVehicle = (J_EAFuelVehicle) additionalVehicles.get(additionalVehicles.size() - 1); // Get latest added
+                EAFuelVehicle hydrogenVehicle = (EAFuelVehicle) additionalVehicles.get(additionalVehicles.size() - 1); // Get latest added
 
                 // Remove hydrogen vehicle
                 additionalVehicles.remove(hydrogenVehicle);
@@ -1058,9 +1058,9 @@ public final class VehicleScenario {
             }
             while (setAmountOfVehicles < local_HydrogenV_nb && local_EV_nb < max_amount_EV && g.tick()) {
                 // Find a to be removed Hydrogen vehicle
-                J_EAFuelVehicle hydrogenVehicle = (J_EAFuelVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN && !em.orderedCollections.additionalVehicles.get(GC.p_uid).contains(vehicle) && vehicle.getOwner() == GC);
+                EAFuelVehicle hydrogenVehicle = (EAFuelVehicle) findFirst(em.orderedCollections.orderedVehicles, vehicle -> vehicle.getVehicleType() == vehicleType && vehicle.getFuelType() == OL_EnergyCarriers.HYDROGEN && !em.orderedCollections.additionalVehicles.get(GC.p_uid).contains(vehicle) && vehicle.getOwner() == GC);
                 if (hydrogenVehicle == null) { g.missing("hydrogenVehicle"); break; } // G5-B4 guard: see VehicleLoopGuard
-                J_ActivityTrackerTrips tripTracker = hydrogenVehicle.getTripTracker();
+                ActivityTrackerTrips tripTracker = hydrogenVehicle.getTripTracker();
 
                 // Remove hydrogen vehicle
                 boolean available = hydrogenVehicle.getAvailability();
@@ -1101,20 +1101,20 @@ public final class VehicleScenario {
     // ================================================================ f_createVehicle + custom-tracker no-op
 
     /**
-     * f_createVehicle (UI_company Functions.java:669-760) — VERBATIM. Builds a new {@link J_EAEV} (EV) or
-     * {@link J_EAFuelVehicle} (petroleum/hydrogen) on {@code GC}, reusing the passed trip tracker (a conversion) or
+     * f_createVehicle (UI_company Functions.java:669-760) — VERBATIM. Builds a new {@link EAElectricVehicle} (EV) or
+     * {@link EAFuelVehicle} (petroleum/hydrogen) on {@code GC}, reusing the passed trip tracker (a conversion) or
      * null (a brand-new additional vehicle — the constructor's {@code registerEnergyAsset -> f_connectTripTracker}
      * then assigns a DEFAULT tracker). Additional vehicles are appended to {@code orderedCollections.additionalVehicles[p_uid]} and
      * get {@code distanceScaling = 1 - mobilityReduction/100}; non-additional vehicles are PREPENDED to
      * {@code orderedCollections.orderedVehicles} (quirk 7 {@code add(0,..)}). EV charge power comes from the CURRENT DTO or the avgc
      * default; DETERMINISTIC (no RNG here). Adds SIMPLE charging management to an EV's GC if none present.
      */
-    static void f_createVehicle(EnergyModel em, GridConnection GC, J_scenario_Current cur, OL_VehicleType vehicleType,
-                                OL_EnergyCarriers fuelType, J_ActivityTrackerTrips tripTracker, boolean available,
+    static void f_createVehicle(EnergyModel em, GridConnection GC, CompanyScenarioCurrent cur, OL_VehicleType vehicleType,
+                                OL_EnergyCarriers fuelType, ActivityTrackerTrips tripTracker, boolean available,
                                 boolean isAdditionalVehicle, int mobilityReduction_pct) {
         double energyConsumption_kWhpkm = 0;
         double vehicleScaling = 1.0;
-        J_TimeParameters timeParameters = em.p_timeParameters;
+        TimeParameters timeParameters = em.p_timeParameters;
 
         if (fuelType == OL_EnergyCarriers.ELECTRICITY) { // Create EVS
             double storageCapacity_kWh = 0;
@@ -1142,7 +1142,7 @@ public final class VehicleScenario {
             }
 
             //Create EV and connect to GC and selected trip tracker
-            J_EAEV electricVehicle = new J_EAEV(GC, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_fr, timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, tripTracker, available);
+            EAElectricVehicle electricVehicle = new EAElectricVehicle(GC, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_fr, timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, tripTracker, available);
 
             if (isAdditionalVehicle) {
                 electricVehicle.getTripTracker().setDistanceScaling_fr(1 - mobilityReduction_pct / 100.0);
@@ -1190,7 +1190,7 @@ public final class VehicleScenario {
             }
 
             // Create fuel vehicle and connect to GC and selected trip tracker
-            J_EAFuelVehicle fuelVehicle = new J_EAFuelVehicle(GC, energyConsumption_kWhpkm, timeParameters, vehicleScaling, vehicleType, tripTracker, fuelType, available);
+            EAFuelVehicle fuelVehicle = new EAFuelVehicle(GC, energyConsumption_kWhpkm, timeParameters, vehicleScaling, vehicleType, tripTracker, fuelType, available);
 
             if (isAdditionalVehicle) {
                 fuelVehicle.getTripTracker().setDistanceScaling_fr(1 - mobilityReduction_pct / 100.0);

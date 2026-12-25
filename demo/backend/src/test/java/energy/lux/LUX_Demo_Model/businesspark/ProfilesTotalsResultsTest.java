@@ -19,7 +19,7 @@ import energy.lux.dto.TotalsPeriod;
 import energy.lux.dto.TotalsPeriodTotal;
 import energy.lux.dto.TotalsSplit;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import energy.lux.loader.Loader;
@@ -151,7 +151,7 @@ public class ProfilesTotalsResultsTest {
 
     @Test
     void electricityPerPeriodIsTheModelsOwn() {
-        for (J_RapidRunData data : List.of(energyModel.v_rapidRunData, gridConnection("1128").getRapidRunData())) {
+        for (RapidRunData data : List.of(energyModel.v_rapidRunData, gridConnection("1128").getRapidRunData())) {
             ResultsData results = data == energyModel.v_rapidRunData ? area() : connection("1128");
             OL_EnergyCarriers electricity = OL_EnergyCarriers.ELECTRICITY;
             assertEquals(data.getTotalImport_MWh(electricity), imported(results, TotalsPeriod.YEAR), ROUNDING_MWh);
@@ -212,7 +212,7 @@ public class ProfilesTotalsResultsTest {
 
     @Test
     void everyCarrierTogetherUsesFinalEnergyAndProducesPrimaryEnergy() {
-        J_RapidRunData data = energyModel.v_rapidRunData;
+        RapidRunData data = energyModel.v_rapidRunData;
         ResultsData results = area();
         // The year is the model's own daily averages, one series on each side.
         ProfilesStack year = stack(window(results, ProfilesPeriod.YEAR), CarrierSelection.ALL);
@@ -236,7 +236,7 @@ public class ProfilesTotalsResultsTest {
 
     @Test
     void heatUseAndItsSourcesComeFromTheModelsHeatTotals() {
-        J_RapidRunData data = energyModel.v_rapidRunData;
+        RapidRunData data = energyModel.v_rapidRunData;
         ResultsData results = area();
         TotalsPeriodTotal heat = periodTotal(results, TotalsPeriod.YEAR, TotalsSplit.HEAT);
         double spaceHeating_MWh = data.am_assetFlowsAccumulators_kW

@@ -19,14 +19,14 @@ import energy.lux.dto.GeoConnection;
 import energy.lux.dto.GeoGisObject;
 import energy.lux.engine.EnergyModel;
 import energy.lux.engine.GridNode;
-import energy.lux.engine.energyassets.J_EAProduction;
-import energy.lux.engine.energyassets.J_EAStorageElectric;
-import energy.lux.engine.gis.GIS_Object;
+import energy.lux.engine.energyassets.EAProduction;
+import energy.lux.engine.energyassets.EAStorageElectric;
+import energy.lux.engine.gis.GISObject;
 import energy.lux.engine.gridconnections.GCEnergyProduction;
 import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.engine.gridconnections.GridConnection;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPeakShaving;
-import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.J_BatteryManagementPrice;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementPeakShaving;
+import energy.lux.engine.managementclasses.assetmanagements.batterymanagements.BatteryManagementPrice;
 import energy.lux.engine.managementclasses.assetmanagements.curtailmanagements.I_CurtailManagement;
 import energy.lux.engine.optionlists.OL_EnergyAssetType;
 import energy.lux.engine.optionlists.OL_GISObjectType;
@@ -117,7 +117,7 @@ public class CustomGcTest {
         assertTrue(park.v_isActive, "a freshly drawn asset is on");
         assertEquals(OL_GISObjectType.SOLARFARM, CustomGcUtil.kindOf(park));
 
-        J_EAProduction pv = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC);
+        EAProduction pv = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC);
         assertNotNull(pv, "a solar park has a PV asset");
         assertEquals(energyModel.avgc_data.avgSolarFieldPower_kWppha(), pv.getCapacityElectric_kW(),
                 energyModel.avgc_data.avgSolarFieldPower_kWppha() * AREA_TOLERANCE);
@@ -156,7 +156,7 @@ public class CustomGcTest {
         GridConnection park = CustomSolarfarmAddButton.add(energyModel, oneHectareRing, node.p_gridNodeID);
 
         assertEquals(1, park.c_connectedGISObjects.size());
-        GIS_Object area = park.c_connectedGISObjects.get(0);
+        GISObject area = park.c_connectedGISObjects.get(0);
         assertEquals(OL_GISObjectType.SOLARFARM, area.p_GISObjectType);
         assertEquals("Zonnepark 1", area.p_annotation);
         assertTrue(area.c_containedGridConnections.contains(park), "the shape points back at its connection");
@@ -172,7 +172,7 @@ public class CustomGcTest {
 
         assertEquals("Custom_Windfarm_1", windpark.p_gridConnectionID);
         assertEquals(OL_GISObjectType.WINDFARM, CustomGcUtil.kindOf(windpark));
-        J_EAProduction turbine = productionAsset(windpark, OL_EnergyAssetType.WINDMILL);
+        EAProduction turbine = productionAsset(windpark, OL_EnergyAssetType.WINDMILL);
         assertNotNull(turbine, "a wind park has a turbine");
         assertEquals(1000.0, turbine.getCapacityElectric_kW(), 1e-9);
         assertEquals(1000.0, windpark.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(), 1e-9);
@@ -187,7 +187,7 @@ public class CustomGcTest {
         assertEquals("Custom_Grid_Battery_1", battery.p_gridConnectionID);
         assertEquals(OL_GISObjectType.BATTERY, CustomGcUtil.kindOf(battery));
         assertTrue(energyModel.GridBatteries.contains(battery), "the battery joins the battery population");
-        J_EAStorageElectric asset = battery.p_batteryAsset;
+        EAStorageElectric asset = battery.p_batteryAsset;
         assertNotNull(asset, "a custom battery has a storage asset");
         assertEquals(1000.0, asset.getCapacityElectric_kW(), 1e-9);
         assertEquals(energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() * 1000.0, asset.getStorageCapacity_kWh(), 1e-9);
@@ -309,7 +309,7 @@ public class CustomGcTest {
 
         assertTrue(customGc.applyValue(energyModel, park, CustomSolarfarmCapacitySlider.ID, 1200.0));
 
-        J_EAProduction pv = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC);
+        EAProduction pv = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC);
         double expected_kW = 1200.0 * area_ha;
         assertEquals(expected_kW, pv.getCapacityElectric_kW(), 1e-6);
         assertEquals(Math.ceil(expected_kW / 10.0) * 10.0,
@@ -369,7 +369,7 @@ public class CustomGcTest {
 
         customGc.applyValue(energyModel, park, CustomSolarfarmOrientationDropdown.ID, 1.0);
 
-        J_EAProduction pv = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC);
+        EAProduction pv = productionAsset(park, OL_EnergyAssetType.PHOTOVOLTAIC);
         assertNotNull(pv, "the park still has exactly one live panel");
         assertEquals(1, livePvAssets(park), "the old panel is gone, not left alongside the new one");
         assertEquals(capacity_kW, pv.getCapacityElectric_kW(), 1e-9);
@@ -385,7 +385,7 @@ public class CustomGcTest {
         double ratio = energyModel.avgc_data.avgRatioBatteryCapacity_v_Power();
 
         customGc.applyValue(energyModel, battery, CustomBatteryStorageSlider.ID, 10.0);
-        J_EAStorageElectric asset = battery.p_batteryAsset;
+        EAStorageElectric asset = battery.p_batteryAsset;
         assertEquals(10_000.0, asset.getStorageCapacity_kWh(), 1e-6);
         assertEquals(10_000.0 / ratio, asset.getCapacityElectric_kW(), 1e-6);
 
@@ -400,12 +400,12 @@ public class CustomGcTest {
         GridConnection battery = CustomBatteryAddButton.add(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
 
         customGc.applyValue(energyModel, battery, CustomBatteryOperationModeDropdown.ID, 1.0);
-        assertTrue(battery.f_getBatteryManagement() instanceof J_BatteryManagementPeakShaving);
+        assertTrue(battery.f_getBatteryManagement() instanceof BatteryManagementPeakShaving);
         assertEquals(1.0, control(CustomGcMapper.INSTANCE.toSettings(energyModel, battery, customGc),
                 CustomBatteryOperationModeDropdown.ID).getValue(), 1e-9);
 
         customGc.applyValue(energyModel, battery, CustomBatteryOperationModeDropdown.ID, 2.0);
-        assertTrue(battery.f_getBatteryManagement() instanceof J_BatteryManagementPrice);
+        assertTrue(battery.f_getBatteryManagement() instanceof BatteryManagementPrice);
     }
 
     @Test
@@ -631,8 +631,8 @@ public class CustomGcTest {
         return pairs;
     }
 
-    private static J_EAProduction productionAsset(GridConnection gc, OL_EnergyAssetType type) {
-        for (J_EAProduction ea : gc.c_productionAssets) {
+    private static EAProduction productionAsset(GridConnection gc, OL_EnergyAssetType type) {
+        for (EAProduction ea : gc.c_productionAssets) {
             if (ea.getEAType() == type) return ea;
         }
         return null;
@@ -640,7 +640,7 @@ public class CustomGcTest {
 
     private static int livePvAssets(GridConnection gc) {
         int n = 0;
-        for (J_EAProduction ea : gc.c_productionAssets) {
+        for (EAProduction ea : gc.c_productionAssets) {
             if (ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) n++;
         }
         return n;

@@ -1,7 +1,7 @@
 package energy.lux.uiservices.engineinterfaces.electricity.collective;
 
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.energyassets.J_EAStorageElectric;
+import energy.lux.engine.energyassets.EAStorageElectric;
 import energy.lux.engine.gridconnections.GCGridBattery;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
@@ -88,7 +88,7 @@ public class GridBatterySlider implements I_InputDefImplementation {
             if (gc.p_batteryAsset == null) {
                 throw new RuntimeException("GCGridBattery found without p_batteryAsset");
             }
-            J_EAStorageElectric batteryAsset = gc.p_batteryAsset;
+            EAStorageElectric batteryAsset = gc.p_batteryAsset;
             if (!gc.f_isActive()) {
                 gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
             }

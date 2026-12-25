@@ -2,15 +2,15 @@ package energy.lux.service
 
 import energy.lux.engine.EnergyModel
 import energy.lux.engine.GridNode
-import energy.lux.engine.J_ProfilePointer
-import energy.lux.engine.dataclasses.J_AVGC_data
-import energy.lux.engine.dataclasses.J_TimeParameters
-import energy.lux.engine.energyassets.J_EAConsumption
-import energy.lux.engine.energyassets.J_EAConversionGasBurner
-import energy.lux.engine.energyassets.J_EAConversionHeatDeliverySet
-import energy.lux.engine.energyassets.J_EAConversionHeatPump
+import energy.lux.engine.ProfilePointer
+import energy.lux.engine.dataclasses.AverageGCData
+import energy.lux.engine.dataclasses.TimeParameters
+import energy.lux.engine.energyassets.EAConsumption
+import energy.lux.engine.energyassets.EAConversionGasBurner
+import energy.lux.engine.energyassets.EAConversionHeatDeliverySet
+import energy.lux.engine.energyassets.EAConversionHeatPump
 import energy.lux.engine.gridconnections.GCHouse
-import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementSimple
+import energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementSimple
 import energy.lux.engine.optionlists.OL_AmbientTempType
 import energy.lux.engine.optionlists.OL_EnergyAssetType
 import energy.lux.engine.optionlists.OL_EnergyCarriers
@@ -53,7 +53,7 @@ import org.junit.jupiter.api.Test
  */
 class GeoHeatNodesTest {
 
-    private fun testAvgcData(): J_AVGC_data = J_AVGC_data.builder()
+    private fun testAvgcData(): AverageGCData = AverageGCData.builder()
         .minGasBurnerOutputCapacity_kW(5.0)
         .avgEfficiencyGasBurner_fr(0.9)
         .avgOutputTemperatureGasBurner_degC(70.0)
@@ -144,10 +144,10 @@ class GeoHeatNodesTest {
     @Test
     fun heatingSystemsUtilConnectsAndDisconnectsHeatNodeCleanly() {
         val em = EnergyModel()
-        em.p_timeParameters = J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
-        val tv = energy.lux.engine.dataclasses.J_TimeVariables(0, em.p_timeParameters)
+        em.p_timeParameters = TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
+        val tv = energy.lux.engine.dataclasses.TimeVariables(0, em.p_timeParameters)
         em.p_timeVariables = tv
-        em.pp_ambientTemperature_degC = J_ProfilePointer(
+        em.pp_ambientTemperature_degC = ProfilePointer(
             "ambient",
             doubleArrayOf(10.0),
             1.0,
@@ -175,7 +175,7 @@ class GeoHeatNodesTest {
             v_scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.HYBRID_HEATPUMP
             v_isActive = true
             f_setHeatingManagement(
-                J_HeatingManagementSimple(this, em.p_timeParameters, OL_GridConnectionHeatingType.HYBRID_HEATPUMP),
+                HeatingManagementSimple(this, em.p_timeParameters, OL_GridConnectionHeatingType.HYBRID_HEATPUMP),
             )
         }
         house.f_initialize(em.p_timeParameters, tv)
@@ -215,10 +215,10 @@ class GeoHeatNodesTest {
     @Test
     fun companyRadioButtonConnectsAndDisconnectsHeatNodeCleanly() {
         val em = EnergyModel()
-        em.p_timeParameters = J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
-        val tv = energy.lux.engine.dataclasses.J_TimeVariables(0, em.p_timeParameters)
+        em.p_timeParameters = TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
+        val tv = energy.lux.engine.dataclasses.TimeVariables(0, em.p_timeParameters)
         em.p_timeVariables = tv
-        em.pp_ambientTemperature_degC = J_ProfilePointer(
+        em.pp_ambientTemperature_degC = ProfilePointer(
             "ambient",
             doubleArrayOf(10.0),
             1.0,
@@ -246,17 +246,17 @@ class GeoHeatNodesTest {
             v_scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.GAS_BURNER
             v_isActive = true
             f_setHeatingManagement(
-                J_HeatingManagementSimple(this, em.p_timeParameters, OL_GridConnectionHeatingType.GAS_BURNER),
+                HeatingManagementSimple(this, em.p_timeParameters, OL_GridConnectionHeatingType.GAS_BURNER),
             )
         }
-        val heatDemandProfile = J_ProfilePointer(
+        val heatDemandProfile = ProfilePointer(
             "heat_demand",
             doubleArrayOf(1.0 / 35040.0),
             1.0,
             0.0,
             OL_ProfileUnits.YEARLYTOTALFRACTION,
         )
-        J_EAConsumption(
+        EAConsumption(
             company,
             OL_EnergyAssetType.HEAT_DEMAND,
             "Heat demand",
@@ -288,8 +288,8 @@ class GeoHeatNodesTest {
     @Test
     fun catalogMapperDefinesWarmtenetGroupOrder() {
         val em = EnergyModel()
-        em.p_timeParameters = J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
-        em.p_timeVariables = energy.lux.engine.dataclasses.J_TimeVariables(0, em.p_timeParameters)
+        em.p_timeParameters = TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
+        em.p_timeVariables = energy.lux.engine.dataclasses.TimeVariables(0, em.p_timeParameters)
         val settings = ProjectSettings.builder().build()
         val warmtenetInput = InputDefDefault(
             "cb_dh_test",
@@ -349,7 +349,7 @@ class GeoHeatNodesTest {
         assertFalse(h2.c_connectedGridConnections.contains(house))
         assertTrue(sliderHeatGrid!!.c_connectedGridConnections.contains(house))
 
-        val ltPump = house.c_heatingAssets.filterIsInstance<J_EAConversionHeatPump>().single()
+        val ltPump = house.c_heatingAssets.filterIsInstance<EAConversionHeatPump>().single()
         assertSame(OL_AmbientTempType.HEAT_GRID, ltPump.getAmbientTempType())
         assertEquals(5.0, ltPump.getCOP(), 1e-9)
         assertTrue(ltPump.getOutputCapacity_kW() >= 1.0 * 5.0 - 1e-9)
@@ -357,7 +357,7 @@ class GeoHeatNodesTest {
         // Switch from LT DH directly to HT DH -> replaces asset with delivery set and reuses the same slider ROOT node.
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 100.0)
         assertEquals(OL_GridConnectionHeatingType.DISTRICTHEAT, house.f_getCurrentHeatingType())
-        assertTrue(house.c_heatingAssets.any { it is J_EAConversionHeatDeliverySet })
+        assertTrue(house.c_heatingAssets.any { it is EAConversionHeatDeliverySet })
         assertSame(sliderHeatGrid, house.p_parentNodeHeat)
         assertTrue(sliderHeatGrid.c_connectedGridConnections.contains(house))
         assertFalse(h2.c_connectedGridConnections.contains(house))
@@ -575,7 +575,7 @@ class GeoHeatNodesTest {
                 v_scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.GAS_BURNER
                 v_scenarioMetaData.heatNodeID = existingExcelHeat.p_gridNodeID
                 v_isActive = true
-                energy.lux.engine.energyassets.J_EAConsumption(
+                energy.lux.engine.energyassets.EAConsumption(
                     this,
                     energy.lux.engine.optionlists.OL_EnergyAssetType.HEAT_DEMAND,
                     "Space Heating",
@@ -584,7 +584,7 @@ class GeoHeatNodesTest {
                     em.p_timeParameters,
                     heatDemandProfile,
                 )
-                energy.lux.engine.energyassets.J_EAConversionGasBurner(
+                energy.lux.engine.energyassets.EAConversionGasBurner(
                     this,
                     30.0,
                     0.9,
@@ -592,7 +592,7 @@ class GeoHeatNodesTest {
                     70.0,
                 )
                 f_setHeatingManagement(
-                    energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.J_HeatingManagementSimple(
+                    energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementSimple(
                         this,
                         em.p_timeParameters,
                         OL_GridConnectionHeatingType.GAS_BURNER,
@@ -672,7 +672,7 @@ class GeoHeatNodesTest {
     }
 
     private fun flatProfile(em: EnergyModel, name: String, unit: OL_ProfileUnits, value: Double) =
-        J_ProfilePointer(name, DoubleArray(8760) { value }, 1.0, 0.0, unit).also { em.c_profiles.add(it) }
+        ProfilePointer(name, DoubleArray(8760) { value }, 1.0, 0.0, unit).also { em.c_profiles.add(it) }
 
     private fun sliderHeatGrid(em: EnergyModel): GridNode =
         heatNode(em, SliderGCBuilder.SLIDER_HEAT_GRID_ID, OL_HeatNodeType.ROOT, 0.0, 0.0).apply {
@@ -685,9 +685,9 @@ class GeoHeatNodesTest {
 
     private fun newHeatModel(withSliderHeatGrid: Boolean = true): EnergyModel {
         val em = EnergyModel()
-        em.p_timeParameters = J_TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
-        em.p_timeVariables = energy.lux.engine.dataclasses.J_TimeVariables(0, em.p_timeParameters)
-        em.pp_ambientTemperature_degC = J_ProfilePointer(
+        em.p_timeParameters = TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
+        em.p_timeVariables = energy.lux.engine.dataclasses.TimeVariables(0, em.p_timeParameters)
+        em.pp_ambientTemperature_degC = ProfilePointer(
             "ambient",
             doubleArrayOf(10.0),
             1.0,
@@ -732,14 +732,14 @@ class GeoHeatNodesTest {
             v_isActive = true
         }
         if (yearlyHeatDemand_kWh > 0.0) {
-            val heatDemandProfile = J_ProfilePointer(
+            val heatDemandProfile = ProfilePointer(
                 "heat_$id",
                 doubleArrayOf(1.0 / 35040.0),
                 1.0,
                 0.0,
                 OL_ProfileUnits.YEARLYTOTALFRACTION,
             )
-            J_EAConsumption(
+            EAConsumption(
                 house,
                 OL_EnergyAssetType.HEAT_DEMAND,
                 "Heat demand",
@@ -751,10 +751,10 @@ class GeoHeatNodesTest {
         }
         when (initialType) {
             OL_GridConnectionHeatingType.GAS_BURNER -> {
-                J_EAConversionGasBurner(house, 10.0, 0.9, em.p_timeParameters, 70.0)
+                EAConversionGasBurner(house, 10.0, 0.9, em.p_timeParameters, 70.0)
             }
             OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP -> {
-                J_EAConversionHeatPump(
+                EAConversionHeatPump(
                     house,
                     3.0,
                     0.5,
@@ -767,7 +767,7 @@ class GeoHeatNodesTest {
                 )
             }
             OL_GridConnectionHeatingType.HYBRID_HEATPUMP -> {
-                J_EAConversionHeatPump(
+                EAConversionHeatPump(
                     house,
                     2.0,
                     0.5,
@@ -778,10 +778,10 @@ class GeoHeatNodesTest {
                     1.0,
                     OL_AmbientTempType.AMBIENT_AIR,
                 )
-                J_EAConversionGasBurner(house, 10.0, 0.9, em.p_timeParameters, 70.0)
+                EAConversionGasBurner(house, 10.0, 0.9, em.p_timeParameters, 70.0)
             }
             OL_GridConnectionHeatingType.DISTRICTHEAT -> {
-                J_EAConversionHeatDeliverySet(house, 10.0, 0.95, em.p_timeParameters, 70.0)
+                EAConversionHeatDeliverySet(house, 10.0, 0.95, em.p_timeParameters, 70.0)
                 HeatingSystemsUtil.connectToSliderHeatGrid(em, house)
             }
             else -> {}

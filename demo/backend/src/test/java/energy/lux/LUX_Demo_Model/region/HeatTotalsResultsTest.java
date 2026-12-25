@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import energy.lux.dto.TotalsPeriodTotal;
 import energy.lux.dto.TotalsSplit;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
@@ -35,7 +35,7 @@ public class HeatTotalsResultsTest {
 
         int checked = 0;
         for (GridConnection gridConnection : energyModel.c_gridConnections) {
-            J_RapidRunData data = gridConnection.v_rapidRunData;
+            RapidRunData data = gridConnection.v_rapidRunData;
             if (!(gridConnection instanceof GCNeighborhood)
                     || data == null
                     || !data.activeEnergyCarriers.contains(OL_EnergyCarriers.HEAT)) {

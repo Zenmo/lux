@@ -2,7 +2,7 @@ package energy.lux.uiservices.engineinterfaces.heat.companyDashboard;
 
 import com.anylogic.engine.Utilities;
 import energy.lux.engine.EnergyModel;
-import energy.lux.engine.dataclasses.J_TimeParameters;
+import energy.lux.engine.dataclasses.TimeParameters;
 import energy.lux.engine.energyassets.*;
 import energy.lux.engine.gridconnections.GridConnection;
 import energy.lux.engine.optionlists.*;
@@ -149,7 +149,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
 
     private static void addHeatAsset(EnergyModel em, GridConnection gc, OL_GridConnectionHeatingType heatingType, double maxHeatOutputPower_kW) {
         // General parameters
-        J_TimeParameters timeParameters = em.p_timeParameters;
+        TimeParameters timeParameters = em.p_timeParameters;
         double efficiency;
         double outputTemperature_degC;
 
@@ -164,7 +164,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
             case GAS_BURNER:
                 efficiency = em.avgc_data.avgEfficiencyGasBurner_fr();
                 outputTemperature_degC = em.avgc_data.avgOutputTemperatureGasBurner_degC();
-                new J_EAConversionGasBurner(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
+                new EAConversionGasBurner(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 break;
 
             case HYBRID_HEATPUMP:
@@ -173,12 +173,12 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                 efficiency = em.avgc_data.avgEfficiencyHeatpump_fr();
                 outputTemperature_degC = em.avgc_data.avgOutputTemperatureHybridHeatpump_degC();
                 ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
-                new J_EAConversionHeatPump(gc, capacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
+                new EAConversionHeatPump(gc, capacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
 
                 // Add secondary heating asset (gasburner)
                 efficiency = em.avgc_data.avgEfficiencyGasBurner_fr();
                 outputTemperature_degC = em.avgc_data.avgOutputTemperatureGasBurner_degC();
-                new J_EAConversionGasBurner(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
+                new EAConversionGasBurner(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 break;
 
             case ELECTRIC_HEATPUMP:
@@ -186,19 +186,19 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                 efficiency = em.avgc_data.avgEfficiencyHeatpump_fr();
                 outputTemperature_degC = em.avgc_data.avgOutputTemperatureElectricHeatpump_degC();
                 ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
-                new J_EAConversionHeatPump(gc, capacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
+                new EAConversionHeatPump(gc, capacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
                 break;
 
             case HYDROGENBURNER:
                 efficiency = em.avgc_data.avgEfficiencyHydrogenBurner_fr();
                 outputTemperature_degC = em.avgc_data.avgOutputTemperatureHydrogenBurner_degC();
-                new J_EAConversionHydrogenBurner(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
+                new EAConversionHydrogenBurner(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 break;
 
             case DISTRICTHEAT:
                 efficiency = em.avgc_data.avgEfficiencyDistrictHeatingDeliverySet_fr();
                 outputTemperature_degC = em.avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
-                new J_EAConversionHeatDeliverySet(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
+                new EAConversionHeatDeliverySet(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 HeatingSystemsUtil.connectToSliderHeatGrid(em, gc);
                 break;
 
@@ -206,7 +206,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                 efficiency = em.avgc_data.avgEfficiencyCHP_thermal_fr() + em.avgc_data.avgEfficiencyCHP_electric_fr();
                 outputTemperature_degC = em.avgc_data.avgOutputTemperatureCHP_degC();
                 double outputCapacityElectric_kW = (maxHeatOutputPower_kW / em.avgc_data.avgEfficiencyCHP_thermal_fr()) * em.avgc_data.avgEfficiencyCHP_electric_fr();
-                new J_EAConversionGasCHP(gc, outputCapacityElectric_kW, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
+                new EAConversionGasCHP(gc, outputCapacityElectric_kW, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 break;
         }
     }

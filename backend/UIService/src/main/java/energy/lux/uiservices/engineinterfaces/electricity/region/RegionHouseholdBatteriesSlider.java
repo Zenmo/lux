@@ -1,6 +1,6 @@
 package energy.lux.uiservices.engineinterfaces.electricity.region;
 
-import energy.lux.engine.energyassets.J_EAStorageElectric;
+import energy.lux.engine.energyassets.EAStorageElectric;
 import energy.lux.engine.gridconnections.GCNeighborhood;
 import energy.lux.inputs.ElectricitySliderIds;
 import energy.lux.uiservices.engineinterfaces.I_InputDefImplementation;
@@ -67,7 +67,7 @@ public class RegionHouseholdBatteriesSlider implements I_InputDefImplementation 
     // Effect
     public static void setHouseholdBatteries_pct(double sliderValue_pct, List<GCNeighborhood> neighborhoods) {
         for (GCNeighborhood NBH : neighborhoods) {
-            J_EAStorageElectric GridBattery = (J_EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof J_EAStorageElectric);
+            EAStorageElectric GridBattery = (EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof EAStorageElectric);
             // The grid battery part keeps its storage and power; only the home batteries change.
             double gridBatteryCapacity_kWh = RegionGridBatteriesSlider.gridBatteryCapacity_kWh(NBH);
             double gridBatteryPower_kW = Math.max(0.0, GridBattery.getCapacityElectric_kW() - householdBatteryPower_kW(NBH));

@@ -179,7 +179,7 @@ public class CompanyInputsTest {
 
     @Test
     void theEngineItselfCapsAContractAtThePhysicalCapacity() {
-        // Not our rule — J_ConnectionMetaData.setCapacities_kW throws. This is WHY the two capacity sliders' max
+        // Not our rule — ConnectionMetaData.setCapacities_kW throws. This is WHY the two capacity sliders' max
         // is the physical capacity (f_setGCCapacitySliderPresets does the same): a UI that allowed more would
         // hand the user a RuntimeException. Pinned so the range can never silently widen.
         double physical = company.v_liveConnectionMetaData.getPhysicalCapacity_kW();
@@ -193,7 +193,7 @@ public class CompanyInputsTest {
         // rejected value is still sitting on the connection (and the parent-coop propagation was skipped).
         // Verbatim-ported code stays verbatim; the catalogue layer is what makes sure this is never reached.
         assertEquals(physical + 1, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9,
-                "documents the write-then-check order of J_ConnectionMetaData.setCapacities_kW");
+                "documents the write-then-check order of ConnectionMetaData.setCapacities_kW");
         CapacityUtil.setGCCapacity_kW(company, delivery0, CapacityUtil.DELIVERY); // restore
         assertEquals(delivery0, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
 

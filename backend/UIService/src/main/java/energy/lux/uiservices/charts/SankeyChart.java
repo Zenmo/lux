@@ -3,7 +3,7 @@ package energy.lux.uiservices.charts;
 import energy.lux.dto.SankeyDto;
 import energy.lux.dto.SankeyFlow;
 import energy.lux.dto.SankeyNodeId;
-import energy.lux.engine.dataclasses.J_RapidRunData;
+import energy.lux.engine.dataclasses.RapidRunData;
 import energy.lux.engine.optionlists.OL_EnergyCarriers;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +25,7 @@ public final class SankeyChart {
     /**
      * The chart of a scope with year results of its own: the area, a connection or a group of connections.
      */
-    public static SankeyDto of(J_RapidRunData rapidRunData) {
+    public static SankeyDto of(RapidRunData rapidRunData) {
         double selfConsumed_MWh = rapidRunData.getTotalEnergySelfConsumed_MWh();
         double importElectricity_MWh = imported_MWh(rapidRunData, OL_EnergyCarriers.ELECTRICITY);
         double importMethane_MWh = imported_MWh(rapidRunData, OL_EnergyCarriers.METHANE);
@@ -55,7 +55,7 @@ public final class SankeyChart {
     /**
      * What the scope takes from the grid of a carrier in a year. Zero for a carrier it does not use.
      */
-    private static double imported_MWh(J_RapidRunData rapidRunData, OL_EnergyCarriers carrier) {
+    private static double imported_MWh(RapidRunData rapidRunData, OL_EnergyCarriers carrier) {
         if (!rapidRunData.activeConsumptionEnergyCarriers.contains(carrier)) {
             return 0.0;
         }
@@ -65,7 +65,7 @@ public final class SankeyChart {
     /**
      * What the scope feeds back in of a carrier in a year. Zero for a carrier it does not produce.
      */
-    private static double exported_MWh(J_RapidRunData rapidRunData, OL_EnergyCarriers carrier) {
+    private static double exported_MWh(RapidRunData rapidRunData, OL_EnergyCarriers carrier) {
         if (!rapidRunData.activeProductionEnergyCarriers.contains(carrier)) {
             return 0.0;
         }

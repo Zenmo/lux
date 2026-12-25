@@ -7,7 +7,7 @@ import static com.anylogic.engine.UtilitiesCollection.*;
 import com.anylogic.engine.*;
 import com.anylogic.engine.analysis.*;
 import com.fasterxml.jackson.annotation.*;
-import energy.lux.engine.dataclasses.J_TimeVariables;
+import energy.lux.engine.dataclasses.TimeVariables;
 import energy.lux.engine.managementclasses.aggregatormanagements.I_AggregatorAssetManagement;
 
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
@@ -23,5 +23,5 @@ public interface I_AggregatorChargingManagement extends I_AggregatorAssetManagem
         return I_AggregatorChargingManagement.class;
     }
 
-    void manageExternalChargingSetpoints(J_TimeVariables timeVariables);
+    void manageExternalChargingSetpoints(TimeVariables timeVariables);
 }
