@@ -120,7 +120,7 @@ public class HeatingManagementProportionalIntegralControl implements I_HeatingMa
         if (avgTemp24h_degC > HeatingFunctionLibrary.heatingDaysAvgTempTreshold_degC) {
             currentSetpoint_degC = heatingPreferences.getNightTimeSetPoint_degC();
             if (this.AC != null
-                    && buildingTemp_degC > heatingPreferences.getMaxComfortTemperature_degC()
+                    && buildingTemp_degC > heatingPreferences.getMaximumComfortTemperature_degC()
                     && !AC_active) {
                 AC_active = true;
             }
@@ -155,7 +155,7 @@ public class HeatingManagementProportionalIntegralControl implements I_HeatingMa
         );
         // itself. Could be used later if we notice demand is
         // higher than capacity of heating asset.
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 heatingAsset,
                 heatingAssetPower_kW / heatingAsset.getOutputCapacity_kW(),
                 timeVariables
@@ -165,7 +165,7 @@ public class HeatingManagementProportionalIntegralControl implements I_HeatingMa
 
         if (AC_active) {
             double deltaT_cooling_degC =
-                    (building.getCurrentTemperature() - heatingPreferences.getMaxComfortTemperature_degC());
+                    (building.getCurrentTemperature() - heatingPreferences.getMaximumComfortTemperature_degC());
             if (deltaT_cooling_degC < -1) {
                 this.AC_active = false;
                 // traceln("Building temp more than 1 degree below maxcomfort, turning off AC!");
@@ -184,15 +184,15 @@ public class HeatingManagementProportionalIntegralControl implements I_HeatingMa
                 /*if (coolingPower_kW > 0) {
         	traceln("Airconditioner active! Cooling power: %s kW", coolingPower_kW);
         	traceln("Current building temperature: %s deg C", buildingTemp_degC);
-        	traceln("MaxComfortTemp: %s", heatingPreferences.getMaxComfortTemperature_degC());
+        	traceln("MaxComfortTemp: %s", heatingPreferences.getMaximumComfortTemperature_degC());
         }*/
             }
-            gc.f_updateFlexAssetFlows(AC, coolingPower_kW / AC.getOutputCapacity_kW(), timeVariables);
+            gc.updateFlexAssetFlows(AC, coolingPower_kW / AC.getOutputCapacity_kW(), timeVariables);
         }
 
         double heatIntoBuilding_kW = max(0, heatingAssetPower_kW - currentHeatDemand_kW);
 
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 building,
                 (heatIntoBuilding_kW - coolingPower_kW) / building.getCapacityHeat_kW(),
                 timeVariables
@@ -269,7 +269,7 @@ public class HeatingManagementProportionalIntegralControl implements I_HeatingMa
         if (this.heatingPreferences == null) {
             heatingPreferences = new HeatingPreferences();
         }
-        this.filteredCurrentSetpoint_degC = heatingPreferences.getMinComfortTemperature_degC();
+        this.filteredCurrentSetpoint_degC = heatingPreferences.getMinimumComfortTemperature_degC();
         this.isInitialized = true;
     }
 
@@ -297,15 +297,15 @@ public class HeatingManagementProportionalIntegralControl implements I_HeatingMa
         return this.filteredCurrentSetpoint_degC;
     }
 
-    public double getIState_hDegC() {
+    public double getIntegralState_hDegC() {
         return this.I_state_hDegC;
     }
 
-    public double getPGain_kWpDegC() {
+    public double getProportionalGain_kWpDegC() {
         return this.P_gain_kWpDegC;
     }
 
-    public double getIGain_kWphDegC() {
+    public double getIntegralGain_kWphDegC() {
         return this.I_gain_kWphDegC;
     }
 

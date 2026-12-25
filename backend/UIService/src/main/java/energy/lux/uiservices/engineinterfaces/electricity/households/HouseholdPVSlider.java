@@ -72,7 +72,7 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
     }
 
     private static boolean hasPV(GCHouse house) {
-        return hasPVAsset(house) || house.f_getPVInsideMeasuredLoad_kW() > 0;
+        return hasPVAsset(house) || house.getPVInsideMeasuredLoad_kW() > 0;
     }
 
     private static boolean hasPVAsset(GCHouse house) {
@@ -108,7 +108,7 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
 
                 if (house.p_batteryAsset != null) {
                     house.p_batteryAsset.removeEnergyAsset();
-                    house.f_removeExternalAssetManagement(I_BatteryManagement.class);
+                    house.removeExternalAssetManagement(I_BatteryManagement.class);
                 }
             }
             // (stripped traceln: "cant find PV asset in house that should have PV asset")
@@ -164,7 +164,7 @@ public class HouseholdPVSlider implements I_InputDefImplementation {
                 profilePointer = em.pp_PVProduction35DegSouth_fr;
                 break;
             case CUSTOM:
-                profilePointer = em.f_findProfile("GC: " + gridConnectionID + " custom pv profile");
+                profilePointer = em.findProfile("GC: " + gridConnectionID + " custom pv profile");
                 if (profilePointer == null) {
                     throw new RuntimeException("Can't find custom profile pointer for GC with custom orientation.");
                 }

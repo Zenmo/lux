@@ -52,13 +52,13 @@ public class InputCatalog {
 
     public List<GridConnection> connectionsOf(EnergyModel em, String coopId) {
         if (coopId == null) {
-            return em.f_getAllGridConnections();
+            return em.getAllGridConnections();
         }
         EnergyCoop coop = EnergyHubInputs.getCoopByUid(em, coopId);
         if (coop == null) {
             throw new IllegalArgumentException("unknown coop: " + coopId);
         }
-        return coop.f_getMemberGridConnectionsCollectionPointer();
+        return coop.getMemberGridConnectionsCollectionPointer();
     }
 
     ////Scenarios
@@ -121,7 +121,7 @@ public class InputCatalog {
         List<GridConnection> gcs = connectionsOf(em, coopId);
         def.effect().apply(em, value, gcs);
         // faithful: f_resetSettings refreshes activeAssetFlows per effect
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
     }
 
     private InputDefDefault byId(String inputId) {

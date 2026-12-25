@@ -45,7 +45,7 @@ public class VehicleSlidersAndTripConfigTest {
     static void loadBusinesspark() {
         SurveyProvider.assertFixture();
         em = Loader.builder().project(ProjectSettingsBuilder.getProjectSettings()).user(User.builder().build()).db(new energy.lux.LUX_Demo_Model.businesspark.DataReaderBusinesspark()).zormCompanyBuilder(new energy.lux.LUX_Demo_Model.businesspark.ZormCompanyBuilderBusinesspark()).build().loadAndBuild();
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         for (GridConnection gc : em.c_gridConnections) {
             if (gc.v_isActive && !gc.c_vehicleAssets.isEmpty()) {
                 withVehicles = gc;

@@ -191,7 +191,7 @@ data class ResultsTimeParameters(
     val startYear: Int? = null,
 )
 
-/** The model-scope headline numbers (`f_calculateKPIs`). Null where the engine produced a non-finite value. */
+/** The model-scope headline numbers (`calculateKeyPerformanceIndicators`). Null where the engine produced a non-finite value. */
 @JsExport
 @Serializable
 data class ResultsKpis(

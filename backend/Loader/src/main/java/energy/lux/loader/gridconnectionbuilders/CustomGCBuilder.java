@@ -28,7 +28,7 @@ public class CustomGCBuilder { // Will become abstract class.
             findFirst(parentGC.c_profileAssets, profile -> profile.getAssetFlowCategory() == OL_AssetFlowCategories.fixedConsumptionElectric_kW).removeEnergyAsset();
             
             //Create new profile
-            new EAProfile(parentGC, OL_EnergyCarriers.ELECTRICITY, energyModel.f_findProfile("school"), OL_AssetFlowCategories.fixedConsumptionElectric_kW, energyModel.p_timeParameters);
+            new EAProfile(parentGC, OL_EnergyCarriers.ELECTRICITY, energyModel.findProfile("school"), OL_AssetFlowCategories.fixedConsumptionElectric_kW, energyModel.p_timeParameters);
             return;
         }
     }

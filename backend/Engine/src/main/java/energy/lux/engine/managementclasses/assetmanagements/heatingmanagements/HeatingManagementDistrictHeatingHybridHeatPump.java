@@ -62,7 +62,7 @@ public class HeatingManagementDistrictHeatingHybridHeatPump implements I_Heating
         double heatPumpDemand_kW;
         double gasBurnerDemand_kW;
         // Prefer the heat pump while its coefficient of performance stays above the economic threshold.
-        if (heatPumpAsset.getCOP() > 3.0) {
+        if (heatPumpAsset.getCoefficientOfPerformance() > 3.0) {
             heatPumpDemand_kW = min(currentHeatRequest_kW, heatPumpCapacity_kW);
             gasBurnerDemand_kW = max(0.0, currentHeatRequest_kW - heatPumpDemand_kW);
         } else {
@@ -70,12 +70,12 @@ public class HeatingManagementDistrictHeatingHybridHeatPump implements I_Heating
             heatPumpDemand_kW = max(0.0, currentHeatRequest_kW - gasBurnerDemand_kW);
         }
 
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 heatPumpAsset,
                 heatPumpCapacity_kW > 0 ? heatPumpDemand_kW / heatPumpCapacity_kW : 0.0,
                 timeVariables
         );
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 gasBurnerAsset,
                 gasBurnerCapacity_kW > 0 ? gasBurnerDemand_kW / gasBurnerCapacity_kW : 0.0,
                 timeVariables

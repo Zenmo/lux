@@ -25,20 +25,20 @@ import java.util.ArrayList;
  * UI-only, no-op headless).
  *
  * <p><b>Determinism / RNG (blueprint RNG hazards, CORRECTED here).</b> The UI_company {@code f_createVehicle}
- * (:669-760) is FULLY DETERMINISTIC — charge power comes from {@code getCurrentEV*ChargePower_kW()} or the
+ * (:669-760) is FULLY DETERMINISTIC — charge power comes from {@code getCurrentElectric*ChargePower_kW()} or the
  * {@code avgc_data} defaults, storage/consumption from {@code avgc_data}; it draws NO random numbers. (The
  * {@code randomTrue(0.6)?...} / {@code uniformDiscr(65,90)} / {@code uniform(0.7,1.3)} draws the blueprint
  * attributed to it actually live in {@code tabMobility/Functions.java:1701} (residential) and
  * {@code Zero_Loader/Functions.java:1361} (the already-ported CURRENT-vehicle builders) — NOT in this scenario
  * path.) The ONLY RNG reached by a Future apply is {@code uniform_discr(1,7)} inside
- * {@code GridConnection.f_getNewTripTracker} (:992), and ONLY for a BRAND-NEW additional vehicle whose tripTracker
+ * {@code GridConnection.getNewTripTracker} (:992), and ONLY for a BRAND-NEW additional vehicle whose tripTracker
  * is null — a CONVERSION reuses the existing vehicle's tracker (no draw). So {@code applyCurrent} (Huidige) draws
  * NO RNG at all (delta zero -> no creation), keeping the BP-Huidige golden byte-identical; only net-additional
  * EVs/H2 in the Future scenarios draw, making mobility aggregate-faithful (accepted, cooking precedent). The
  * threaded {@code LoaderRandom} is therefore NOT needed by this layer.
  *
  * <p><b>Null-trip-tracker (blueprint risk #2, RESOLVED here).</b> A brand-new additional vehicle is created with
- * {@code tripTracker=null}, but {@code GridConnection.f_connectTripTracker} (:1214, invoked from the vehicle
+ * {@code tripTracker=null}, but {@code GridConnection.connectTripTracker} (:1214, invoked from the vehicle
  * constructor via {@code registerEnergyAsset}) IMMEDIATELY assigns a DEFAULT tracker (from the vehicle's default
  * trip CSV) when null. So {@code getTripTracker()} is non-null when {@code f_createVehicle} reads it (line 703 does
  * NOT NPE) and additional vehicles carry a real default trip profile -> NON-zero mobility, not zero.
@@ -80,7 +80,7 @@ public final class VehicleScenario {
      * The Future-scenario vehicle block of {@code f_setScenarioFuture} (UI_company Functions.java:72-91): reset the
      * per-GC counters to the CURRENT baseline (as {@code f_setCompanyUI} does before the scenario radio fires), then
      * apply the ABSOLUTE planned targets in the fixed H2-then-EV order per class (cars, vans, trucks). The trip-
-     * tracker reset ({@code f_resetAllVehiclesToOriginalTripTracker}) is fired by the caller AFTER {@code f_setActive}.
+     * tracker reset ({@code f_resetAllVehiclesToOriginalTripTracker}) is fired by the caller AFTER {@code setActive}.
      */
     public static void applyFutureVehicles(EnergyModel em, GridConnection GC, CompanyScenarioFuture s) {
         CompanyScenarioCurrent cur = em.c_scenarioMap_Current.get(GC.p_uid);
@@ -93,11 +93,11 @@ public final class VehicleScenario {
 
         // Cars (VOLGORDE BELANGRIJK) -> Vans -> Trucks
         f_setHydrogenVehicleSliders(em, GC, c, cur, OL_VehicleType.CAR, s.getPlannedHydrogenCars(), mobilityReduction_pct);
-        f_setElectricVehicleSliders(em, GC, c, cur, OL_VehicleType.CAR, s.getPlannedEVCars(), mobilityReduction_pct);
+        f_setElectricVehicleSliders(em, GC, c, cur, OL_VehicleType.CAR, s.getPlannedElectricCars(), mobilityReduction_pct);
         f_setHydrogenVehicleSliders(em, GC, c, cur, OL_VehicleType.VAN, s.getPlannedHydrogenVans(), mobilityReduction_pct);
-        f_setElectricVehicleSliders(em, GC, c, cur, OL_VehicleType.VAN, s.getPlannedEVVans(), mobilityReduction_pct);
+        f_setElectricVehicleSliders(em, GC, c, cur, OL_VehicleType.VAN, s.getPlannedElectricVans(), mobilityReduction_pct);
         f_setHydrogenVehicleSliders(em, GC, c, cur, OL_VehicleType.TRUCK, s.getPlannedHydrogenTrucks(), mobilityReduction_pct);
-        f_setElectricVehicleSliders(em, GC, c, cur, OL_VehicleType.TRUCK, s.getPlannedEVTrucks(), mobilityReduction_pct);
+        f_setElectricVehicleSliders(em, GC, c, cur, OL_VehicleType.TRUCK, s.getPlannedElectricTrucks(), mobilityReduction_pct);
     }
 
     /**
@@ -113,11 +113,11 @@ public final class VehicleScenario {
         final int mobilityReduction_pct = 0;
 
         f_setHydrogenVehicleSliders(em, GC, c, s, OL_VehicleType.CAR, s.getCurrentHydrogenCars(), mobilityReduction_pct);
-        f_setElectricVehicleSliders(em, GC, c, s, OL_VehicleType.CAR, s.getCurrentEVCars(), mobilityReduction_pct);
+        f_setElectricVehicleSliders(em, GC, c, s, OL_VehicleType.CAR, s.getCurrentElectricCars(), mobilityReduction_pct);
         f_setHydrogenVehicleSliders(em, GC, c, s, OL_VehicleType.VAN, s.getCurrentHydrogenVans(), mobilityReduction_pct);
-        f_setElectricVehicleSliders(em, GC, c, s, OL_VehicleType.VAN, s.getCurrentEVVans(), mobilityReduction_pct);
+        f_setElectricVehicleSliders(em, GC, c, s, OL_VehicleType.VAN, s.getCurrentElectricVans(), mobilityReduction_pct);
         f_setHydrogenVehicleSliders(em, GC, c, s, OL_VehicleType.TRUCK, s.getCurrentHydrogenTrucks(), mobilityReduction_pct);
-        f_setElectricVehicleSliders(em, GC, c, s, OL_VehicleType.TRUCK, s.getCurrentEVTrucks(), mobilityReduction_pct);
+        f_setElectricVehicleSliders(em, GC, c, s, OL_VehicleType.TRUCK, s.getCurrentElectricTrucks(), mobilityReduction_pct);
     }
 
     /**
@@ -125,7 +125,7 @@ public final class VehicleScenario {
      * ToOriginal} is populated ONLY alongside a user-built custom weekly trip config (UI-only); it is NEVER
      * populated headless, so the source guard {@code (map != null && !map.isEmpty())} is always false and the body
      * is skipped. Faithful headless behaviour = no-op. Kept as an explicit call site so the {@code f_setScenario*}
-     * order (vehicles -> f_setActive -> reset) is reproduced.
+     * order (vehicles -> setActive -> reset) is reproduced.
      */
     public static void f_resetAllVehiclesToOriginalTripTracker(EnergyModel em, GridConnection GC) {
         // G5-B5 UPDATE: this used to be a documented no-op, on the true observation that
@@ -498,7 +498,7 @@ public final class VehicleScenario {
      */
     static void f_setVehicleSliderPresets(Counters c, CompanyScenarioCurrent s) {
         // --- Cars (f_setCarSliderPresets :557-593) ---
-        int default_nbEVCars = s.getCurrentEVCars();
+        int default_nbEVCars = s.getCurrentElectricCars();
         int default_nbPetroleumFuelCars = s.getCurrentPetroleumFuelCars();
         int default_nbHydrogenCars = s.getCurrentHydrogenCars();
         c.minEVCarSlider = default_nbEVCars;
@@ -509,7 +509,7 @@ public final class VehicleScenario {
         c.nbHydrogenCars = default_nbHydrogenCars;
 
         // --- Vans (f_setVanSliderPresets :595-630) ---
-        int default_nbEVVans = s.getCurrentEVVans();
+        int default_nbEVVans = s.getCurrentElectricVans();
         int default_nbPetroleumFuelVans = s.getCurrentPetroleumFuelVans();
         int default_nbHydrogenVans = s.getCurrentHydrogenVans();
         c.minEVVanSlider = default_nbEVVans;
@@ -520,7 +520,7 @@ public final class VehicleScenario {
         c.nbHydrogenVans = default_nbHydrogenVans;
 
         // --- Trucks (f_setTruckSliderPresets :632-667) ---
-        int default_nbEVTrucks = s.getCurrentEVTrucks();
+        int default_nbEVTrucks = s.getCurrentElectricTrucks();
         int default_nbPetroleumFuelTrucks = s.getCurrentPetroleumFuelTrucks();
         int default_nbHydrogenTrucks = s.getCurrentHydrogenTrucks();
         c.minEVTruckSlider = default_nbEVTrucks;
@@ -1103,7 +1103,7 @@ public final class VehicleScenario {
     /**
      * f_createVehicle (UI_company Functions.java:669-760) — VERBATIM. Builds a new {@link EAElectricVehicle} (EV) or
      * {@link EAFuelVehicle} (petroleum/hydrogen) on {@code GC}, reusing the passed trip tracker (a conversion) or
-     * null (a brand-new additional vehicle — the constructor's {@code registerEnergyAsset -> f_connectTripTracker}
+     * null (a brand-new additional vehicle — the constructor's {@code registerEnergyAsset -> connectTripTracker}
      * then assigns a DEFAULT tracker). Additional vehicles are appended to {@code orderedCollections.additionalVehicles[p_uid]} and
      * get {@code distanceScaling = 1 - mobilityReduction/100}; non-additional vehicles are PREPENDED to
      * {@code orderedCollections.orderedVehicles} (quirk 7 {@code add(0,..)}). EV charge power comes from the CURRENT DTO or the avgc
@@ -1123,17 +1123,17 @@ public final class VehicleScenario {
 
             switch (vehicleType) {
                 case CAR:
-                    capacityElectricity_kW = (cur.getCurrentEVCarChargePower_kW() > 0) ? cur.getCurrentEVCarChargePower_kW() : em.avgc_data.avgEVMaxChargePowerCar_kW();
+                    capacityElectricity_kW = (cur.getCurrentElectricCarChargePower_kW() > 0) ? cur.getCurrentElectricCarChargePower_kW() : em.avgc_data.avgEVMaxChargePowerCar_kW();
                     storageCapacity_kWh = em.avgc_data.avgEVStorageCar_kWh();
                     energyConsumption_kWhpkm = em.avgc_data.avgEVEnergyConsumptionCar_kWhpkm();
                     break;
                 case VAN:
-                    capacityElectricity_kW = (cur.getCurrentEVVanChargePower_kW() > 0) ? cur.getCurrentEVVanChargePower_kW() : em.avgc_data.avgEVMaxChargePowerVan_kW();
+                    capacityElectricity_kW = (cur.getCurrentElectricVanChargePower_kW() > 0) ? cur.getCurrentElectricVanChargePower_kW() : em.avgc_data.avgEVMaxChargePowerVan_kW();
                     storageCapacity_kWh = em.avgc_data.avgEVStorageVan_kWh();
                     energyConsumption_kWhpkm = em.avgc_data.avgEVEnergyConsumptionVan_kWhpkm();
                     break;
                 case TRUCK:
-                    capacityElectricity_kW = (cur.getCurrentEVTruckChargePower_kW() > 0) ? cur.getCurrentEVTruckChargePower_kW() : em.avgc_data.avgEVMaxChargePowerTruck_kW();
+                    capacityElectricity_kW = (cur.getCurrentElectricTruckChargePower_kW() > 0) ? cur.getCurrentElectricTruckChargePower_kW() : em.avgc_data.avgEVMaxChargePowerTruck_kW();
                     storageCapacity_kWh = em.avgc_data.avgEVStorageTruck_kWh();
                     energyConsumption_kWhpkm = em.avgc_data.avgEVEnergyConsumptionTruck_kWhpkm();
                     break;
@@ -1155,8 +1155,8 @@ public final class VehicleScenario {
             }
 
             //Check if charging management is present if not: add default management
-            if (GC.f_getCurrentChargingType() == OL_ChargingAttitude.NONE) {
-                GC.f_addChargingManagement(OL_ChargingAttitude.SIMPLE);
+            if (GC.getCurrentChargingType() == OL_ChargingAttitude.NONE) {
+                GC.addChargingManagement(OL_ChargingAttitude.SIMPLE);
             }
         } else {
             if (fuelType == OL_EnergyCarriers.PETROLEUM_FUEL) { // Create petroleumFuel vehicles
@@ -1210,7 +1210,7 @@ public final class VehicleScenario {
      * config in the company dashboard (UI-only); it is NEVER populated headless, so the source guard
      * {@code (map.get(p_uid) != null && map.get(p_uid).get(vehicle) != null)} is always false and the body is
      * skipped. Faithful headless behaviour = no-op: the additional vehicle keeps the DEFAULT tracker that
-     * {@code GridConnection.f_connectTripTracker} already assigned at construction.
+     * {@code GridConnection.connectTripTracker} already assigned at construction.
      */
     static void f_addNewInstanceOfCustomTripTrackerToAdditionalVehicle(EnergyModel em, GridConnection GC, I_Vehicle vehicle) {
         // map_createdCustomTripWeeklyConfiguration.get(GC.p_uid) == null headless -> no-op.

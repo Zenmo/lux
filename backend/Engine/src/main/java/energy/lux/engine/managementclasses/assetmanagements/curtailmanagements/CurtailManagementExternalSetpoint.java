@@ -53,7 +53,7 @@ public class CurtailManagementExternalSetpoint implements I_CurtailManagement {
             for (EAProduction j_ea : gc.c_productionAssets) {
                 FlowPacket flowPacket =
                         j_ea.curtailEnergyCarrierProduction(OL_EnergyCarriers.ELECTRICITY, curtailmentSetpoint_kW);
-                gc.f_removeFlows(flowPacket, j_ea);
+                gc.removeFlows(flowPacket, j_ea);
                 // Remove curtailed energy use from curtailment setpoint. (Curtailed
                 curtailmentSetpoint_kW += flowPacket.energyUse_kW;
                 // flowpacket energyuse is a negative value!).

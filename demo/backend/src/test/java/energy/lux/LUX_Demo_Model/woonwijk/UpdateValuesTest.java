@@ -102,7 +102,7 @@ public class UpdateValuesTest {
         int active = 0;
         int withPv = 0;
         for (GCHouse house : after.Houses) {
-            if (!house.f_isActive()) {
+            if (!house.isActive()) {
                 continue;
             }
             active++;
@@ -118,7 +118,7 @@ public class UpdateValuesTest {
     private static int activeHouses() {
         int count = 0;
         for (GCHouse house : em.Houses) {
-            if (house.f_isActive()) {
+            if (house.isActive()) {
                 count++;
             }
         }
@@ -128,7 +128,7 @@ public class UpdateValuesTest {
     private static int housesWith(OL_AssetFlowCategories flow) {
         int count = 0;
         for (GCHouse house : em.Houses) {
-            if (house.f_isActive() && house.v_liveAssetsMetaData.activeAssetFlows.contains(flow)) {
+            if (house.isActive() && house.v_liveAssetsMetaData.activeAssetFlows.contains(flow)) {
                 count++;
             }
         }
@@ -138,7 +138,7 @@ public class UpdateValuesTest {
     private static int housesWithBattery() {
         int count = 0;
         for (GCHouse house : em.Houses) {
-            if (house.f_isActive() && house.p_batteryAsset != null) {
+            if (house.isActive() && house.p_batteryAsset != null) {
                 count++;
             }
         }

@@ -424,8 +424,8 @@ public final class TotalsChart {
         for (Object key : map.keySet()) {
             Accumulator accumulator = map.get((Enum) key);
             if (accumulator != null) {
-                numbers.imports_MWh.put((OL_EnergyCarriers) key, accumulator.getIntegralPos_MWh());
-                numbers.exports_MWh.put((OL_EnergyCarriers) key, -accumulator.getIntegralNeg_MWh());
+                numbers.imports_MWh.put((OL_EnergyCarriers) key, accumulator.getIntegralPositive_MWh());
+                numbers.exports_MWh.put((OL_EnergyCarriers) key, -accumulator.getIntegralNegative_MWh());
             }
         }
     }

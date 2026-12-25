@@ -30,36 +30,36 @@ public class EAElectricVehicleTest {
     // The 30 km trip needs 6 kWh, plus the 9 kWh of the 100 km trip that the hour in between cannot charge, plus the
     // 10 kWh buffer. The 100 km trip needs 20 kWh plus the buffer.
     @Test
-    void evTripsCarryTheEnergyNeedTheEVGetsWhenItLeaves() {
+    void electricVehicleTripsCarryTheEnergyNeedTheElectricVehicleGetsWhenItLeaves() {
         ActivityTrackerTrips tracker = new ActivityTrackerTrips(timeParameters, trips);
-        EAElectricVehicle ev = createEV(tracker);
+        EAElectricVehicle ev = createElectricVehicle(tracker);
         tracker.setStartIndex(ev, new TimeVariables(0, timeParameters), noChargePoint);
 
-        List<ElectricVehicleTrip> evTrips = ev.getEVTripsStartingBetween(0, 24);
+        List<ElectricVehicleTrip> evTrips = ev.getElectricVehicleTripsStartingBetween(0, 24);
 
         assertEquals(List.of(new ElectricVehicleTrip(10.0, 11.0, 30, 25.0), new ElectricVehicleTrip(12.0, 13.0, 100, 30.0)), evTrips);
         assertEquals(ev.getEnergyNeedForNextTrip_kWh(), evTrips.get(0).energyNeedAtDeparture_kWh());
     }
 
     @Test
-    void evTripsReportTheDrivenDistance() {
+    void electricVehicleTripsReportTheDrivenDistance() {
         ActivityTrackerTrips tracker = new ActivityTrackerTrips(timeParameters, trips);
-        EAElectricVehicle ev = createEV(tracker);
+        EAElectricVehicle ev = createElectricVehicle(tracker);
         tracker.setDistanceScaling_fr(0.5);
 
         // 15 km is 3 kWh; the 50 km trip after it fits in the hour between.
         assertEquals(
                 List.of(new ElectricVehicleTrip(10.0, 11.0, 15, 13.0), new ElectricVehicleTrip(12.0, 13.0, 50, 20.0)),
-                ev.getEVTripsStartingBetween(0, 24)
+                ev.getElectricVehicleTripsStartingBetween(0, 24)
         );
     }
 
     // The trip after the last one asked for still counts: the hour after the 30 km trip cannot charge the 100 km one.
     @Test
     void theTripAfterTheLastOneAskedForCounts() {
-        EAElectricVehicle ev = createEV(new ActivityTrackerTrips(timeParameters, trips));
+        EAElectricVehicle ev = createElectricVehicle(new ActivityTrackerTrips(timeParameters, trips));
 
-        assertEquals(List.of(new ElectricVehicleTrip(10.0, 11.0, 30, 25.0)), ev.getEVTripsStartingBetween(0, 12));
+        assertEquals(List.of(new ElectricVehicleTrip(10.0, 11.0, 30, 25.0)), ev.getElectricVehicleTripsStartingBetween(0, 12));
     }
 
     // The run starts on Sunday 1 January, so the first trip after it is Monday 08:00, hour 32. The Monday evening
@@ -69,19 +69,19 @@ public class EAElectricVehicleTest {
         List<TripRecord> week = List.of(new TripRecord(8.0, 8.5, 20), new TripRecord(17.0, 17.75, 20));
         ActivityTrackerTrips tracker =
                 new ActivityTrackerTrips(week, timeParameters, new TimeVariables(0, timeParameters));
-        EAElectricVehicle ev = createEV(tracker);
+        EAElectricVehicle ev = createElectricVehicle(tracker);
 
-        assertEquals(List.of(new ElectricVehicleTrip(32.0, 32.5, 20, 14.0)), ev.getEVTripsStartingBetween(0, 33));
+        assertEquals(List.of(new ElectricVehicleTrip(32.0, 32.5, 20, 14.0)), ev.getElectricVehicleTripsStartingBetween(0, 33));
     }
 
     @Test
-    void anEVWithoutATripTrackerHasNoTrips() {
-        EAElectricVehicle ev = createEV(null);
+    void anElectricVehicleWithoutATripTrackerHasNoTrips() {
+        EAElectricVehicle ev = createElectricVehicle(null);
 
-        assertThrows(IllegalStateException.class, () -> ev.getEVTripsStartingBetween(0, 24));
+        assertThrows(IllegalStateException.class, () -> ev.getElectricVehicleTripsStartingBetween(0, 24));
     }
 
-    private static EAElectricVehicle createEV(ActivityTrackerTrips tracker) {
+    private static EAElectricVehicle createElectricVehicle(ActivityTrackerTrips tracker) {
         return new EAElectricVehicle(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
     }
 
@@ -96,11 +96,11 @@ public class EAElectricVehicleTest {
     };
 
     private static final class StubOwner implements I_AssetOwner {
-        public void f_connectToJ_EA(EA ea, TimeParameters timeParameters) {}
+        public void connectToEA(EA ea, TimeParameters timeParameters) {}
 
-        public void f_removeTheJ_EA(EA ea) {}
+        public void removeTheEA(EA ea) {}
 
-        public boolean f_isActive() {
+        public boolean isActive() {
             return true;
         }
     }

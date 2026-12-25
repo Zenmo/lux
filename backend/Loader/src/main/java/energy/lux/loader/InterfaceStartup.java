@@ -74,7 +74,7 @@ public final class InterfaceStartup {
      */
     static void f_initialElectricVehiclesOrder(EnergyModel energyModel) {
         // First we make a copy of all the vehicle energy assets
-        List<EA> EAs = new ArrayList<>(findAll(energyModel.f_getEnergyAssets(), ea -> !(ea.getOwner() instanceof GCPublicCharger)));
+        List<EA> EAs = new ArrayList<>(findAll(energyModel.getEnergyAssets(), ea -> !(ea.getOwner() instanceof GCPublicCharger)));
         EAs = EAs.stream().filter(ea -> ea instanceof I_Vehicle).collect(Collectors.toList());
         // Find all the EVs at the start of the simulation
         ArrayList<EA> otherEAs = EAs.stream().filter(ea -> !(ea instanceof EAElectricVehicle)).collect(Collectors.toCollection(ArrayList::new));
@@ -157,7 +157,7 @@ public final class InterfaceStartup {
     /** Houses without a heat pump first, then houses with one. */
     private static List<GridConnection> f_initialHeatingHousesOrder(EnergyModel energyModel) {
         List<GCHouse> houses = new ArrayList<>(energyModel.Houses);
-        List<GCHouse> housesWithoutHP = houses.stream().filter(gc -> gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP).toList();
+        List<GCHouse> housesWithoutHP = houses.stream().filter(gc -> gc.getCurrentHeatingType() != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP).toList();
         List<GridConnection> ordered = new ArrayList<>(housesWithoutHP);
         List<GCHouse> housesWithHP = new ArrayList<>(houses);
         housesWithHP.removeAll(housesWithoutHP);
@@ -181,7 +181,7 @@ public final class InterfaceStartup {
         List<GridConnection> ordered = new ArrayList<>();
         List<GCUtility> withHP = new ArrayList<>();
         for (GCUtility gc : energyModel.UtilityConnections) {
-            if (gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP) {
+            if (gc.getCurrentHeatingType() == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP) {
                 withHP.add(gc);
             } else {
                 ordered.add(gc);
@@ -235,7 +235,7 @@ public final class InterfaceStartup {
         List<GCPublicCharger> inactive = new ArrayList<>();
         for (GCPublicCharger gc : energyModel.PublicChargers) {
             List<GCPublicCharger> target = gc.v_isActive ? ordered : inactive;
-            boolean capable = v1g ? gc.f_getChargePoint().getV1GCapable() : gc.f_getChargePoint().getV2GCapable();
+            boolean capable = v1g ? gc.getChargePoint().getV1GCapable() : gc.getChargePoint().getV2GCapable();
             if (capable) {
                 target.add(0, gc);
             } else {
@@ -279,7 +279,7 @@ public final class InterfaceStartup {
         List<GCPublicCharger> orderedPublicChargers = new ArrayList<>();
 
         for (GCPublicCharger gc : energyModel.PublicChargers) {
-            if (gc.f_getChargingManagement() == null) {
+            if (gc.getChargingManagement() == null) {
                 throw new RuntimeException("Public charger found without chargingmanagement!");
             }
             //Add to total public charger collection

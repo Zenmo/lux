@@ -82,7 +82,7 @@ public class ChargingSessionData {
         return this.batterySize_kWh;
     }
 
-    public double getInitialSOC_kWh() {
+    public double getInitialStateOfCharge_kWh() {
         return this.initialSOC_kWh;
     }
 
@@ -115,7 +115,7 @@ public class ChargingSessionData {
         }
     }
 
-    public int getSocketNb() {
+    public int getSocketNumber() {
         return this.socketNb;
     }
 

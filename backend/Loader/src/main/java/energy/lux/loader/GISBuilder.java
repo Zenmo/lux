@@ -36,7 +36,7 @@ public class GISBuilder {
     }
 
     public GISObject f_createGISObject(String name, double lat, double lon, String polygonString, OL_GISObjectType GISObjectType, EnergyModel energyModel){
-        GISObject gisObject = energyModel.add_pop_GIS_Objects();
+        GISObject gisObject = energyModel.addGISObject();
 
         gisObject.p_id = name;
         gisObject.p_annotation = gisObject.p_id;
@@ -54,7 +54,7 @@ public class GISBuilder {
     }
 
     public GISBuilding f_createGISBuilding(BuildingData buildingData, GridConnection parentGC, EnergyModel energyModel) {
-        GISBuilding b = energyModel.add_pop_GIS_Buildings();
+        GISBuilding b = energyModel.addGISBuilding();
         b.energyModel = energyModel;
         b.onCreate();
 
@@ -108,7 +108,7 @@ public class GISBuilder {
     public void f_createGISParcels(List<ParcelData> c_parcel_data, EnergyModel energyModel){
         for (ParcelData dataParcel : c_parcel_data) {
 		
-            GISParcel parcel = energyModel.add_pop_GIS_Parcels();
+            GISParcel parcel = energyModel.addGISParcel();
             
             parcel.p_id = dataParcel.parcel_id();
             parcel.p_GISObjectType = OL_GISObjectType.PARCEL;
@@ -125,7 +125,7 @@ public class GISBuilder {
     public void f_createRemainingBuildings(List<BuildingData> c_remainingBuilding_data, EnergyModel energyModel){
         for (BuildingData remainingBuilding_data : c_remainingBuilding_data) {
 	
-            GISBuilding building = energyModel.add_pop_GIS_Buildings();
+            GISBuilding building = energyModel.addGISBuilding();
             building.p_id = remainingBuilding_data.building_id();
             building.p_longitude = remainingBuilding_data.longitude();
             building.p_latitude = remainingBuilding_data.latitude();
@@ -140,7 +140,7 @@ public class GISBuilder {
     public void f_createGISCables(List<CableData> c_cable_data, EnergyModel energyModel){
         //Create cables
         for (CableData dataCable : c_cable_data) {
-            GISObject gisObject = energyModel.add_pop_GIS_Objects();
+            GISObject gisObject = energyModel.addGISObject();
 
             gisObject.p_id = dataCable.fid();
             gisObject.p_annotation = dataCable.label();

@@ -14,7 +14,7 @@ import energy.lux.LUX_Demo_Model.businesspark.ProjectSettingsBuilder;
 import org.junit.jupiter.api.Test;
 
 /**
- * PHASE 2 milestone test: load BUSINESSPARK (production topology) headless, run f_runRapidSimulation,
+ * PHASE 2 milestone test: load BUSINESSPARK (production topology) headless, run runRapidSimulation,
  * and ASSERT the structural invariants + the regression anchors.
  *
  * <p>Regression anchors (2026-08-19, re-pinned when the default profiles went from hourly to
@@ -59,7 +59,7 @@ public class RunTest {
         System.out.println("execList=" + em.c_gridNodeExecutionList.size());
 
         long t0 = System.currentTimeMillis();
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         long dt = System.currentTimeMillis() - t0;
 
         System.out.println("=== KPIs ===");

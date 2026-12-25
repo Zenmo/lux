@@ -85,7 +85,7 @@ public class EnergyHubCatalogTest {
                 .zormCompanyBuilder(new ZormCompanyBuilderBusinesspark())
                 .build()
                 .loadAndBuild();
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         modelCatalog = InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(em);
 
         List<String> members = new ArrayList<>();
@@ -170,7 +170,7 @@ public class EnergyHubCatalogTest {
                 "the main screen's collective connection is not the hub's to move");
 
         // The hub's results aggregate over its members AND its collective assets
-        // (f_addSliderEAGridConnections' f_addMemberGCs) — but only over connections the model has ACTIVE,
+        // (f_addSliderEAGridConnections' addMemberGCs) — but only over connections the model has ACTIVE,
         // since that is where a coop read looks its members up. Untouched, the three collective connections
         // are paused at 0 capacity, so the coop starts as the members alone.
         assertTrue(inTheCoop.containsAll(hubMembers), "the picked connections are in the coop");
@@ -249,8 +249,8 @@ public class EnergyHubCatalogTest {
         assertNotNull(companyPv, "the catalogue serves the company rooftop-PV slider");
 
         List<GridConnection> hub = EnergyHubInputs.getCoopByUid(em, coopId)
-                .f_getMemberGridConnectionsCollectionPointer();
-        List<GridConnection> area = em.f_getAllGridConnections();
+                .getMemberGridConnectionsCollectionPointer();
+        List<GridConnection> area = em.getAllGridConnections();
         assertEquals(hubMembers.size(), GridConnectionFilters.getActiveCompanies(hub).size(),
                 "the hub's connections are the three members");
         assertTrue(GridConnectionFilters.getActiveCompanies(area).size() > hubMembers.size(),
@@ -260,7 +260,7 @@ public class EnergyHubCatalogTest {
         double areaBefore = companyPv.reader().read(em, area);
 
         companyPv.effect().apply(em, 100.0, hub);
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
 
         assertEquals(100.0, companyPv.reader().read(em, hub), 0.5,
                 "the same def, asked about the hub, reports what it just did there");
@@ -268,7 +268,7 @@ public class EnergyHubCatalogTest {
                 "and asked about the area it reports the same model, risen by the hub's share");
 
         companyPv.effect().apply(em, hubBefore, hub);
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
         assertEquals(areaBefore, companyPv.reader().read(em, area), 0.5,
                 "putting the hub's reading back puts the area's back - nothing was left behind");
     }
@@ -351,7 +351,7 @@ public class EnergyHubCatalogTest {
     /** The coop's members, read where they actually live. */
     private static List<GridConnection> coopMembersOf(String coopId) {
         return new ArrayList<>(EnergyHubInputs.getCoopByUid(em, coopId)
-                .f_getMemberGridConnectionsCollectionPointer());
+                .getMemberGridConnectionsCollectionPointer());
     }
 
     private static List<String> memberIdsOf(String coopId) {

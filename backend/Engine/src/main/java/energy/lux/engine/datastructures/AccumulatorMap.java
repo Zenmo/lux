@@ -74,28 +74,28 @@ public class AccumulatorMap<E extends Enum<E>> implements Serializable {
         return this.totalIntegral_kWh() / 1000;
     }
 
-    public double totalIntegralPos_kWh() {
+    public double totalIntegralPositive_kWh() {
         double totalIntegralPos_kWh = 0.0;
         for (var EC : enumSet) {
-            totalIntegralPos_kWh += accumulatorArray[EC.ordinal()].getIntegralPos_kWh();
+            totalIntegralPos_kWh += accumulatorArray[EC.ordinal()].getIntegralPositive_kWh();
         }
         return totalIntegralPos_kWh;
     }
 
-    public double totalIntegralPos_MWh() {
-        return this.totalIntegralPos_kWh() / 1000;
+    public double totalIntegralPositive_MWh() {
+        return this.totalIntegralPositive_kWh() / 1000;
     }
 
-    public double totalIntegralNeg_kWh() {
+    public double totalIntegralNegative_kWh() {
         double totalIntegralNeg_kWh = 0.0;
         for (var EC : enumSet) {
-            totalIntegralNeg_kWh += accumulatorArray[EC.ordinal()].getIntegralNeg_kWh();
+            totalIntegralNeg_kWh += accumulatorArray[EC.ordinal()].getIntegralNegative_kWh();
         }
         return totalIntegralNeg_kWh;
     }
 
-    public double totalIntegralNeg_MWh() {
-        return this.totalIntegralNeg_kWh() / 1000;
+    public double totalIntegralNegative_MWh() {
+        return this.totalIntegralNegative_kWh() / 1000;
     }
 
     public void clear() {

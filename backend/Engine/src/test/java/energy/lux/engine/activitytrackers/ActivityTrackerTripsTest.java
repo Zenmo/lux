@@ -161,7 +161,7 @@ public class ActivityTrackerTripsTest {
 
     // An ESDL with a single charging session gives an EV no trips at all.
     @Test
-    void anEVWithoutATripLeftIsStillRegisteredAtItsChargePoint() {
+    void anElectricVehicleWithoutATripLeftIsStillRegisteredAtItsChargePoint() {
         ActivityTrackerTrips tracker = new ActivityTrackerTrips(timeParameters, List.of());
         EAElectricVehicle ev = new EAElectricVehicle(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
         List<I_ChargingRequest> registered = new ArrayList<>();
@@ -221,7 +221,7 @@ public class ActivityTrackerTripsTest {
     }
 
     @Test
-    void aRestartLeavesAnEVAtHomeRegisteredOnce() {
+    void aRestartLeavesAnElectricVehicleAtHomeRegisteredOnce() {
         ActivityTrackerTrips tracker = new ActivityTrackerTrips(timeParameters, List.of(new TripRecord(10.0, 11.0, 30)));
         EAElectricVehicle ev = new EAElectricVehicle(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
         List<I_ChargingRequest> registered = new ArrayList<>();
@@ -280,7 +280,7 @@ public class ActivityTrackerTripsTest {
     // The week laid out the way the ISIE branch does: from the Monday on or before 1 January, once per week.
     private static ActivityTrackerTrips runTimelineTracker(I_Vehicle vehicle, TimeVariables timeVariables) {
         List<TripRecord> trips = new ArrayList<>();
-        for (double weekStart_h = -timeParameters.getHoursSinceMondayAt1jan_h(); weekStart_h < runEnd_h; weekStart_h += 168) {
+        for (double weekStart_h = -timeParameters.getHoursSinceMondayAt1January_h(); weekStart_h < runEnd_h; weekStart_h += 168) {
             for (TripRecord trip : week) {
                 trips.add(new TripRecord(weekStart_h + trip.startTime_h(), weekStart_h + trip.endTime_h(), trip.distance_km()));
             }
@@ -317,11 +317,11 @@ public class ActivityTrackerTripsTest {
     }
 
     private static final class StubOwner implements I_AssetOwner {
-        public void f_connectToJ_EA(EA ea, TimeParameters timeParameters) {}
+        public void connectToEA(EA ea, TimeParameters timeParameters) {}
 
-        public void f_removeTheJ_EA(EA ea) {}
+        public void removeTheEA(EA ea) {}
 
-        public boolean f_isActive() {
+        public boolean isActive() {
             return true;
         }
     }

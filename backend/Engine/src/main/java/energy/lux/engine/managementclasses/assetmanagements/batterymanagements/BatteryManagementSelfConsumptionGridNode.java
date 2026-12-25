@@ -49,7 +49,7 @@ public class BatteryManagementSelfConsumptionGridNode implements I_BatteryManage
             double chargeSetpoint_kW =
                     -(nodePreviousLoad_kW - gc.p_batteryAsset.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY));
 
-            gc.f_updateFlexAssetFlows(
+            gc.updateFlexAssetFlows(
                     gc.p_batteryAsset,
                     chargeSetpoint_kW / gc.p_batteryAsset.getCapacityElectric_kW(),
                     timeVariables

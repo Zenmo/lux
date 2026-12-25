@@ -33,7 +33,7 @@ public class V2GFloorTest {
     }
 
     @Test
-    void anEVThatComesHomeBelowTheMinimumKeepsItsOwnStateOfCharge() {
+    void anElectricVehicleThatComesHomeBelowTheMinimumKeepsItsOwnStateOfCharge() {
         double[] floor_kWh = floorAfter(
                 ElectricVehicleTimelineTest.commuterDay().getStateOfChargeWithoutCharging_kWh(0, ElectricVehicleTimelineTest.currentSOC_kWh)
         );

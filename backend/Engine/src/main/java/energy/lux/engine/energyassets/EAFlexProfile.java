@@ -72,7 +72,7 @@ public class EAFlexProfile extends EAFlex implements I_ProfileAsset {
     }
 
     @Override
-    public FlowPacket f_updateAllFlows(double powerFraction_fr, TimeVariables timeVariables) {
+    public FlowPacket updateAllFlows(double powerFraction_fr, TimeVariables timeVariables) {
         // Don't cap the power fraction limit!
         operate(powerFraction_fr, timeVariables);
         FlowsMap flowsMapCopy = new FlowsMap();
@@ -142,7 +142,7 @@ public class EAFlexProfile extends EAFlex implements I_ProfileAsset {
         } else {
             double[] values = profilePointer.getAllValues();
             double dataTimeStep_h = profilePointer.getDataTimeStep_h();
-            double baseConsumption_kWh = LUXMath.sumArrayPos(values) * dataTimeStep_h * this.profileUnitScaler_r;
+            double baseConsumption_kWh = LUXMath.sumArrayPositive(values) * dataTimeStep_h * this.profileUnitScaler_r;
             return baseConsumption_kWh;
         }
     }

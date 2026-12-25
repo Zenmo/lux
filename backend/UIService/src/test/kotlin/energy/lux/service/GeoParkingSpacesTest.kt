@@ -25,7 +25,7 @@ class GeoParkingSpacesTest {
         id: String,
         type: OL_ParkingSpaceType?,
         wkt: String = "Polygon ((4.7030 52.5128, 4.7033 52.5128, 4.7033 52.5130, 4.7030 52.5130, 4.7030 52.5128))",
-    ): GISObject = add_pop_GIS_Objects().also {
+    ): GISObject = addGISObject().also {
         it.p_id = id
         it.p_GISObjectType = OL_GISObjectType.PARKING
         it.p_parkingSpaceType = type
@@ -87,7 +87,7 @@ class GeoParkingSpacesTest {
     @Test
     fun otherGisObjectsAreNotParkingSpaces() {
         val em = EnergyModel()
-        em.add_pop_GIS_Objects().also {
+        em.addGISObject().also {
             it.p_id = "N1"
             it.p_GISObjectType = OL_GISObjectType.NEIGHBOURHOOD
             it.p_GISRegion_coords = "Polygon ((4.70 52.51, 4.71 52.51, 4.71 52.52, 4.70 52.52, 4.70 52.51))"

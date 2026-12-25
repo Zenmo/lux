@@ -151,7 +151,7 @@ object CompanyMapper {
         val owner = gc.p_owner ?: return emptyList()
         val out = ArrayList<CompanyOwnedConnection>()
         var i = 1
-        for (owned in owner.f_getOwnedGridConnections()) {
+        for (owned in owner.getOwnedGridConnections()) {
             if (owned is GCUtility) {
                 out.add(
                     CompanyOwnedConnection(

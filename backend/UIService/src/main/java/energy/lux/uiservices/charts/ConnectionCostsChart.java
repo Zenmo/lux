@@ -72,7 +72,7 @@ public final class ConnectionCostsChart {
         if (currentSituation != null && electricityBalanceOf(currentSituation) != null) {
             currentAmounts = billOf(energyModel, tariffs, currentSituation).yearAmounts();
         }
-        return chartOf(bill, currentAmounts, null, null, energyModel.avgc_data.economicAVGC().getVAT_connectionCosts_fr());
+        return chartOf(bill, currentAmounts, null, null, energyModel.avgc_data.economicAVGC().getValueAddedTaxConnectionCosts_fr());
     }
 
     /**
@@ -99,9 +99,9 @@ public final class ConnectionCostsChart {
         Bill bill = groupBillOf(energyModel, tariffs, tariffGroup, memberResults, memberBills);
         List<RapidRunData> smallMemberResults = smallMemberResultsOf(members);
         if (smallMemberResults.isEmpty()) {
-            return chartOf(bill, null, null, null, energyModel.avgc_data.economicAVGC().getVAT_connectionCosts_fr());
+            return chartOf(bill, null, null, null, energyModel.avgc_data.economicAVGC().getValueAddedTaxConnectionCosts_fr());
         }
-        return chartOf(bill, null, smallMemberResults.size(), totalOf(addedUp(billsOf(energyModel, tariffs, smallMemberResults))), energyModel.avgc_data.economicAVGC().getVAT_connectionCosts_fr());
+        return chartOf(bill, null, smallMemberResults.size(), totalOf(addedUp(billsOf(energyModel, tariffs, smallMemberResults))), energyModel.avgc_data.economicAVGC().getValueAddedTaxConnectionCosts_fr());
     }
 
     public static ConnectionCosts ofConnections(EnergyModel energyModel, List<GridConnection> connections, boolean withCurrentSituation) {
@@ -117,7 +117,7 @@ public final class ConnectionCostsChart {
         if (withCurrentSituation) {
             currentAmounts = addedUp(billsOf(energyModel, tariffs, resultsOf(connections, connection -> connection.v_originalRapidRunData)));
         }
-        return chartOf(cumulativeBillOf(bills), currentAmounts, null, null, energyModel.avgc_data.economicAVGC().getVAT_connectionCosts_fr());
+        return chartOf(cumulativeBillOf(bills), currentAmounts, null, null, energyModel.avgc_data.economicAVGC().getValueAddedTaxConnectionCosts_fr());
     }
 
     public static ConnectionCosts ofConnections(EnergyModel energyModel, List<GridConnection> connections, Function<GridConnection, RapidRunData> resultsOf) {
@@ -129,7 +129,7 @@ public final class ConnectionCostsChart {
         if (bills.isEmpty()) {
             return null;
         }
-        return chartOf(cumulativeBillOf(bills), null, null, null, energyModel.avgc_data.economicAVGC().getVAT_connectionCosts_fr());
+        return chartOf(cumulativeBillOf(bills), null, null, null, energyModel.avgc_data.economicAVGC().getValueAddedTaxConnectionCosts_fr());
     }
 
     private static Bill cumulativeBillOf(List<Bill> bills) {
@@ -255,7 +255,7 @@ public final class ConnectionCostsChart {
         }
         double contractPrice_eurpkWpyr = tariffs.getContractCapacityPrice_eurpkWpyr(tariffGroup);
         double[] jointBalance_kW = jointBalanceOf(memberResults);
-        double groupContract_kW = EnergyCoop.f_getGroupContractDeliveryCapacity_kW(new LoadDurationCurves(jointBalance_kW, energyModel.p_timeParameters), energyModel.p_timeParameters);
+        double groupContract_kW = EnergyCoop.getGroupContractDeliveryCapacity_kW(new LoadDurationCurves(jointBalance_kW, energyModel.p_timeParameters), energyModel.p_timeParameters);
         double contract_eur = membersFixed_eurpyr + groupContract_kW * contractPrice_eurpkWpyr;
         monthly_eur.put(ConnectionCostPart.FIXED_CONTRACT, spreadOverMonths(contract_eur));
 

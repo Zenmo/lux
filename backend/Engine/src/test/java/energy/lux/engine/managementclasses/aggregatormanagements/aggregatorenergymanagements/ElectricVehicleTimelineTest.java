@@ -29,7 +29,7 @@ public class ElectricVehicleTimelineTest {
     static final ElectricVehicleTrip commute = new ElectricVehicleTrip(8.0, 17.5, 100, 30);
 
     @Test
-    void theEVIsPluggedInBeforeAndAfterItsTrip() {
+    void theElectricVehicleIsPluggedInBeforeAndAfterItsTrip() {
         boolean[] pluggedIn = commuterDay().getPluggedIn();
 
         assertTrue(pluggedIn[31], "its last timestep at home");
@@ -39,7 +39,7 @@ public class ElectricVehicleTimelineTest {
     }
 
     @Test
-    void withoutPluggedInDelayTheEVIsPluggedInFromTheTimestepItComesHomeIn() {
+    void withoutPluggedInDelayTheElectricVehicleIsPluggedInFromTheTimestepItComesHomeIn() {
         boolean[] pluggedIn =
                 new ElectricVehicleTimeline(0, List.of(commute), vehicle, steeredOnArrival, timeStep_h, timeSteps).getPluggedIn();
 
@@ -97,7 +97,7 @@ public class ElectricVehicleTimelineTest {
     }
 
     @Test
-    void aTripUnderwayAtTheStartKeepsTheEVAwayUntilItEnds() {
+    void aTripUnderwayAtTheStartKeepsTheElectricVehicleAwayUntilItEnds() {
         // Left at 23:00 yesterday, back at 01:00.
         ElectricVehicleTimeline day = new ElectricVehicleTimeline(
                 24,
@@ -146,7 +146,7 @@ public class ElectricVehicleTimelineTest {
     }
 
     @Test
-    void anEVLeavesWithAtLeastTheMinimumDepartureCharge() {
+    void anElectricVehicleLeavesWithAtLeastTheMinimumDepartureCharge() {
         ElectricVehicleTimeline day = new ElectricVehicleTimeline(
                 0,
                 List.of(commute),

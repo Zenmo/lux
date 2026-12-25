@@ -23,7 +23,7 @@ public class ChargingStationBuilder {
     public void f_createChargingStations(List<ChargingstationData> c_chargingstation_data, List<ChargerProfileData> c_chargerProfiles_data, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, LoaderRandom random, AverageGCData avgc_data) {
         int laadpaal_nr = 1;
         for (ChargingstationData dataChargingStation : c_chargingstation_data) {
-            GCPublicCharger chargingStation = energyModel.add_PublicChargers();
+            GCPublicCharger chargingStation = energyModel.addPublicCharger();
             chargingStation.energyModel = energyModel;
             chargingStation.onCreate();
             chargingStation.p_gridConnectionID = dataChargingStation.gc_id();
@@ -32,7 +32,7 @@ public class ChargingStationBuilder {
                 chargingStation.p_ownerID = "Publiek laadpunt " + laadpaal_nr;
                 laadpaal_nr++;
             }
-            ConnectionOwner owner = energyModel.add_pop_connectionOwners();
+            ConnectionOwner owner = energyModel.addConnectionOwner();
             owner.energyModel = energyModel;
             owner.onCreate();
             owner.p_actorID = chargingStation.p_ownerID;
@@ -59,8 +59,8 @@ public class ChargingStationBuilder {
             // V1G/V2G capability is hardcoded true in the source (the randomTrue draws are commented out).
             boolean V1GCapable = true;
             boolean V2GCapable = true;
-            chargingStation.f_setChargePoint(new ChargePoint(V1GCapable, V2GCapable, numberOfSockets, maxPowerPerSocket_kW));
-            chargingStation.f_setChargingManagement(new ChargingManagementSimple(chargingStation, energyModel.p_timeParameters));
+            chargingStation.setChargePoint(new ChargePoint(V1GCapable, V2GCapable, numberOfSockets, maxPowerPerSocket_kW));
+            chargingStation.setChargingManagement(new ChargingManagementSimple(chargingStation, energyModel.p_timeParameters));
 
             if (dataChargingStation.uses_charging_sessions()) {
                 if (!c_chargerProfiles_data.isEmpty() || !energyModel.c_chargerProfiles.isEmpty()) {

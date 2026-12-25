@@ -56,7 +56,7 @@ public final class HeatGridLayer {
     }
 
     private static boolean takesDistrictHeat(GridConnection gridConnection) {
-        if (gridConnection.f_getHeatingManagement() instanceof HeatingManagementNeighborhood neighbourhood) {
+        if (gridConnection.getHeatingManagement() instanceof HeatingManagementNeighborhood neighbourhood) {
             for (OL_Sectors sector : NEIGHBOURHOOD_SECTORS) {
                 for (OL_GridConnectionHeatingType type : neighbourhood.getHeatAssetTypes(sector)) {
                     if (!DISTRICT_HEAT_TYPES.contains(type)) {
@@ -70,7 +70,7 @@ public final class HeatGridLayer {
             }
             return false;
         }
-        OL_GridConnectionHeatingType heatingType = gridConnection.f_getCurrentHeatingType();
+        OL_GridConnectionHeatingType heatingType = gridConnection.getCurrentHeatingType();
         return DISTRICT_HEAT_TYPES.contains(heatingType) || heatingType == OL_GridConnectionHeatingType.CUSTOM;
     }
 

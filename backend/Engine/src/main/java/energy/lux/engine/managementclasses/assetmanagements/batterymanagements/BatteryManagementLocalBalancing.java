@@ -104,7 +104,7 @@ public class BatteryManagementLocalBalancing implements I_BatteryManagement {
                     // Don't allow too much (dis)charging!
                     availableChargePower_kW
             );
-            gc.f_updateFlexAssetFlows(
+            gc.updateFlexAssetFlows(
                     gc.p_batteryAsset,
                     chargeSetpoint_kW / gc.p_batteryAsset.getCapacityElectric_kW(),
                     timeVariables

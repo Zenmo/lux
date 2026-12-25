@@ -67,7 +67,7 @@ public class EAPetroleumFuelTractor extends EAProfile {
     }
 
     @Override
-    public FlowPacket f_updateAllFlows(TimeVariables timeVariables) {
+    public FlowPacket updateAllFlows(TimeVariables timeVariables) {
         this.operate(timeVariables);
         if (this.assetFlowCategory != null) {
             assetFlowsMap.put(this.assetFlowCategory, Math.abs(energyUse_kW));

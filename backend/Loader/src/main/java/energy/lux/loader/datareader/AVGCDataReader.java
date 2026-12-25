@@ -136,21 +136,21 @@ public class AVGCDataReader {
 
         AverageGCEconomicData economicAVGC = new AverageGCEconomicData();
 
-        economicAVGC.setMap_avgCostOfEnergyCarrier_eurpkWh(getMap(avgc, "map_avgCostOfEnergyCarrier_eurpkWh", new TypeReference<Map<Integer, Map<OL_EnergyCarriers, Double>>>() {}).get(year));
-        economicAVGC.setMap_energyTaxesECImport_eurpkWh(getMap(avgc, "map_energyTaxesECImport_eurpkWh", new TypeReference<Map<Integer, Map<OL_EnergyCarriers, Double>>>() {}).get(year));
-        economicAVGC.setMap_bracketDependentEnergyTaxesECImport_eurpkWh(getMap(avgc, "map_bracketDependentEnergyTaxesECImport_eurpkWh", new TypeReference<Map<Integer, Map<OL_EnergyCarriers, Map<OL_EnergyTaxesBracket, Double>>>>() {}).get(year));
+        economicAVGC.setAverageCostOfEnergyCarrierMap_eurpkWh(getMap(avgc, "map_avgCostOfEnergyCarrier_eurpkWh", new TypeReference<Map<Integer, Map<OL_EnergyCarriers, Double>>>() {}).get(year));
+        economicAVGC.setEnergyTaxesEnergyCarrierImportMap_eurpkWh(getMap(avgc, "map_energyTaxesECImport_eurpkWh", new TypeReference<Map<Integer, Map<OL_EnergyCarriers, Double>>>() {}).get(year));
+        economicAVGC.setBracketDependentEnergyTaxesEnergyCarrierImportMap_eurpkWh(getMap(avgc, "map_bracketDependentEnergyTaxesECImport_eurpkWh", new TypeReference<Map<Integer, Map<OL_EnergyCarriers, Map<OL_EnergyTaxesBracket, Double>>>>() {}).get(year));
         economicAVGC.setReductionInEnergyTaxes_eurpyr(getMap(avgc, "reductionInEnergyTaxes_eurpyr", new TypeReference<Map<Integer, Double>>() {}).get(year));
-        economicAVGC.setVAT_energy_fr(getDouble(avgc, "VAT_energy_fr"));
+        economicAVGC.setValueAddedTaxEnergy_fr(getDouble(avgc, "VAT_energy_fr"));
 
-        economicAVGC.setMap_avgAssetBaseCAPEX_eur(getMap(avgc, "map_avgAssetBaseCAPEX_eur", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setMap_avgAssetSizeDependentCAPEX_eurpkW(getMap(avgc, "map_avgAssetSizeDependentCAPEX_eurpkW", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setMap_avgAssetStorageDependentCAPEX_eurpkWh(getMap(avgc, "map_avgAssetStorageDependentCAPEX_eurpkWh", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setMap_avgAssetBaseMaintenance_eurpyr(getMap(avgc, "map_avgAssetBaseMaintenance_eurpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setMap_avgAssetSizeDependentMaintenance_eurpkWpyr(getMap(avgc, "map_avgAssetSizeDependentMaintenance_eurpkWpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setMap_avgAssetStorageDependentMaintenance_eurpkWhpyr(getMap(avgc, "map_avgAssetStorageDependentMaintenance_eurpkWhpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setMap_avgAssetLifeTime_yr(getMap(avgc, "map_avgAssetLifeTime_yr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
-        economicAVGC.setVAT_CAPEXAndMaintenance_fr(getDouble(avgc, "VAT_CAPEXAndMaintenance_fr"));
-        economicAVGC.setVAT_connectionCosts_fr(getDouble(avgc, "VAT_connectionCosts_fr"));
+        economicAVGC.setAverageAssetBaseCAPEXMap_eur(getMap(avgc, "map_avgAssetBaseCAPEX_eur", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
+        economicAVGC.setAverageAssetSizeDependentCAPEXMap_eurpkW(getMap(avgc, "map_avgAssetSizeDependentCAPEX_eurpkW", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
+        economicAVGC.setAverageAssetStorageDependentCAPEXMap_eurpkWh(getMap(avgc, "map_avgAssetStorageDependentCAPEX_eurpkWh", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
+        economicAVGC.setAverageAssetBaseMaintenanceMap_eurpyr(getMap(avgc, "map_avgAssetBaseMaintenance_eurpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
+        economicAVGC.setAverageAssetSizeDependentMaintenanceMap_eurpkWpyr(getMap(avgc, "map_avgAssetSizeDependentMaintenance_eurpkWpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
+        economicAVGC.setAverageAssetStorageDependentMaintenanceMap_eurpkWhpyr(getMap(avgc, "map_avgAssetStorageDependentMaintenance_eurpkWhpyr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
+        economicAVGC.setAverageAssetLifeTimeMap_yr(getMap(avgc, "map_avgAssetLifeTime_yr", new TypeReference<Map<OL_EnergyAssetType, Double>>() {}));
+        economicAVGC.setValueAddedTaxCAPEXAndMaintenance_fr(getDouble(avgc, "VAT_CAPEXAndMaintenance_fr"));
+        economicAVGC.setValueAddedTaxConnectionCosts_fr(getDouble(avgc, "VAT_connectionCosts_fr"));
 
         if(gridOperator != null){
             try {

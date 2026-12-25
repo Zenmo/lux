@@ -26,9 +26,9 @@ public class HeatingSystemsUtil {
         int nbGCsWithHeating = 0;
         int nbGCsWithThisHeatingType = 0;
         for (GridConnection gc : gcs) {
-            if (gc.v_isActive && gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
+            if (gc.v_isActive && gc.getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
                 nbGCsWithHeating++;
-                if (gc.f_getCurrentHeatingType() == type) {
+                if (gc.getCurrentHeatingType() == type) {
                     nbGCsWithThisHeatingType++;
                 }
             }
@@ -41,19 +41,19 @@ public class HeatingSystemsUtil {
         // Het BEREIK dat f_setHeatingSystems voor dit type kan halen, uit dezelfde tellingen die de bron zelf
         // maakt (setHeatingSystems hieronder, r.492-505 in de bron). Twee dingen zitten wel in de NOEMER maar kunnen
         // nooit omgezet worden, en die maken 0..100 tot een leugen:
-        //   - SPOOK-installaties (f_getHeatingTypeIsGhost) tellen mee als warmte-installatie maar staan in geen
+        //   - SPOOK-installaties (getHeatingTypeIsGhost) tellen mee als warmte-installatie maar staan in geen
         //     enkele pool, dus ze kunnen niet naar een ander type en niet weg van hun eigen type;
         //   - CUSTOM wordt geteld maar krijgt in de bron helemaal geen pool - f_addHeatAsset kan het niet bouwen.
         // Vraag je meer dan bereikbaar is, dan gooit de bron "No more GC left to change into raised slider type!"
         // en bij verlagen onder het spook-aantal loopt hij op een null. Dit bereik is precies de rand daarvoor.
         int total = 0, ownAll = 0, ownGhost = 0, othersConvertible = 0;
         for (GridConnection gc : gcList) {
-            if (!gc.v_isActive || gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) {
+            if (!gc.v_isActive || gc.getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) {
                 continue;
             }
             total++;
-            OL_GridConnectionHeatingType heating = gc.f_getCurrentHeatingType();
-            boolean ghost = gc.f_getHeatingTypeIsGhost();
+            OL_GridConnectionHeatingType heating = gc.getCurrentHeatingType();
+            boolean ghost = gc.getHeatingTypeIsGhost();
             if (heating == type) {
                 ownAll++;
                 if (ghost) {
@@ -112,7 +112,7 @@ public class HeatingSystemsUtil {
      * RNG). Ghost heating systems are counted but never mutated (kept in the counts, excluded from the pools).
      * When RAISING it converts other (non-ghost) types into the target; when LOWERING it converts the target
      * back (gas-burner -&gt; hybrid-heatpump, every other type -&gt; gas-burner). Verbatim body; only the
-     * trailing UI staart is replaced by {@link EnergyModel#f_updateActiveAssetsMetaData()}.
+     * trailing UI staart is replaced by {@link EnergyModel#updateActiveAssetsMetaData()}.
      */
     public static void setHeatingSystems(
             EnergyModel em,
@@ -127,36 +127,36 @@ public class HeatingSystemsUtil {
         List<GridConnection> gasBurnerGCs = new ArrayList<>(), hybridHeatpumpGCs = new ArrayList<>(), electricHeatpumpGCs =
                 new ArrayList<>(), HTHeatGridGCs = new ArrayList<>(), LTHeatGridGCs = new ArrayList<>();
         for (GridConnection GC : gcList) {
-            if (GC.v_isActive && GC.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
+            if (GC.v_isActive && GC.getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
                 totalNrOfHeatingSystems++;
-                switch (GC.f_getCurrentHeatingType()) {
+                switch (GC.getCurrentHeatingType()) {
                     case GAS_BURNER:
                         nbGasBurners++;
-                        if (!GC.f_getHeatingTypeIsGhost()) {
+                        if (!GC.getHeatingTypeIsGhost()) {
                             gasBurnerGCs.add(GC);
                         }
                         break;
                     case HYBRID_HEATPUMP:
                         nbHybridHeatpumps++;
-                        if (!GC.f_getHeatingTypeIsGhost()) {
+                        if (!GC.getHeatingTypeIsGhost()) {
                             hybridHeatpumpGCs.add(GC);
                         }
                         break;
                     case ELECTRIC_HEATPUMP:
                         nbElectricHeatpumps++;
-                        if (!GC.f_getHeatingTypeIsGhost()) {
+                        if (!GC.getHeatingTypeIsGhost()) {
                             electricHeatpumpGCs.add(GC);
                         }
                         break;
                     case DISTRICTHEAT:
                         nbHTHeatGrid++;
-                        if (!GC.f_getHeatingTypeIsGhost()) {
+                        if (!GC.getHeatingTypeIsGhost()) {
                             HTHeatGridGCs.add(GC);
                         }
                         break;
                     case LT_DISTRICTHEAT:
                         nbLTHeatGrid++;
-                        if (!GC.f_getHeatingTypeIsGhost()) {
+                        if (!GC.getHeatingTypeIsGhost()) {
                             LTHeatGridGCs.add(GC);
                         }
                         break;
@@ -215,10 +215,10 @@ public class HeatingSystemsUtil {
                             "orderedHeatingSystemGClist does not contain a GC found by this function!"
                     );
                 }
-                changingGC.f_disconnectFromHeatGridNode();
-                changingGC.f_removeAllHeatingAssets();
+                changingGC.disconnectFromHeatGridNode();
+                changingGC.removeAllHeatingAssets();
                 addHeatAsset(em, changingGC, changedSliderHeatingType, calculatePeakHeatDemand_kW(changingGC));
-                changingGC.f_addHeatManagement(changedSliderHeatingType, false);
+                changingGC.addHeatManagement(changedSliderHeatingType, false);
                 currentNumberOfChangedHeatingType++;
             }
         } else {
@@ -242,15 +242,15 @@ public class HeatingSystemsUtil {
                     changingGC = findFirst(orderedHeatingSystemGCList, gc -> LTHeatGridGCs.contains(gc));
                     LTHeatGridGCs.remove(changingGC);
                 }
-                changingGC.f_disconnectFromHeatGridNode();
-                changingGC.f_removeAllHeatingAssets();
+                changingGC.disconnectFromHeatGridNode();
+                changingGC.removeAllHeatingAssets();
                 addHeatAsset(em, changingGC, newHeatingType, calculatePeakHeatDemand_kW(changingGC));
-                changingGC.f_addHeatManagement(newHeatingType, false);
+                changingGC.addHeatManagement(newHeatingType, false);
                 currentNumberOfChangedHeatingType--;
             }
         }
         // (stripped UI staart: f_setScenarioToCustom + f_resetSettings)
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
     }
 
     /**
@@ -369,7 +369,7 @@ public class HeatingSystemsUtil {
                             OL_AmbientTempType.HEAT_GRID
                     );
                     // Heat-grid heat pumps keep a fixed configured COP because ambient temperature updates skip them.
-                    heatPump.setCOP(cop);
+                    heatPump.setCoefficientOfPerformance(cop);
                     connectToSliderHeatGrid(em, parentGC);
                     break;
                 }
@@ -414,7 +414,7 @@ public class HeatingSystemsUtil {
                     "No slider heat grid node found among grid nodes - expected " + SliderGCBuilder.SLIDER_HEAT_GRID_ID
             );
         }
-        gc.f_connectToHeatGridNode(sliderHeatGrid);
+        gc.connectToHeatGridNode(sliderHeatGrid);
     }
 
     private static double calculatePeakHeatDemand_kW(GridConnection gc) {

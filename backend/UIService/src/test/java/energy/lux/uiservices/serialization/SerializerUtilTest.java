@@ -37,7 +37,7 @@ class SerializerUtilTest {
     @Test
     void houseWithPblParametersSurvivesModelRoundTrip() {
         EnergyModel model = new EnergyModel();
-        GCHouse house = model.add_Houses();
+        GCHouse house = model.addHouse();
         house.p_gridConnectionID = "house-1";
         house.p_PBLParameters = new PBLParameters(
                 OL_PBL_DwellingType.TYPE_5,

@@ -57,7 +57,7 @@ public class PublicChargerV2GCapabilitySlider implements I_InputDefImplementatio
         }
         long n = active
             .stream()
-            .filter(c -> c.f_getChargePoint().getV2GCapable())
+            .filter(c -> c.getChargePoint().getV2GCapable())
             .count();
         return 100.0 * n / active.size();
     }
@@ -78,14 +78,14 @@ public class PublicChargerV2GCapabilitySlider implements I_InputDefImplementatio
         int totalNbChargers = gcListChargers.size();
         int currentNbChargers = (int) gcListChargers
             .stream()
-            .filter(x -> x.f_getChargePoint().getV2GCapable())
+            .filter(x -> x.getChargePoint().getV2GCapable())
             .count();
         int nbChargersGoal = roundToInt(goal_pct / 100.0 * totalNbChargers);
         while (currentNbChargers < nbChargersGoal) {
             GCPublicCharger charger =
                     findFirst(orderedV2GChargers, x -> gcListChargers.contains(x)
-                    && !x.f_getChargePoint().getV2GCapable());
-            charger.f_getChargePoint().setV2GCapability(true);
+                    && !x.getChargePoint().getV2GCapable());
+            charger.getChargePoint().setV2GCapability(true);
             currentNbChargers++;
             orderedV2GChargers.remove(charger);
             orderedV2GChargers.add(0, charger);
@@ -93,13 +93,13 @@ public class PublicChargerV2GCapabilitySlider implements I_InputDefImplementatio
         while (currentNbChargers > nbChargersGoal) {
             GCPublicCharger charger =
                     findFirst(orderedV2GChargers, x -> gcListChargers.contains(x)
-                    && x.f_getChargePoint().getV2GCapable());
-            charger.f_getChargePoint().setV2GCapability(false);
+                    && x.getChargePoint().getV2GCapable());
+            charger.getChargePoint().setV2GCapability(false);
             currentNbChargers--;
             orderedV2GChargers.remove(charger);
             orderedV2GChargers.add(0, charger);
         }
         // (stripped UI staart)
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
     }
 }

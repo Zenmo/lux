@@ -73,7 +73,7 @@ public class BatteryManagementProfile implements I_BatteryManagement {
         if (gc.p_batteryAsset != null
                 && gc.p_batteryAsset.getStorageCapacity_kWh() > 0
                 && batteryProfilePointer_kW != null) {
-            gc.f_updateFlexAssetFlows(
+            gc.updateFlexAssetFlows(
                     gc.p_batteryAsset,
                     batteryProfilePointer_kW.getCurrentValue() / gc.p_batteryAsset.getCapacityElectric_kW(),
                     timeVariables

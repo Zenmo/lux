@@ -73,14 +73,14 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
     public void manageBattery(TimeVariables timeVariables) {
         if (parentGC.p_batteryAsset != null && parentGC.p_batteryAsset.getStorageCapacity_kWh() > 0) {
             if (this.target == null) {
-                parentGC.f_updateFlexAssetFlows(parentGC.p_batteryAsset, 0.0, timeVariables);
+                parentGC.updateFlexAssetFlows(parentGC.p_batteryAsset, 0.0, timeVariables);
                 return;
             }
             int index = roundToInt(timeVariables.getTimeOfDay_h() / timeParameters.getTimeStep_h());
             if (index == 0) {
                 this.batteryChargingSchedule_kW = this.calculateBatteryChargingSchedule(timeVariables);
             }
-            parentGC.f_updateFlexAssetFlows(
+            parentGC.updateFlexAssetFlows(
                     parentGC.p_batteryAsset,
                     this.batteryChargingSchedule_kW[index] / parentGC.p_batteryAsset.getCapacityElectric_kW(),
                     timeVariables
@@ -101,13 +101,13 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
             target = agent;
             this.targetType = OL_ResultScope.GRIDNODE;
             c_targetGridConnections = new ArrayList<GridConnection>(((GridNode) target)
-                .f_getAllLowerLVLConnectedGridConnections()
+                .getAllLowerLevelConnectedGridConnections()
             );
         } else if (agent instanceof EnergyCoop) {
             target = agent;
             this.targetType = OL_ResultScope.ENERGYCOOP;
             c_targetGridConnections = new ArrayList<GridConnection>(((EnergyCoop) target)
-                .f_getAllChildMemberGridConnections()
+                .getAllChildMemberGridConnections()
             );
         } else {
             throw new RuntimeException("Not able to set " + agent + " as a target for BatteryPeakShaving");
@@ -188,7 +188,7 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
                             efficiency = electricHeater.getEta_r();
                         } else if (heatingAsset instanceof EAConversionHeatPump heatPump) {
                             // TODO: Fix this for other ambientTempTypes
-                            efficiency = heatPump.calculateCOP(
+                            efficiency = heatPump.calculateCoefficientOfPerformance(
                                     heatPump.getOutputTemperature_degC(),
                                     ambientTemperatures.getValue(t)
                             );

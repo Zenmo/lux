@@ -39,7 +39,7 @@ public class ParkingSpaceBuilder {
             GCEnergyProduction carportGC = findFirst(carportGCList, gc -> gc.p_parentNodeElectricID.equals(dataParkingSpace.gridnode_id()));
             
             if(carportGC == null){ // If non existend -> Create one.
-                carportGC = energyModel.add_EnergyProductionSites();
+                carportGC = energyModel.addEnergyProductionSite();
                 carportGC.energyModel = energyModel;
                 carportGC.onCreate();
                 
@@ -59,7 +59,7 @@ public class ParkingSpaceBuilder {
                 carportGC.p_address.setStreetName(dataParkingSpace.street());
                 
                 //CO
-                ConnectionOwner COC = energyModel.add_pop_connectionOwners(); // Create Connection owner company
+                ConnectionOwner COC = energyModel.addConnectionOwner(); // Create Connection owner company
                 COC.energyModel = energyModel;
                 COC.onCreate();
                     

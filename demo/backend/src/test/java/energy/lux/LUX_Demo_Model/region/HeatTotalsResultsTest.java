@@ -31,7 +31,7 @@ public class HeatTotalsResultsTest {
             .db(new DataReaderRegion())
             .build()
             .loadAndBuild();
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
 
         int checked = 0;
         for (GridConnection gridConnection : energyModel.c_gridConnections) {

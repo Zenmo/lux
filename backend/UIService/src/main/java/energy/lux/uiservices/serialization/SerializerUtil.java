@@ -76,7 +76,7 @@ public final class SerializerUtil {
         // get heatingTypeHashmap from 'old' energyModel. Not needed right? Why?
         deserializedEnergyModel.c_defaultHeatingStrategies = zero_Interface.energyModel.c_defaultHeatingStrategies;
 
-        deserializedEnergyModel.f_startAfterDeserialisation();
+        deserializedEnergyModel.startAfterDeserialisation();
 
         f_setEngineInputDataAfterDeserialisation(deserializedEnergyModel);
 

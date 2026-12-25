@@ -11,7 +11,7 @@ public class ZeroMath {
         return sum;
     }
 
-    public static double arraySumPos(double[] array) {
+    public static double arraySumPositive(double[] array) {
         double posSum = 0;
         for (double value : array) {
             posSum += Math.max(0.0, value);
@@ -19,7 +19,7 @@ public class ZeroMath {
         return posSum;
     }
 
-    public static double arraySumNeg(double[] array) {
+    public static double arraySumNegative(double[] array) {
         double negSum = 0;
         for (double value : array) {
             negSum += Math.min(0.0, value);

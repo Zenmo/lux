@@ -18,9 +18,9 @@ import energy.lux.engine.energyassets.EA;
 property = "type"
         )
 public interface I_AssetOwner {
-    void f_connectToJ_EA(EA ea, TimeParameters timeParameters);
+    void connectToEA(EA ea, TimeParameters timeParameters);
 
-    void f_removeTheJ_EA(EA ea);
+    void removeTheEA(EA ea);
 
-    boolean f_isActive();
+    boolean isActive();
 }

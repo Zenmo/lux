@@ -52,19 +52,19 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
             createNewFlexProfileSetpointArray(timeVariables);
         }
 
-        HeatingManagementNeighborhood heatingManagementNBH = (HeatingManagementNeighborhood) gc.f_getHeatingManagement();
+        HeatingManagementNeighborhood heatingManagementNBH = (HeatingManagementNeighborhood) gc.getHeatingManagement();
         EAFlexProfile flexibleHeatProfileHouseholds = flexibleHeatProfile(
                 heatingManagementNBH,
                 OL_Sectors.HOUSEHOLDS
         );
         EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(heatingManagementNBH, OL_Sectors.SERVICES);
 
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 flexibleHeatProfileHouseholds,
                 flexProfileSetpointArrayHouseholds_fr[currentFlexProfileSetpointArrayIndex],
                 timeVariables
         );
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 flexibleHeatProfileServices,
                 flexProfileSetpointArrayServices_fr[currentFlexProfileSetpointArrayIndex],
                 timeVariables
@@ -74,9 +74,9 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
 
     private void createNewFlexProfileSetpointArray(TimeVariables timeVariables) {
         int numberOfTimeSteps = roundToInt(forecastingDuration_h / timeParameters.getTimeStep_h());
-        HeatingManagementNeighborhood heatingManagementNBH = (HeatingManagementNeighborhood) gc.f_getHeatingManagement();
+        HeatingManagementNeighborhood heatingManagementNBH = (HeatingManagementNeighborhood) gc.getHeatingManagement();
 
-        double[] nettoBalanceForecastElectricity_kW = gc.f_getFixedAssetForecast(
+        double[] nettoBalanceForecastElectricity_kW = gc.getFixedAssetForecast(
                 timeVariables.getT_h(),
                 timeVariables.getT_h() + forecastingDuration_h,
                 OL_EnergyCarriers.ELECTRICITY,
@@ -108,7 +108,7 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
         double[] invCOP = new double[numberOfTimeSteps];
         ProfilePointer ambientTemperatures = gc.energyModel.pp_ambientTemperature_degC;
         for (int i = 0; i < numberOfTimeSteps; i++) {
-            invCOP[i] = 1.0 / heatPump.calculateCOP(
+            invCOP[i] = 1.0 / heatPump.calculateCoefficientOfPerformance(
                     heatPump.getOutputTemperature_degC(),
                     ambientTemperatures.getValue(timeVariables.getT_h() + i * timeParameters.getTimeStep_h())
             );
@@ -246,7 +246,7 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
         return f;
     }
 
-    public void setMaxFlexProfileShift_fr(double maxFlexProfileShift_fr) {
+    public void setMaximumFlexProfileShift_fr(double maxFlexProfileShift_fr) {
         if (maxFlexProfileShift_fr < 0) {
             throw new RuntimeException(
                     "Trying to set the max flex profile shift of FlexProfileManagementHeatprofileNeighborhood to a negative value, not allowed!");

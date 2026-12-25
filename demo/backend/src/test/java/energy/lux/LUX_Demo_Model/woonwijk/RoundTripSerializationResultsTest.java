@@ -15,7 +15,7 @@ public class RoundTripSerializationResultsTest {
     void aDeserialisedModelReproducesTheOriginalRunBitExactly() {
         long t0 = System.currentTimeMillis();
         EnergyModel original = ParityHarness.buildAndRun(ProjectSettingsBuilder.getProjectSettings(), true, AnchorCheck.SCENARIO, null);
-        original.f_runRapidSimulation();
+        original.runRapidSimulation();
         AnchorCheck.report("WOONWIJK original", original, t0);
 
         double consumed = original.v_totalEnergyConsumed_MWh;
@@ -30,7 +30,7 @@ public class RoundTripSerializationResultsTest {
         EnergyModel restored = new SerializedScenario("rt", "rt", "rt", "rt", json).applyScenario(original);
 
         long t1 = System.currentTimeMillis();
-        restored.f_runRapidSimulation();
+        restored.runRapidSimulation();
         AnchorCheck.report("WOONWIJK restored", restored, t1);
 
         assertEquals(gridConnections, restored.c_gridConnections.size(), "gridConnections survived the round trip");

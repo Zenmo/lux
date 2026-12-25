@@ -37,14 +37,14 @@ public class AverageGCData {
     double avgCookingTotalGasConsumptionShare_fr;
 
     //Companies
-    OL_GridConnectionHeatingType avgUtilityHeatingMethod;
+    OL_GridConnectionHeatingType averageUtilityHeatingMethod;
     double avgUtilityConnectionCapacity_kW;
     double avgUtilityPVPower_kWp;
     double ratioElectricTrucks;
     OL_GridConnectionHeatingType avgCompanyHeatingMethod;
     double avgCompanyElectricityConsumption_kWhpm2;
     double avgCompanyGasConsumption_m3pm2;
-    double avgCompanyHeatConsumption_kWhpm2;
+    double averageCompanyHeatConsumption_kWhpm2;
 
     //Heating assets
     double avgLowTempHeatGridHPCOP;
@@ -57,7 +57,7 @@ public class AverageGCData {
     double minGasBurnerOutputCapacity_kW;
     double avgEfficiencyHydrogenBurner_fr;
     double avgOutputTemperatureHydrogenBurner_degC;
-    double minHydrogenBurnerOutputCapacity_kW;
+    double minimumHydrogenBurnerOutputCapacity_kW;
     double avgEfficiencyIronPowderBurner_fr;
     double avgOutputTemperatureIronPowderBurner_degC;
     double avgMinimumPowerIronPowderBurner_fr;
@@ -83,7 +83,7 @@ public class AverageGCData {
     double avgMaxHeatBufferTemperature_degC;
     double avgMinHeatBufferTemperature_degC;
     double avgHeatBufferWaterVolumePerPTSurface_m3pm2;
-    double avgHeatBufferWaterVolumePerHPPower_m3pkW;
+    double averageHeatBufferWaterVolumePerHeatpumpPower_m3pkW;
     double defaultATESTemperature_degC;
     double avgRatioBatteryCapacity_v_Power;
     double avgRoundTripEfficiencyBattery_fr;
@@ -108,13 +108,13 @@ public class AverageGCData {
     double avgEVEnergyConsumptionCar_kWhpkm;
     double avgEVEnergyConsumptionVan_kWhpkm;
     double avgEVEnergyConsumptionTruck_kWhpkm;
-    double avgDieselConsumptionCar_kmpl;
-    double avgGasolineConsumptionCar_kmpl;
+    double averageDieselConsumptionCar_kmpl;
+    double averageGasolineConsumptionCar_kmpl;
     double avgDieselConsumptionCar_kWhpkm;
     double avgGasolineConsumptionCar_kWhpkm;
-    double avgDieselConsumptionVan_kmpl;
+    double averageDieselConsumptionVan_kmpl;
     double avgDieselConsumptionVan_kWhpkm;
-    double avgDieselConsumptionTruck_kmpl;
+    double averageDieselConsumptionTruck_kmpl;
     double avgDieselConsumptionTruck_kWhpkm;
     double avgHydrogenConsumptionCar_kWhpkm;
     double avgHydrogenConsumptionVan_kWhpkm;
@@ -124,7 +124,7 @@ public class AverageGCData {
     double v1gProbability;
     double v2gProbability;
     double avgAnnualTravelDistancePrivateCar_km;
-    double avgAnnualTravelDistanceCompanyCar_km;
+    double averageAnnualTravelDistanceCompanyCar_km;
     double avgAnnualTravelDistanceSecondVSFirstCar_fr;
     double avgAnnualTravelDistanceVan_km;
     double avgAnnualTravelDistanceTruck_km;

@@ -23,7 +23,7 @@ public class YearFigureLayersTest {
     private static final double ROUNDING = 1e-9;
 
     private static GridNode node(EnergyModel energyModel, double capacity_kW, double... steps_kW) {
-        GridNode gridNode = energyModel.add_pop_gridNodes();
+        GridNode gridNode = energyModel.addGridNode();
         gridNode.p_energyCarrier = OL_EnergyCarriers.ELECTRICITY;
         gridNode.p_capacity_kW = capacity_kW;
         gridNode.acc_annualElectricityBalance_kW = new Accumulator();
@@ -34,7 +34,7 @@ public class YearFigureLayersTest {
     }
 
     private static GridConnection connection(EnergyModel energyModel, GridNode parent, double consumed_MWh) {
-        GridConnection gridConnection = energyModel.add_pop_gridConnections();
+        GridConnection gridConnection = energyModel.addGridConnection();
         gridConnection.v_isActive = true;
         gridConnection.p_parentNodeElectric = parent;
         gridConnection.v_rapidRunData = new RapidRunData(new TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), false) {
@@ -47,7 +47,7 @@ public class YearFigureLayersTest {
     }
 
     private static GISBuilding building(EnergyModel energyModel, GridConnection... connections) {
-        GISBuilding building = energyModel.add_pop_GIS_Buildings();
+        GISBuilding building = energyModel.addGISBuilding();
         for (GridConnection gridConnection : connections) {
             building.c_containedGridConnections.add(gridConnection);
         }
@@ -71,7 +71,7 @@ public class YearFigureLayersTest {
     }
 
     private static GridConnection loadedConnection(EnergyModel energyModel, double capacity_kW, double peakDelivery_kW, double peakFeedin_kW) {
-        GridConnection gridConnection = energyModel.add_pop_gridConnections();
+        GridConnection gridConnection = energyModel.addGridConnection();
         gridConnection.v_isActive = true;
         gridConnection.v_rapidRunData = new RapidRunData(new TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), false) {
             @Override

@@ -61,13 +61,13 @@ public class EAConversionAirConditioner extends EAConversion {
 
     public void updateAmbientTemperature(double ambientTemperature_degC) {
         double buildingTemp_degC = building.getCurrentTemperature();
-        this.COP_r = calculateCOP(ambientTemperature_degC, buildingTemp_degC);
+        this.COP_r = calculateCoefficientOfPerformance(ambientTemperature_degC, buildingTemp_degC);
         // this represents the current maximum cooling power (heat extracted from
         this.outputCapacity_kW = this.inputCapacity_kW * this.COP_r;
         // building!)
     }
 
-    public double getCOP() {
+    public double getCoefficientOfPerformance() {
         return this.COP_r;
     }
 
@@ -92,7 +92,7 @@ public class EAConversionAirConditioner extends EAConversion {
         this.energyUsed_kWh += energyUse_kW * this.timeParameters.getTimeStep_h();
     }
 
-    public OL_AmbientTempType getAmbientTempType() {
+    public OL_AmbientTempType getAmbientTemperatureType() {
         return this.ambientTempType;
     }
 
@@ -105,7 +105,7 @@ public class EAConversionAirConditioner extends EAConversion {
                 + this.inputCapacity_kW
                 + " kW, "
                 + "with efficiency: "
-                + this.getCOP()
+                + this.getCoefficientOfPerformance()
                 + ", "
                 + "Energy used: "
                 + this.energyUsed_kWh
@@ -115,7 +115,7 @@ public class EAConversionAirConditioner extends EAConversion {
                 + " kW";
     }
 
-    private double calculateCOP(double ambientTemperature_degC, double buildingTemperature_degC) {
+    private double calculateCoefficientOfPerformance(double ambientTemperature_degC, double buildingTemperature_degC) {
         // This is the cooling COP, defined as the extracted heat
         // power divided by the input electric power.
         // double COP_r = this.eta_r * ( 273.15 + this.outputTemperature_degC ) / (

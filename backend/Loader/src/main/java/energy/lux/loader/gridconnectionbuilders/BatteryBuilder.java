@@ -41,7 +41,7 @@ public class BatteryBuilder {
         for (BatteryData dataBattery : c_battery_data) {
             GCGridBattery gridbattery;
             if (!existing_gridbatteries.contains(dataBattery.gc_id())) {
-                gridbattery = energyModel.add_GridBatteries();
+                gridbattery = energyModel.addGridBattery();
                 gridbattery.energyModel = energyModel;
                 gridbattery.onCreate();
                 gridbattery.p_gridConnectionID = dataBattery.gc_id();
@@ -81,20 +81,20 @@ public class BatteryBuilder {
                     default:
                         throw new RuntimeException("Battery Operation Mode: " + dataBattery.operation_mode() + " is not supported for GCGridBattery.");
                 }
-                gridbattery.f_setBatteryManagement(batteryAlgorithm);
+                gridbattery.setBatteryManagement(batteryAlgorithm);
                 gridbattery.v_isActive = dataBattery.initially_active();
                 energyAssetCreator.f_addStorage(gridbattery, dataBattery.capacity_electric_kw(), dataBattery.storage_capacity_kwh(), OL_EnergyAssetType.STORAGE_ELECTRIC, energyModel);
 
                 ConnectionOwner owner;
                 if (!existing_actors.contains(gridbattery.p_ownerID)) {
-                    owner = energyModel.add_pop_connectionOwners();
+                    owner = energyModel.addConnectionOwner();
                     owner.energyModel = energyModel;
                     owner.onCreate();
                     owner.p_actorID = gridbattery.p_ownerID;
                     owner.b_dataSharingAgreed = true;
                     existing_actors.add(gridbattery.p_ownerID);
                 } else {
-                    owner = findFirst(energyModel.f_getConnectionOwners(), p -> p.p_actorID.equals(dataBattery.owner_id()));
+                    owner = findFirst(energyModel.getConnectionOwners(), p -> p.p_actorID.equals(dataBattery.owner_id()));
                 }
                 gridbattery.p_owner = owner;
                 existing_gridbatteries.add(gridbattery.p_gridConnectionID);

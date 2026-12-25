@@ -91,11 +91,11 @@ public class EABuilding extends EAStorageHeat {
     }
 
     @Override
-    public FlowPacket f_updateAllFlows(double powerFraction_fr, TimeVariables timeVariables) {
+    public FlowPacket updateAllFlows(double powerFraction_fr, TimeVariables timeVariables) {
         if (powerFraction_fr > 1) {
             traceln("JEABuilding capacityHeat_kW is too low! " + capacityHeat_kW);
         }
-        return super.f_updateAllFlows(powerFraction_fr, timeVariables);
+        return super.updateAllFlows(powerFraction_fr, timeVariables);
     }
 
     @Override

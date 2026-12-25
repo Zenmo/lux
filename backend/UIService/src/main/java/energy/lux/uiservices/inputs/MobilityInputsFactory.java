@@ -19,7 +19,7 @@ public class MobilityInputsFactory {
     public MobilityInputs create(EnergyModel em) {
         // Created per call: the factory is reused across sessions, the RNG must not be.
         LoaderRandom privateParkingSliderRng = em.Houses.isEmpty() ? null : new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED);
-        List<GridConnection> all = em.f_getAllGridConnections();
+        List<GridConnection> all = em.getAllGridConnections();
 
         List<InputDefDefault> inputObjects = new ArrayList<>();
         if (!getHouses(all).isEmpty()) {
@@ -48,7 +48,7 @@ public class MobilityInputsFactory {
 
     protected List<InputDefDefault> createHouseholdInputObjects(EnergyModel em, LoaderRandom privateParkingSliderRng) {
         List<InputDefDefault> inputObjects = new ArrayList<>();
-        List<GridConnection> all = em.f_getAllGridConnections();
+        List<GridConnection> all = em.getAllGridConnections();
         // The whole "Privé geparkeerde autos" page hangs on driveway houses that actually own a car: without
         // them the private-parking fleet is empty, so all four rows would read 0 % over an empty denominator
         // with nothing to convert either way.

@@ -26,18 +26,18 @@ public class GCDistrictHeating extends GridConnection {
     // ---- AdditionalClassCode ----
     /*
   @Override
-  public void f_operateFlexAssets(){
-  	f_operateAssetsDistrictHeating();
+  public void operateFlexAssets(){
+  	operateAssetsDistrictHeating();
   }
 
   @Override
-  public void f_connectToJ_EA(EA j_ea){
-  	f_connectToJ_EA_default(j_ea);
-  	f_connectToJ_EA_DistrictHeating(j_ea);
+  public void connectToEA(EA j_ea){
+  	connectToEADefault(j_ea);
+  	connectToEADistrictHeating(j_ea);
   }
   */
     // ---- Functions ----
-    public void f_setConfigurationBooleans() {
+    public void setConfigurationBooleans() {
         // one time setting of booleans marking system configuration for use in transparant logic
         // switching
         b_residualHeatLTSource = p_residualHeatLTSource instanceof EAProduction ? true : false;
@@ -51,9 +51,9 @@ public class GCDistrictHeating extends GridConnection {
     // first update parameters of any heatpumps if present // [GH] This logic should only be run once, not every timestep! updateAmbientTemp should also be triggered from main.
     for(EA e : c_energyAssets) {
     	if(e instanceof EAConversionHeatPump) {
-    		if ( ((EAConversionHeatPump)e).getAmbientTempType().equals("WATER") && b_residualHeatLTSource ) {
+    		if ( ((EAConversionHeatPump)e).getAmbientTemperatureType().equals("WATER") && b_residualHeatLTSource ) {
     			//traceln("water ambientTempType for LTresidual heat with heatpump check!");
-    			((EAConversionHeatPump)e).f_setLinkedVariable(energyModel, "WATER", ((EAConversionHeatPump)e).p_linkedSourceEnergyAsset );
+    			((EAConversionHeatPump)e).setLinkedVariable(energyModel, "WATER", ((EAConversionHeatPump)e).p_linkedSourceEnergyAsset );
     			e.updateAmbientTemperature( ((EAConversionHeatPump)e).p_baseTemperatureReference );
     		}
     	}

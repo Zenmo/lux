@@ -228,7 +228,7 @@ class LiveDataStreamTest {
 
     /** A group of [members] made the way the session makes one for an energy hub or a map filter. */
     private fun group(model: EnergyModel, vararg members: GridConnection): EnergyCoop =
-        model.f_addEnergyCoop(arrayListOf(*members), model.p_timeParameters, "group")
+        model.addEnergyCoop(arrayListOf(*members), model.p_timeParameters, "group")
 
     /** The clock as a step leaves it: the time variables describe that step, the step counter points at the next. */
     private fun moveClockTo(model: EnergyModel, step: Int) {

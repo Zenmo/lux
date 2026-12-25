@@ -138,7 +138,7 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
             currentSetpoint_degC = heatingPreferences.getNightTimeSetPoint_degC();
             double buildingTemp_degC = building.getCurrentTemperature();
             if (this.AC != null
-                    && buildingTemp_degC > heatingPreferences.getMaxComfortTemperature_degC()
+                    && buildingTemp_degC > heatingPreferences.getMaximumComfortTemperature_degC()
                     && !AC_active) {
                 AC_active = true;
             }
@@ -160,13 +160,13 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
             } else if (timeIsInReducedHeatingInterval) {
                 currentSetpoint_degC = heatingPreferences
                     // -> prevents fast response during interval if
-                    .getMinComfortTemperature_degC();
+                    .getMinimumComfortTemperature_degC();
                 // min comfort is breached
                 if (startTimeOfReducedHeatingInterval_hr == timeOfDay_h) {
                     // Reset I state at the start of no heating interval to reset the controller, so no
                     I_state_hDegC = 0;
                     // heating power at all.
-                    this.filteredCurrentSetpoint_degC = heatingPreferences.getMinComfortTemperature_degC();
+                    this.filteredCurrentSetpoint_degC = heatingPreferences.getMinimumComfortTemperature_degC();
                 }
             } else if (timeOfDay_h < heatingPreferences.getStartOfDayTime_h()
                     || timeOfDay_h >= heatingPreferences.getStartOfNightTime_h()) {
@@ -198,7 +198,7 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
         );
         // itself. Could be used later if we notice demand is
         // higher than capacity of heating asset.
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 heatingAsset,
                 heatingAssetPower_kW / heatingAsset.getOutputCapacity_kW(),
                 timeVariables
@@ -207,7 +207,7 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
         double coolingPower_kW = 0;
         if (AC_active) {
             double deltaT_cooling_degC =
-                    (building.getCurrentTemperature() - heatingPreferences.getMaxComfortTemperature_degC());
+                    (building.getCurrentTemperature() - heatingPreferences.getMaximumComfortTemperature_degC());
             if (deltaT_cooling_degC < -1) {
                 this.AC_active = false;
                 // traceln("Building temp more than 1 degree below maxcomfort, turning off AC!");
@@ -226,14 +226,14 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
                 /*if (coolingPower_kW > 0) {
         	traceln("Airconditioner active! Cooling power: %s kW", coolingPower_kW);
         	traceln("Current building temperature: %s deg C", building.getCurrentTemperature());
-        	//traceln("MaxComfortTemp: %s", heatingPreferences.getMaxComfortTemperature_degC());
+        	//traceln("MaxComfortTemp: %s", heatingPreferences.getMaximumComfortTemperature_degC());
         }*/
             }
-            gc.f_updateFlexAssetFlows(AC, coolingPower_kW / AC.getOutputCapacity_kW(), timeVariables);
+            gc.updateFlexAssetFlows(AC, coolingPower_kW / AC.getOutputCapacity_kW(), timeVariables);
         }
         // Set building power (other heat demand gets bias if asset does not have enough capacity)
         double heatIntoBuilding_kW = max(0, heatingAssetPower_kW - currentHeatDemand_kW);
-        gc.f_updateFlexAssetFlows(building, heatIntoBuilding_kW / building.getCapacityHeat_kW(), timeVariables);
+        gc.updateFlexAssetFlows(building, heatIntoBuilding_kW / building.getCapacityHeat_kW(), timeVariables);
     }
 
     public void setStartTimeOfReducedHeatingInterval_hr(double startTimeOfReducedHeatingInterval_hr) {
@@ -326,7 +326,7 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
         if (this.heatingPreferences == null) {
             heatingPreferences = new HeatingPreferences();
         }
-        this.filteredCurrentSetpoint_degC = heatingPreferences.getMinComfortTemperature_degC();
+        this.filteredCurrentSetpoint_degC = heatingPreferences.getMinimumComfortTemperature_degC();
         this.isInitialized = true;
     }
 
@@ -378,7 +378,7 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
         this.AC_active_stored = this.AC_active;
         this.storedFilteredCurrentSetpoint_degC = this.filteredCurrentSetpoint_degC;
         this.storedrequiredTemperatureAtStartOfReducedHeatingInterval_degC = this.requiredTemperatureAtStartOfReducedHeatingInterval_degC;
-        this.filteredCurrentSetpoint_degC = heatingPreferences.getMinComfortTemperature_degC();
+        this.filteredCurrentSetpoint_degC = heatingPreferences.getMinimumComfortTemperature_degC();
         this.requiredTemperatureAtStartOfReducedHeatingInterval_degC = 20;
         this.isInitialized = false;
     }
@@ -413,7 +413,7 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
         // -> what if ends in nighttime, should this be influenced? Complexer to make, as during the
         // time the interval is within daytime it should also not breach the min comfort.
         // -> For now, just taken the min comfort temperature.
-        double indoorTemperature_degC = this.heatingPreferences.getMinComfortTemperature_degC();
+        double indoorTemperature_degC = this.heatingPreferences.getMinimumComfortTemperature_degC();
         // Loop over temperature in reverse order and find the required building temperature at start of
         // each timestep, so at the end of interval the minComfortTemperature is reached
         for (int i = intervalLength_timeSteps - 1; i >= 0; i--) {
@@ -426,7 +426,7 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
         }
         // The found indoor temperature is now equal to the required indoor temperature at the start of
         // the no/reduced heating interval.
-        if (indoorTemperature_degC > this.heatingPreferences.getMaxComfortTemperature_degC()) {
+        if (indoorTemperature_degC > this.heatingPreferences.getMaximumComfortTemperature_degC()) {
             // Check if max comfort temperature is not breached
             // if so, limit temperature to the max comfort
             // temperature
@@ -434,7 +434,7 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
                     "Warning, the building is not isolated properly for the heatpump off peak heat strategy to "
                     + "comply to the comfort settings without turning on the heating asset at all"
             );
-            this.requiredTemperatureAtStartOfReducedHeatingInterval_degC = this.heatingPreferences.getMaxComfortTemperature_degC();
+            this.requiredTemperatureAtStartOfReducedHeatingInterval_degC = this.heatingPreferences.getMaximumComfortTemperature_degC();
         } else {
             this.requiredTemperatureAtStartOfReducedHeatingInterval_degC = indoorTemperature_degC;
         }

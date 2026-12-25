@@ -61,7 +61,7 @@ public class ElectrolyserManagementPrice implements I_ElectrolyserManagement {
         double forecast_time_h = electrolyserAsset.getStartUpTimeStandby_h() + 2 * timeParameters.getTimeStep_h();
         // Set electrolyser state
         if (electrolyserAsset.usesElectrolyserStates()) {
-            f_electrolyserStateControl_Price(electrolyserAsset, forecast_time_h, timeVariables);
+            electrolyserStateControlPrice(electrolyserAsset, forecast_time_h, timeVariables);
         }
         // Get the limit of the GC itself
         double v_allowedDeliveryCapacity_kW = gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
@@ -80,7 +80,7 @@ public class ElectrolyserManagementPrice implements I_ElectrolyserManagement {
                     electrolyserSetpointElectric_kW = electrolyserAsset.getInputCapacity_kW() * electrolyserAsset.getIdlePowerLoadRatio_r();
                     break;
                 case FUNCTIONAL:
-                    electrolyserSetpointElectric_kW = electrolyserAsset.getInputCapacity_kW() * electrolyserAsset.getMininumProductionRatio_r();
+                    electrolyserSetpointElectric_kW = electrolyserAsset.getInputCapacity_kW() * electrolyserAsset.getMinimumProductionRatio_r();
                     break;
                 case FULLCAPACITY:
                     electrolyserSetpointElectric_kW = electrolyserAsset.getInputCapacity_kW();
@@ -92,14 +92,14 @@ public class ElectrolyserManagementPrice implements I_ElectrolyserManagement {
         // Limit to the GC limit
         electrolyserSetpointElectric_kW = min(availableElectricPower_kW, electrolyserSetpointElectric_kW);
         // Run the asset
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 electrolyserAsset,
                 electrolyserSetpointElectric_kW / electrolyserAsset.getInputCapacity_kW(),
                 timeVariables
         );
     }
 
-    public void setElectricityPriceMaxForProfit_eurpkWh(double electricityPriceMaxForProfit_eurpkWh) {
+    public void setElectricityPriceMaximumForProfit_eurpkWh(double electricityPriceMaxForProfit_eurpkWh) {
         this.electricityPriceMaxForProfit_eurpkWh = electricityPriceMaxForProfit_eurpkWh;
     }
 
@@ -120,7 +120,7 @@ public class ElectrolyserManagementPrice implements I_ElectrolyserManagement {
         this.forecast_electricityPrice_eurpkWh = new ArrayList<>();
     }
 
-    private void f_electrolyserStateControl_Price(
+    private void electrolyserStateControlPrice(
             EAConversionElectrolyser electrolyserAsset,
             double forecast_time_h,
             TimeVariables timeVariables

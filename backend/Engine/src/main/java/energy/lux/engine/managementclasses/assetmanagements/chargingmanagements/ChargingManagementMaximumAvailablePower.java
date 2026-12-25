@@ -60,18 +60,18 @@ public class ChargingManagementMaximumAvailablePower implements I_ChargingManage
 
         for (I_ChargingRequest chargingRequest : copiedChargingRequestList) {
             double chargeNeedForNextTrip_kWh =
-                    max(0, chargingRequest.getEnergyNeedForNextTrip_kWh() - chargingRequest.getCurrentSOC_kWh());
+                    max(0, chargingRequest.getEnergyNeedForNextTrip_kWh() - chargingRequest.getCurrentStateOfCharge_kWh());
 
             double chargingSetpoint_kW;
             if (t_h >= chargePoint.getChargeDeadline_h(chargingRequest) && chargeNeedForNextTrip_kWh > 0) {
                 // Must-charge time at max charging power
-                chargingSetpoint_kW = chargePoint.getMaxChargingCapacity_kW(chargingRequest);
+                chargingSetpoint_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
             } else {
                 chargingSetpoint_kW = remainingChargingPower_kW;
             }
 
             double chargingPower_kW =
-                    min(max(0, chargingSetpoint_kW), chargePoint.getMaxChargingCapacity_kW(chargingRequest));
+                    min(max(0, chargingSetpoint_kW), chargePoint.getMaximumChargingCapacity_kW(chargingRequest));
             // Send the chargepower setpoints to the chargepoint
             chargePoint.charge(chargingRequest, chargingPower_kW, timeVariables, gc);
             remainingChargingPower_kW = max(

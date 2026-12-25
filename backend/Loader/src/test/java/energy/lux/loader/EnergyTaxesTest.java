@@ -47,7 +47,7 @@ public class EnergyTaxesTest {
         AverageGCEconomicData costs = averagesFor(2025).economicAVGC();
         double yearly_kWh = 25_000;
 
-        double tax_eur = costs.getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers.ELECTRICITY, yearly_kWh) * yearly_kWh;
+        double tax_eur = costs.getEnergyTaxesEnergyCarrierImport_eurpkWh(OL_EnergyCarriers.ELECTRICITY, yearly_kWh) * yearly_kWh;
 
         double expectedTax_eur = 10_000 * 0.10154 + 15_000 * 0.06937;
         assertEquals(expectedTax_eur, tax_eur, expectedTax_eur * 1e-9);
@@ -57,8 +57,8 @@ public class EnergyTaxesTest {
     void withoutUseTheRateIsThatOfTheFirstBracket() {
         AverageGCEconomicData costs = averagesFor(2025).economicAVGC();
 
-        assertEquals(0.10154, costs.getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers.ELECTRICITY, 0), 0.0);
-        assertEquals(0.59177, costs.getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers.METHANE, 0) * 10, 1e-9);
+        assertEquals(0.10154, costs.getEnergyTaxesEnergyCarrierImport_eurpkWh(OL_EnergyCarriers.ELECTRICITY, 0), 0.0);
+        assertEquals(0.59177, costs.getEnergyTaxesEnergyCarrierImport_eurpkWh(OL_EnergyCarriers.METHANE, 0) * 10, 1e-9);
     }
 
     @Test
@@ -68,7 +68,7 @@ public class EnergyTaxesTest {
 
     private static double gasTax_eur(AverageGCEconomicData costs, double yearlyGas_m3) {
         double yearlyGas_kWh = yearlyGas_m3 * GAS_KWHPM3;
-        return costs.getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers.METHANE, yearlyGas_kWh) * yearlyGas_kWh;
+        return costs.getEnergyTaxesEnergyCarrierImport_eurpkWh(OL_EnergyCarriers.METHANE, yearlyGas_kWh) * yearlyGas_kWh;
     }
 
     private static AverageGCData averagesFor(int year) {

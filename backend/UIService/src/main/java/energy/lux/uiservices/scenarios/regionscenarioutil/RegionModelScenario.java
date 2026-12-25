@@ -36,7 +36,7 @@ public abstract class RegionModelScenario implements I_Scenario {
         }
         Integer scenarioYear = getScenarioYear();
         if (scenarioYear != null) {
-            energyModel.f_setElectricityPriceScenarioYear(scenarioYear);
+            energyModel.setElectricityPriceScenarioYear(scenarioYear);
         }
         return energyModel;
     }

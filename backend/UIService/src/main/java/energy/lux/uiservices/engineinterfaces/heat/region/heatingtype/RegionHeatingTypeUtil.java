@@ -30,7 +30,7 @@ public class RegionHeatingTypeUtil {
         double totalShare = 0;
         int totalConnections = 0;
         for (GCNeighborhood NBH : neighborhoods) {
-            if (NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
+            if (NBH.getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 int nbConnections = nbConnections(NBH, sector);
                 totalShare += heatingManagement.getHeatingMethodShare_fr(sector, heatingType) * nbConnections;
                 totalConnections += nbConnections;
@@ -64,8 +64,8 @@ public class RegionHeatingTypeUtil {
         }
 
         for (GCNeighborhood NBH : neighborhoods) {
-            if (NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
-                heatingManagement.setHeatingMethodPct(sector, pctMap);
+            if (NBH.getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
+                heatingManagement.setHeatingMethodPercentage(sector, pctMap);
             }
         }
     }

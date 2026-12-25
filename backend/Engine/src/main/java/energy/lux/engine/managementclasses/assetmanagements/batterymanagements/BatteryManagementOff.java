@@ -34,7 +34,7 @@ public class BatteryManagementOff implements I_BatteryManagement {
 
     public void manageBattery(TimeVariables timeVariables) {
         if (gc.p_batteryAsset != null && gc.p_batteryAsset.getStorageCapacity_kWh() > 0) {
-            gc.f_updateFlexAssetFlows(gc.p_batteryAsset, 0.0, timeVariables);
+            gc.updateFlexAssetFlows(gc.p_batteryAsset, 0.0, timeVariables);
         }
     }
 

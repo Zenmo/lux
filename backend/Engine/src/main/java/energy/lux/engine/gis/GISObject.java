@@ -51,7 +51,7 @@ public class GISObject extends Agent {
     }
 
     // ---- Functions ----
-    public void f_style(Color fillColor, Color lineColor, Double width, LineStyle lineStyle) {
+    public void style(Color fillColor, Color lineColor, Double width, LineStyle lineStyle) {
         if (fillColor == null) {
             fillColor = p_defaultFillColor;
         }
@@ -70,7 +70,7 @@ public class GISObject extends Agent {
         gisRegion.setLineStyle(lineStyle);
     }
 
-    public void f_writeStyleStrings() {
+    public void writeStyleStrings() {
         if (p_defaultFillColor != null) {
             p_defaultFillColorString = p_defaultFillColor.getRed()
                     + ","
@@ -90,7 +90,7 @@ public class GISObject extends Agent {
         }
     }
 
-    public void f_resetStyle() {
+    public void resetStyle() {
         String[] rgb;
         if (p_defaultFillColorString != null) {
             rgb = p_defaultFillColorString.split(",");

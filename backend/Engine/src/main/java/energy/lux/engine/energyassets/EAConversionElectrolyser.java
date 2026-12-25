@@ -129,7 +129,7 @@ public class EAConversionElectrolyser extends EAConversion implements Serializab
         this.idlePowerLoadRatio_r = idlePowerLoadRatio_r;
     }
 
-    public void setMininumProductionRatio_r(double mininumProductionRatio_r) {
+    public void setMinimumProductionRatio_r(double mininumProductionRatio_r) {
         this.mininumProductionRatio_r = mininumProductionRatio_r;
     }
 
@@ -172,7 +172,7 @@ public class EAConversionElectrolyser extends EAConversion implements Serializab
         return this.idlePowerLoadRatio_r;
     }
 
-    public double getMininumProductionRatio_r() {
+    public double getMinimumProductionRatio_r() {
         return this.mininumProductionRatio_r;
     }
 

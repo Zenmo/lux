@@ -18,22 +18,17 @@ public class GCHouse extends GridConnection {
 
     // ---- AdditionalClassCode ----
     @Override
-    public void f_operateFlexAssets(TimeVariables timeVariables) {
-        f_operateFlexAssets_overwrite(timeVariables);
+    public void operateFlexAssets(TimeVariables timeVariables) {
+        manageCookingTracker(timeVariables);
+        // manageAirConditioner(timeVariables);
+        super.operateFlexAssets(timeVariables);
     }
 
-    // ---- Functions ----
-    public void f_operateFlexAssets_overwrite(TimeVariables timeVariables) {
-        f_manageCookingTracker(timeVariables);
-        // f_manageAirco(timeVariables);
-        super.f_operateFlexAssets(timeVariables);
-    }
-
-    protected void f_manageCookingTracker(TimeVariables timeVariables) {
+    protected void manageCookingTracker(TimeVariables timeVariables) {
         // Add heat from cooking assets to house
         if (p_cookingTracker != null) {
             // check for presence of cooking asset
-            // also calls f_updateAllFlows in HOB asset
+            // also calls updateAllFlows in HOB asset
             p_cookingTracker.manageActivities(timeVariables);
 
             double residualHeatGasPit_kW = -p_cookingTracker.getHob().getLastFlows().get(OL_EnergyCarriers.HEAT);

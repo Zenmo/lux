@@ -44,7 +44,7 @@ public abstract class HeatingFunctionLibrary {
         double heatIntoBuffer_kW = hotWaterDemandFromHeatingAsset_kW - hotWaterDemand_kW;
 
         double powerFraction_fr = heatIntoBuffer_kW / hotWaterBuffer.getCapacityHeat_kW();
-        gc.f_updateFlexAssetFlows(hotWaterBuffer, powerFraction_fr, timeVariables);
+        gc.updateFlexAssetFlows(hotWaterBuffer, powerFraction_fr, timeVariables);
 
         return hotWaterDemandFromHeatingAsset_kW;
     }
@@ -98,7 +98,7 @@ public abstract class HeatingFunctionLibrary {
                 chargeSetpoint_kW = remainingPTProduction_kW;
             }
             double powerFraction_fr = chargeSetpoint_kW / hotWaterBuffer.getCapacityHeat_kW();
-            gc.f_updateFlexAssetFlows(hotWaterBuffer, powerFraction_fr, timeVariables);
+            gc.updateFlexAssetFlows(hotWaterBuffer, powerFraction_fr, timeVariables);
 
             double heatBufferCharge_kW = hotWaterBuffer.getLastFlows().get(OL_EnergyCarriers.HEAT);
 
@@ -116,7 +116,7 @@ public abstract class HeatingFunctionLibrary {
             for (EAProduction j_ea : ptAssets) {
                 FlowPacket flowPacket =
                         j_ea.curtailEnergyCarrierProduction(OL_EnergyCarriers.HEAT, remainingPTProduction_kW);
-                gc.f_removeFlows(flowPacket, j_ea);
+                gc.removeFlows(flowPacket, j_ea);
                 // Curtailed energyUse_kW will be a negative number when curtailing a
                 remainingPTProduction_kW += flowPacket.energyUse_kW;
                 // production asset, hence the += !
@@ -136,7 +136,7 @@ public abstract class HeatingFunctionLibrary {
             return 0.0;
         }
         List<GridConnection> allLowerLVLConsumerGridConnections = findAll(
-                gc.p_parentNodeHeat.f_getAllLowerLVLConnectedGridConnections(),
+                gc.p_parentNodeHeat.getAllLowerLevelConnectedGridConnections(),
                 lowerLVLGC -> !(lowerLVLGC instanceof GCDistrictHeating)
         );
         // Heat consumption
@@ -151,15 +151,15 @@ public abstract class HeatingFunctionLibrary {
         );
         // Heat transport to heatnodes losses
         List<GridNode> transportNodes = findAll(
-                gc.p_parentNodeHeat.f_getLowerLVLConnectedGridNodes(),
+                gc.p_parentNodeHeat.getLowerLevelConnectedGridNodes(),
                 lowerLVLGN -> lowerLVLGN.p_heatNodeType == OL_HeatNodeType.TRANSPORT
         );
         for (GridNode transportNode : transportNodes) {
-            for (GridNode childHeatNode : transportNode.f_getConnectedGridNodes()) {
-                if (!childHeatNode.f_getConnectedGridConnections().isEmpty()
-                        || (!childHeatNode.f_getConnectedGridNodes().isEmpty()
-                            && !childHeatNode.f_getAllLowerLVLConnectedGridConnections().isEmpty())) {
-                    currentHeatrequest_kW += transportNode.f_calculateHeatNodeTransportLoss_kW(
+            for (GridNode childHeatNode : transportNode.getConnectedGridNodes()) {
+                if (!childHeatNode.getConnectedGridConnections().isEmpty()
+                        || (!childHeatNode.getConnectedGridNodes().isEmpty()
+                            && !childHeatNode.getAllLowerLevelConnectedGridConnections().isEmpty())) {
+                    currentHeatrequest_kW += transportNode.calculateHeatNodeTransportLoss_kW(
                             childHeatNode.p_latitude,
                             childHeatNode.p_longitude
                     );

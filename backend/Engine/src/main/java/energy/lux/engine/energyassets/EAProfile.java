@@ -69,7 +69,7 @@ public class EAProfile extends EAFixed implements I_ProfileAsset {
         registerEnergyAsset(timeParameters);
     }
 
-    public FlowPacket f_updateAllFlows(TimeVariables timeVariables) {
+    public FlowPacket updateAllFlows(TimeVariables timeVariables) {
         double profileValue = profilePointer.getCurrentValue();
         double currentPower_kW = profileValue * this.profileUnitScaler_r * this.profileScaling_fr * this.signScaler_r;
 
@@ -110,7 +110,7 @@ public class EAProfile extends EAFixed implements I_ProfileAsset {
 
         this.lastFlowsMap.addFlow(OL_EnergyCarriers.ELECTRICITY, -curtailmentPower_kW);
         this.lastEnergyUse_kW -= curtailmentPower_kW;
-        // gc.f_removeFlows(flowsMap, this.energyUse_kW, assetFlows_kW, this);
+        // gc.removeFlows(flowsMap, this.energyUse_kW, assetFlows_kW, this);
         FlowPacket flowPacket = new FlowPacket(flowsMap, curtailmentPower_kW, assetFlows_kW);
         return flowPacket;
     }
@@ -152,7 +152,7 @@ public class EAProfile extends EAFixed implements I_ProfileAsset {
         } else {
             double[] values = profilePointer.getAllValues();
             double dataTimeStep_h = profilePointer.getDataTimeStep_h();
-            double baseConsumption_kWh = LUXMath.sumArrayPos(values) * dataTimeStep_h * this.profileUnitScaler_r;
+            double baseConsumption_kWh = LUXMath.sumArrayPositive(values) * dataTimeStep_h * this.profileUnitScaler_r;
             return baseConsumption_kWh;
         }
     }

@@ -62,7 +62,7 @@ public class EnergyManagementNeighborhoodLocalBalanceExternal implements I_Energ
 
         if (this.getExternalAssetManagement(I_ChargingManagement.class) != null) {
             this.getExternalAssetManagement(I_ChargingManagement.class)
-                    .manageCharging(GC.f_getChargePoint(), timeVariables);
+                    .manageCharging(GC.getChargePoint(), timeVariables);
         }
 
         if (this.getExternalAssetManagement(I_BatteryManagement.class) != null) {
@@ -120,7 +120,7 @@ public class EnergyManagementNeighborhoodLocalBalanceExternal implements I_Energ
         return this.activeExternalAssetManagements;
     }
 
-    public void checkConfigurationEMSSpecific(List<EAFlex> flexAssetsGCList) {
+    public void checkConfigurationEnergyManagementSpecific(List<EAFlex> flexAssetsGCList) {
     }
 
     public void setChecked(boolean isChecked) {

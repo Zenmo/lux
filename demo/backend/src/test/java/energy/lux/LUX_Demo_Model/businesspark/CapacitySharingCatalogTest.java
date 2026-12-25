@@ -55,7 +55,7 @@ public class CapacitySharingCatalogTest {
     static void loadBusinesspark() {
         SurveyProvider.assertFixture();
         em = Loader.builder().project(ProjectSettingsBuilder.getProjectSettings()).user(User.builder().build()).db(new DataReaderBusinesspark()).zormCompanyBuilder(new ZormCompanyBuilderBusinesspark()).build().loadAndBuild();
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         // Two distinct active company connections with room to move capacity around.
         List<GridConnection> candidates = new ArrayList<>();
         for (GCUtility gc : em.UtilityConnections) {

@@ -77,7 +77,7 @@ public class SolarFieldSlider implements I_InputDefImplementation {
     ) {
         double total_ha = 0;
         for (GCEnergyProduction gc : productionSites) {
-            if (gc != sliderGC && gc.f_isActive()) {
+            if (gc != sliderGC && gc.isActive()) {
                 total_ha += capacity_ha(em, gc);
             }
         }
@@ -93,8 +93,8 @@ public class SolarFieldSlider implements I_InputDefImplementation {
         for (GCEnergyProduction gc : gcListProduction) {
             for (EAProduction j_ea : gc.c_productionAssets) {
                 if (j_ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
-                    if (!gc.f_isActive()) {
-                        gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
+                    if (!gc.isActive()) {
+                        gc.setActive(true, em.p_timeParameters, em.p_timeVariables);
                     }
                     double allocatedSolarField_kW = allocatedSolarField_ha * em.avgc_data.avgSolarFieldPower_kWppha();
                     j_ea.setCapacityElectric_kW(allocatedSolarField_kW);
@@ -104,7 +104,7 @@ public class SolarFieldSlider implements I_InputDefImplementation {
                             allocatedSolarField_kW
                     );
                     if (allocatedSolarField_ha == 0) {
-                        gc.f_setActive(false, em.p_timeParameters, em.p_timeVariables);
+                        gc.setActive(false, em.p_timeParameters, em.p_timeVariables);
                     }
                     break;
                 }

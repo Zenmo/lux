@@ -45,7 +45,7 @@ public class ScenarioFuturePlansCompanies implements I_Scenario {
     public static EnergyModel applyFuturePlansCompanies(EnergyModel energyModel) { // Static method, so can be used in other scenario classes.
         ////Companies
         for(String GCID : energyModel.c_scenarioMap_Future.keySet()){
-            GridConnection GC = findFirst(energyModel.f_getAllGridConnections(), gc -> gc.p_uid.equals(GCID));
+            GridConnection GC = findFirst(energyModel.getAllGridConnections(), gc -> gc.p_uid.equals(GCID));
             CompanyScenarioRadioButton.applyFutureToCompany(energyModel, GC);
         }
 

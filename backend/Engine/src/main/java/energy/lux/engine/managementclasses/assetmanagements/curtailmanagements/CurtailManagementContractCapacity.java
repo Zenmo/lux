@@ -51,7 +51,7 @@ public class CurtailManagementContractCapacity implements I_CurtailManagement {
                         OL_EnergyCarriers.ELECTRICITY,
                         -gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW()
                 );
-                gc.f_removeFlows(flowPacket, j_ea);
+                gc.removeFlows(flowPacket, j_ea);
                 if (!(gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) < -gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW())) {
                     break;
                 }

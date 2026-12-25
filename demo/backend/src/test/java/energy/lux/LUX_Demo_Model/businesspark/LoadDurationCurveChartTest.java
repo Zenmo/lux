@@ -47,7 +47,7 @@ public class LoadDurationCurveChartTest {
                 .zormCompanyBuilder(new ZormCompanyBuilderBusinesspark())
                 .build()
                 .loadAndBuild();
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
         timeStep_h = energyModel.p_timeParameters.getTimeStep_h();
     }
 

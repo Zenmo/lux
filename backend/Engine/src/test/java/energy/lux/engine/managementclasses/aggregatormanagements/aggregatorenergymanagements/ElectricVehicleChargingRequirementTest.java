@@ -54,7 +54,7 @@ public class ElectricVehicleChargingRequirementTest {
         // seven timesteps after the end of today.
         ElectricVehicleChargingRequirement requirement = twoDaysOf(List.of(commute, new ElectricVehicleTrip(26.0, 27.0, 50, 50)));
 
-        assertEquals(50.0 - 2.75 * 7, requirement.getRequiredSOC_kWh(23.75, 1)[0]);
+        assertEquals(50.0 - 2.75 * 7, requirement.getRequiredStateOfCharge_kWh(23.75, 1)[0]);
     }
 
     // The night until 01:00 charges three timesteps. Looking only at tomorrow's first trip, the evening would
@@ -63,12 +63,12 @@ public class ElectricVehicleChargingRequirementTest {
     void aStayTooShortTomorrowMakesTheEveningChargeMore() {
         ElectricVehicleChargingRequirement requirement = twoDaysOf(tripsWithAShortStayTomorrow);
 
-        assertEquals(54.0 - 3 * 2.75, requirement.getRequiredSOC_kWh(23.75, 1)[0], 1e-9);
+        assertEquals(54.0 - 3 * 2.75, requirement.getRequiredStateOfCharge_kWh(23.75, 1)[0], 1e-9);
     }
 
     @Test
     void nothingIsRequiredAfterTheRun() {
-        double[] required_kWh = twoDaysOf(tripsWithAShortStayTomorrow).getRequiredSOC_kWh(47.75, 2);
+        double[] required_kWh = twoDaysOf(tripsWithAShortStayTomorrow).getRequiredStateOfCharge_kWh(47.75, 2);
 
         assertEquals(0.0, required_kWh[1]);
     }
@@ -77,11 +77,11 @@ public class ElectricVehicleChargingRequirementTest {
     void aTimestepBeforeTheRunIsRejected() {
         ElectricVehicleChargingRequirement requirement = twoDaysOf(tripsWithAShortStayTomorrow);
 
-        assertThrows(IllegalArgumentException.class, () -> requirement.getRequiredSOC_kWh(-0.25, 1));
+        assertThrows(IllegalArgumentException.class, () -> requirement.getRequiredStateOfCharge_kWh(-0.25, 1));
     }
 
     static double[] oneDayOf(List<ElectricVehicleTrip> trips) {
-        return new ElectricVehicleChargingRequirement(trips, vehicle, settings, runOfHours(24)).getRequiredSOC_kWh(0, timeSteps);
+        return new ElectricVehicleChargingRequirement(trips, vehicle, settings, runOfHours(24)).getRequiredStateOfCharge_kWh(0, timeSteps);
     }
 
     private static ElectricVehicleChargingRequirement twoDaysOf(List<ElectricVehicleTrip> trips) {

@@ -62,7 +62,7 @@ public class ConnectionCostsChartTest {
                 .loadAndBuild();
         tariffs = energyModel.avgc_data.economicAVGC().getGridOperatorTariffs();
         assertNotNull(tariffs, "the business park has a tariff sheet");
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
 
         groupMembers = new ArrayList<>();
         for (GCUtility company : energyModel.UtilityConnections) {
@@ -80,7 +80,7 @@ public class ConnectionCostsChartTest {
         assertTrue(groupMembers.size() >= 2, "the demo needs two companies with own data and a large connection");
         double installed_kWp = CompanyPVUtil.companyPV_kWp(changedCompany);
         assertTrue(new CompanyInputsFactory().create().applyValue(energyModel, "sl_rooftopPVCompany", installed_kWp + 500, changedCompany));
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
     }
 
     @Test
@@ -201,7 +201,7 @@ public class ConnectionCostsChartTest {
      */
     @Test
     void aGroupIsChargedAsOneWithAGroupContract() {
-        EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(groupMembers), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
+        EnergyCoop group = energyModel.addEnergyCoop(new ArrayList<>(groupMembers), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
         try {
             ConnectionCosts chart = ConnectionCostsChart.ofGroup(energyModel, groupMembers);
             ConnectionCostBasis basis = chart.getBasis();
@@ -234,7 +234,7 @@ public class ConnectionCostsChartTest {
             assertEquals(tariffs.getMonthlyPeakPrice_eurpkWpmonth(tariffGroup), basis.getPeakPrice_eurpkWpmonth(), 0.0);
 
             assertAmount(chart, ConnectionCostPart.PHYSICAL_CONNECTION, ownPhysical_eur);
-            double groupContract_kW = group.f_getGroupContractDeliveryCapacity_kW(group.v_rapidRunData, energyModel.p_timeParameters);
+            double groupContract_kW = group.getGroupContractDeliveryCapacity_kW(group.v_rapidRunData, energyModel.p_timeParameters);
             assertTrue(groupContract_kW > 0, "the group takes electricity from the grid");
             assertEquals(groupContract_kW, basis.getContractedCapacity_kW(), groupContract_kW * ROUNDING);
             assertAmount(
@@ -249,7 +249,7 @@ public class ConnectionCostsChartTest {
             assertNull(chart.getTotal().getCurrentSituation_eur());
             assertEquals(apart_eur, ConnectionCostsChart.ofConnections(energyModel, groupMembers, false).getTotal().getScenario_eur(), apart_eur * ROUNDING);
         } finally {
-            energyModel.f_removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
+            energyModel.removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
             energyModel.c_actors.remove(group);
         }
     }
@@ -257,7 +257,7 @@ public class ConnectionCostsChartTest {
     /** The members' offtake and feed-in are set off against each other, so the joint peaks are lower than the peaks added up. */
     @Test
     void theJointPeaksOfAGroupAreNotHigherThanTheMembersPeaksAddedUp() {
-        EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(groupMembers), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
+        EnergyCoop group = energyModel.addEnergyCoop(new ArrayList<>(groupMembers), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
         try {
             double joint_kW = ConnectionCostsChart.ofGroup(energyModel, groupMembers).getBasis().getSummedMonthlyPeaks_kW();
             double addedUp_kW = 0;
@@ -267,7 +267,7 @@ public class ConnectionCostsChartTest {
             assertTrue(joint_kW > 0);
             assertTrue(joint_kW <= addedUp_kW * (1 + ROUNDING), "joint " + joint_kW + " kW, added up " + addedUp_kW + " kW");
         } finally {
-            energyModel.f_removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
+            energyModel.removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
             energyModel.c_actors.remove(group);
         }
     }
@@ -289,11 +289,11 @@ public class ConnectionCostsChartTest {
             }
         }
         assertEquals(2, smallConnections.size(), "the business park has two small connections");
-        EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(smallConnections), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
+        EnergyCoop group = energyModel.addEnergyCoop(new ArrayList<>(smallConnections), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
         try {
             assertNull(ConnectionCostsChart.ofGroup(energyModel, smallConnections));
         } finally {
-            energyModel.f_removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
+            energyModel.removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
             energyModel.c_actors.remove(group);
         }
     }
@@ -311,7 +311,7 @@ public class ConnectionCostsChartTest {
         assertNotNull(small, "the business park has a small connection");
         List<GridConnection> withSmall = new ArrayList<>(groupMembers);
         withSmall.add(small);
-        EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(withSmall), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
+        EnergyCoop group = energyModel.addEnergyCoop(new ArrayList<>(withSmall), energyModel.p_timeParameters, CustomCoop.ACTOR_ID);
         try {
             ConnectionCosts mixed = ConnectionCostsChart.ofGroup(energyModel, withSmall);
             ConnectionCosts largeOnly = ConnectionCostsChart.ofGroup(energyModel, groupMembers);
@@ -324,7 +324,7 @@ public class ConnectionCostsChartTest {
             assertNull(largeOnly.getSmallConnectionCount());
             assertNull(largeOnly.getSmallConnections_eur());
         } finally {
-            energyModel.f_removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
+            energyModel.removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
             energyModel.c_actors.remove(group);
         }
     }

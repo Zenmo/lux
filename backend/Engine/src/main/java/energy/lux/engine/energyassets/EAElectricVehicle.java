@@ -137,7 +137,7 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
         // capped between -1 and 1. (does already happen in
         double // capped between -1 and 1. (does already happen in
         chargeSetpoint_kW = ratioOfChargeCapacity_r * this.capacityElectric_kW * vehicleScaling;
-        // f_updateAllFlows()!)
+        // updateAllFlows()!)
         double boundedSOC_fr = min(1, max(0, stateOfCharge_fr));
         double chargePower_kW = max(
                 min(
@@ -187,7 +187,7 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
 
     public boolean startTrip(TimeVariables timeVariables) {
         if (available) {
-            ((GridConnection) this.getOwner()).f_updateFlexAssetFlows(this, 0.0, timeVariables);
+            ((GridConnection) this.getOwner()).updateFlexAssetFlows(this, 0.0, timeVariables);
             this.available = false;
             // Update (charging) flows to zero, because vehicle is away.
             return true;
@@ -244,7 +244,7 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
      * The trips that start at or after from_h and before to_h, in hours since the start of the simulation, as this
      * EV drives them. A schedule made ahead of time plans with the same energy need that the EV gets when it leaves.
      */
-    public List<ElectricVehicleTrip> getEVTripsStartingBetween(double from_h, double to_h) {
+    public List<ElectricVehicleTrip> getElectricVehicleTripsStartingBetween(double from_h, double to_h) {
         assertHasTripTracker();
         double distanceScaling_fr = this.tripTracker.getDistanceScaling_fr();
         List<TripRecord> trips = this.tripTracker.getTripsStartingBetween_h(from_h, to_h);
@@ -252,7 +252,7 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
         List<ElectricVehicleTrip> evTrips = new ArrayList<>();
         for (int i = 0; i < trips.size(); i++) {
             Optional<TripRecord> followingTrip = i + 1 < trips.size() ? Optional.of(trips.get(i + 1)) : tripAfterTheLast;
-            evTrips.add(createEVTrip(trips.get(i), followingTrip, distanceScaling_fr));
+            evTrips.add(createElectricVehicleTrip(trips.get(i), followingTrip, distanceScaling_fr));
         }
         return evTrips;
     }
@@ -301,16 +301,16 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
     public void traceIfTripIsNotFeasible(double tripDistance_km, double timeUntilDeparture_h) {
         double tripEnergy_kWh = getEnergyConsumption_kWhpkm() * tripDistance_km;
         if (timeUntilDeparture_h > 0
-                && (tripEnergy_kWh - getCurrentSOC_kWh()) > timeUntilDeparture_h * getVehicleChargingCapacity_kW()) {
+                && (tripEnergy_kWh - getCurrentStateOfCharge_kWh()) > timeUntilDeparture_h * getVehicleChargingCapacity_kW()) {
             traceln(
                     "TripTracker reports: charging need for next trip is not feasible! Time till next trip: %s hours, chargeNeed_kWh: %s",
                     roundToDecimal(timeUntilDeparture_h, 2),
-                    roundToDecimal(tripEnergy_kWh - getCurrentSOC_kWh(), 2)
+                    roundToDecimal(tripEnergy_kWh - getCurrentStateOfCharge_kWh(), 2)
             );
         }
     }
 
-    private ElectricVehicleTrip createEVTrip(TripRecord trip, Optional<TripRecord> followingTrip, double distanceScaling_fr) {
+    private ElectricVehicleTrip createElectricVehicleTrip(TripRecord trip, Optional<TripRecord> followingTrip, double distanceScaling_fr) {
         return new ElectricVehicleTrip(
                 trip.startTime_h(),
                 trip.endTime_h(),
@@ -361,7 +361,7 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
         return this.storageCapacity_kWh * this.vehicleScaling;
     }
 
-    public double getCurrentSOC_kWh() {
+    public double getCurrentStateOfCharge_kWh() {
         return this.stateOfCharge_fr * this.getStorageCapacity_kWh();
     }
 
@@ -374,7 +374,7 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
     }
 
     public double getRemainingChargeDemand_kWh() {
-        return max(0, this.getEnergyNeedForNextTrip_kWh() - this.getCurrentSOC_kWh());
+        return max(0, this.getEnergyNeedForNextTrip_kWh() - this.getCurrentStateOfCharge_kWh());
     }
 
     public double getRemainingAverageChargingDemand_kW(double t_h) {

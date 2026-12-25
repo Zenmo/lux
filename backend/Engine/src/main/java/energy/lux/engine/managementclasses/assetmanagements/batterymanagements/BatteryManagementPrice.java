@@ -78,7 +78,7 @@ public class BatteryManagementPrice implements I_BatteryManagement {
         if (gc.p_batteryAsset != null && gc.p_batteryAsset.getStorageCapacity_kWh() > 0) {
             // Get the national EPEX price
             double currentElectricityPriceCharge_eurpkWh =
-                    gc.energyModel.nationalEnergyMarket.f_getNationalElectricityPrice_eurpMWh() / 1000;
+                    gc.energyModel.nationalEnergyMarket.getNationalElectricityPrice_eurpMWh() / 1000;
             // Base the WTP on a moving average price and the SOC
             electricityPriceLowPassed_eurpkWh += lowPassFactor_fr * (currentElectricityPriceCharge_eurpkWh - electricityPriceLowPassed_eurpkWh);
 
@@ -116,7 +116,7 @@ public class BatteryManagementPrice implements I_BatteryManagement {
                 );
             }
 
-            gc.f_updateFlexAssetFlows(
+            gc.updateFlexAssetFlows(
                     gc.p_batteryAsset,
                     chargeSetpoint_kW / gc.p_batteryAsset.getCapacityElectric_kW(),
                     timeVariables

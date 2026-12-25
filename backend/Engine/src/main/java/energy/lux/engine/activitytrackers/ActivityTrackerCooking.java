@@ -144,7 +144,7 @@ public class ActivityTrackerCooking extends ActivityTracker {
         } else {
             this.powerFraction_fr = 0;
         }
-        hob.f_updateAllFlows(powerFraction_fr, timeVariables);
+        hob.updateAllFlows(powerFraction_fr, timeVariables);
     }
 
     @Override

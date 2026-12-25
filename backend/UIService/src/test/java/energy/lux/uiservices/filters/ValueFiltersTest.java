@@ -23,7 +23,7 @@ public class ValueFiltersTest {
             double import_MWh,
             double export_MWh
     ) {
-        GridConnection gridConnection = energyModel.add_pop_gridConnections();
+        GridConnection gridConnection = energyModel.addGridConnection();
         gridConnection.p_gridConnectionID = id;
         gridConnection.v_isActive = true;
         gridConnection.v_rapidRunData = new RapidRunData(new TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), false) {

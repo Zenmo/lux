@@ -53,7 +53,7 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
         List<EAFlexProfile> flexibleHeatProfiles =
                 findAll(gc.c_flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.HEAT);
 
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 flexibleHeatProfiles.get(0),
                 flexProfileSetpointArray_fr[currentFlexProfileSetpointArrayIndex],
                 timeVariables
@@ -81,7 +81,7 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
     }
 
     // Setters
-    public void setMaxFlexProfileShift_fr(double maxFlexProfileShift_fr) {
+    public void setMaximumFlexProfileShift_fr(double maxFlexProfileShift_fr) {
         if (maxFlexProfileShift_fr < 0) {
             throw new RuntimeException(
                     "Trying to set the max flex profile shift of FlexProfileManagementHeatprofileHeatpump to a negative value, not allowed!"
@@ -98,7 +98,7 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
     private void createNewFlexProfileSetpointArray(TimeVariables timeVariables) {
         int numberOfTimeSteps = roundToInt(forecastingDuration_h / timeParameters.getTimeStep_h());
         // Get fixed nettobalance forecast
-        double[] nettoBalanceForecastElectricity_kW = gc.f_getFixedAssetForecast(
+        double[] nettoBalanceForecastElectricity_kW = gc.getFixedAssetForecast(
                 timeVariables.getT_h(),
                 timeVariables.getT_h() + forecastingDuration_h,
                 OL_EnergyCarriers.ELECTRICITY,
@@ -111,8 +111,8 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
 
         if (flexibleHeatProfiles.size() == 0
                 || flexibleHeatProfiles.size() > 1
-                || gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
-                || gc.f_getHeatingTypeIsGhost()) {
+                || gc.getCurrentHeatingType() != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
+                || gc.getHeatingTypeIsGhost()) {
             throw new RuntimeException(
                     "Flex profile management heatprofile heatpump active with multiple, or without a heat flex "
                     + "profile or (non ghost) heatpump being present!"
@@ -135,7 +135,7 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
         // Todo -> Make work for other ambient temp types!
         ProfilePointer ambientTemperatures = gc.energyModel.pp_ambientTemperature_degC;
         for (int i = 0; i < numberOfTimeSteps; i++) {
-            invCOP[i] = 1.0 / heatPump.calculateCOP(
+            invCOP[i] = 1.0 / heatPump.calculateCoefficientOfPerformance(
                     heatPump.getOutputTemperature_degC(),
                     ambientTemperatures.getValue(timeVariables.getT_h() + i * timeParameters.getTimeStep_h())
             );

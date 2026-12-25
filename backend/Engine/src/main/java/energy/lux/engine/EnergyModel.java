@@ -25,37 +25,37 @@ public class EnergyModel extends Agent implements I_EnergyData {
     public ZLink connections = new ZLink();
     public ArrayList<GridNode> pop_gridNodes = new ArrayList<GridNode>();
 
-    public GridNode add_pop_gridNodes() {
+    public GridNode addGridNode() {
         GridNode __e = new GridNode();
         pop_gridNodes.add(__e);
         return __e;
     }
 
-    public void remove_pop_gridNodes(GridNode __e) {
+    public void removeGridNode(GridNode __e) {
         pop_gridNodes.remove(__e);
     }
 
     public ArrayList<GridConnection> pop_gridConnections = new ArrayList<GridConnection>();
 
-    public GridConnection add_pop_gridConnections() {
+    public GridConnection addGridConnection() {
         GridConnection __e = new GridConnection();
         pop_gridConnections.add(__e);
         return __e;
     }
 
-    public void remove_pop_gridConnections(GridConnection __e) {
+    public void removeGridConnection(GridConnection __e) {
         pop_gridConnections.remove(__e);
     }
 
     public ArrayList<ConnectionOwner> pop_connectionOwners = new ArrayList<ConnectionOwner>();
 
-    public ConnectionOwner add_pop_connectionOwners() {
+    public ConnectionOwner addConnectionOwner() {
         ConnectionOwner __e = new ConnectionOwner();
         pop_connectionOwners.add(__e);
         return __e;
     }
 
-    public void remove_pop_connectionOwners(ConnectionOwner __e) {
+    public void removeConnectionOwner(ConnectionOwner __e) {
         pop_connectionOwners.remove(__e);
     }
 
@@ -65,11 +65,11 @@ public class EnergyModel extends Agent implements I_EnergyData {
     // dat
     // handmatig doet voor elk ander agent (gc-init-flex, Loader r.42-44 / r.420-423): zonder
     // energyModel
-    // + onCreate is v_liveData null en NPE't f_addEnergyCoop -> f_initializeCustomCoop ->
-    // f_initialize (r.631).
-    // Enige aanroeper is f_addEnergyCoop, dat daardoor verbatim kan blijven; onCreate vereist
+    // + onCreate is v_liveData null en NPE't addEnergyCoop -> initializeCustomCoop ->
+    // initialize (r.631).
+    // Enige aanroeper is addEnergyCoop, dat daardoor verbatim kan blijven; onCreate vereist
     // energyModel eerst.
-    public EnergyCoop add_pop_energyCoops(String uid) {
+    public EnergyCoop addEmptyEnergyCoop(String uid) {
         EnergyCoop __e = new EnergyCoop(uid);
         pop_energyCoops.add(__e);
         __e.energyModel = this;
@@ -77,36 +77,36 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return __e;
     }
 
-    public void remove_pop_energyCoops(EnergyCoop __e) {
+    public void removeEnergyCoopFromList(EnergyCoop __e) {
         pop_energyCoops.remove(__e);
     }
 
     public ArrayList<GridOperator> pop_gridOperators = new ArrayList<GridOperator>();
 
-    public GridOperator add_pop_gridOperators() {
+    public GridOperator addGridOperator() {
         GridOperator __e = new GridOperator();
         pop_gridOperators.add(__e);
         return __e;
     }
 
-    public void remove_pop_gridOperators(GridOperator __e) {
+    public void removeGridOperator(GridOperator __e) {
         pop_gridOperators.remove(__e);
     }
 
     /**
      * The single national energy market. AnyLogic auto-instantiated this as an embedded agent; headless gets the
-     * same thing as a field default, so it is non-null from construction — {@link #f_updatePricesForNextTimestep}
+     * same thing as a field default, so it is non-null from construction — {@link #updatePricesForNextTimestep}
      * and the price-driven battery management can read it without the Loader having wired it first.
      *
      * <p>(Open question carried over from the Loader: do we keep this? One battery management class uses it for
      * the EPEX price; most classes read the price straight off the profile pointer.)
      */
-    public final NationalEnergyMarket nationalEnergyMarket = f_createNationalEnergyMarket();
+    public final NationalEnergyMarket nationalEnergyMarket = createNationalEnergyMarket();
 
     /** Back-reference wiring for the {@link #nationalEnergyMarket} field default: the market reads
      *  {@code energyModel.pp_dayAheadElectricityPricing_eurpMWh} when its price updates, so it needs its owner.
      *  Safe from a field initializer — the market only STORES the reference here, it reads nothing yet. */
-    private NationalEnergyMarket f_createNationalEnergyMarket() {
+    private NationalEnergyMarket createNationalEnergyMarket() {
         NationalEnergyMarket market = new NationalEnergyMarket();
         market.energyModel = this;
         return market;
@@ -114,133 +114,133 @@ public class EnergyModel extends Agent implements I_EnergyData {
 
     public ArrayList<GCHouse> Houses = new ArrayList<GCHouse>();
 
-    public GCHouse add_Houses() {
+    public GCHouse addHouse() {
         GCHouse __e = new GCHouse();
         Houses.add(__e);
         return __e;
     }
 
-    public void remove_Houses(GCHouse __e) {
+    public void removeHouse(GCHouse __e) {
         Houses.remove(__e);
     }
 
     public ArrayList<GCDistrictHeating> DistrictHeatingSystems = new ArrayList<GCDistrictHeating>();
 
-    public GCDistrictHeating add_DistrictHeatingSystems() {
+    public GCDistrictHeating addDistrictHeatingSystem() {
         GCDistrictHeating __e = new GCDistrictHeating();
         DistrictHeatingSystems.add(__e);
         return __e;
     }
 
-    public void remove_DistrictHeatingSystems(GCDistrictHeating __e) {
+    public void removeDistrictHeatingSystem(GCDistrictHeating __e) {
         DistrictHeatingSystems.remove(__e);
     }
 
     public ArrayList<GCEnergyProduction> EnergyProductionSites = new ArrayList<GCEnergyProduction>();
 
-    public GCEnergyProduction add_EnergyProductionSites() {
+    public GCEnergyProduction addEnergyProductionSite() {
         GCEnergyProduction __e = new GCEnergyProduction();
         EnergyProductionSites.add(__e);
         return __e;
     }
 
-    public void remove_EnergyProductionSites(GCEnergyProduction __e) {
+    public void removeEnergyProductionSite(GCEnergyProduction __e) {
         EnergyProductionSites.remove(__e);
     }
 
     public ArrayList<GCEnergyConversion> EnergyConversionSites = new ArrayList<GCEnergyConversion>();
 
-    public GCEnergyConversion add_EnergyConversionSites() {
+    public GCEnergyConversion addEnergyConversionSite() {
         GCEnergyConversion __e = new GCEnergyConversion();
         EnergyConversionSites.add(__e);
         return __e;
     }
 
-    public void remove_EnergyConversionSites(GCEnergyConversion __e) {
+    public void removeEnergyConversionSite(GCEnergyConversion __e) {
         EnergyConversionSites.remove(__e);
     }
 
     public ArrayList<GCUtility> UtilityConnections = new ArrayList<GCUtility>();
 
-    public GCUtility add_UtilityConnections() {
+    public GCUtility addUtilityConnection() {
         GCUtility __e = new GCUtility();
         UtilityConnections.add(__e);
         return __e;
     }
 
-    public void remove_UtilityConnections(GCUtility __e) {
+    public void removeUtilityConnection(GCUtility __e) {
         UtilityConnections.remove(__e);
     }
 
     public ArrayList<GCGridBattery> GridBatteries = new ArrayList<GCGridBattery>();
 
-    public GCGridBattery add_GridBatteries() {
+    public GCGridBattery addGridBattery() {
         GCGridBattery __e = new GCGridBattery();
         GridBatteries.add(__e);
         return __e;
     }
 
-    public void remove_GridBatteries(GCGridBattery __e) {
+    public void removeGridBattery(GCGridBattery __e) {
         GridBatteries.remove(__e);
     }
 
     public ArrayList<GISBuilding> pop_GIS_Buildings = new ArrayList<GISBuilding>();
 
-    public GISBuilding add_pop_GIS_Buildings() {
+    public GISBuilding addGISBuilding() {
         GISBuilding __e = new GISBuilding();
         pop_GIS_Buildings.add(__e);
         return __e;
     }
 
-    public void remove_pop_GIS_Buildings(GISBuilding __e) {
+    public void removeGISBuilding(GISBuilding __e) {
         pop_GIS_Buildings.remove(__e);
     }
 
     public ArrayList<GISObject> pop_GIS_Objects = new ArrayList<GISObject>();
 
-    public GISObject add_pop_GIS_Objects() {
+    public GISObject addGISObject() {
         GISObject __e = new GISObject();
         pop_GIS_Objects.add(__e);
         return __e;
     }
 
-    public void remove_pop_GIS_Objects(GISObject __e) {
+    public void removeGISObject(GISObject __e) {
         pop_GIS_Objects.remove(__e);
     }
 
     public ArrayList<GISParcel> pop_GIS_Parcels = new ArrayList<GISParcel>();
 
-    public GISParcel add_pop_GIS_Parcels() {
+    public GISParcel addGISParcel() {
         GISParcel __e = new GISParcel();
         pop_GIS_Parcels.add(__e);
         return __e;
     }
 
-    public void remove_pop_GIS_Parcels(GISParcel __e) {
+    public void removeGISParcel(GISParcel __e) {
         pop_GIS_Parcels.remove(__e);
     }
 
     public ArrayList<GCPublicCharger> PublicChargers = new ArrayList<GCPublicCharger>();
 
-    public GCPublicCharger add_PublicChargers() {
+    public GCPublicCharger addPublicCharger() {
         GCPublicCharger __e = new GCPublicCharger();
         PublicChargers.add(__e);
         return __e;
     }
 
-    public void remove_PublicChargers(GCPublicCharger __e) {
+    public void removePublicCharger(GCPublicCharger __e) {
         PublicChargers.remove(__e);
     }
 
     public ArrayList<GCNeighborhood> Neighborhoods = new ArrayList<GCNeighborhood>();
 
-    public GCNeighborhood add_Neighborhoods() {
+    public GCNeighborhood addNeighborhood() {
         GCNeighborhood __e = new GCNeighborhood();
         Neighborhoods.add(__e);
         return __e;
     }
 
-    public void remove_Neighborhoods(GCNeighborhood __e) {
+    public void removeNeighborhood(GCNeighborhood __e) {
         Neighborhoods.remove(__e);
     }
 
@@ -466,30 +466,30 @@ public class EnergyModel extends Agent implements I_EnergyData {
     }
 
     // ---- Functions ----
-    void f_updatePricesForNextTimestep() {
+    void updatePricesForNextTimestep() {
         // Update the dayaheadprice
-        nationalEnergyMarket.f_updateEnergyPrice(p_timeParameters, p_timeVariables);
+        nationalEnergyMarket.updateEnergyPrice(p_timeParameters, p_timeVariables);
         for (GridOperator g : pop_gridOperators) {
             if (g.p_hasCongestionPricing) {
-                g.f_updateCongestionTariff();
+                g.updateCongestionTariff();
             }
         }
         for (EnergyCoop e : pop_energyCoops) {
-            // e.f_updateEnergyPrice();
-            // e.f_updateOtherIncentives();
-            // e.f_setPriceBandsExperiment();
-            e.f_updateIncentives();
+            // e.updateEnergyPrice();
+            // e.updateOtherIncentives();
+            // e.setPriceBandsExperiment();
+            e.updateIncentives();
         }
         /*if (p_parallelize) {
-    	c_connectionOwners.parallelStream().forEach(co -> co.f_updateIncentives());
+    	c_connectionOwners.parallelStream().forEach(co -> co.updateIncentives());
     } else {*/
         for (ConnectionOwner c : pop_connectionOwners) {
-            c.f_updateIncentives();
+            c.updateIncentives();
         }
         // }
     }
 
-    void f_updateTimeseries() {
+    void updateTimeseries() {
         //
         c_profiles.forEach(p -> p.updateValue(p_timeVariables.getT_h()));
         // if (b_enableDLR) {
@@ -509,20 +509,20 @@ public class EnergyModel extends Agent implements I_EnergyData {
         // traceln("Time hour " + time(HOUR) + ", t_h " + t_h + ", fleet demand " +
         // v_currentLogisticsFleetEDemand_fr);
         // Update ambient dependent assets
-        f_updateAmbientDependentAssets();
+        updateAmbientDependentAssets();
         // Update forecasts,  the relevant profile pointers are already updated above
         c_forecasts.forEach(f -> f.updateForecast(p_timeVariables.getT_h()));
     }
 
-    void f_calculateGridnodeFlows() {
+    void calculateGridnodeFlows() {
         v_currentElectricityImport_kW = 0;
         v_currentElectricityExport_kW = 0;
 
         for (GridNode n : c_gridNodeExecutionList) {
-            n.f_calculateEnergyBalance(p_timeVariables, p_timeParameters, v_isRapidRun);
+            n.calculateEnergyBalance(p_timeVariables, p_timeParameters, v_isRapidRun);
         }
 
-        for (GridNode n : f_getRootGridNodes()) {
+        for (GridNode n : getRootGridNodes()) {
             if (n.p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
                 v_currentElectricityImport_kW += max(0, n.v_currentLoad_kW);
                 v_currentElectricityExport_kW += max(0, -n.v_currentLoad_kW);
@@ -530,22 +530,22 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
     }
 
-    void f_calculateActorFlows() {
+    void calculateActorFlows() {
         /*
     if (b_parallelizeConnectionOwners) {
-    	c_connectionOwners.parallelStream().forEach(co -> co.f_updateFinances());
+    	c_connectionOwners.parallelStream().forEach(co -> co.updateFinances());
     } else {
     	for (ConnectionOwner c : pop_connectionOwners) {
-    		c.f_updateFinances();
+    		c.updateFinances();
     	}
     }
     */
         for (EnergyCoop h : pop_energyCoops) {
-            h.f_calculateEnergyBalance(p_timeVariables, v_isRapidRun);
+            h.calculateEnergyBalance(p_timeVariables, v_isRapidRun);
         }
     }
 
-    public void f_sumBatteryUse() {
+    public void sumBatteryUse() {
         v_totalBatteryDischargeAmount_MWh = 0;
         v_totalBatteryChargeAmount_MWh = 0;
         v_totalBatteryEnergyUsed_MWh = 0;
@@ -554,7 +554,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
             // Single loop of all assets without using c_EVs and c_storageAssets
             if (ea.ownerIsActive()) {
                 // EAStorageHeat (incl. EABuilding) does not track charged/discharged and is
-                // already counted via its state of charge in f_performEnergyBalanceCheck.
+                // already counted via its state of charge in performEnergyBalanceCheck.
                 // Other storage (EAStorageElectric, EAStorageGas) is counted here.
                 if (ea instanceof EAStorage storage && !(ea instanceof EAStorageHeat)) {
                     v_totalBatteryDischargeAmount_MWh += storage.getTotalDischargeAmount_kWh() / 1000;
@@ -581,7 +581,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
                 + " MWh");
     }
 
-    void f_calculateGridConnectionFlows() {
+    void calculateGridConnectionFlows() {
         fm_currentProductionFlows_kW.clear();
         fm_currentConsumptionFlows_kW.clear();
         fm_currentBalanceFlows_kW.clear();
@@ -598,20 +598,20 @@ public class EnergyModel extends Agent implements I_EnergyData {
         if (b_parallelizeGridConnections) {
             c_gridConnections.parallelStream().forEach(gc -> {
                 if (!(gc instanceof GCDistrictHeating)) {
-                    gc.f_calculateEnergyBalance(p_timeVariables, v_isRapidRun);
+                    gc.calculateEnergyBalance(p_timeVariables, v_isRapidRun);
                 }
             });
         } else {
             for (GridConnection gc : c_gridConnections) {
                 if (!(gc instanceof GCDistrictHeating)) {
-                    gc.f_calculateEnergyBalance(p_timeVariables, v_isRapidRun);
+                    gc.calculateEnergyBalance(p_timeVariables, v_isRapidRun);
                 }
             }
         }
 
         for (GCDistrictHeating GCDH : DistrictHeatingSystems) {
-            if (GCDH.f_isActive()) {
-                GCDH.f_calculateEnergyBalance(p_timeVariables, v_isRapidRun);
+            if (GCDH.isActive()) {
+                GCDH.calculateEnergyBalance(p_timeVariables, v_isRapidRun);
             }
         }
         // OLD LOCATION OF AGGREGATOR CALL, NECESSARY IF MANAGEMENT IS WITHOUT TIME STEP DELAY
@@ -632,7 +632,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
 
         for (GridConnection gc : c_subGridConnections) {
-            gc.f_calculateEnergyBalance(p_timeVariables, v_isRapidRun);
+            gc.calculateEnergyBalance(p_timeVariables, v_isRapidRun);
         }
 
         v_currentEnergyImport_kW = 0.0;
@@ -644,10 +644,10 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
         // Call aggregator functions (ONLY WORK WITH TIME STEP DELAY FOR NOW) (LOCATION OF THIS CALL IS
         // NOT DETERMINED YET, FOR NOW HERE)
-        f_runAggregators();
+        runAggregators();
     }
 
-    private void f_initializeForecasts() {
+    private void initializeForecasts() {
         c_forecasts.clear();
         pf_ambientTemperature_degC = new ProfileForecaster(
                 null,
@@ -704,7 +704,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         c_forecasts.add(pf_CO2EmissionFactorElectricityImport_kgpkWh);
     }
 
-    public void f_runRapidSimulation() {
+    public void runRapidSimulation() {
         traceln(" ");
         traceln("*** Running headless simulation *** ");
         traceln(" ");
@@ -733,23 +733,23 @@ public class EnergyModel extends Agent implements I_EnergyData {
                     GC.v_liveData.activeEnergyCarriers,
                     GC.v_liveData.activeConsumptionEnergyCarriers,
                     GC.v_liveData.activeProductionEnergyCarriers,
-                    // f_initializeAccumulators();
+                    // initializeAccumulators();
                     GC.v_liveAssetsMetaData.activeAssetFlows
             );
-            // f_resetStates resets the accumulators in rapidrundata, so must be after copying the
+            // resetStates resets the accumulators in rapidrundata, so must be after copying the
             // previous run data
-            GC.f_resetStates(p_timeVariables);
+            GC.resetStates(p_timeVariables);
         }
         for (GridConnection GC : c_subGridConnections) {
-            GC.f_resetStates(p_timeVariables);
+            GC.resetStates(p_timeVariables);
         }
 
         for (GridNode GN : pop_gridNodes) {
-            GN.f_resetStates(p_timeParameters);
+            GN.resetStates(p_timeParameters);
         }
 
         for (ConnectionOwner CO : pop_connectionOwners) {
-            CO.f_resetStates();
+            CO.resetStates();
         }
 
         for (EnergyCoop EC : pop_energyCoops) {
@@ -760,7 +760,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
             }
             EC.v_rapidRunData = new RapidRunData(p_timeParameters, true);
             EC.v_rapidRunData.assetsMetaData = EC.v_liveAssetsMetaData.getClone();
-            EC.v_rapidRunData.assetsMetaData.saveActiveAssetAndCapacities(EC.f_getAllChildMemberGridConnections());
+            EC.v_rapidRunData.assetsMetaData.saveActiveAssetAndCapacities(EC.getAllChildMemberGridConnections());
             EC.v_rapidRunData.connectionMetaData = EC.v_liveConnectionMetaData.getClone();
             EC.v_rapidRunData.setStoreTotalAssetFlows(true);
             EC.v_rapidRunData.initializeAccumulators(
@@ -769,7 +769,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
                     EC.v_liveData.activeProductionEnergyCarriers,
                     EC.v_liveAssetsMetaData.activeAssetFlows
             );
-            EC.f_resetStates();
+            EC.resetStates();
         }
 
         c_profiles.forEach(p -> p.updateValue(p_timeParameters.getRunStartTime_h()));
@@ -786,10 +786,10 @@ public class EnergyModel extends Agent implements I_EnergyData {
                 v_liveData.activeEnergyCarriers,
                 v_liveData.activeConsumptionEnergyCarriers,
                 v_liveData.activeProductionEnergyCarriers,
-                // f_initializeAccumulators();
+                // initializeAccumulators();
                 v_liveAssetsMetaData.activeAssetFlows
         );
-        f_resetAnnualValues();
+        resetAnnualValues();
 
         v_isRapidRun = true;
         //// Run energy calculations loop
@@ -800,23 +800,23 @@ public class EnergyModel extends Agent implements I_EnergyData {
             // Update time-series for model-wide variables (such as temps, wind, etc.)
             double startTime = System.currentTimeMillis();
             p_timeVariables.updateTimeVariables(v_timeStepsElapsed, p_timeParameters);
-            f_updateTimeseries();
+            updateTimeseries();
             v_timeSeriesRuntime_ms += (System.currentTimeMillis() - startTime);
             // Operate assets on each gridConnection
             startTime = System.currentTimeMillis();
-            f_calculateGridConnectionFlows();
+            calculateGridConnectionFlows();
             v_gridConnectionsRuntime_ms += (System.currentTimeMillis() - startTime);
             // Calculate grid node flows
             startTime = System.currentTimeMillis();
-            f_calculateGridnodeFlows();
+            calculateGridnodeFlows();
             v_gridNodesRuntime_ms += (System.currentTimeMillis() - startTime);
             // Financial accounting of energy flows
             startTime = System.currentTimeMillis();
-            f_calculateActorFlows();
+            calculateActorFlows();
             v_financialsRuntime_ms += (System.currentTimeMillis() - startTime);
             // Update elektriciteitsprijzen
             startTime = System.currentTimeMillis();
-            f_updatePricesForNextTimestep();
+            updatePricesForNextTimestep();
             v_incentivesRuntime_ms += (System.currentTimeMillis() - startTime);
             // Run rapid data logging
             v_rapidRunData.addTimeStep(
@@ -836,10 +836,10 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
         //// Caclulate KPIs
         double startTime = System.currentTimeMillis();
-        f_storeOriginalRapidRunData();
-        f_calculateKPIs();
+        storeOriginalRapidRunData();
+        calculateKeyPerformanceIndicators();
         // Perform energy balance check
-        f_performEnergyBalanceCheck();
+        performEnergyBalanceCheck();
 
         v_kpiCalcsRuntime_ms = (System.currentTimeMillis() - startTime);
 
@@ -849,7 +849,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         p_timeVariables.updateTimeVariables(v_timeStepsElapsed, p_timeParameters);
 
         for (GridConnection GC : c_gridConnections) {
-            GC.f_resetStatesAfterRapidRun();
+            GC.resetStatesAfterRapidRun();
         }
 
         for (EnergyCoop EC : pop_energyCoops) {
@@ -870,7 +870,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         c_forecasts.forEach(p -> p.initializeForecast(p_timeVariables.getT_h()));
     }
 
-    private void f_storeOriginalRapidRunData() {
+    private void storeOriginalRapidRunData() {
         for (GCUtility GC : UtilityConnections) {
             if (GC.v_originalRapidRunData == null && GC.p_owner != null && GC.p_owner.p_detailedCompany) {
                 GC.v_originalRapidRunData = GC.v_rapidRunData;
@@ -883,18 +883,18 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
     }
 
-    public void f_calculateKPIs() {
-        pop_gridNodes.forEach(gn -> gn.f_calculateKPIs());
+    public void calculateKeyPerformanceIndicators() {
+        pop_gridNodes.forEach(gn -> gn.calculateKeyPerformanceIndicators());
 
-        pop_energyCoops.forEach(ec -> ec.f_calculateKPIs());
+        pop_energyCoops.forEach(ec -> ec.calculateKeyPerformanceIndicators());
         // Totals from accumulators:
         v_totalElectricityConsumed_MWh = v_rapidRunData.getTotalElectricityConsumed_MWh();
         v_totalElectricityProduced_MWh = v_rapidRunData.getTotalElectricityProduced_MWh();
 
         v_totalEnergyConsumed_MWh = v_rapidRunData.getTotalEnergyConsumed_MWh();
         v_totalEnergyProduced_MWh = v_rapidRunData.getTotalEnergyProduced_MWh();
-        v_totalEnergyImport_MWh = v_rapidRunData.am_totalBalanceAccumulators_kW.totalIntegralPos_kWh() / 1000;
-        v_totalEnergyExport_MWh = -v_rapidRunData.am_totalBalanceAccumulators_kW.totalIntegralNeg_kWh() / 1000;
+        v_totalEnergyImport_MWh = v_rapidRunData.am_totalBalanceAccumulators_kW.totalIntegralPositive_kWh() / 1000;
+        v_totalEnergyExport_MWh = -v_rapidRunData.am_totalBalanceAccumulators_kW.totalIntegralNegative_kWh() / 1000;
         v_totalEnergyCurtailed_MWh = v_rapidRunData.getTotalEnergyCurtailed_MWh();
         // Electricity self consumption
         v_individualSelfSufficiency_fr = sum(c_gridConnections, gc -> gc.v_rapidRunData.getTotalElectricitySelfConsumed_MWh()) / v_totalElectricityConsumed_MWh;
@@ -910,48 +910,48 @@ public class EnergyModel extends Agent implements I_EnergyData {
         traceln("Energy export: " + v_totalEnergyExport_MWh + " MWh");
     }
 
-    public void f_resetAnnualValues() {
+    public void resetAnnualValues() {
         v_rapidRunData.resetAccumulators(
                 v_liveData.activeEnergyCarriers,
                 v_liveData.activeConsumptionEnergyCarriers,
-                // f_initializeAccumulators();
+                // initializeAccumulators();
                 v_liveData.activeProductionEnergyCarriers
         );
         // Others
         // acc_totalDLRfactor_f.reset();
     }
 
-    public void f_runTimestep() {
+    public void runTimestep() {
         if (p_timeVariables.getAnyLogicTime_h() != 0.0
                 && p_timeVariables.getAnyLogicTime_h() % p_timeParameters.getRunDuration_h() == 0.0
         ) {
-            f_loopSimulation();
+            loopSimulation();
         }
         // The very first step is to update time variables
         p_timeVariables.updateTimeVariables(v_timeStepsElapsed, p_timeParameters);
         // Update tijdreeksen in leesbare variabelen
-        f_updateTimeseries();
+        updateTimeseries();
         // Operate assets on each gridConnection
-        f_calculateGridConnectionFlows();
+        calculateGridConnectionFlows();
         // Calculate grid node flows
-        f_calculateGridnodeFlows();
+        calculateGridnodeFlows();
         // Financial accounting of energy flows
-        f_calculateActorFlows();
+        calculateActorFlows();
         // Update elektriciteitsprijzen
-        f_updatePricesForNextTimestep();
+        updatePricesForNextTimestep();
         // Update live data
-        f_updateLiveData();
+        updateLiveData();
 
         v_timeStepsElapsed++;
     }
 
-    private void f_buildGridNodeTree() {
+    private void buildGridNodeTree() {
         // Initialize top level grid values
         double topLevelElectricGridCapacity_kW = 0;
         boolean topLevelGridCapacitiesKnown = true;
         // First make all links between GridNodes
         for (GridNode GN : pop_gridNodes) {
-            GN.f_connectToParentNode();
+            GN.connectToParentNode();
         }
         // First clear list (needed after deserialisation)
         c_gridNodeExecutionList.clear();
@@ -967,7 +967,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
             // p_parentNodeID can be null no problemo.
             // if (GN.p_parentNodeID == null) {
             if (parentNode == null) {
-                f_gridNodeRecursiveAdd(GN);
+                gridNodeRecursiveAdd(GN);
                 if (GN.p_energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
                     topLevelElectricGridCapacity_kW += GN.p_capacity_kW;
                     if (!GN.p_realCapacityAvailable) {
@@ -1000,16 +1000,16 @@ public class EnergyModel extends Agent implements I_EnergyData {
         // traceln("Grid Node execution list: %s", c_gridNodeExecutionList );
     }
 
-    public void f_gridNodeRecursiveAdd(GridNode GN) {
+    public void gridNodeRecursiveAdd(GridNode GN) {
         c_gridNodeExecutionList.add(GN);
-        // The field, not f_getConnectedGridNodes: that getter refuses to answer before initialization, and this runs
+        // The field, not getConnectedGridNodes: that getter refuses to answer before initialization, and this runs
         // during it.
         for (GridNode GNchild : GN.c_connectedGridNodes) {
-            f_gridNodeRecursiveAdd(GNchild);
+            gridNodeRecursiveAdd(GNchild);
         }
     }
 
-    public ArrayList<GridConnection> f_getActiveGridConnections() {
+    public ArrayList<GridConnection> getActiveGridConnections() {
         ArrayList<GridConnection> copyOfGridConnectionList = new ArrayList<>(c_gridConnections);
         copyOfGridConnectionList.removeAll(Arrays.asList(
                 // Remove all default gridconnections (no flex control, only used
@@ -1019,7 +1019,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return copyOfGridConnectionList;
     }
 
-    public void f_initializeEngine() {
+    public void initializeEngine() {
         // What if this function is accidently called twice? Need to start with a clean sheet?
         if (b_isInitialized) {
             throw new RuntimeException("Error: Engine was initalized a second time.");
@@ -1056,12 +1056,12 @@ public class EnergyModel extends Agent implements I_EnergyData {
         // DayOfWeek.from(localDate).name(), v_dayOfWeek1jan);
         // Initialize all agents in the correct order, creating all connections. What about setting
         // initial values? And how about repeated simulations?
-        f_buildGridNodeTree();
-        c_gridConnections.forEach(GC -> GC.f_initialize(p_timeParameters, p_timeVariables));
+        buildGridNodeTree();
+        c_gridConnections.forEach(GC -> GC.initialize(p_timeParameters, p_timeVariables));
         // Only relevant for deserialisation:
-        c_pausedGridConnections.forEach(GC -> GC.f_initialize(p_timeParameters, p_timeVariables));
+        c_pausedGridConnections.forEach(GC -> GC.initialize(p_timeParameters, p_timeVariables));
 
-        pop_connectionOwners.forEach(CO -> CO.f_initialize());
+        pop_connectionOwners.forEach(CO -> CO.initialize());
         // Initializing Live Data Class
         v_liveAssetsMetaData.updateActiveAssetData(c_gridConnections);
         for (GridConnection GC : c_gridConnections) {
@@ -1070,26 +1070,26 @@ public class EnergyModel extends Agent implements I_EnergyData {
             v_liveData.activeProductionEnergyCarriers.addAll(GC.v_liveData.activeProductionEnergyCarriers);
         }
         // Loop over populations to check v_ispaused
-        f_initializePause();
+        initializePause();
 
-        //Needs to happen after f_initializePause!
-        pop_energyCoops.forEach(EC -> EC.f_initialize(
+        //Needs to happen after initializePause!
+        pop_energyCoops.forEach(EC -> EC.initialize(
                 // Not yet robust when there is no supplier initialized!
                 p_timeParameters
         ));
 
         for (GridNode GN : c_gridNodeExecutionList) {
-            GN.f_initializeGridnode();
+            GN.initializeGridnode();
         }
 
         v_liveData.connectionMetaData.setContractedDeliveryCapacityKnown(false);
         v_liveData.connectionMetaData.setContractedFeedinCapacityKnown(false);
         v_liveData.connectionMetaData.setPhysicalCapacityKnown(false);
 
-        f_initializeForecasts();
+        initializeForecasts();
 
-        f_initializeLiveDataSets();
-        // f_initializeAccumulators();
+        initializeLiveDataSets();
+        // initializeAccumulators();
         // Use parallelisation?
         if (c_gridConnections.size() > 100) {
             b_parallelizeGridConnections = true;
@@ -1101,19 +1101,19 @@ public class EnergyModel extends Agent implements I_EnergyData {
         b_isInitialized = true;
     }
 
-    public ArrayList<ConnectionOwner> f_getConnectionOwners() {
+    public ArrayList<ConnectionOwner> getConnectionOwners() {
         return c_connectionOwners;
     }
 
-    public double f_getTopLevelGridCapacity_kW() {
+    public double getTopLevelGridCapacity_kW() {
         return v_liveConnectionMetaData.getPhysicalCapacity_kW();
     }
 
-    public ArrayList<EA> f_getEnergyAssets() {
+    public ArrayList<EA> getEnergyAssets() {
         return c_energyAssets;
     }
 
-    public List<GridNode> f_getNonRootGridNodes() {
+    public List<GridNode> getNonRootGridNodes() {
         var topGridNodes = new ArrayList<GridNode>();
 
         for (var gridNode : this.pop_gridNodes) {
@@ -1125,48 +1125,48 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return Collections.unmodifiableList(topGridNodes);
     }
 
-    void f_initializePause() {
+    void initializePause() {
         for (GridConnection GC : UtilityConnections) {
             if (!GC.v_isActive) {
-                GC.f_setActive(false, p_timeParameters, p_timeVariables);
+                GC.setActive(false, p_timeParameters, p_timeVariables);
             }
         }
         for (GridConnection GC : EnergyProductionSites) {
             if (!GC.v_isActive) {
-                GC.f_setActive(false, p_timeParameters, p_timeVariables);
+                GC.setActive(false, p_timeParameters, p_timeVariables);
             }
         }
         for (GridConnection GC : EnergyConversionSites) {
             if (!GC.v_isActive) {
-                GC.f_setActive(false, p_timeParameters, p_timeVariables);
+                GC.setActive(false, p_timeParameters, p_timeVariables);
             }
         }
         for (GridConnection GC : GridBatteries) {
             if (!GC.v_isActive) {
-                GC.f_setActive(false, p_timeParameters, p_timeVariables);
+                GC.setActive(false, p_timeParameters, p_timeVariables);
             }
         }
         for (GridConnection GC : PublicChargers) {
             if (!GC.v_isActive) {
-                GC.f_setActive(false, p_timeParameters, p_timeVariables);
+                GC.setActive(false, p_timeParameters, p_timeVariables);
             }
         }
         for (GridConnection GC : DistrictHeatingSystems) {
             if (!GC.v_isActive) {
-                GC.f_setActive(false, p_timeParameters, p_timeVariables);
+                GC.setActive(false, p_timeParameters, p_timeVariables);
             }
         }
     }
 
-    public void f_addProfile(ProfilePointer profile) {
+    public void addProfile(ProfilePointer profile) {
         c_profiles.add(profile);
     }
 
-    public ArrayList<GridConnection> f_getPausedGridConnections() {
+    public ArrayList<GridConnection> getPausedGridConnections() {
         return c_pausedGridConnections;
     }
 
-    public ProfilePointer f_findProfile(String assetName) {
+    public ProfilePointer findProfile(String assetName) {
         ProfilePointer profilePointer = findFirst(c_profiles, p -> p.getName().equals(assetName));
         // traceln("EAConsumption with name %s found profile asset: %s", assetName, profilePointer);
         if (profilePointer == null) {
@@ -1181,7 +1181,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
      * go into pp_dayAheadElectricityPricing_eurpMWh, the profile every algorithm and forecaster already uses. Used per
      * scenario; the reset to the current scenario brings the original price back.
      */
-    public void f_setElectricityPriceScenarioYear(int scenarioYear) {
+    public void setElectricityPriceScenarioYear(int scenarioYear) {
         ProfilePointer price = c_electricityPricePerScenarioYear_eurpMWh.get(scenarioYear);
         if (price == null) {
             throw new IllegalArgumentException("No electricity price for scenario year " + scenarioYear + "; there are " + c_electricityPricePerScenarioYear_eurpMWh.keySet());
@@ -1191,7 +1191,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         v_electricityPriceScenarioYear = scenarioYear;
     }
 
-    void f_updateLiveData() {
+    void updateLiveData() {
         // Current timestep
         double currentTime_h = p_timeVariables.getAnyLogicTime_h();
 
@@ -1210,7 +1210,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         );
     }
 
-    void f_initializeLiveDataSets() {
+    void initializeLiveDataSets() {
         v_liveData.dsm_liveDemand_kW.createEmptyDataSets(
                 v_liveData.activeEnergyCarriers,
                 roundToInt(168 / p_timeParameters.getTimeStep_h())
@@ -1234,21 +1234,21 @@ public class EnergyModel extends Agent implements I_EnergyData {
     ) {
         GridConnection gc;
         if (gcClassType == GCDistrictHeating.class) {
-            gc = add_DistrictHeatingSystems();
+            gc = addDistrictHeatingSystem();
         } else if (gcClassType == GCEnergyConversion.class) {
-            gc = add_EnergyConversionSites();
+            gc = addEnergyConversionSite();
         } else if (gcClassType == GCEnergyProduction.class) {
-            gc = add_EnergyProductionSites();
+            gc = addEnergyProductionSite();
         } else if (gcClassType == GCGridBattery.class) {
-            gc = add_GridBatteries();
+            gc = addGridBattery();
         } else if (gcClassType == GCHouse.class) {
-            gc = add_Houses();
+            gc = addHouse();
         } else if (gcClassType == GCNeighborhood.class) {
-            gc = add_Neighborhoods();
+            gc = addNeighborhood();
         } else if (gcClassType == GCPublicCharger.class) {
-            gc = add_PublicChargers();
+            gc = addPublicCharger();
         } else if (gcClassType == GCUtility.class) {
-            gc = add_UtilityConnections();
+            gc = addUtilityConnection();
         } else {
             throw new RuntimeException("gcClassType needs to be a child of the abstract GridConnection");
         }
@@ -1265,21 +1265,21 @@ public class EnergyModel extends Agent implements I_EnergyData {
         gc.v_liveConnectionMetaData.setCapacities_kW(0, 0, 0);
         gc.v_liveConnectionMetaData.setCapacitiesKnown(false, false, false);
 
-        gc.f_initialize(p_timeParameters, p_timeVariables);
+        gc.initialize(p_timeParameters, p_timeVariables);
 
         return gc;
     }
 
-    public EnergyCoop f_addEnergyCoop(
+    public EnergyCoop addEnergyCoop(
             List<GridConnection> gcList, TimeParameters timeParameters, String actorId) {
-        return f_addEnergyCoop(gcList, timeParameters, actorId, UUID.randomUUID().toString());
+        return addEnergyCoop(gcList, timeParameters, actorId, UUID.randomUUID().toString());
     }
 
     /** With the id the coop goes by, for a coop that takes the place of an earlier one. */
-    public EnergyCoop f_addEnergyCoop(
+    public EnergyCoop addEnergyCoop(
             List<GridConnection> gcList, TimeParameters timeParameters, String actorId, String uid) {
         // Add energyCoop
-        EnergyCoop energyCoop = add_pop_energyCoops(uid);
+        EnergyCoop energyCoop = addEmptyEnergyCoop(uid);
         energyCoop.p_actorID = actorId;
         // Connect GCs, connectionOwners and energyCoop and gather data
         /*for(GridConnection gc : gcList) {
@@ -1288,18 +1288,18 @@ public class EnergyModel extends Agent implements I_EnergyData {
     	} else {
     		gc.p_owner.p_actorGroup = "member";
     		gc.p_owner.p_coopParent = energyCoop;
-    		gc.p_owner.f_initialize();
+    		gc.p_owner.initialize();
     	}
     }*/
         // Initialisation, collecting data and calculating KPIs.
-        energyCoop.f_initializeCustomCoop(gcList, timeParameters);
+        energyCoop.initializeCustomCoop(gcList, timeParameters);
         // Adding this coop to the list of coops in the GC
         gcList.forEach(gc -> gc.c_parentCoops.add(energyCoop));
         // Return energyCoop to caller
         return energyCoop;
     }
 
-    public void f_removeEnergyCoop(
+    public void removeEnergyCoop(
             EnergyCoop energyCoop,
             TimeParameters timeParameters,
             TimeVariables timeVariables
@@ -1308,53 +1308,53 @@ public class EnergyModel extends Agent implements I_EnergyData {
         for (Agent CO : energyCoop.c_coopCustomers) {
             if (CO instanceof ConnectionOwner) {
                 ((ConnectionOwner) CO).p_coopParent = null;
-                ((ConnectionOwner) CO).f_initialize();
+                ((ConnectionOwner) CO).initialize();
             }
         }
 
         for (Agent CO : energyCoop.c_coopMembers) {
             if (CO instanceof ConnectionOwner) {
                 ((ConnectionOwner) CO).p_coopParent = null;
-                ((ConnectionOwner) CO).f_initialize();
+                ((ConnectionOwner) CO).initialize();
             }
         }
         // Removing this coop from the list of coops in the GC
-        for (GridConnection GC : energyCoop.f_getAllChildMemberGridConnections()) {
+        for (GridConnection GC : energyCoop.getAllChildMemberGridConnections()) {
             GC.c_parentCoops.remove(energyCoop);
             if (GC instanceof GCGridBattery
-                    && GC.f_getBatteryManagement() instanceof BatteryManagementPeakShaving
-                    && ((BatteryManagementPeakShaving) GC.f_getBatteryManagement()).getTargetType() == OL_ResultScope.ENERGYCOOP) {
-                ((BatteryManagementPeakShaving) GC.f_getBatteryManagement()).setTarget(null);
-                ((BatteryManagementPeakShaving) GC.f_getBatteryManagement()).setTargetType(OL_ResultScope.ENERGYCOOP);
-                GC.f_setActive(false, timeParameters, timeVariables);
+                    && GC.getBatteryManagement() instanceof BatteryManagementPeakShaving
+                    && ((BatteryManagementPeakShaving) GC.getBatteryManagement()).getTargetType() == OL_ResultScope.ENERGYCOOP) {
+                ((BatteryManagementPeakShaving) GC.getBatteryManagement()).setTarget(null);
+                ((BatteryManagementPeakShaving) GC.getBatteryManagement()).setTargetType(OL_ResultScope.ENERGYCOOP);
+                GC.setActive(false, timeParameters, timeVariables);
             }
         }
         // Remove energyCoop from pop_energyCoops.
-        remove_pop_energyCoops(energyCoop);
+        removeEnergyCoopFromList(energyCoop);
     }
 
-    public void f_updateActiveAssetsMetaData() {
+    public void updateActiveAssetsMetaData() {
         // Update main area
-        v_liveAssetsMetaData.updateActiveAssetData(f_getAllGridConnections());
+        v_liveAssetsMetaData.updateActiveAssetData(getAllGridConnections());
         // Update coop
         if (pop_energyCoops.size() > 0) {
             pop_energyCoops.get(pop_energyCoops.size() - 1).v_liveAssetsMetaData.updateActiveAssetData(pop_energyCoops
                 .get(pop_energyCoops.size() - 1)
-                .f_getAllChildMemberGridConnections()
+                .getAllChildMemberGridConnections()
             );
         }
         // Update grid connection active asset data
-        for (GridConnection GC : f_getAllGridConnections()) {
+        for (GridConnection GC : getAllGridConnections()) {
             GC.v_liveAssetsMetaData.updateActiveAssetData(new ArrayList<>(List.of(GC)));
         }
     }
 
-    void f_updateAmbientDependentAssets() {
+    void updateAmbientDependentAssets() {
         // Update environmental conditions for relevant energy assets
         for (EA e : c_ambientDependentAssets) {
             if (e instanceof EAStorageHeat) {
                 // includes EABuilding
-                switch (((EAStorageHeat) e).getAmbientTempType()) {
+                switch (((EAStorageHeat) e).getAmbientTemperatureType()) {
                     case FIXED:
                         // Do nothing, use preset ambient temp
                         break;
@@ -1386,7 +1386,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
                 }
             }
             if (e instanceof EAConversionHeatPump hp) {
-                switch (((EAConversionHeatPump) e).getAmbientTempType()) {
+                switch (((EAConversionHeatPump) e).getAmbientTemperatureType()) {
                     case FIXED:
                         // Do nothing, use preset ambient temp
                         break;
@@ -1425,9 +1425,9 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
     }
 
-    void f_performEnergyBalanceCheck() {
+    void performEnergyBalanceCheck() {
         // Get battery energy use for balance check
-        f_sumBatteryUse();
+        sumBatteryUse();
         // *** Total energy balance ***
         double deltaThermalEnergySinceStart_MWh = 0;
         double totalAmbientHeating_MWh = 0;
@@ -1565,7 +1565,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         }
     }
 
-    public void f_startAfterDeserialisation() {
+    public void startAfterDeserialisation() {
         // Reconstruct the LiveData class
         /*v_liveData = new LiveData(this);
     v_liveData.activeEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
@@ -1585,16 +1585,16 @@ public class EnergyModel extends Agent implements I_EnergyData {
         fm_heatFromEnergyCarrier_kW = new FlowsMap();
         fm_consumptionForHeating_kW = new FlowsMap();
         // Reconstruct the LiveData class in the EnergyCoops
-        pop_energyCoops.forEach(ec -> ec.f_startAfterDeserialisation(p_timeParameters));
+        pop_energyCoops.forEach(ec -> ec.startAfterDeserialisation(p_timeParameters));
         // Reconstruct the LiveData class in the GridConnections and add EnergyCarriers
         List<GridConnection> allGridConnections = new ArrayList<>(c_gridConnections);
         allGridConnections.addAll(c_pausedGridConnections);
 
-        allGridConnections.forEach(gc -> gc.f_startAfterDeserialisation(p_timeParameters, p_timeVariables));
+        allGridConnections.forEach(gc -> gc.startAfterDeserialisation(p_timeParameters, p_timeVariables));
         // The line above also added the asset flows of the paused connections, keep only those of the active ones
-        f_updateActiveAssetsMetaData();
+        updateActiveAssetsMetaData();
         for (GridNode GN : c_gridNodeExecutionList) {
-            GN.f_initializeGridnode();
+            GN.initializeGridnode();
         }
         // Initialize time and date
         // v_hourOfYearStart=hourOfYearPerMonth[getMonth()] + (getDayOfMonth()-1)*24;
@@ -1629,14 +1629,14 @@ public class EnergyModel extends Agent implements I_EnergyData {
     //startDate.set
     getEngine().setStartDate(startDate);
     */
-        f_initializeForecasts();
+        initializeForecasts();
 
-        f_initializeLiveDataSets();
+        initializeLiveDataSets();
 
         b_isDeserialised = true;
     }
 
-    public Pair<DataSetMap, DataSetMap> f_getPeakWeekDataSets() {
+    public Pair<DataSetMap, DataSetMap> getPeakWeekDataSets() {
         double[] elecBalance_kW =
                 v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW();
         double timeStep_h = p_timeParameters.getTimeStep_h();
@@ -1665,23 +1665,23 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return new Pair<>(peakImportWeekAssetFlows, peakExportWeekAssetFlows);
     }
 
-    public List<GridConnection> f_getGridConnectionsCollectionPointer() {
+    public List<GridConnection> getGridConnectionsCollectionPointer() {
         return this.c_gridConnections;
     }
 
-    public List<GridConnection> f_getPausedGridConnectionsCollectionPointer() {
+    public List<GridConnection> getPausedGridConnectionsCollectionPointer() {
         return this.c_pausedGridConnections;
     }
 
-    void f_runAggregators() {
+    void runAggregators() {
         // Function used to perform central management functions (like setpoint battery steering)
         // Run energy coop aggrator
         for (EnergyCoop EC : pop_energyCoops) {
-            EC.f_operateAggregatorEnergyManagement(p_timeVariables);
+            EC.operateAggregatorEnergyManagement(p_timeVariables);
         }
     }
 
-    public Date f_getDate() {
+    public Date getDate() {
         Date startDate = getEngine().getStartDate();
         long startDateUnixTime_ms = startDate.getTime();
         long runtime_ms = (long) (v_timeStepsElapsed * p_timeParameters.getTimeStep_h() * 60 * 60 * 1000);
@@ -1690,18 +1690,18 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return date;
     }
 
-    void f_loopSimulation() {
+    void loopSimulation() {
         v_liveSimLoopCount++;
         v_timeStepsElapsed = 0;
-        // The trip trackers restart from the clock, which f_runTimestep only moves after this.
+        // The trip trackers restart from the clock, which runTimestep only moves after this.
         p_timeVariables.updateTimeVariables(v_timeStepsElapsed, p_timeParameters);
         c_gridConnections.forEach(GC -> GC.restartTripTrackers(p_timeVariables));
-        f_getAllGridConnections().forEach(GC -> GC.c_chargingSessions.forEach(cs -> cs.restartSessionIndex(GC.p_chargePoint)));
-        f_clearAllLiveDatasets();
+        getAllGridConnections().forEach(GC -> GC.c_chargingSessions.forEach(cs -> cs.restartSessionIndex(GC.p_chargePoint)));
+        clearAllLiveDatasets();
         traceln("The simulation has been looped.");
     }
 
-    void f_clearAllLiveDatasets() {
+    void clearAllLiveDatasets() {
         // Note: We don't call createNewLiveDataSets on the LiveData, that creates new references which
         // would require the results UI to reload.
         // Energy Model
@@ -1713,7 +1713,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         c_pausedGridConnections.forEach(GC -> GC.v_liveData.resetLiveDatasets());
     }
 
-    public ArrayList<GridConnection> f_getAllGridConnections() {
+    public ArrayList<GridConnection> getAllGridConnections() {
         ArrayList<GridConnection> copyOfGridConnectionList = new ArrayList<>(c_gridConnections);
         copyOfGridConnectionList.addAll(c_pausedGridConnections);
         copyOfGridConnectionList.removeAll(Arrays.asList(
@@ -1724,11 +1724,11 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return copyOfGridConnectionList;
     }
 
-    public void f_checkConfiguration() {
-        c_gridConnections.forEach(gc -> gc.f_checkConfiguration());
+    public void checkConfiguration() {
+        c_gridConnections.forEach(gc -> gc.checkConfiguration());
     }
 
-    public List<GridNode> f_getRootGridNodes() {
+    public List<GridNode> getRootGridNodes() {
         var topGridNodes = new ArrayList<GridNode>();
 
         for (var gridNode : this.pop_gridNodes) {
@@ -1743,7 +1743,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
     public double getCurrentInstalledBatteryCapacity_kWh() {
         double currentInstalledBatteryCapacity_kWh = 0.0;
         for (GridConnection gc : c_gridConnections) {
-            if (gc.f_isActive()) {
+            if (gc.isActive()) {
                 currentInstalledBatteryCapacity_kWh += gc.getCurrentInstalledBatteryCapacity_kWh();
             }
         }

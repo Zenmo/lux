@@ -20,7 +20,7 @@ public abstract class EAFixed extends EA {
     public EAFixed() {
     }
 
-    public FlowPacket f_updateAllFlows(TimeVariables timeVariables) {
+    public FlowPacket updateAllFlows(TimeVariables timeVariables) {
         operate(timeVariables);
         FlowsMap flowsMapCopy = new FlowsMap();
         ValueMap assetFlowsMapCopy = new ValueMap(OL_AssetFlowCategories.class);

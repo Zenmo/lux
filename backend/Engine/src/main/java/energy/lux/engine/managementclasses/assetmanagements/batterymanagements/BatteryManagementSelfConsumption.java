@@ -45,7 +45,7 @@ public class BatteryManagementSelfConsumption implements I_BatteryManagement {
      */
     public void manageBattery(TimeVariables timeVariables) {
         if (gc.p_batteryAsset != null && gc.p_batteryAsset.getStorageCapacity_kWh() > 0) {
-            gc.f_updateFlexAssetFlows(
+            gc.updateFlexAssetFlows(
                     gc.p_batteryAsset,
                     -gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) / gc.p_batteryAsset.getCapacityElectric_kW(),
                     timeVariables

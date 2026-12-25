@@ -18,10 +18,10 @@ property = "type"
         )
 public interface I_HeatingAsset {
     public // Map with a single entry for the energycarrier that is
-    FlowsMap get_heatFromEnergyCarrier_kW();
+    FlowsMap getHeatFromEnergyCarrier_kW();
 
     // 'burned'
     public // Map with a single entry for the energycarrier that is
-    FlowsMap get_consumptionForHeating_kW();
+    FlowsMap getConsumptionForHeating_kW();
     // 'burned'
 }

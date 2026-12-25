@@ -54,7 +54,7 @@ public class IronPowderAveragesTest {
 
             assertEquals(
                     0.069,
-                    averages.economicAVGC().getAvgCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.IRON_POWDER),
+                    averages.economicAVGC().getAverageCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.IRON_POWDER),
                     TOL
             );
         }
@@ -66,13 +66,13 @@ public class IronPowderAveragesTest {
         OL_EnergyAssetType burner = OL_EnergyAssetType.IRON_POWDER_BURNER;
 
         // Per kW of iron powder going in: 500 EUR per kW of heat at 95% efficiency, and 2.5% of that each year.
-        assertEquals(475.0, costs.getAvgAssetSizeDependentCAPEX_eurpkW(burner), TOL);
-        assertEquals(11.875, costs.getAvgAssetSizeDependentMaintenance_eurpkWpyr(burner), TOL);
-        assertEquals(20.0, costs.getAvgAssetLifeTime_yr(burner), TOL);
-        assertEquals(0.0, costs.getAvgAssetBaseCAPEX_eur(burner), TOL);
-        assertEquals(0.0, costs.getAvgAssetBaseMaintenance_eurpyr(burner), TOL);
-        assertEquals(0.0, costs.getAvgAssetStorageDependentCAPEX_eurpkWh(burner), TOL);
-        assertEquals(0.0, costs.getAvgAssetStorageDependentMaintenance_eurpkWhpyr(burner), TOL);
+        assertEquals(475.0, costs.getAverageAssetSizeDependentCAPEX_eurpkW(burner), TOL);
+        assertEquals(11.875, costs.getAverageAssetSizeDependentMaintenance_eurpkWpyr(burner), TOL);
+        assertEquals(20.0, costs.getAverageAssetLifeTime_yr(burner), TOL);
+        assertEquals(0.0, costs.getAverageAssetBaseCAPEX_eur(burner), TOL);
+        assertEquals(0.0, costs.getAverageAssetBaseMaintenance_eurpyr(burner), TOL);
+        assertEquals(0.0, costs.getAverageAssetStorageDependentCAPEX_eurpkWh(burner), TOL);
+        assertEquals(0.0, costs.getAverageAssetStorageDependentMaintenance_eurpkWhpyr(burner), TOL);
     }
 
     private static AverageGCData averagesFor(int year) {

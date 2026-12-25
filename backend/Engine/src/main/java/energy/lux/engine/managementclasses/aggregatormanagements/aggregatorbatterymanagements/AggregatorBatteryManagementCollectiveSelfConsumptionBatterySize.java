@@ -33,13 +33,13 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionBatterySize
 
     public void manageExternalBatterySetpoints(TimeVariables timeVariables) {
         // Get all members that have a battery that is put on the external setpoint mode
-        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.f_getMemberGridConnectionsCollectionPointer(), GC -> GC.p_batteryAsset != null
-                && GC.f_getBatteryManagement() != null
-                && GC.f_getBatteryManagement() instanceof BatteryManagementExternalSetpoint);
+        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.getMemberGridConnectionsCollectionPointer(), GC -> GC.p_batteryAsset != null
+                && GC.getBatteryManagement() != null
+                && GC.getBatteryManagement() instanceof BatteryManagementExternalSetpoint);
 
         double collectiveChargeSetpoint_kW = 0;
         double sumOfBatteryCapacities_kWh = 0;
-        for (GridConnection GC : energyCoop.f_getMemberGridConnectionsCollectionPointer()) {
+        for (GridConnection GC : energyCoop.getMemberGridConnectionsCollectionPointer()) {
             double currentBatteryPowerElectric = 0;
             if (memberedGCWithSetpointBatteries.contains(GC)) {
                 currentBatteryPowerElectric = GC.fm_currentAssetFlows_kW.get(
@@ -54,7 +54,7 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionBatterySize
         for (int i = 0; i < memberedGCWithSetpointBatteries.size(); i++) {
             GridConnection GC = memberedGCWithSetpointBatteries.get(i);
             if (GC.p_batteryAsset != null) {
-                ((BatteryManagementExternalSetpoint) GC.f_getBatteryManagement())
+                ((BatteryManagementExternalSetpoint) GC.getBatteryManagement())
                     .setChargeSetpoint_kW(
                             collectiveChargeSetpoint_kW * (GC.p_batteryAsset
                                 // Divide summed charge-power proportional

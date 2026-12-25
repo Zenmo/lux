@@ -29,7 +29,7 @@ public class EngineProfileBuilder {
         
         //EPEX data
         // A profile pointer per scenario year; the model price starts as that of the scenario price year, and a scenario
-        // copies its own year into it (EnergyModel.f_setElectricityPriceScenarioYear).
+        // copies its own year into it (EnergyModel.setElectricityPriceScenarioYear).
         d.electricityPricePerScenarioYear_eurpMWh().forEach((year, values) -> energyModel.c_electricityPricePerScenarioYear_eurpMWh.put(year,
                 f_createProfilePointer("day_ahead_price_" + year + "_eurpMWh", args, ConversionUtil.doubleListToArray(values), OL_ProfileUnits.PRICE_EURPMWH, null, energyModel.p_timeParameters)));
         energyModel.pp_dayAheadElectricityPricing_eurpMWh = f_createEngineProfile(energyModel, "epex_price_eurpMWh", args, ConversionUtil.doubleListToArray(d.electricityPricePerScenarioYear_eurpMWh().get(d.scenarioPriceYear())), OL_ProfileUnits.PRICE_EURPMWH);
@@ -68,7 +68,7 @@ public class EngineProfileBuilder {
     public static ProfilePointer f_createEngineProfile(EnergyModel energyModel, String id, double[] args,
                                                          double[] vals, OL_ProfileUnits units) {
         ProfilePointer pp = f_createProfilePointer(id, args, vals, units, null, energyModel.p_timeParameters);
-        energyModel.f_addProfile(pp);
+        energyModel.addProfile(pp);
         return pp;
     }
 

@@ -132,7 +132,7 @@ public class EAFuelVehicle extends EAFixed implements I_Vehicle {
     }
 
     @Override
-    public FlowPacket f_updateAllFlows(TimeVariables timeVariables) {
+    public FlowPacket updateAllFlows(TimeVariables timeVariables) {
         flowsMap.put(this.energyCarrierConsumed, this.energyUse_kW);
         if (this.assetFlowCategory != null) {
             assetFlowsMap.put(this.assetFlowCategory, this.energyUse_kW);

@@ -60,8 +60,8 @@ class CoopLiveWeekTest {
     @Test
     void aNewGroupStartsWithThePastWeekOfItsSwitchedOnConnectionsAddedUpPerMoment() {
         // Made in two steps, like an energy hub: first the chosen connections, then one more.
-        EnergyCoop coop = energyModel.f_addEnergyCoop(new ArrayList<>(List.of(bakery, battery)), timeParameters, "group");
-        coop.f_addMemberGCs(new ArrayList<>(List.of(garage)), timeParameters);
+        EnergyCoop coop = energyModel.addEnergyCoop(new ArrayList<>(List.of(bakery, battery)), timeParameters, "group");
+        coop.addMemberGCs(new ArrayList<>(List.of(garage)), timeParameters);
 
         // The bakery plus the garage at every moment, each moment once. The switched-off battery does not count.
         List<Double> times = List.of(0.0, 0.25, 0.5, 0.75, 1.0);
@@ -76,10 +76,10 @@ class CoopLiveWeekTest {
 
     @Test
     void theGroupListsItsSwitchedOnConnectionsInOrder() {
-        EnergyCoop coop = energyModel.f_addEnergyCoop(new ArrayList<>(List.of(bakery, battery)), timeParameters, "group");
-        coop.f_addMemberGCs(new ArrayList<>(List.of(garage)), timeParameters);
+        EnergyCoop coop = energyModel.addEnergyCoop(new ArrayList<>(List.of(bakery, battery)), timeParameters, "group");
+        coop.addMemberGCs(new ArrayList<>(List.of(garage)), timeParameters);
 
-        assertEquals(List.of(bakery, garage), coop.f_getAllActiveChildMemberGridConnections());
+        assertEquals(List.of(bakery, garage), coop.getAllActiveChildMemberGridConnections());
     }
 
     @Test
@@ -87,7 +87,7 @@ class CoopLiveWeekTest {
         // A year run leaves the time variables at the next step; the step counter stays where it was.
         energyModel.p_timeVariables = new TimeVariables(energyModel.v_timeStepsElapsed, timeParameters);
 
-        EnergyCoop coop = energyModel.f_addEnergyCoop(
+        EnergyCoop coop = energyModel.addEnergyCoop(
                 new ArrayList<>(List.of(bakery, battery, garage)), timeParameters, "group");
 
         List<Double> times = List.of(0.0, 0.25, 0.5, 0.75, 1.0);

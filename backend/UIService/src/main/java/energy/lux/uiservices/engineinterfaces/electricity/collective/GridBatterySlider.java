@@ -71,7 +71,7 @@ public class GridBatterySlider implements I_InputDefImplementation {
     ) {
         double total_MWh = 0;
         for (GCGridBattery gc : gridBatteries) {
-            if (gc != sliderGC && gc.f_isActive()) {
+            if (gc != sliderGC && gc.isActive()) {
                 total_MWh += capacity_MWh(gc);
             }
         }
@@ -89,8 +89,8 @@ public class GridBatterySlider implements I_InputDefImplementation {
                 throw new RuntimeException("GCGridBattery found without p_batteryAsset");
             }
             EAStorageElectric batteryAsset = gc.p_batteryAsset;
-            if (!gc.f_isActive()) {
-                gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
+            if (!gc.isActive()) {
+                gc.setActive(true, em.p_timeParameters, em.p_timeVariables);
             }
 
             double allocatedElecticCapacity_kW =
@@ -108,7 +108,7 @@ public class GridBatterySlider implements I_InputDefImplementation {
             );
 
             if (allocatedStorageCapacity_kWh == 0) {
-                gc.f_setActive(false, em.p_timeParameters, em.p_timeVariables);
+                gc.setActive(false, em.p_timeParameters, em.p_timeVariables);
             }
         }
     }

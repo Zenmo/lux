@@ -34,7 +34,7 @@ public class BackupGeneratorGCBuilder {
 
         for (BackupGeneratorData dataBackupGenerator : c_backupGenerators) {
             if (!existing_backupGenerators.contains(dataBackupGenerator.gc_id())) {
-                backupGeneratorGC = energyModel.add_EnergyConversionSites();
+                backupGeneratorGC = energyModel.addEnergyConversionSite();
                 backupGeneratorGC.energyModel = energyModel;
                 backupGeneratorGC.onCreate();
 
@@ -62,7 +62,7 @@ public class BackupGeneratorGCBuilder {
 
                 ConnectionOwner owner;
                 if (!existing_actors.contains(backupGeneratorGC.p_ownerID)) {
-                    owner = energyModel.add_pop_connectionOwners();
+                    owner = energyModel.addConnectionOwner();
                     owner.energyModel = energyModel;
                     owner.onCreate();
 
@@ -71,7 +71,7 @@ public class BackupGeneratorGCBuilder {
                     existing_actors.add(owner.p_actorID);
                 }
                 else {
-                    owner = findFirst(energyModel.f_getConnectionOwners(), p -> p.p_actorID.equals(dataBackupGenerator.owner_id()));
+                    owner = findFirst(energyModel.getConnectionOwners(), p -> p.p_actorID.equals(dataBackupGenerator.owner_id()));
                 }
 
                 backupGeneratorGC.p_owner = owner;
@@ -113,7 +113,7 @@ public class BackupGeneratorGCBuilder {
         if (targetGridNode == null) {
             throw new RuntimeException("Backup generator " + backupGeneratorGC.p_gridConnectionID + " has no existing grid node (gridnode_id = " + backupGeneratorGC.p_parentNodeElectricID + ") to steer on.");
         }
-        backupGeneratorGC.f_setExternalAssetManagement(new BackupGeneratorManagementGridNodeCongestion(backupGeneratorGC, targetGridNode, energyModel.p_timeParameters));
+        backupGeneratorGC.setExternalAssetManagement(new BackupGeneratorManagementGridNodeCongestion(backupGeneratorGC, targetGridNode, energyModel.p_timeParameters));
     }
 
     protected OL_GISObjectType f_getGISObjectType(OL_EnergyCarriers energyCarrier) {

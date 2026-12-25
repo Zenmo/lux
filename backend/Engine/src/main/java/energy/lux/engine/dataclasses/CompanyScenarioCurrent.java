@@ -66,7 +66,7 @@ public class CompanyScenarioCurrent implements Serializable {
         this.currentPV_kW = currentPV_kW;
     }
 
-    public void setCurrentPV_orientation(OL_PVOrientation currentPV_orientation) {
+    public void setCurrentPVOrientation(OL_PVOrientation currentPV_orientation) {
         this.currentPV_orientation = currentPV_orientation;
     }
 
@@ -110,27 +110,27 @@ public class CompanyScenarioCurrent implements Serializable {
         this.currentHydrogenTrucks = currentHydrogenTrucks;
     }
 
-    public void setCurrentEVCars(Integer currentEVCars) {
+    public void setCurrentElectricCars(Integer currentEVCars) {
         this.currentEVCars = currentEVCars;
     }
 
-    public void setCurrentEVVans(Integer currentEVVans) {
+    public void setCurrentElectricVans(Integer currentEVVans) {
         this.currentEVVans = currentEVVans;
     }
 
-    public void setCurrentEVTrucks(Integer currentEVTrucks) {
+    public void setCurrentElectricTrucks(Integer currentEVTrucks) {
         this.currentEVTrucks = currentEVTrucks;
     }
 
-    public void setCurrentEVCarChargePower_kW(Double currentEVCarChargePower_kW) {
+    public void setCurrentElectricCarChargePower_kW(Double currentEVCarChargePower_kW) {
         this.currentEVCarChargePower_kW = currentEVCarChargePower_kW;
     }
 
-    public void setCurrentEVVanChargePower_kW(Double currentEVVanChargePower_kW) {
+    public void setCurrentElectricVanChargePower_kW(Double currentEVVanChargePower_kW) {
         this.currentEVVanChargePower_kW = currentEVVanChargePower_kW;
     }
 
-    public void setCurrentEVTruckChargePower_kW(Double currentEVTruckChargePower_kW) {
+    public void setCurrentElectricTruckChargePower_kW(Double currentEVTruckChargePower_kW) {
         this.currentEVTruckChargePower_kW = currentEVTruckChargePower_kW;
     }
 
@@ -154,7 +154,7 @@ public class CompanyScenarioCurrent implements Serializable {
         return NullUtil.zeroIfNull(currentPV_kW);
     }
 
-    public OL_PVOrientation getCurrentPV_orientation() {
+    public OL_PVOrientation getCurrentPVOrientation() {
         return this.currentPV_orientation;
     }
 
@@ -198,27 +198,27 @@ public class CompanyScenarioCurrent implements Serializable {
         return currentHydrogenTrucks;
     }
 
-    public Integer getCurrentEVCars() {
+    public Integer getCurrentElectricCars() {
         return currentEVCars;
     }
 
-    public Integer getCurrentEVVans() {
+    public Integer getCurrentElectricVans() {
         return currentEVVans;
     }
 
-    public Integer getCurrentEVTrucks() {
+    public Integer getCurrentElectricTrucks() {
         return currentEVTrucks;
     }
 
-    public Double getCurrentEVCarChargePower_kW() {
+    public Double getCurrentElectricCarChargePower_kW() {
         return currentEVCarChargePower_kW;
     }
 
-    public Double getCurrentEVVanChargePower_kW() {
+    public Double getCurrentElectricVanChargePower_kW() {
         return currentEVVanChargePower_kW;
     }
 
-    public Double getCurrentEVTruckChargePower_kW() {
+    public Double getCurrentElectricTruckChargePower_kW() {
         return currentEVTruckChargePower_kW;
     }
 

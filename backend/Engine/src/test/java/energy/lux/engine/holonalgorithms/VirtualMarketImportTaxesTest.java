@@ -50,7 +50,7 @@ public class VirtualMarketImportTaxesTest {
     }
 
     @Test
-    void anEVChargesFromThePVSurplusFirst() {
+    void anElectricVehicleChargesFromThePVSurplusFirst() {
         double[] houseLoad_kW = {1, 1, -3, -3, -3, 1, 1, 1};
         VirtualFlexAsset electricVehicle = new VirtualFlexAsset(11.0, 20, timeStep_h, houseLoad_kW.length, null);
         VirtualMarket market = createTaxedMarket(houseLoad_kW);

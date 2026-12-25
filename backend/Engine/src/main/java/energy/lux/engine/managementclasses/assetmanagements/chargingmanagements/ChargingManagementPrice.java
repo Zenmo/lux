@@ -54,7 +54,7 @@ public class ChargingManagementPrice implements I_ChargingManagement {
             double chargeNeedForNextTrip_kWh =
                     chargingRequest.getEnergyNeedForNextTrip_kWh() - chargingRequest
                 // Can be negative if recharging is not needed for next
-                .getCurrentSOC_kWh();
+                .getCurrentStateOfCharge_kWh();
             // trip!
             double remainingFlexTime_h = chargePoint
                 // measure of flexiblity left in current charging session.
@@ -65,7 +65,7 @@ public class ChargingManagementPrice implements I_ChargingManagement {
             double chargeSetpoint_kW = 0;
             if (remainingFlexTime_h <= 0 && chargeNeedForNextTrip_kWh > 0) {
                 // Must-charge time at max charging power
-                chargeSetpoint_kW = chargePoint.getMaxChargingCapacity_kW(chargingRequest);
+                chargeSetpoint_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
             } else {
                 double WTPCharging_eurpkWh =
                         // + urgencyGain_eurpkWh * (
@@ -79,7 +79,7 @@ public class ChargingManagementPrice implements I_ChargingManagement {
                 // this gain based on the price-delta.
                 chargeSetpoint_kW = max(
                         0,
-                        chargePoint.getMaxChargingCapacity_kW(chargingRequest) * (WTPCharging_eurpkWh / currentElectricityPriceConsumption_eurpkWh - 1) * priceGain_r
+                        chargePoint.getMaximumChargingCapacity_kW(chargingRequest) * (WTPCharging_eurpkWh / currentElectricityPriceConsumption_eurpkWh - 1) * priceGain_r
                 );
                 if (this.V2GActive
                         && chargePoint.getV2GCapable()
@@ -99,7 +99,7 @@ public class ChargingManagementPrice implements I_ChargingManagement {
                     // power-fraction
                     chargeSetpoint_kW = min(
                             0,
-                            -chargePoint.getMaxChargingCapacity_kW(chargingRequest) * (currentElectricityPriceConsumption_eurpkWh / WTSV2G_eurpkWh - 1) * priceGain_r
+                            -chargePoint.getMaximumChargingCapacity_kW(chargingRequest) * (currentElectricityPriceConsumption_eurpkWh / WTSV2G_eurpkWh - 1) * priceGain_r
                     );
                 }
             }

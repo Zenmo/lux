@@ -135,13 +135,13 @@ public class EAStorageHeatResetTest {
 
     private static final class StubOwner implements I_AssetOwner {
         @Override
-        public void f_connectToJ_EA(EA ea, TimeParameters timeParameters) {}
+        public void connectToEA(EA ea, TimeParameters timeParameters) {}
 
         @Override
-        public void f_removeTheJ_EA(EA ea) {}
+        public void removeTheEA(EA ea) {}
 
         @Override
-        public boolean f_isActive() {
+        public boolean isActive() {
             return true;
         }
     }

@@ -24,14 +24,14 @@ public class V2GUtil {
             if (!supportsV2G(GC)) {
                 continue;
             }
-            GC.f_activateV2GChargingMode(activateV2G, em.p_timeParameters, em.p_timeVariables);
+            GC.activateV2GChargingMode(activateV2G, em.p_timeParameters, em.p_timeVariables);
         }
         // (stripped UI staart)
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
     }
 
     private static boolean supportsV2G(GridConnection gc) {
-        I_ChargingManagement chargingManagement = gc.f_getChargingManagement();
+        I_ChargingManagement chargingManagement = gc.getChargingManagement();
         return chargingManagement != null && chargingManagement.supportsV2G();
     }
 

@@ -82,7 +82,7 @@ public class HouseholdAircoSlider implements I_InputDefImplementation {
             house.p_airco.removeEnergyAsset();
             nbHousesWithAirco--;
         }
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
     }
 
     /**

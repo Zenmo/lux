@@ -64,7 +64,7 @@ public class CustomBatteryAddButton implements I_InputDefDrawOnMapImplementation
         battery.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
 
         new EAStorageElectric(battery, DEFAULT_CAPACITY_KW, storageCapacity_kWh, energyModel.avgc_data.avgRoundTripEfficiencyBattery_fr(), 0.5, energyModel.p_timeParameters);
-        battery.f_setBatteryManagement(
+        battery.setBatteryManagement(
                 new BatteryManagementSelfConsumptionGridNode(battery, energyModel.p_timeParameters)
         );
 

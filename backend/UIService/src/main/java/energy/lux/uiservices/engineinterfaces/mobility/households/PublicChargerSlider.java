@@ -59,15 +59,15 @@ public class PublicChargerSlider implements I_InputDefImplementation {
     }
 
     public static boolean isChargingCentre(EnergyModel em, GCPublicCharger charger) {
-        ChargePoint chargePoint = charger.f_getChargePoint();
-        return chargePoint != null && chargePoint.getNbSockets() != null && chargePoint.getNbSockets() > em.avgc_data.defaultNrOfSocketsPerCharger();
+        ChargePoint chargePoint = charger.getChargePoint();
+        return chargePoint != null && chargePoint.getNumberOfSockets() != null && chargePoint.getNumberOfSockets() > em.avgc_data.defaultNrOfSocketsPerCharger();
     }
 
     public static int nrOfChargersAtStation(EnergyModel em, GCPublicCharger charger) {
         if (!isChargingCentre(em, charger)) {
             return 1;
         }
-        return (int) Math.ceil((double) charger.f_getChargePoint().getNbSockets() / em.avgc_data.defaultNrOfSocketsPerCharger());
+        return (int) Math.ceil((double) charger.getChargePoint().getNumberOfSockets() / em.avgc_data.defaultNrOfSocketsPerCharger());
     }
 
     public static int nrOfActiveChargingCentreChargers(EnergyModel em, List<GCPublicCharger> chargers) {
@@ -134,7 +134,7 @@ public class PublicChargerSlider implements I_InputDefImplementation {
         while (currentNbChargers > nbChargersGoal) {
             GCPublicCharger gc = findFirst(orderedPublicChargers, x -> x.v_isActive && !isChargingCentre(em, x));
             if (gc != null) {
-                gc.f_setActive(false, em.p_timeParameters, em.p_timeVariables);
+                gc.setActive(false, em.p_timeParameters, em.p_timeVariables);
                 orderedPublicChargers.remove(gc);
                 orderedPublicChargers.add(0, gc);
                 currentNbChargers--;
@@ -149,7 +149,7 @@ public class PublicChargerSlider implements I_InputDefImplementation {
         while (currentNbChargers < nbChargersGoal) {
             GCPublicCharger gc = findFirst(orderedPublicChargers, x -> !x.v_isActive && !isChargingCentre(em, x));
             if (gc != null) {
-                gc.f_setActive(true, em.p_timeParameters, em.p_timeVariables);
+                gc.setActive(true, em.p_timeParameters, em.p_timeVariables);
                 orderedPublicChargers.remove(gc);
                 orderedPublicChargers.add(0, gc);
                 currentNbChargers++;

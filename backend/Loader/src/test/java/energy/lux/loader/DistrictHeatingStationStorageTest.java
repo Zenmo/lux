@@ -351,7 +351,7 @@ public class DistrictHeatingStationStorageTest {
                 assertInstanceOf(EAConversionIronPowderBurner.class, gc.c_heatingAssets.get(0));
         assertEquals(5000.0, burner.getOutputCapacity_kW(), TOL);
         assertEquals(0.9, burner.getEta_r(), TOL);
-        assertInstanceOf(HeatingManagementDistrictHeating.class, gc.f_getHeatingManagement());
+        assertInstanceOf(HeatingManagementDistrictHeating.class, gc.getHeatingManagement());
         assertNull(gc.p_heatBuffer);
     }
 
@@ -368,8 +368,8 @@ public class DistrictHeatingStationStorageTest {
         assertEquals(3.0e6, ates.getStorageCapacity_kWh(), 1e-3);
         assertEquals(1.0, ates.getCurrentStateOfCharge_fr(), TOL);
         assertTrue(gc.c_heatingAssets.isEmpty(), "The ATES is the plant's only heat source");
-        assertInstanceOf(HeatingManagementDistrictHeatingATES.class, gc.f_getHeatingManagement());
-        assertEquals(OL_GridConnectionHeatingType.ATES, gc.f_getCurrentHeatingType());
+        assertInstanceOf(HeatingManagementDistrictHeatingATES.class, gc.getHeatingManagement());
+        assertEquals(OL_GridConnectionHeatingType.ATES, gc.getCurrentHeatingType());
 
         // Without storage columns an ATES station has nothing to draw from.
         EnergyModel emEmpty = createModel();
@@ -417,8 +417,8 @@ public class DistrictHeatingStationStorageTest {
         assertEquals(750.0, buffer.getCapacityHeat_kW(), TOL);
         assertEquals(3000.0, buffer.getStorageCapacity_kWh(), TOL);
         assertEquals(0.0, buffer.getLossFactor_WpK(), TOL);
-        assertEquals(40.0, buffer.getMinTemperature_degC(), TOL);
-        assertEquals(80.0, buffer.getMaxTemperature_degC(), TOL);
+        assertEquals(40.0, buffer.getMinimumTemperature_degC(), TOL);
+        assertEquals(80.0, buffer.getMaximumTemperature_degC(), TOL);
         assertEquals(60.0, buffer.getInitialTemperature_degC(), TOL);
         assertEquals(60.0, buffer.getCurrentTemperature(), TOL);
         assertEquals(1500.0, buffer.getStartingHeatStorageHeat_kWh(), TOL);
@@ -446,7 +446,7 @@ public class DistrictHeatingStationStorageTest {
     }
 
     private static GCDistrictHeating createStation(EnergyModel em) {
-        GCDistrictHeating gc = em.add_DistrictHeatingSystems();
+        GCDistrictHeating gc = em.addDistrictHeatingSystem();
         gc.energyModel = em;
         gc.onCreate();
         return gc;

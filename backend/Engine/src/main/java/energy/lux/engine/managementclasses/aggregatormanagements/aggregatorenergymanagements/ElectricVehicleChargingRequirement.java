@@ -41,7 +41,7 @@ public class ElectricVehicleChargingRequirement {
      * The required state of charge at the end of each of the timesteps from timeAtStart_h on; nothing after the end
      * of the run.
      */
-    public double[] getRequiredSOC_kWh(double timeAtStart_h, int timeSteps) {
+    public double[] getRequiredStateOfCharge_kWh(double timeAtStart_h, int timeSteps) {
         double timeAtStartRun_h = timeParameters.getRunStartTime_h();
         int firstTimeStep = (int) Math.round((timeAtStart_h - timeAtStartRun_h) / timeParameters.getTimeStep_h());
         if (firstTimeStep < 0) {

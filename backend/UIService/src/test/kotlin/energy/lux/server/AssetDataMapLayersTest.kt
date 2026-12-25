@@ -34,7 +34,7 @@ class AssetDataMapLayersTest {
         connection.also { it.v_isActive = true }
 
     private fun EnergyModel.building(vararg connections: GridConnection): BuildingAssetData {
-        val building = add_pop_GIS_Buildings()
+        val building = addGISBuilding()
         building.p_id = "PAND-1"
         building.p_GISObjectType = OL_GISObjectType.BUILDING
         connections.forEach { building.c_containedGridConnections.add(it) }
@@ -48,21 +48,21 @@ class AssetDataMapLayersTest {
     }
 
     private fun EnergyModel.labelled(label: OL_GridConnectionEnergyLabel): GridConnection =
-        active(add_pop_gridConnections()).also { it.p_energyLabel = label }
+        active(addGridConnection()).also { it.p_energyLabel = label }
 
     private fun EnergyModel.builtIn(year: Int): GridConnection =
-        active(add_pop_gridConnections()).also { it.p_buildYear = year }
+        active(addGridConnection()).also { it.p_buildYear = year }
 
     private fun house(driveway: Boolean): GridConnection =
         active(GCHouse()).also { it.p_eigenOprit = driveway }
 
     private fun EnergyModel.company(detailed: Boolean): GridConnection =
         active(GCUtility()).also {
-            it.p_owner = add_pop_connectionOwners().also { owner -> owner.p_detailedCompany = detailed }
+            it.p_owner = addConnectionOwner().also { owner -> owner.p_detailedCompany = detailed }
         }
 
     private fun EnergyModel.node(id: String, type: OL_GridNodeType, parentId: String? = null): GridNode =
-        add_pop_gridNodes().also {
+        addGridNode().also {
             it.p_gridNodeID = id
             it.p_nodeType = type
             it.p_parentNodeID = parentId
@@ -83,7 +83,7 @@ class AssetDataMapLayersTest {
     @Test
     fun aSwitchedOffConnectionDoesNotCount() {
         val em = EnergyModel()
-        val switchedOff = em.add_pop_gridConnections().also {
+        val switchedOff = em.addGridConnection().also {
             it.v_isActive = false
             it.p_energyLabel = OL_GridConnectionEnergyLabel.G
         }
@@ -152,7 +152,7 @@ class AssetDataMapLayersTest {
         em.node("HS", OL_GridNodeType.HVMV)
         em.node("RING-1", OL_GridNodeType.SUBMV, parentId = "HS")
         val transformer = em.node("T-1", OL_GridNodeType.MVLV, parentId = "RING-1")
-        val connection = active(em.add_pop_gridConnections()).also {
+        val connection = active(em.addGridConnection()).also {
             it.p_gridConnectionID = "GC-1"
             it.p_parentNodeElectric = transformer
             em.c_gridConnections.add(it)

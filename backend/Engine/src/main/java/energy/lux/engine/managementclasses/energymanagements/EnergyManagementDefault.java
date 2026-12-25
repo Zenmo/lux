@@ -68,7 +68,7 @@ public class EnergyManagementDefault implements I_EnergyManagement {
         // 3. Call Charging management
         if (this.getExternalAssetManagement(I_ChargingManagement.class) != null) {
             this.getExternalAssetManagement(I_ChargingManagement.class).manageCharging(
-                    GC.f_getChargePoint(),
+                    GC.getChargePoint(),
                     timeVariables
             );
         }
@@ -155,7 +155,7 @@ public class EnergyManagementDefault implements I_EnergyManagement {
     }
 
     //// Checks
-    public void checkConfigurationEMSSpecific(List<EAFlex> flexAssetsGCList) {}
+    public void checkConfigurationEnergyManagementSpecific(List<EAFlex> flexAssetsGCList) {}
 
     //// Store and reset states
     public void storeStatesAndReset() {

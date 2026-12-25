@@ -134,13 +134,13 @@ public interface I_EnergyManagement extends I_StoreStatesAndReset {
             }
         }
         // This EMS class specific Checks
-        checkConfigurationEMSSpecific(new ArrayList<>(flexAssetsGCList));
+        checkConfigurationEnergyManagementSpecific(new ArrayList<>(flexAssetsGCList));
         // Set checked boolean to true
         setChecked(true);
     }
 
     // Function used to add specific checks to EMS class
-    public void checkConfigurationEMSSpecific(List<EAFlex> flexAssetsGCList);
+    public void checkConfigurationEnergyManagementSpecific(List<EAFlex> flexAssetsGCList);
 
     // Boolean setting
     public void setChecked(boolean checked);

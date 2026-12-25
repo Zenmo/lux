@@ -73,7 +73,7 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
         lastWeekTargetPowerFlows_kW.add(timeVariables.getT_h(), currentTargetPowerFlow_kW);
         // Set the electrolyser state
         if (electrolyserAsset.usesElectrolyserStates()) {
-            electrolyserStateControl_Surplus(
+            electrolyserStateControlSurplus(
                     electrolyserAsset,
                     currentTargetPowerFlow_kW,
                     forecast_time_h,
@@ -94,7 +94,7 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
                     electrolyserSetpointElectric_kW = electrolyserAsset.getIdlePowerLoadRatio_r() * electrolyserAsset.getInputCapacity_kW();
                     break;
                 case FUNCTIONAL:
-                    electrolyserSetpointElectric_kW = electrolyserAsset.getInputCapacity_kW() * electrolyserAsset.getMininumProductionRatio_r();
+                    electrolyserSetpointElectric_kW = electrolyserAsset.getInputCapacity_kW() * electrolyserAsset.getMinimumProductionRatio_r();
                     break;
                 case FULLCAPACITY:
                     electrolyserSetpointElectric_kW = min(
@@ -112,7 +112,7 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
         // Limit the electrolyser setpoint
         electrolyserSetpointElectric_kW = min(availableElectricPower_kW, electrolyserSetpointElectric_kW);
 
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 electrolyserAsset,
                 electrolyserSetpointElectric_kW / electrolyserAsset.getInputCapacity_kW(),
                 timeVariables
@@ -129,9 +129,9 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
         } else if (this.target == this.gc) {
             return List.of(gc);
         } else if (this.target instanceof GridNode targetGN) {
-            return targetGN.f_getAllLowerLVLConnectedGridConnections();
+            return targetGN.getAllLowerLevelConnectedGridConnections();
         } else if (this.target instanceof EnergyCoop targetCoop) {
-            return targetCoop.f_getAllChildMemberGridConnections();
+            return targetCoop.getAllChildMemberGridConnections();
         } else {
             throw new RuntimeException(
                     "Target found for ElectrolyserManagementPowerSurplus that is not supported ( " + this.target + " )!"
@@ -144,7 +144,7 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
         for (GridConnection targetGC : getTargetGridConnections()) {
             forecast_kW = LUXMath.addArrays(
                     forecast_kW,
-                    targetGC.f_getFixedAssetForecast(forecastStartTime_h, forecastEndTime_h, OL_EnergyCarriers.ELECTRICITY, timeParameters)
+                    targetGC.getFixedAssetForecast(forecastStartTime_h, forecastEndTime_h, OL_EnergyCarriers.ELECTRICITY, timeParameters)
             );
         }
         return forecast_kW;
@@ -196,7 +196,7 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
         this.lastWeekTargetPowerFlows_kW = new DataSet(672);
     }
 
-    private void electrolyserStateControl_Surplus(
+    private void electrolyserStateControlSurplus(
             EAConversionElectrolyser electrolyserAsset,
             double currentTargetPowerFlow_kW,
             double forecast_time_h,

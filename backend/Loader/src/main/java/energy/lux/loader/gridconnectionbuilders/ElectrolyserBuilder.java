@@ -32,7 +32,7 @@ public class ElectrolyserBuilder {
     public void f_createElectrolysers(List<ElectrolyserData> c_electrolyser_data, GISBuilder gisBuilder, EnergyModel energyModel) {
         List<String> existing_actors = new ArrayList<>();
         for (ElectrolyserData dataElectrolyser : c_electrolyser_data) {
-            GCEnergyConversion H2Electrolyser = energyModel.add_EnergyConversionSites();
+            GCEnergyConversion H2Electrolyser = energyModel.addEnergyConversionSite();
             H2Electrolyser.energyModel = energyModel;
             H2Electrolyser.onCreate();
             H2Electrolyser.p_gridConnectionID = dataElectrolyser.gc_id();
@@ -52,14 +52,14 @@ public class ElectrolyserBuilder {
 
             H2Electrolyser.v_isActive = dataElectrolyser.initially_active();
 
-            // EMS wiring order is load-bearing: set the electrolyser EMS FIRST so f_setExternalAssetManagement
+            // EMS wiring order is load-bearing: set the electrolyser EMS FIRST so setExternalAssetManagement
             // delegates to it (rather than lazily creating an EnergyManagementDefault).
-            H2Electrolyser.f_setEnergyManagement(new EnergyManagementElectrolyser(H2Electrolyser, energyModel.p_timeParameters));
+            H2Electrolyser.setEnergyManagement(new EnergyManagementElectrolyser(H2Electrolyser, energyModel.p_timeParameters));
             I_ElectrolyserManagement electrolyserManagement;
             switch (dataElectrolyser.default_operation_mode()) {
                 case PRICE:
                     double maxElectricityPriceForProfit_eurp_kWh = dataElectrolyser.conversion_efficiency()
-                            * energyModel.avgc_data.economicAVGC().getAvgCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.HYDROGEN);
+                            * energyModel.avgc_data.economicAVGC().getAverageCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.HYDROGEN);
                     electrolyserManagement = new ElectrolyserManagementPrice(H2Electrolyser, maxElectricityPriceForProfit_eurp_kWh, energyModel.p_timeParameters);
                     break;
                 case POWER_SURPLUS:
@@ -69,7 +69,7 @@ public class ElectrolyserBuilder {
                 default:
                     electrolyserManagement = new ElectrolyserManagementPowerSurplus(H2Electrolyser, energyModel.p_timeParameters);
             }
-            H2Electrolyser.f_setExternalAssetManagement(electrolyserManagement);
+            H2Electrolyser.setExternalAssetManagement(electrolyserManagement);
 
             if (dataElectrolyser.detailedElectrolyserModel()) {
                 new EAConversionElectrolyser(H2Electrolyser, dataElectrolyser.capacity_electric_kw(), dataElectrolyser.conversion_efficiency(),
@@ -82,14 +82,14 @@ public class ElectrolyserBuilder {
 
             ConnectionOwner owner;
             if (!existing_actors.contains(H2Electrolyser.p_ownerID)) {
-                owner = energyModel.add_pop_connectionOwners();
+                owner = energyModel.addConnectionOwner();
                 owner.energyModel = energyModel;
                 owner.onCreate();
                 owner.p_actorID = H2Electrolyser.p_ownerID;
                 owner.b_dataSharingAgreed = true;
                 existing_actors.add(H2Electrolyser.p_ownerID);
             } else {
-                owner = findFirst(energyModel.f_getConnectionOwners(), p -> p.p_actorID.equals(dataElectrolyser.owner_id()));
+                owner = findFirst(energyModel.getConnectionOwners(), p -> p.p_actorID.equals(dataElectrolyser.owner_id()));
             }
             H2Electrolyser.p_owner = owner;
 

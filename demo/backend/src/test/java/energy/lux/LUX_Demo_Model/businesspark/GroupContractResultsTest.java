@@ -54,7 +54,7 @@ public class GroupContractResultsTest {
                 .loadAndBuild();
         InputCatalog catalog = InputCatalogFactory.builder()
                 .project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(em);
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         session = new SimulationSession(em, catalog, "businesspark", "Bedrijventerrein");
 
         GCUtility withRoof = null;
@@ -80,41 +80,41 @@ public class GroupContractResultsTest {
 
         double installed_kWp = CompanyPVUtil.companyPV_kWp(withRoof);
         assertTrue(new CompanyInputsFactory().create().applyValue(em, "sl_rooftopPVCompany", installed_kWp + 500, withRoof));
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
     }
 
     @Test
     void aGroupIsServedTheNumbersTheEngineHoldsForIt() {
         GroupContract served = groupContractOf(withOwnData);
 
-        EnergyCoop group = em.f_addEnergyCoop(new ArrayList<>(withOwnData), em.p_timeParameters, "test group");
+        EnergyCoop group = em.addEnergyCoop(new ArrayList<>(withOwnData), em.p_timeParameters, "test group");
         try {
             RapidRunData scenario = group.v_rapidRunData;
             RapidRunData currentSituation = group.v_originalRapidRunData;
             assertNotNull(currentSituation, "every member delivered own data, so there is a current situation");
 
             assertValues(served.getDelivery().getScenario(),
-                    group.f_getGroupContractDeliveryCapacity_kW(scenario, em.p_timeParameters),
+                    group.getGroupContractDeliveryCapacity_kW(scenario, em.p_timeParameters),
                     group.v_cumulativeIndividualPeakDelivery_kW,
                     scenario.getPeakDelivery_kW(),
                     scenario.connectionMetaData.getContractedDeliveryCapacity_kW());
             assertValues(served.getDelivery().getCurrentSituation(),
-                    group.f_getGroupContractDeliveryCapacity_kW(currentSituation, em.p_timeParameters),
+                    group.getGroupContractDeliveryCapacity_kW(currentSituation, em.p_timeParameters),
                     group.v_cumulativeIndividualPeakDeliveryOriginal_kW,
                     currentSituation.getPeakDelivery_kW(),
                     currentSituation.connectionMetaData.getContractedDeliveryCapacity_kW());
             assertValues(served.getFeedin().getScenario(),
-                    group.f_getGroupContractFeedinCapacity_kW(scenario, em.p_timeParameters),
+                    group.getGroupContractFeedinCapacity_kW(scenario, em.p_timeParameters),
                     group.v_cumulativeIndividualPeakFeedin_kW,
                     scenario.getPeakFeedin_kW(),
                     scenario.connectionMetaData.getContractedFeedinCapacity_kW());
             assertValues(served.getFeedin().getCurrentSituation(),
-                    group.f_getGroupContractFeedinCapacity_kW(currentSituation, em.p_timeParameters),
+                    group.getGroupContractFeedinCapacity_kW(currentSituation, em.p_timeParameters),
                     group.v_cumulativeIndividualPeakFeedinOriginal_kW,
                     currentSituation.getPeakFeedin_kW(),
                     currentSituation.connectionMetaData.getContractedFeedinCapacity_kW());
         } finally {
-            em.f_removeEnergyCoop(group, em.p_timeParameters, em.p_timeVariables);
+            em.removeEnergyCoop(group, em.p_timeParameters, em.p_timeVariables);
             em.c_actors.remove(group);
         }
     }

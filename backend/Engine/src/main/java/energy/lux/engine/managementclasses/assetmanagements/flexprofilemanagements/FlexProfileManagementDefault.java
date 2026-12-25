@@ -33,7 +33,7 @@ public class FlexProfileManagementDefault implements I_FlexProfileManagement {
     }
 
     public void manageFlexProfiles(TimeVariables timeVariables) {
-        gc.c_flexProfileAssets.forEach(flexProfile -> gc.f_updateFlexAssetFlows(flexProfile, 1.0, timeVariables));
+        gc.c_flexProfileAssets.forEach(flexProfile -> gc.updateFlexAssetFlows(flexProfile, 1.0, timeVariables));
     }
 
     public void restoreStates() {

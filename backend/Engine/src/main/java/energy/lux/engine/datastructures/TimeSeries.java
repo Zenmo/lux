@@ -101,13 +101,13 @@ public class TimeSeries implements Serializable {
         // return sum;
     }
 
-    public double getSumPos() {
-        return LUXMath.sumArrayPos(timeSeries);
+    public double getSumPositive() {
+        return LUXMath.sumArrayPositive(timeSeries);
         // return posSum;
     }
 
-    public double getSumNeg() {
-        return LUXMath.sumArrayNeg(timeSeries);
+    public double getSumNegative() {
+        return LUXMath.sumArrayNegative(timeSeries);
         // return negSum;
     }
 
@@ -123,11 +123,11 @@ public class TimeSeries implements Serializable {
         return timeSeries[i];
     }
 
-    public double getMax() {
+    public double getMaximum() {
         return max;
     }
 
-    public double getMin() {
+    public double getMinimum() {
         return min;
     }
 

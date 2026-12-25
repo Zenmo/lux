@@ -86,7 +86,7 @@ public class HouseholdCookingSlider implements I_InputDefImplementation {
             if (cookingAsset != null) {
                 double yearlyCookingDemand_kWh = cookingAsset.getBaseConsumption_kWh();
                 cookingAsset.removeEnergyAsset();
-                ProfilePointer pp = em.f_findProfile("default_house_cooking_demand_fr");
+                ProfilePointer pp = em.findProfile("default_house_cooking_demand_fr");
                 new EAConsumption(
                         house,
                         OL_EnergyAssetType.GAS_HOB,
@@ -112,7 +112,7 @@ public class HouseholdCookingSlider implements I_InputDefImplementation {
                 if (cookingAsset != null) {
                     double yearlyCookingDemand_kWh = cookingAsset.getBaseConsumption_kWh();
                     cookingAsset.removeEnergyAsset();
-                    ProfilePointer pp = em.f_findProfile("default_house_cooking_demand_fr");
+                    ProfilePointer pp = em.findProfile("default_house_cooking_demand_fr");
                     new EAConsumption(
                             house,
                             OL_EnergyAssetType.ELECTRIC_HOB,
@@ -129,7 +129,7 @@ public class HouseholdCookingSlider implements I_InputDefImplementation {
                 }
             }
         }
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
     }
 
     /**

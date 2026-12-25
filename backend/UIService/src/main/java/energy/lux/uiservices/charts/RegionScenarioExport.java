@@ -215,8 +215,8 @@ public class RegionScenarioExport {
             totalElectricityForCooling_Services_kWh += f_totalConsumption_kWh(GC, SERVICES_COOLING_ELECTRICITY_DEMAND);
             totalElectricityConsumption_ICT_kWh += f_totalConsumption_kWh(GC, ICT_ELECTRICITY_DEMAND);
 
-            if (GC.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
-                totalEnergyConsumptionForHeating_Agriculture_kWh += heatingManagement.getTotalAgricultreEnergyForHeating_kWh();
+            if (GC.getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
+                totalEnergyConsumptionForHeating_Agriculture_kWh += heatingManagement.getTotalAgricultureEnergyForHeating_kWh();
                 totalEnergyConsumptionForHeating_Industry_kWh += heatingManagement.getTotalIndustryEnergyForHeating_kWh();
                 totalEnergyConsumptionForHeating_Services_kWh += heatingManagement.getTotalServicesEnergyForHeating_kWh();
             }
@@ -241,7 +241,7 @@ public class RegionScenarioExport {
         for (GridConnection GC : gcList) {
             totalElecBaseloadConsumptionHouseholds_kWh += f_totalConsumption_kWh(GC, HOUSEHOLD_ELECTRICITY_DEMAND) + f_totalConsumption_kWh(GC, HOUSEHOLD_COOLING_ELECTRICITY_DEMAND);
             totalElectricityForCooling_Households_kWh += f_totalConsumption_kWh(GC, HOUSEHOLD_COOLING_ELECTRICITY_DEMAND);
-            if (GC.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
+            if (GC.getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 householdHeatpumpConsumption_kWh += heatingManagement.getTotalHouseholdElectricityForHeatingConsumption_kWh();
                 householdMethaneConsumption_kWh += heatingManagement.getTotalHouseholdMethaneForHeatingConsumption_kWh();
                 totalHeatDeliveryFromHeatGridForHouses_kWh += heatingManagement.getTotalHouseholdDistrictHeatingImport_kWh();
@@ -356,13 +356,13 @@ public class RegionScenarioExport {
         int nbGCsWithCars = 0;
 
         for (GridConnection GC : gcList) {
-            if (GC instanceof GCNeighborhood NBH && NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
+            if (GC instanceof GCNeighborhood NBH && NBH.getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 I_ProfileAsset heatBase_households = heatingManagement.getHeatDemandProfile(OL_Sectors.HOUSEHOLDS, OL_GridConnectionHeatingType.GAS_BURNER);
                 if (heatBase_households != null) {
                     double base_kWh = heatBase_households.getBaseConsumption_kWh();
                     totalBaseHeat_households_kWh += base_kWh;
                     totalSavedHeat_households_kWh += base_kWh * heatingManagement.getHeatSavings_fr(OL_Sectors.HOUSEHOLDS);
-                    totalHybridCOPThreshold_weighted += base_kWh * heatingManagement.getHybridHeatpumpCOPThreshold();
+                    totalHybridCOPThreshold_weighted += base_kWh * heatingManagement.getHybridHeatpumpCoefficientOfPerformanceThreshold();
                 }
 
                 I_ProfileAsset heatBase_services = heatingManagement.getHeatDemandProfile(OL_Sectors.SERVICES, OL_GridConnectionHeatingType.GAS_BURNER);
@@ -428,7 +428,7 @@ public class RegionScenarioExport {
         Map<OL_GridConnectionHeatingType, Double> agriculture = new EnumMap<>(OL_GridConnectionHeatingType.class);
 
         for (GridConnection GC : gcList) {
-            if (GC instanceof GCNeighborhood NBH && NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
+            if (GC instanceof GCNeighborhood NBH && NBH.getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 for (OL_GridConnectionHeatingType heatingType : List.of(OL_GridConnectionHeatingType.GAS_BURNER, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, OL_GridConnectionHeatingType.HYBRID_HEATPUMP, OL_GridConnectionHeatingType.DISTRICTHEAT, OL_GridConnectionHeatingType.LT_DISTRICTHEAT)) {
                     households.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.HOUSEHOLDS, heatingType) * NBH.p_nbHouseholds, Double::sum);
                     services.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.SERVICES, heatingType) * NBH.p_nbServices, Double::sum);
@@ -476,7 +476,7 @@ public class RegionScenarioExport {
         double nbHydrogenVans = 0;
         double nbHydrogenTrucks = 0;
 
-        for (EA vehicle : energyModel.f_getEnergyAssets()) {
+        for (EA vehicle : energyModel.getEnergyAssets()) {
             if (vehicle instanceof EAFuelVehicle fuelVehicle) {
                 if (fuelVehicle.getEAType() == OL_EnergyAssetType.PETROLEUM_FUEL_VEHICLE) {
                     nbDieselCars += fuelVehicle.getVehicleScaling_fr();
@@ -519,11 +519,11 @@ public class RegionScenarioExport {
         boolean peakShavingEMSActive = false;
 
         for (GridConnection GC : gcList) {
-            OL_ChargingAttitude chargingAttitude = GC.f_getCurrentChargingType();
+            OL_ChargingAttitude chargingAttitude = GC.getCurrentChargingType();
             if (chargingAttitude != null) {
                 chargeModeCount.merge(chargingAttitude, 1, Integer::sum);
             }
-            if (GC.f_getEnergyManagement() instanceof EnergyManagementNeighborhoodLocalBalanceExternal || GC.f_getEnergyManagement() instanceof EnergyManagementNeighborhoodLocalBalanceInternal) {
+            if (GC.getEnergyManagement() instanceof EnergyManagementNeighborhoodLocalBalanceExternal || GC.getEnergyManagement() instanceof EnergyManagementNeighborhoodLocalBalanceInternal) {
                 peakShavingEMSActive = true;
             }
         }

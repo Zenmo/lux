@@ -97,7 +97,7 @@ public class HotWaterHeatBufferTest {
         em.p_timeParameters = TIME_PARAMS;
         em.p_timeVariables = new TimeVariables(0, TIME_PARAMS);
         em.b_isInitialized = true;
-        GCHouse house = em.add_Houses();
+        GCHouse house = em.addHouse();
         house.energyModel = em;
         house.onCreate();
         house.p_gridConnectionID = "HOUSE";

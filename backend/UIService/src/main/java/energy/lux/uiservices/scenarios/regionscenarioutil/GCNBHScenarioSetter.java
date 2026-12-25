@@ -72,12 +72,12 @@ public class GCNBHScenarioSetter {
     }
 
     private static void f_setSavingsScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings) {
-        if (NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
+        if (NBH.getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
             heatingManagement.setHeatSavings_fr(OL_Sectors.SERVICES, combinedHeatSavings_fr(scenarioSettings.heatSavings_services_fr(), scenarioSettings.heatDemandGrowth_services_fr()));
             heatingManagement.setHeatSavings_fr(OL_Sectors.INDUSTRY, combinedHeatSavings_fr(scenarioSettings.heatSavings_industry_fr(), scenarioSettings.heatDemandGrowth_industry_fr()));
             heatingManagement.setHeatSavings_fr(OL_Sectors.AGRICULTURE, scenarioSettings.heatSavings_agriculture_fr());
             heatingManagement.setHeatSavings_fr(OL_Sectors.HOUSEHOLDS, combinedHeatSavings_fr(scenarioSettings.heatSavings_households_fr(), scenarioSettings.heatDemandGrowth_households_fr()));
-            heatingManagement.setHybridHeatpumpCOPThreshold(scenarioSettings.hybridHeatPumpCOPThreshold());
+            heatingManagement.setHybridHeatpumpCoefficientOfPerformanceThreshold(scenarioSettings.hybridHeatPumpCOPThreshold());
         }
 
         //Elec savings Companies, and their cooling
@@ -120,8 +120,8 @@ public class GCNBHScenarioSetter {
     }
 
     private static void f_setHeatingScenario(GCNeighborhood NBH, GCNBHScenarioSettings scenarioSettings) {
-        if (NBH.f_getHeatingManagement() != null) {
-            HeatingManagementNeighborhood heatingManagement = (HeatingManagementNeighborhood) NBH.f_getHeatingManagement();
+        if (NBH.getHeatingManagement() != null) {
+            HeatingManagementNeighborhood heatingManagement = (HeatingManagementNeighborhood) NBH.getHeatingManagement();
 
             Map<OL_GridConnectionHeatingType, Double> pctMap_households = new HashMap<>();
             pctMap_households.put(OL_GridConnectionHeatingType.GAS_BURNER, scenarioSettings.naturalGasBurner_households_fr() * 100.0);
@@ -130,7 +130,7 @@ public class GCNBHScenarioSetter {
             pctMap_households.put(OL_GridConnectionHeatingType.DISTRICTHEAT, scenarioSettings.districtHeating_households_fr() * 100.0);
             pctMap_households.put(OL_GridConnectionHeatingType.LT_DISTRICTHEAT, scenarioSettings.lowTempHeatgrid_households_fr() * 100.0);
 
-            heatingManagement.setHeatingMethodPct(OL_Sectors.HOUSEHOLDS, pctMap_households);
+            heatingManagement.setHeatingMethodPercentage(OL_Sectors.HOUSEHOLDS, pctMap_households);
 
             Map<OL_GridConnectionHeatingType, Double> pctMap_agriculture = new HashMap<>();
             pctMap_agriculture.put(OL_GridConnectionHeatingType.GAS_BURNER, scenarioSettings.naturalGasBurner_agriculture_fr() * 100.0);
@@ -138,7 +138,7 @@ public class GCNBHScenarioSetter {
             pctMap_agriculture.put(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, scenarioSettings.hybridHeatPump_agriculture_fr() * 100.0);
             pctMap_agriculture.put(OL_GridConnectionHeatingType.DISTRICTHEAT, scenarioSettings.districtHeating_agriculture_fr() * 100.0);
 
-            heatingManagement.setHeatingMethodPct(OL_Sectors.AGRICULTURE, pctMap_agriculture);
+            heatingManagement.setHeatingMethodPercentage(OL_Sectors.AGRICULTURE, pctMap_agriculture);
 
             Map<OL_GridConnectionHeatingType, Double> pctMap_industry = new HashMap<>();
             pctMap_industry.put(OL_GridConnectionHeatingType.GAS_BURNER, scenarioSettings.naturalGasBurner_industry_fr() * 100.0);
@@ -147,7 +147,7 @@ public class GCNBHScenarioSetter {
             pctMap_industry.put(OL_GridConnectionHeatingType.DISTRICTHEAT, scenarioSettings.districtHeating_industry_fr() * 100.0);
             pctMap_industry.put(OL_GridConnectionHeatingType.HYDROGENBURNER, scenarioSettings.hydrogenConsumptionFractionOfHeatConsumption_industry_fr() * 100.0);
 
-            heatingManagement.setHeatingMethodPct(OL_Sectors.INDUSTRY, pctMap_industry);
+            heatingManagement.setHeatingMethodPercentage(OL_Sectors.INDUSTRY, pctMap_industry);
 
             Map<OL_GridConnectionHeatingType, Double> pctMap_services = new HashMap<>();
             pctMap_services.put(OL_GridConnectionHeatingType.GAS_BURNER, scenarioSettings.naturalGasBurner_services_fr() * 100.0);
@@ -156,7 +156,7 @@ public class GCNBHScenarioSetter {
             pctMap_services.put(OL_GridConnectionHeatingType.DISTRICTHEAT, scenarioSettings.districtHeating_services_fr() * 100.0);
             pctMap_services.put(OL_GridConnectionHeatingType.LT_DISTRICTHEAT, scenarioSettings.lowTempHeatgrid_services_fr() * 100.0);
 
-            heatingManagement.setHeatingMethodPct(OL_Sectors.SERVICES, pctMap_services);
+            heatingManagement.setHeatingMethodPercentage(OL_Sectors.SERVICES, pctMap_services);
         }
     }
 
@@ -273,9 +273,9 @@ public class GCNBHScenarioSetter {
 
         //Curtailment
         if (scenarioSettings.curtailment()) {
-            NBH.f_setExternalAssetManagement(new CurtailManagementContractCapacity(NBH, energyModel.p_timeParameters));
+            NBH.setExternalAssetManagement(new CurtailManagementContractCapacity(NBH, energyModel.p_timeParameters));
         } else {
-            NBH.f_removeExternalAssetManagement(I_CurtailManagement.class);
+            NBH.removeExternalAssetManagement(I_CurtailManagement.class);
         }
 
         //Grid battery
@@ -304,16 +304,16 @@ public class GCNBHScenarioSetter {
         //Set battery management mode
         switch (scenarioSettings.gridBatteryOperationMode()) {
             case OFF:
-                NBH.f_setExternalAssetManagement(new BatteryManagementOff(NBH, energyModel.p_timeParameters));
+                NBH.setExternalAssetManagement(new BatteryManagementOff(NBH, energyModel.p_timeParameters));
                 break;
             case PEAK_SHAVING:
-                NBH.f_setExternalAssetManagement(new BatteryManagementPeakShaving(NBH, energyModel.p_timeParameters));
+                NBH.setExternalAssetManagement(new BatteryManagementPeakShaving(NBH, energyModel.p_timeParameters));
                 break;
             case PRICE:
-                NBH.f_setExternalAssetManagement(new BatteryManagementPrice(NBH, energyModel.p_timeParameters));
+                NBH.setExternalAssetManagement(new BatteryManagementPrice(NBH, energyModel.p_timeParameters));
                 break;
             case LOCAL_BALANCING:
-                NBH.f_setExternalAssetManagement(new BatteryManagementLocalBalancing(NBH, energyModel.p_timeParameters));
+                NBH.setExternalAssetManagement(new BatteryManagementLocalBalancing(NBH, energyModel.p_timeParameters));
                 break;
             default:
                 throw new RuntimeException("Not yet able to choose battery algorithm: " + scenarioSettings.gridBatteryOperationMode());
@@ -326,7 +326,7 @@ public class GCNBHScenarioSetter {
         //AVGC_data.p_avgCarsAvailableV2G_fr = scenarioSettings.avgCarsAvailableForV2G_fr();
         //AVGC_data.p_avgV2GBatteryAvailability_fr = scenarioSettings.avgV2GBatteryCapacityAvailable_fr();
 
-        NBH.f_addChargingManagement(vehicleChargeMode);
+        NBH.addChargingManagement(vehicleChargeMode);
 
         //if (V2GActive && vehicleChargeMode != OL_ChargingAttitude.SIMPLE) {
         //    f_addV2GStorageCapacity(NBH);

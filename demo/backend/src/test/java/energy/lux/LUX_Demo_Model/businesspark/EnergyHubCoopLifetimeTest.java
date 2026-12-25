@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The lifetime of the coop behind an energy hub, and of the one behind a committed map filter.
  *
- * <p>Against a real dataset, because {@code f_initializeCustomCoop} reads live data only the loader fills —
+ * <p>Against a real dataset, because {@code initializeCustomCoop} reads live data only the loader fills —
  * a hand-made {@code GridConnection} will not do.
  *
  * <p>A fresh model per test, since these add and remove coops. Only the two scenario tests run the year.
@@ -76,13 +76,13 @@ public class EnergyHubCoopLifetimeTest {
         EnergyCoop coop = EnergyHubInputs.getCoopByUid(em, coopId);
         assertNotNull(coop, "and the lookup finds it");
         assertEquals(coopId, coop.p_uid);
-        assertTrue(coop.f_getMemberGridConnectionsCollectionPointer().size() >= pick.size(),
+        assertTrue(coop.getMemberGridConnectionsCollectionPointer().size() >= pick.size(),
                 "its members, plus whatever collective assets came with them");
     }
 
     /**
      * Closing a hub takes its coop off the population AND off {@code c_actors}, or a long session
-     * accumulates coops that every later {@code f_updateActiveAssetsMetaData} keeps refreshing. Removing
+     * accumulates coops that every later {@code updateActiveAssetsMetaData} keeps refreshing. Removing
      * twice is quiet, since a clear can arrive after a dataset switch.
      */
     @Test
@@ -157,7 +157,7 @@ public class EnergyHubCoopLifetimeTest {
     @Test
     void aHubKeepsItsIdWhenAScenarioReplacesTheModel() {
         SimulationSession session = session();
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         String coopId = session.configureEnergyHub(pick).getCoopId();
 
         pickAnotherScenario(session);
@@ -175,7 +175,7 @@ public class EnergyHubCoopLifetimeTest {
     @Test
     void aFilterSelectionKeepsItsIdWhenAScenarioReplacesTheModel() {
         SimulationSession session = session();
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         String coopId = session.configureCustomCoop(pick);
 
         pickAnotherScenario(session);

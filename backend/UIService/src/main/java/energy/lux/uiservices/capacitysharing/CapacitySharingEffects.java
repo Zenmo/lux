@@ -15,7 +15,7 @@ import java.util.List;
  *
  * <p><b>The engine side was already done.</b> {@link CapacitySharingContract} is a verbatim port whose
  * constructor registers itself on both GCs, {@code ConnectionMetaData.getContractedDeliveryCapacity_kW()}
- * already adds the shared capacity, and {@code GridConnection.f_calculateEnergyBalance} already calls
+ * already adds the shared capacity, and {@code GridConnection.calculateEnergyBalance} already calls
  * {@code updateGridCapacitySharingManager} every tick. What was missing — and is ported here — is only the
  * wizard: slider values -> two 24h arrays, the capacity check, and contract creation/removal.
  * (docs/ui/TAB_SPEC.md:255 claimed the engine had no equivalent; that was stale, measured 2026-07-17.)
@@ -37,7 +37,7 @@ import java.util.List;
  *       capacity) is otherwise preserved exactly.</li>
  *   <li>STRIPPED: the trailing {@code f_setScenarioToCustom()} + {@code f_resetSettings()} of both
  *       ActionCodes — same convention as the collection-wide input effects: the server applies the batch and then runs
- *       {@code em.f_runRapidSimulation()} ONCE.</li>
+ *       {@code em.runRapidSimulation()} ONCE.</li>
  *   <li>NOT PORTED: {@code f_checkGISRegion} (source r.44-72) — an AnyLogic hit-test over
  *       {@code pop_GIS_Buildings.gisRegion.contains(x,y)}. That is presentation, not physics; the frontend
  *       owns the BAG shapes and supplies {@code p_gridConnectionID} directly. Owner decision 2026-07-17.</li>
@@ -297,7 +297,7 @@ public final class CapacitySharingEffects {
         new CapacitySharingContract(receivingGC, sendingGC, sharedWeekDeliveryCapacity_kW, sharedWeekendDeliveryCapacity_kW,
                 sharedWeekFeedinCapacity_kW, sharedWeekendFeedinCapacity_kW, em.p_timeVariables);
         // (stripped: f_setTab(HUB) + f_resetCapacitySharingSettings + f_setScenarioToCustom + f_resetSettings
-        //  — UI flow + the per-action recompute; the server batches one f_runRapidSimulation)
+        //  — UI flow + the per-action recompute; the server batches one runRapidSimulation)
     }
 
     /**
@@ -307,7 +307,7 @@ public final class CapacitySharingEffects {
      * {@code hasCapacitySharingContract()} instead.
      */
     public static void removeAllCapacitySharingContracts(EnergyModel em) {
-        for (GridConnection GC : em.f_getActiveGridConnections()) {
+        for (GridConnection GC : em.getActiveGridConnections()) {
             GC.v_liveConnectionMetaData.clearSharedCapacityManagers();
         }
     }
@@ -318,7 +318,7 @@ public final class CapacitySharingEffects {
      */
     public static List<CapacitySharingContract> getAllCapacitySharingContracts(EnergyModel em) {
         List<CapacitySharingContract> contracts = new ArrayList<>();
-        for (GridConnection GC : em.f_getActiveGridConnections()) {
+        for (GridConnection GC : em.getActiveGridConnections()) {
             for (CapacitySharingContract contract : GC.v_liveConnectionMetaData.getCapacitySharingContracts()) {
                 if (!containsIdentical(contracts, contract)) {
                     contracts.add(contract);
@@ -339,7 +339,7 @@ public final class CapacitySharingEffects {
 
     /** True when any active GC carries a contract — the headless stand-in for the remove button's enabled flip. */
     public static boolean hasAnyCapacitySharingContract(EnergyModel em) {
-        for (GridConnection GC : em.f_getActiveGridConnections()) {
+        for (GridConnection GC : em.getActiveGridConnections()) {
             if (GC.v_liveConnectionMetaData.hasCapacitySharingContract()) return true;
         }
         return false;

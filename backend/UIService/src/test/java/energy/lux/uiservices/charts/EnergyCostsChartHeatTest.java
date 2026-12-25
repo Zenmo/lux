@@ -38,7 +38,7 @@ public class EnergyCostsChartHeatTest {
     @Test
     void aHeatPlantEarnsTheHeatPriceForTheHeatItDeliversIntoTheHeatGrid() {
         EnergyModel energyModel = energyModel();
-        GCDistrictHeating plant = energyModel.add_DistrictHeatingSystems();
+        GCDistrictHeating plant = energyModel.addDistrictHeatingSystem();
         weekOf(plant, EnumSet.noneOf(OL_AssetFlowCategories.class), -HEAT_kW);
 
         EnergyCostAmounts heat = heatOf(EnergyCostsChart.of(energyModel, plant.v_rapidRunData, null));
@@ -50,9 +50,9 @@ public class EnergyCostsChartHeatTest {
     @Test
     void heatSoldInsideTheAreaNetsOut() {
         EnergyModel energyModel = energyModel();
-        GCDistrictHeating plant = energyModel.add_DistrictHeatingSystems();
+        GCDistrictHeating plant = energyModel.addDistrictHeatingSystem();
         weekOf(plant, EnumSet.noneOf(OL_AssetFlowCategories.class), -HEAT_kW);
-        GCHouse house = energyModel.add_Houses();
+        GCHouse house = energyModel.addHouse();
         weekOf(house, EnumSet.of(OL_AssetFlowCategories.districtHeatDelivery_kW), HEAT_kW);
 
         EnergyCostAmounts heat = heatOf(EnergyCostsChart.ofConnections(energyModel, List.of(plant, house), false));
@@ -65,7 +65,7 @@ public class EnergyCostsChartHeatTest {
     @Test
     void withoutAHeatGridHeatHasNoCosts() {
         EnergyModel energyModel = energyModel();
-        GCHouse house = energyModel.add_Houses();
+        GCHouse house = energyModel.addHouse();
         weekOf(house, EnumSet.noneOf(OL_AssetFlowCategories.class), HEAT_kW);
 
         EnergyCosts chart = EnergyCostsChart.of(energyModel, house.v_rapidRunData, null);
@@ -75,10 +75,10 @@ public class EnergyCostsChartHeatTest {
 
     private static EnergyModel energyModel() {
         AverageGCEconomicData economicData = new AverageGCEconomicData();
-        economicData.setMap_avgCostOfEnergyCarrier_eurpkWh(Map.of(OL_EnergyCarriers.HEAT, HEAT_PRICE_eurpkWh));
-        economicData.setMap_energyTaxesECImport_eurpkWh(Map.of(OL_EnergyCarriers.HEAT, 0.0));
-        economicData.setMap_bracketDependentEnergyTaxesECImport_eurpkWh(Map.of());
-        economicData.setVAT_energy_fr(0.21);
+        economicData.setAverageCostOfEnergyCarrierMap_eurpkWh(Map.of(OL_EnergyCarriers.HEAT, HEAT_PRICE_eurpkWh));
+        economicData.setEnergyTaxesEnergyCarrierImportMap_eurpkWh(Map.of(OL_EnergyCarriers.HEAT, 0.0));
+        economicData.setBracketDependentEnergyTaxesEnergyCarrierImportMap_eurpkWh(Map.of());
+        economicData.setValueAddedTaxEnergy_fr(0.21);
         EnergyModel energyModel = new EnergyModel();
         energyModel.p_timeParameters = TIME_PARAMETERS;
         energyModel.avgc_data = AverageGCData.builder().economicAVGC(economicData).build();

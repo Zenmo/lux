@@ -70,14 +70,14 @@ public class ChargingManagementGridBalancing implements I_ChargingManagement {
 
         for (I_ChargingRequest chargeRequest : chargePoint.getCurrentActiveChargingRequests()) {
             double chargeSetpoint_kW = 0;
-            double maxChargePower = chargePoint.getMaxChargingCapacity_kW(chargeRequest);
+            double maxChargePower = chargePoint.getMaximumChargingCapacity_kW(chargeRequest);
             double remainingChargeDemand_kWh = chargeRequest
                 // Can be negative if recharging is not needed for
                 .getRemainingChargeDemand_kWh();
             // next trip!
             GridNode parentNode = gc.p_parentNodeElectric;
             double currentBalanceOnGridNodeWithoutEV_kW =
-                    parentNode.v_currentLoad_kW - parentNode.f_getCurrentChargingPowerBalancingThisGN_kW();
+                    parentNode.v_currentLoad_kW - parentNode.getCurrentChargingPowerBalancingThisGridNode_kW();
             double gridNodeLowPassedLoad_kW = parentNode.v_lowPassedLoadFilter_kW;
 
             double nextTripStartTime_h = chargeRequest.getLeaveTime_h();
@@ -97,7 +97,7 @@ public class ChargingManagementGridBalancing implements I_ChargingManagement {
                 double flexGain_r_manual = 0.8;
                 double flexGain_r =
                         // how strongly to 'follow' currentBalanceBeforeEV_kW ->
-                1 / max(1, (double) parentNode.f_getCurrentNumberOfChargeRequestsBalancingThisGN()) * flexGain_r_manual;
+                1 / max(1, (double) parentNode.getCurrentNumberOfChargeRequestsBalancingThisGridNode()) * flexGain_r_manual;
                 // influenced by the amount of charging chargers at this
                 // momment
                 chargeSetpoint_kW = max(

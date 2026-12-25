@@ -62,7 +62,7 @@ public class CapexMaintenanceChartTest {
                 .zormCompanyBuilder(new ZormCompanyBuilderBusinesspark())
                 .build()
                 .loadAndBuild();
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
 
         for (GCUtility company : energyModel.UtilityConnections) {
             if (company.v_isActive && company.p_owner != null && company.p_owner.p_detailedCompany && company.p_roofSurfaceArea_m2 > 0) {
@@ -73,7 +73,7 @@ public class CapexMaintenanceChartTest {
         assertNotNull(changedCompany, "the demo needs a company with own data and a roof");
         double installed_kWp = CompanyPVUtil.companyPV_kWp(changedCompany);
         assertTrue(new CompanyInputsFactory().create().applyValue(energyModel, "sl_rooftopPVCompany", installed_kWp + 500, changedCompany));
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
     }
 
     /** The investment is a price per kW plus a price per asset. The running costs follow the same two parts. */
@@ -95,9 +95,9 @@ public class CapexMaintenanceChartTest {
             double count = area.assetsMetaData.getNumberOfActiveAssets(assetType);
             double capacity_kW = area.assetsMetaData.getActiveAssetCapacity_kW(assetType);
             double storageCapacity_kWh = area.assetsMetaData.getActiveAssetStorageCapacity_kWh(assetType);
-            double lifetime_yr = economicData.getAvgAssetLifeTime_yr(assetType);
-            double investment_eur = count <= 0.0 ? 0.0 : capacity_kW * economicData.getAvgAssetSizeDependentCAPEX_eurpkW(assetType) + storageCapacity_kWh * economicData.getAvgAssetStorageDependentCAPEX_eurpkWh(assetType) + count * economicData.getAvgAssetBaseCAPEX_eur(assetType);
-            double maintenance_eurpyr = count <= 0.0 ? 0.0 : capacity_kW * economicData.getAvgAssetSizeDependentMaintenance_eurpkWpyr(assetType) + storageCapacity_kWh * economicData.getAvgAssetStorageDependentMaintenance_eurpkWhpyr(assetType) + count * economicData.getAvgAssetBaseMaintenance_eurpyr(assetType);
+            double lifetime_yr = economicData.getAverageAssetLifeTime_yr(assetType);
+            double investment_eur = count <= 0.0 ? 0.0 : capacity_kW * economicData.getAverageAssetSizeDependentCAPEX_eurpkW(assetType) + storageCapacity_kWh * economicData.getAverageAssetStorageDependentCAPEX_eurpkWh(assetType) + count * economicData.getAverageAssetBaseCAPEX_eur(assetType);
+            double maintenance_eurpyr = count <= 0.0 ? 0.0 : capacity_kW * economicData.getAverageAssetSizeDependentMaintenance_eurpkWpyr(assetType) + storageCapacity_kWh * economicData.getAverageAssetStorageDependentMaintenance_eurpkWhpyr(assetType) + count * economicData.getAverageAssetBaseMaintenance_eurpyr(assetType);
             CapexMaintenanceAmounts amounts = asset.getAmounts();
 
             assertEquals(count, asset.getCount(), 0.0, where);

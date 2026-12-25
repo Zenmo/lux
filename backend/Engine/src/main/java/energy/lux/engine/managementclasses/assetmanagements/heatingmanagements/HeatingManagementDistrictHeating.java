@@ -63,7 +63,7 @@ public class HeatingManagementDistrictHeating implements I_HeatingManagement {
         if (currentHeatrequest_kW > heatingAsset.getOutputCapacity_kW()) {
             throw new RuntimeException("Heating asset in " + this.getClass() + " does not have sufficient capacity.");
         }
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 heatingAsset,
                 currentHeatrequest_kW / heatingAsset.getOutputCapacity_kW(),
                 timeVariables

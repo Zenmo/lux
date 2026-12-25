@@ -122,7 +122,7 @@ public class SerializedScenario implements I_Scenario {
         deserialized.p_householdTripsCsv = energyModel.p_householdTripsCsv;
         deserialized.p_cookingPatternCsv = energyModel.p_cookingPatternCsv;
         // Rebuilds the live DataSets / FlowsMaps that are deliberately left out of the save.
-        deserialized.f_startAfterDeserialisation();
+        deserialized.startAfterDeserialisation();
         f_carryRapidRunDataOver(energyModel, deserialized);
         f_carryCustomCoopOver(energyModel, deserialized);
         return deserialized;
@@ -142,7 +142,7 @@ public class SerializedScenario implements I_Scenario {
         // A scenario is saved with the coop of whatever was selected at the time, a filter or a building. The
         // interface does not bring that selection back with the scenario, so its coop goes. A hub's stays, as before.
         if (savedCoop != null && !CustomCoop.isEnergyHub(savedCoop)) {
-            deserialized.f_removeEnergyCoop(savedCoop, deserialized.p_timeParameters, deserialized.p_timeVariables);
+            deserialized.removeEnergyCoop(savedCoop, deserialized.p_timeParameters, deserialized.p_timeVariables);
             deserialized.c_actors.remove(savedCoop);
             savedCoop = null;
         }
@@ -151,7 +151,7 @@ public class SerializedScenario implements I_Scenario {
             return;
         }
         Map<String, GridConnection> deserializedByUid = new HashMap<>();
-        for (GridConnection GC : deserialized.f_getAllGridConnections()) {
+        for (GridConnection GC : deserialized.getAllGridConnections()) {
             deserializedByUid.put(GC.p_uid, GC);
         }
         ArrayList<GridConnection> members = new ArrayList<>();
@@ -165,12 +165,12 @@ public class SerializedScenario implements I_Scenario {
             return;
         }
         // The same coop on the new model, so it keeps the id the interface knows it by.
-        deserialized.f_addEnergyCoop(members, deserialized.p_timeParameters, CustomCoop.ACTOR_ID, previousCoop.p_uid);
+        deserialized.addEnergyCoop(members, deserialized.p_timeParameters, CustomCoop.ACTOR_ID, previousCoop.p_uid);
     }
 
     /**
      * Hand the results of the model being replaced to the one replacing it, so the run that follows has
-     * something to compare against: {@code f_runRapidSimulation} rotates {@code v_rapidRunData} into
+     * something to compare against: {@code runRapidSimulation} rotates {@code v_rapidRunData} into
      * {@code v_previousRunData} before it computes, so what is copied here becomes "the picture before this
      * scenario". {@code v_originalRapidRunData} rides along unrotated.
      *
@@ -185,10 +185,10 @@ public class SerializedScenario implements I_Scenario {
      */
     private static void f_carryRapidRunDataOver(EnergyModel previousModel, EnergyModel deserialized) {
         Map<String, GridConnection> previousByUid = new HashMap<>();
-        for (GridConnection previousGC : previousModel.f_getAllGridConnections()) {
+        for (GridConnection previousGC : previousModel.getAllGridConnections()) {
             previousByUid.put(previousGC.p_uid, previousGC);
         }
-        for (GridConnection GC : deserialized.f_getAllGridConnections()) {
+        for (GridConnection GC : deserialized.getAllGridConnections()) {
             GridConnection previousGC = previousByUid.get(GC.p_uid);
             if (previousGC == null) {
                 continue;

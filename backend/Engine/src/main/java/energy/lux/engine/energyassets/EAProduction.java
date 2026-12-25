@@ -118,7 +118,7 @@ public class EAProduction extends EAProfile {
                 // To remove production, a negative flow must be removed. Thus this
                 -curtailmentPower_kW
         );
-        // flowmap with a negative flow will be sent to GC.f_removeFlows()
+        // flowmap with a negative flow will be sent to GC.removeFlows()
         ValueMap<OL_AssetFlowCategories> assetFlows_kW = new ValueMap(OL_AssetFlowCategories.class);
         assetFlows_kW.put(
                 this.assetFlowCategory,
@@ -126,12 +126,12 @@ public class EAProduction extends EAProfile {
                 curtailmentPower_kW
         );
         // production. This assetFlows_kW will be handle bij
-        // GC.f_removeFlows(), so it should contain a positive number to
+        // GC.removeFlows(), so it should contain a positive number to
         // remove production.
         double curtailedEnergyUse_kW =
                 // production is a negative flow, so to remove production, a negative
         -curtailmentPower_kW;
-        // value must be sent to GC.f_removeFlows().
+        // value must be sent to GC.removeFlows().
         this.lastFlowsMap.addFlow(
                 curtailedEnergyCarrier,
                 // production is a negative flow, so to remove production, a positive

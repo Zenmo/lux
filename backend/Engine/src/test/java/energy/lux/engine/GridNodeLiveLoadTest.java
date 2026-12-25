@@ -13,7 +13,7 @@ class GridNodeLiveLoadTest {
         energyModel.p_timeParameters = new TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49);
         GridNode gridNode = new GridNode();
         gridNode.energyModel = energyModel;
-        gridNode.f_initializeGridnode();
+        gridNode.initializeGridnode();
 
         for (int step = 0; step < 1000; step++) {
             gridNode.data_liveLoad_kW.add(step * 0.25, step);

@@ -127,7 +127,7 @@ public class EnergyManagementElectrolyser implements I_EnergyManagement {
     }
 
     //// Checks
-    public void checkConfigurationEMSSpecific(List<EAFlex> flexAssetsGCList) {}
+    public void checkConfigurationEnergyManagementSpecific(List<EAFlex> flexAssetsGCList) {}
 
     //// Store and reset states
     public void storeStatesAndReset() {

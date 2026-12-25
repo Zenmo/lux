@@ -178,7 +178,7 @@ public class AssetsMetaData {
         return map_activeAssetsStorageCapacity_kWh != null ? new HashMap<>(map_activeAssetsStorageCapacity_kWh) : new HashMap<>();
     }
 
-    public void setActiveAssetsInfoMaps(
+    public void setActiveAssetsInformationMaps(
             Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets,
             Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW,
             Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh

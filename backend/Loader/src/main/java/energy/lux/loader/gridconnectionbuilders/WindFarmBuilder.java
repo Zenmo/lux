@@ -31,7 +31,7 @@ public class WindFarmBuilder {
 
         for (WindfarmData dataWindfarm : c_windfarm_data) {
             if (!existing_windFarms.contains( dataWindfarm.gc_id() )) { // Check if windfarm exists already, if not, create new windfarm GC + turbine
-                windfarm = energyModel.add_EnergyProductionSites();
+                windfarm = energyModel.addEnergyProductionSite();
                 windfarm.energyModel = energyModel;
                 windfarm.onCreate();
 
@@ -70,7 +70,7 @@ public class WindFarmBuilder {
                 //Set owner
                 ConnectionOwner owner;
                 if (!existing_actors.contains(windfarm.p_ownerID)){ // check if owner exists already, if not, create new owner.
-                    owner = energyModel.add_pop_connectionOwners();
+                    owner = energyModel.addConnectionOwner();
                     owner.energyModel = energyModel;
                     owner.onCreate();
 
@@ -79,7 +79,7 @@ public class WindFarmBuilder {
                     existing_actors.add(owner.p_actorID);
                 }
                 else { // Owner exists already: add new GC to existing owner
-                    owner = findFirst(energyModel.f_getConnectionOwners(), p -> p.p_actorID.equals(dataWindfarm.owner_id()));
+                    owner = findFirst(energyModel.getConnectionOwners(), p -> p.p_actorID.equals(dataWindfarm.owner_id()));
                 }
 
                 windfarm.p_owner = owner;

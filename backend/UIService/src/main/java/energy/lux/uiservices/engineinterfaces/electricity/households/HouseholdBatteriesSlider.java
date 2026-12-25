@@ -92,7 +92,7 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
             while (nbHouseBatteries > nbHousesWithBatteryGoal) {
                 GCHouse house = findFirst(gcListHouses, p -> p.p_batteryAsset != null);
                 house.p_batteryAsset.removeEnergyAsset();
-                house.f_removeExternalAssetManagement(I_BatteryManagement.class);
+                house.removeExternalAssetManagement(I_BatteryManagement.class);
                 nbHouseBatteries--;
             }
             while (nbHouseBatteries < nbHousesWithBatteryGoal) {
@@ -101,7 +101,7 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
                                 OL_AssetFlowCategories.pvProductionElectric_kW
                         ));
 
-                double batteryStorageCapacity_kWh = em.avgc_data.avgRatioHouseBatteryStorageCapacity_v_PVPower() * house.f_getInstalledPVPower_kW();
+                double batteryStorageCapacity_kWh = em.avgc_data.avgRatioHouseBatteryStorageCapacity_v_PVPower() * house.getInstalledPVPower_kW();
                 double batteryCapacity_kW = batteryStorageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power();
                 double batteryStateOfCharge = 0.5;
 
@@ -113,7 +113,7 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
                         batteryStateOfCharge,
                         em.p_timeParameters
                 );
-                house.f_setBatteryManagement(new BatteryManagementSelfConsumption(house, em.p_timeParameters));
+                house.setBatteryManagement(new BatteryManagementSelfConsumption(house, em.p_timeParameters));
                 nbHouseBatteries++;
             }
         }

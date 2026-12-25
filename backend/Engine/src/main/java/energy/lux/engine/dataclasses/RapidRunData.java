@@ -949,12 +949,12 @@ public class RapidRunData {
 
     public Double getHighestBalanceTime_h(OL_EnergyCarriers EC) {
         double[] ECBalance_kW = am_totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW();
-        return LUXMath.indexOfMax(ECBalance_kW) * this.timeParameters.getTimeStep_h();
+        return LUXMath.indexOfMaximum(ECBalance_kW) * this.timeParameters.getTimeStep_h();
     }
 
     public Double getLowestBalanceTime_h(OL_EnergyCarriers EC) {
         double[] ECBalance_kW = am_totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW();
-        return LUXMath.indexOfMin(ECBalance_kW) * this.timeParameters.getTimeStep_h();
+        return LUXMath.indexOfMinimum(ECBalance_kW) * this.timeParameters.getTimeStep_h();
     }
 
     public double getHighestBalanceWeekStart_h(OL_EnergyCarriers EC) {
@@ -989,7 +989,7 @@ public class RapidRunData {
         return am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration();
     }
 
-    public TimeSeries getBatteriesSOCts_fr() {
+    public TimeSeries getBatteriesStateOfChargeTimeSeries_fr() {
         double[] array = this.ts_dailyAverageBatteriesStoredEnergy_MWh.getTimeSeries();
         double totalInstalledBatteryStorageCapacity_MWh = 0;
         if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
@@ -1110,16 +1110,16 @@ public class RapidRunData {
     }
 
     public double getTotalEnergyImport_MWh() {
-        return this.am_totalBalanceAccumulators_kW.totalIntegralPos_MWh();
+        return this.am_totalBalanceAccumulators_kW.totalIntegralPositive_MWh();
     }
 
     public double getTotalEnergyExport_MWh() {
-        return -this.am_totalBalanceAccumulators_kW.totalIntegralNeg_MWh();
+        return -this.am_totalBalanceAccumulators_kW.totalIntegralNegative_MWh();
     }
 
     public double getTotalExport_kWh(OL_EnergyCarriers EC) {
         if (this.activeEnergyCarriers.contains(EC)) {
-            return -this.am_totalBalanceAccumulators_kW.get(EC).getIntegralNeg_kWh();
+            return -this.am_totalBalanceAccumulators_kW.get(EC).getIntegralNegative_kWh();
         } else {
             return 0;
         }
@@ -1127,7 +1127,7 @@ public class RapidRunData {
 
     public double getTotalImport_kWh(OL_EnergyCarriers EC) {
         if (this.activeEnergyCarriers.contains(EC)) {
-            return this.am_totalBalanceAccumulators_kW.get(EC).getIntegralPos_kWh();
+            return this.am_totalBalanceAccumulators_kW.get(EC).getIntegralPositive_kWh();
         } else {
             return 0;
         }
@@ -1201,25 +1201,25 @@ public class RapidRunData {
     }
 
     public double getSummerWeekEnergyImport_MWh() {
-        return this.am_summerWeekBalanceAccumulators_kW.totalIntegralPos_MWh();
+        return this.am_summerWeekBalanceAccumulators_kW.totalIntegralPositive_MWh();
     }
 
     public double getSummerWeekEnergyExport_MWh() {
-        return -this.am_summerWeekBalanceAccumulators_kW.totalIntegralNeg_MWh();
+        return -this.am_summerWeekBalanceAccumulators_kW.totalIntegralNegative_MWh();
     }
 
     public double getSummerWeekExport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return -this.am_summerWeekBalanceAccumulators_kW.get(EC).getIntegralNeg_MWh();
+        return -this.am_summerWeekBalanceAccumulators_kW.get(EC).getIntegralNegative_MWh();
     }
 
     public double getSummerWeekImport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return this.am_summerWeekBalanceAccumulators_kW.get(EC).getIntegralPos_MWh();
+        return this.am_summerWeekBalanceAccumulators_kW.get(EC).getIntegralPositive_MWh();
     }
 
     public double getSummerWeekEnergySelfConsumed_MWh() {
@@ -1261,25 +1261,25 @@ public class RapidRunData {
     }
 
     public double getWinterWeekEnergyImport_MWh() {
-        return this.am_winterWeekBalanceAccumulators_kW.totalIntegralPos_MWh();
+        return this.am_winterWeekBalanceAccumulators_kW.totalIntegralPositive_MWh();
     }
 
     public double getWinterWeekEnergyExport_MWh() {
-        return -this.am_winterWeekBalanceAccumulators_kW.totalIntegralNeg_MWh();
+        return -this.am_winterWeekBalanceAccumulators_kW.totalIntegralNegative_MWh();
     }
 
     public double getWinterWeekExport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return -this.am_winterWeekBalanceAccumulators_kW.get(EC).getIntegralNeg_MWh();
+        return -this.am_winterWeekBalanceAccumulators_kW.get(EC).getIntegralNegative_MWh();
     }
 
     public double getWinterWeekImport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return this.am_winterWeekBalanceAccumulators_kW.get(EC).getIntegralPos_MWh();
+        return this.am_winterWeekBalanceAccumulators_kW.get(EC).getIntegralPositive_MWh();
     }
 
     public double getWinterWeekEnergySelfConsumed_MWh() {
@@ -1378,14 +1378,14 @@ public class RapidRunData {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return -this.am_totalBalanceAccumulators_kW.get(EC).getIntegralNeg_MWh() - this.getDaytimeExport_MWh(EC);
+        return -this.am_totalBalanceAccumulators_kW.get(EC).getIntegralNegative_MWh() - this.getDaytimeExport_MWh(EC);
     }
 
     public double getNighttimeImport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return this.am_totalBalanceAccumulators_kW.get(EC).getIntegralPos_MWh() - this.getDaytimeImport_MWh(EC);
+        return this.am_totalBalanceAccumulators_kW.get(EC).getIntegralPositive_MWh() - this.getDaytimeImport_MWh(EC);
     }
 
     public double getNighttimePrimaryEnergyProductionHeatpumps_MWh() {
@@ -1424,14 +1424,14 @@ public class RapidRunData {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return -this.am_totalBalanceAccumulators_kW.get(EC).getIntegralNeg_MWh() - this.getWeekendExport_MWh(EC);
+        return -this.am_totalBalanceAccumulators_kW.get(EC).getIntegralNegative_MWh() - this.getWeekendExport_MWh(EC);
     }
 
     public double getWeekdayImport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return this.am_totalBalanceAccumulators_kW.get(EC).getIntegralPos_MWh() - this.getWeekendImport_MWh(EC);
+        return this.am_totalBalanceAccumulators_kW.get(EC).getIntegralPositive_MWh() - this.getWeekendImport_MWh(EC);
     }
 
     public double getWeekdayPrimaryEnergyProductionHeatpumps_MWh() {

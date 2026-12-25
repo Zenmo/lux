@@ -74,10 +74,10 @@ public class HouseBuilder {
         }
 
         for (BuildingData houseBuildingData : buildingDataHouses) {
-            GCHouse GCH = energyModel.add_Houses();
+            GCHouse GCH = energyModel.addHouse();
             GCH.energyModel = energyModel;
             GCH.onCreate();                                                 // self-registers into c_gridConnections
-            ConnectionOwner COH = energyModel.add_pop_connectionOwners();
+            ConnectionOwner COH = energyModel.addConnectionOwner();
             COH.energyModel = energyModel;
             COH.onCreate();
 
@@ -241,8 +241,8 @@ public class HouseBuilder {
                 if (random.randomTrue(avgc_data.ratioEVHousePersonalCars())) { // = agent p_shareOfElectricVehicleOwnership
                     EAElectricVehicle ev = energyAssetCreator.f_addElectricVehicle(house, OL_VehicleType.CAR, true, 0, 0, energyModel, avgc_data);
                     ev.getTripTracker().setAnnualDistance_km(ev.getTripTracker().getAnnualDistance_km() * tripTrackerScaling);
-                    if (house.f_getCurrentChargingType() == OL_ChargingAttitude.NONE) {
-                        house.f_addChargingManagement(OL_ChargingAttitude.SIMPLE);
+                    if (house.getCurrentChargingType() == OL_ChargingAttitude.NONE) {
+                        house.addChargingManagement(OL_ChargingAttitude.SIMPLE);
                     }
                 } else {
                     EAFuelVehicle petroleumFuelVehicle = energyAssetCreator.f_addFuelVehicle(house, OL_VehicleType.CAR, true, 0, OL_EnergyCarriers.PETROLEUM_FUEL, energyModel, avgc_data, random);
@@ -364,8 +364,8 @@ public class HouseBuilder {
         energyAssetCreator.f_addHeatAsset(house, heatingType, maxHeatOutputPower_kW, energyModel, avgc_data);
 
         // Add heating management and set the heating preferences
-        house.f_addHeatManagement(heatingType, false);
-        house.f_setHeatingPreferences(heatingPreferences);
+        house.addHeatManagement(heatingType, false);
+        house.setHeatingPreferences(heatingPreferences);
 
         // For calibrating AVG data PBL loss factor
         totalSpaceHeatDemand_kwhpa += spaceHeatingDemand_kwhpa;

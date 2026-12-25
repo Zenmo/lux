@@ -100,8 +100,8 @@ public final class ProfilesChart {
         double duration_h = balance.getDuration();
         double week_h = Math.min(HOURS_PER_WEEK, duration_h);
         double day_h = Math.min(HOURS_PER_DAY, duration_h);
-        double highestOfftake_h = LUXMath.indexOfMax(balance_kW) * timeStep_h;
-        double highestFeedin_h = LUXMath.indexOfMin(balance_kW) * timeStep_h;
+        double highestOfftake_h = LUXMath.indexOfMaximum(balance_kW) * timeStep_h;
+        double highestFeedin_h = LUXMath.indexOfMinimum(balance_kW) * timeStep_h;
         List<ProfilesWindow> windows = new ArrayList<>();
         windows.add(new ProfilesWindow(ProfilesPeriod.YEAR, 0.0, duration_h, new ProfilesStack[0], new Double[0]));
         windows.add(
@@ -366,8 +366,8 @@ public final class ProfilesChart {
         double winterStart_h = weekStart_h(timeParameters.getStartOfWinterWeek_h(), timeParameters);
         double[] summerBalance_kW = series(data.am_summerWeekBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY));
         double[] winterBalance_kW = series(data.am_winterWeekBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY));
-        int summerDay = summerBalance_kW == null ? 0 : LUXMath.indexOfMin(summerBalance_kW) / stepsPerDay;
-        int winterDay = winterBalance_kW == null ? 0 : LUXMath.indexOfMax(winterBalance_kW) / stepsPerDay;
+        int summerDay = summerBalance_kW == null ? 0 : LUXMath.indexOfMinimum(summerBalance_kW) / stepsPerDay;
+        int winterDay = winterBalance_kW == null ? 0 : LUXMath.indexOfMaximum(winterBalance_kW) / stepsPerDay;
         return List.of(
                 fixedWeek(ProfilesPeriod.SUMMER_WEEK, summerStart_h, HOURS_PER_WEEK, 0, true, data, timeStep_h, apart),
                 fixedWeek(ProfilesPeriod.WINTER_WEEK, winterStart_h, HOURS_PER_WEEK, 0, false, data, timeStep_h, apart),

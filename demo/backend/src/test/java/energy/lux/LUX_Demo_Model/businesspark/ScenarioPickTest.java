@@ -71,7 +71,7 @@ public class ScenarioPickTest {
                 .build()
                 .loadAndBuild();
         InputCatalog catalog = InputCatalogFactory.builder().project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(energyModel);
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
         return new SimulationSession(energyModel, catalog, "businesspark", "Bedrijventerrein");
     }
 

@@ -23,20 +23,20 @@ import org.junit.jupiter.api.Test
 class GridNodeDownstreamTest {
 
     private fun EnergyModel.node(id: String, type: OL_GridNodeType, parent: GridNode? = null): GridNode =
-        add_pop_gridNodes().also {
+        addGridNode().also {
             it.energyModel = this
             it.p_gridNodeID = id
             it.p_nodeType = type
             it.p_energyCarrier = OL_EnergyCarriers.ELECTRICITY
             it.p_parentNodeID = parent?.p_gridNodeID
-            parent?.f_connectToChild(it)
+            parent?.connectToChild(it)
         }
 
     private fun EnergyModel.connection(id: String, parent: GridNode, active: Boolean = true): GridConnection =
-        add_pop_gridConnections().also {
+        addGridConnection().also {
             it.p_gridConnectionID = id
             it.v_isActive = active
-            parent.f_connectToChild(it)
+            parent.connectToChild(it)
         }
 
     private fun scopeOf(em: EnergyModel, gridNodeId: String): ResultsScope.NodeScope {

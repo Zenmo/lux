@@ -44,7 +44,7 @@ public class ConnectionOwner extends Actor {
     public ArrayList<GridConnection> c_ownedGridConnections = new ArrayList<>();
     public ArrayList<GISBuilding> c_ownedBuildings = new ArrayList<>();
 
-    public void f_resetStates() {
+    public void resetStates() {
         // Reset energytotals
         // v_totalElectricityUsed_kWh = v_totalHeatUsed_kWh = v_totalMethaneUsed_kWh =
         // v_totalHydrogenUsed_kWh = v_totalPetroleumFuelUsed_kWh = 0;
@@ -53,7 +53,7 @@ public class ConnectionOwner extends Actor {
         // v_balanceElectricityTransport_eur = v_balanceElectricityTax_eur = 0;
     }
 
-    public ArrayList<GridConnection> f_getOwnedGridConnections() {
+    public ArrayList<GridConnection> getOwnedGridConnections() {
         return this.c_ownedGridConnections;
     }
 
@@ -67,10 +67,10 @@ public class ConnectionOwner extends Actor {
     }
 
     // ---- Functions ----
-    public void f_connectToChild(GridConnection ConnectingChildNode) {
+    public void connectToChild(GridConnection ConnectingChildNode) {
         c_ownedGridConnections.add(ConnectingChildNode);
         // v_ownedGridConnection = ConnectingChildNode;
-        // traceln("f_connectToChild in connectionOwner agent, connection contract type: " +
+        // traceln("connectToChild in connectionOwner agent, connection contract type: " +
         // v_contractConnection.connectionContractType);
         /*if (v_contractConnection.connectionContractType.equals(OL_ConnectionContractType.NFATO)) {
     	ConnectingChildNode.v_enable_nfATO_b = true;
@@ -81,9 +81,9 @@ public class ConnectionOwner extends Actor {
     }*/
     }
 
-    void f_connectToParentActor() {
-        // f_setContractValues();
-        // f_setInitPriceBands();
+    void connectToParentActor() {
+        // setContractValues();
+        // setInitPriceBands();
         // Connect to the coop that supplies this owner, if there is one
         // traceln(p_actorID + " is looking for its supplier");
         if (v_contractDelivery == null) {
@@ -93,12 +93,12 @@ public class ConnectionOwner extends Actor {
                 v_contractDelivery.contractScope
         ));
         if (mySupplier != null) {
-            mySupplier.f_connectToChild(this, OL_EnergyCarriers.ELECTRICITY);
+            mySupplier.connectToChild(this, OL_EnergyCarriers.ELECTRICITY);
             p_coopParent = mySupplier;
             p_electricitySupplier = mySupplier;
         } else {
             /*traceln(
-      	"Connection owner %s --> f_connectToParentActor --> no parent actor found, this should not be happening. contract holder: %s, parent: %s",
+      	"Connection owner %s --> connectToParentActor --> no parent actor found, this should not be happening. contract holder: %s, parent: %s",
       	this,
       	v_contractDelivery.contractHolder,
       	v_contractDelivery.contractScope
@@ -120,7 +120,7 @@ public class ConnectionOwner extends Actor {
             p_gridOperator = myGridoperator;
         } else {
             /*traceln(
-          "Connection owner --> f_connectToParentActor --> no grid operator found, this should not be happening. contract holder: %s, operator: %s",
+          "Connection owner --> connectToParentActor --> no grid operator found, this should not be happening. contract holder: %s, operator: %s",
           v_contractTransport.contractHolder,
           v_contractTransport.contractScope
       );*/
@@ -128,25 +128,25 @@ public class ConnectionOwner extends Actor {
         // traceln(p_actorID + " finished looking for supplier");
     }
 
-    public void f_updateIncentives() {
+    public void updateIncentives() {
         if (v_contractDelivery.deliveryContractType == OL_DeliveryContractType.ELECTRICITY_VARIABLE) {
             if (p_electricitySupplier instanceof EnergyCoop) {
-                v_electricityVariablePrice_eurpkWh = ((EnergyCoop) p_electricitySupplier).f_getVariableEnergyPrice();
+                v_electricityVariablePrice_eurpkWh = ((EnergyCoop) p_electricitySupplier).getVariableEnergyPrice();
             }
         }
         // Transport pricing (nodal pricing) is 'pushed' to the connectionOwner from the GridNode, so
         // don't have to ask for the price here.
         /*if (v_contractTransport.transportContractType.equals(OL_TransportContractType.NODALPRICING)) {
     	if (p_gridOperator instanceof GridOperator) {
-    		v_electricityVariablePrice_eurpkWh = ((GridOperator)p_gridOperator).f_getVariableEnergyPrice(v_electricityContractType, false);
+    		v_electricityVariablePrice_eurpkWh = ((GridOperator)p_gridOperator).getVariableEnergyPrice(v_electricityContractType, false);
     	} else if (p_gridOperator instanceof EnergyCoop) {
-    		v_electricityVariablePrice_eurpkWh = ((EnergyCoop)p_gridOperator).f_getEnergyPrice(v_electricityContractType, false);
+    		v_electricityVariablePrice_eurpkWh = ((EnergyCoop)p_gridOperator).getEnergyPrice(v_electricityContractType, false);
     	}
     }*/
-        // f_setElectricityPriceBands();
+        // setElectricityPriceBands();
     }
 
-    void f_setContractValues() {
+    void setContractValues() {
         double methaneDeliveryPrice_eurpkWh = 0.0;
         double methaneDeliveryTax_eurpkWh = 0.0;
         double methaneVAT_pct = 0.0;
@@ -226,7 +226,7 @@ public class ConnectionOwner extends Actor {
         v_heatPrice_eurpkWh = (heatDeliveryPrice_eurpkWh + heatDeliveryTax_eurpkWh) * (1 + heatVAT_pct);
     }
 
-    double f_getElectricityPrice(double currentPowerDrawn_kW) {
+    double getElectricityPrice(double currentPowerDrawn_kW) {
         double price_eurpkWh = 0;
         if (currentPowerDrawn_kW >= 0) {
             // Delivery
@@ -295,7 +295,7 @@ public class ConnectionOwner extends Actor {
         return price_eurpkWh;
     }
 
-    double f_getAvailablePowerAtPrice(double currentPowerDrawn_kW) {
+    double getAvailablePowerAtPrice(double currentPowerDrawn_kW) {
         double // , availablePowerDelivery, availablePowerTransport, availablePowerTax =
         availablePower_kW;
         // 0;
@@ -349,11 +349,11 @@ public class ConnectionOwner extends Actor {
         } else {
             availablePower_kW = -currentPowerDrawn_kW;
         }
-        // traceln("Still using treemaps in f_getAvailablePowerAtPrice!");
+        // traceln("Still using treemaps in getAvailablePowerAtPrice!");
         return availablePower_kW;
     }
 
-    double f_getAveragedElectricityPrice(double baseDemand_kW, double requestedPower_kW) {
+    double getAveragedElectricityPrice(double baseDemand_kW, double requestedPower_kW) {
         double price_eurph = 0;
         double availablePower_kW = 0;
         double addedPrice_eurpkWh;
@@ -371,8 +371,8 @@ public class ConnectionOwner extends Actor {
             // traceln( "loop " + loopcount + ", available Power: " + availablePower_kW);
             currentPowerRequestLevel_kW = roundToDecimal(availablePower_kW + baseDemand_kW, 5);
             // traceln("Current power request level = " + currentPowerRequestLevel_kW) ;
-            addedPrice_eurpkWh = f_getElectricityPrice(currentPowerRequestLevel_kW);
-            addedPower_kW = f_getAvailablePowerAtPrice(currentPowerRequestLevel_kW);
+            addedPrice_eurpkWh = getElectricityPrice(currentPowerRequestLevel_kW);
+            addedPower_kW = getAvailablePowerAtPrice(currentPowerRequestLevel_kW);
             // traceln("Added power " + addedPower_kW);
             if (addedPower_kW + availablePower_kW >= requestedPower_kW) {
                 addedPower_kW = requestedPower_kW - availablePower_kW;
@@ -387,12 +387,12 @@ public class ConnectionOwner extends Actor {
         }
         // traceln("total price " + price_eurph);
         // getEngine().pause();
-        traceln("Still using treemaps in f_getAveragedElectricityPrice!");
+        traceln("Still using treemaps in getAveragedElectricityPrice!");
 
         return price_eurph / requestedPower_kW;
     }
 
-    double f_getMethanePrice() {
+    double getMethanePrice() {
         if (v_methanePrice_eurpkWh == 0.0) {
             throw new IllegalStateException(
                     "Missing methane contracts! No methane price available for this connection!"
@@ -401,7 +401,7 @@ public class ConnectionOwner extends Actor {
         return v_methanePrice_eurpkWh;
     }
 
-    double f_getHydrogenPrice() {
+    double getHydrogenPrice() {
         if (v_hydrogenPrice_eurpkWh == 0.0) {
             throw new IllegalStateException(
                     "Missing hydrogen contracts! No hydrogen price available for this connection!"
@@ -410,9 +410,9 @@ public class ConnectionOwner extends Actor {
         return v_hydrogenPrice_eurpkWh;
     }
 
-    public void f_initialize() {
+    public void initialize() {
         // What happens if this function is triggered multiple times per connectionOwner?
-        f_setContractValues();
-        f_connectToParentActor();
+        setContractValues();
+        connectToParentActor();
     }
 }

@@ -55,7 +55,7 @@ public class SankeyChartTest {
                 .loadAndBuild();
         InputCatalog catalog = InputCatalogFactory.builder()
                 .project(ProjectSettingsBuilder.getProjectSettings()).build().createInputCatalog(energyModel);
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
         session = new SimulationSession(energyModel, catalog, "businesspark", "Bedrijventerrein");
     }
 
@@ -148,11 +148,11 @@ public class SankeyChartTest {
         } finally {
             session.removeCustomCoop();
         }
-        EnergyCoop group = energyModel.f_addEnergyCoop(new ArrayList<>(companies), energyModel.p_timeParameters, "test group");
+        EnergyCoop group = energyModel.addEnergyCoop(new ArrayList<>(companies), energyModel.p_timeParameters, "test group");
         try {
             assertCarries(chartOf(group.v_rapidRunData), ofGroup);
         } finally {
-            energyModel.f_removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
+            energyModel.removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
             energyModel.c_actors.remove(group);
         }
     }

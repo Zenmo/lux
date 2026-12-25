@@ -21,7 +21,7 @@ public abstract class EAFlex extends EA {
     public EAFlex() {
     }
 
-    public FlowPacket f_updateAllFlows(double powerFraction_fr, TimeVariables timeVariables) {
+    public FlowPacket updateAllFlows(double powerFraction_fr, TimeVariables timeVariables) {
         powerFraction_fr = min(1, max(-1, powerFraction_fr));
         operate(powerFraction_fr, timeVariables);
         FlowsMap flowsMapCopy = new FlowsMap();

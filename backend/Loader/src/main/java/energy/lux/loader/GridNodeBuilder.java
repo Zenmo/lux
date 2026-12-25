@@ -32,7 +32,7 @@ public class GridNodeBuilder {
     }
 
     public void createGridOperator(LoaderProjectSettings project, EnergyModel energyModel) {
-        GridOperator go = energyModel.add_pop_gridOperators();
+        GridOperator go = energyModel.addGridOperator();
         go.energyModel = energyModel;
         go.onCreate();
         go.p_actorID = project.grid_operator().toString();
@@ -60,7 +60,7 @@ public class GridNodeBuilder {
                         continue;
                     }
 
-                    GridNode GN = energyModel.add_pop_gridNodes();
+                    GridNode GN = energyModel.addGridNode();
                     GN.energyModel = energyModel;
                     GN.onCreate();
                     GN.p_gridNodeID = GN_data.gridnode_id();
@@ -122,7 +122,7 @@ public class GridNodeBuilder {
                     continue;
                 }
 
-                GridNode GN = energyModel.add_pop_gridNodes();
+                GridNode GN = energyModel.addGridNode();
                 GN.energyModel = energyModel;
                 GN.onCreate();
                 GN.p_gridNodeID = DHN_data.gridnode_id();
@@ -390,7 +390,7 @@ public class GridNodeBuilder {
 
     //Create gridconnection where the profile is attached to
     protected GridConnection f_createGridNodeProfileGC(GridNode GN, EnergyModel energyModel){
-        GridConnection GC_GridNode_profile = energyModel.add_pop_gridConnections();
+        GridConnection GC_GridNode_profile = energyModel.addGridConnection();
         GC_GridNode_profile.energyModel = energyModel;
         GC_GridNode_profile.onCreate();   // registers into c_gridConnections; without it attaching the profile fails
 

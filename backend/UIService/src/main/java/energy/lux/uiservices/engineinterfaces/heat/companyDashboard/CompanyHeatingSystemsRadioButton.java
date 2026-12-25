@@ -69,12 +69,12 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
 
     // Reader
     public static double companyHeatingTypeLabel(GridConnection gc) {
-        return HEATING_LABELS.indexOf(HEATING_LABELS_MAP.get(gc.f_getCurrentHeatingType()));
+        return HEATING_LABELS.indexOf(HEATING_LABELS_MAP.get(gc.getCurrentHeatingType()));
     }
 
     // Whether the company's heating is one of the options. A company without heating has nothing to choose here.
     private static boolean hasHeatingOption(GridConnection gc) {
-        return HEATING_LABELS_MAP.containsKey(gc.f_getCurrentHeatingType());
+        return HEATING_LABELS_MAP.containsKey(gc.getCurrentHeatingType());
     }
 
     // Effect
@@ -99,7 +99,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
                 .orElseThrow();
 
         // A new heating system is sized on the company's heat demand, so a company without one keeps its heating.
-        if (selectedHeatingType != gc.f_getCurrentHeatingType() && !HeatReductionIncreaseUtil.hasHeatDemand(gc)) {
+        if (selectedHeatingType != gc.getCurrentHeatingType() && !HeatReductionIncreaseUtil.hasHeatDemand(gc)) {
             throw new IllegalArgumentException("Dit bedrijf heeft geen eigen warmtevraag in het model, dus er kan"
                     + " geen ander verwarmingssysteem gekozen worden.");
         }
@@ -109,15 +109,15 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
 
     public static void setCompanyHeatingType(EnergyModel em, GridConnection gc, OL_GridConnectionHeatingType selectedHeatingType) {
         // Check if selected is not the same as previous, if not: continue with the setting of new heating type
-        if (gc.f_getCurrentHeatingType() == selectedHeatingType) {
+        if (gc.getCurrentHeatingType() == selectedHeatingType) {
             return;
         }
 
         // Disconnect from heat grid if connected; v_scenarioMetaData.heatNodeID remains preserved.
-        gc.f_disconnectFromHeatGridNode();
+        gc.disconnectFromHeatGridNode();
 
         // Remove existing heating asset(s)
-        gc.f_removeAllHeatingAssets();
+        gc.removeAllHeatingAssets();
 
         double thermalCapacity_kW = peakHeatDemand_kW(gc);
         thermalCapacity_kW *= 2; // For now just make it always twice as high, to be able to support savings/additional consumption slider settings.
@@ -125,7 +125,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
         addHeatAsset(em, gc, selectedHeatingType, thermalCapacity_kW);
 
         // Add a management for the chosen heating type
-        gc.f_addHeatManagement(selectedHeatingType, false);
+        gc.addHeatManagement(selectedHeatingType, false);
     }
 
     // Helper functions

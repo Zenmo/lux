@@ -46,10 +46,10 @@ public final class HeatingTypeLayer {
     }
 
     private static HeatingType of(GridConnection gridConnection) {
-        if (gridConnection.f_getHeatingManagement() instanceof HeatingManagementNeighborhood neighbourhood) {
+        if (gridConnection.getHeatingManagement() instanceof HeatingManagementNeighborhood neighbourhood) {
             return dominantOf(neighbourhood);
         }
-        return fromEngine(gridConnection.f_getCurrentHeatingType());
+        return fromEngine(gridConnection.getCurrentHeatingType());
     }
 
     private static HeatingType dominantOf(HeatingManagementNeighborhood neighbourhood) {

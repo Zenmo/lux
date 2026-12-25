@@ -43,9 +43,9 @@ public class BackupGeneratorManagementExternalSetpoint implements I_BackupGenera
         double backupGeneratorPowerFraction_fr = backupGenerator.getOutputCapacity_kW() > 0
                 ? this.backupGeneratorPowerSetpoint_kW / backupGenerator.getOutputCapacity_kW()
                 : 0;
-        // Update f_updateFlexAssetFlows of asset (and with that fm_currentBalanceFlows_kW of gc) with
+        // Update updateFlexAssetFlows of asset (and with that fm_currentBalanceFlows_kW of gc) with
         // found setpoint
-        gc.f_updateFlexAssetFlows(backupGenerator, backupGeneratorPowerFraction_fr, timeVariables);
+        gc.updateFlexAssetFlows(backupGenerator, backupGeneratorPowerFraction_fr, timeVariables);
 
         this.backupGeneratorPowerSetpoint_kW = 0;
     }

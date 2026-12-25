@@ -70,7 +70,7 @@ public class HouseholdPrivateEVV2GActivationCheckbox implements I_InputDefImplem
                 }
                 if (hasEv) {
                     anyEv = true;
-                    if (!h.f_getV2GActive()) {
+                    if (!h.getV2GActive()) {
                         return 0.0;
                     }
                 }

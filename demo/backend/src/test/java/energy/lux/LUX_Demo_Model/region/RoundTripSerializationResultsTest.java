@@ -15,7 +15,7 @@ public class RoundTripSerializationResultsTest {
     void aDeserialisedModelReproducesTheOriginalRunBitExactly() {
         long t0 = System.currentTimeMillis();
         EnergyModel original = Loader.builder().project(ProjectSettingsBuilder.getProjectSettings()).user(UserBuilder.getUser()).db(new DataReaderRegion()).build().loadAndBuild();
-        original.f_runRapidSimulation();
+        original.runRapidSimulation();
         AnchorCheck.report("REGION original", original, t0);
 
         double consumed = original.v_totalEnergyConsumed_MWh;
@@ -30,7 +30,7 @@ public class RoundTripSerializationResultsTest {
         EnergyModel restored = new SerializedScenario("rt", "rt", "rt", "rt", json).applyScenario(original);
 
         long t1 = System.currentTimeMillis();
-        restored.f_runRapidSimulation();
+        restored.runRapidSimulation();
         AnchorCheck.report("REGION restored", restored, t1);
 
         assertEquals(gridConnections, restored.c_gridConnections.size(), "gridConnections survived the round trip");

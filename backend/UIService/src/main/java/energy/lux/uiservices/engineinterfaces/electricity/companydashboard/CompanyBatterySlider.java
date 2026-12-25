@@ -82,8 +82,8 @@ public class CompanyBatterySlider implements I_InputDefImplementation {
                 batteryAsset.setCapacityElectric_kW(c_rate * setBatteryCapacity_kWh);
             }
             // Add battery algorithm if it is not present
-            if (gc.f_getBatteryManagement() == null) {
-                gc.f_setBatteryManagement(new BatteryManagementSelfConsumption(gc, em.p_timeParameters));
+            if (gc.getBatteryManagement() == null) {
+                gc.setBatteryManagement(new BatteryManagementSelfConsumption(gc, em.p_timeParameters));
             }
         }
     }

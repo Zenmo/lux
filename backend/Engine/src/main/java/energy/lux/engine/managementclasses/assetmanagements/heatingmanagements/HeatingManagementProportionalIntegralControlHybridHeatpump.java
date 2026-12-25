@@ -98,7 +98,7 @@ public class HeatingManagementProportionalIntegralControlHybridHeatpump implemen
         if (avgTemp24h_degC > HeatingFunctionLibrary.heatingDaysAvgTempTreshold_degC) {
             currentSetpoint_degC = heatingPreferences.getNightTimeSetPoint_degC();
             if (this.AC != null
-                    && buildingTemp_degC > heatingPreferences.getMaxComfortTemperature_degC()
+                    && buildingTemp_degC > heatingPreferences.getMaximumComfortTemperature_degC()
                     && !AC_active) {
                 AC_active = true;
             }
@@ -128,7 +128,7 @@ public class HeatingManagementProportionalIntegralControlHybridHeatpump implemen
         double gasBurnerAssetPower_kW = 0;
         double heatIntoBuilding_kW = 0;
 
-        if (heatPumpAsset.getCOP() > 3.0) {
+        if (heatPumpAsset.getCoefficientOfPerformance() > 3.0) {
             heatpumpAssetPower_kW = min(heatPumpAsset.getOutputCapacity_kW(), buildingHeatingDemand_kW);
             gasBurnerAssetPower_kW = min(
                     gasBurnerAsset.getOutputCapacity_kW(),
@@ -148,7 +148,7 @@ public class HeatingManagementProportionalIntegralControlHybridHeatpump implemen
 
         if (AC_active) {
             double deltaT_cooling_degC =
-                    (building.getCurrentTemperature() - heatingPreferences.getMaxComfortTemperature_degC());
+                    (building.getCurrentTemperature() - heatingPreferences.getMaximumComfortTemperature_degC());
             if (deltaT_cooling_degC < -1) {
                 this.AC_active = false;
                 // traceln("Building temp more than 1 degree below maxcomfort, turning off AC!");
@@ -167,25 +167,25 @@ public class HeatingManagementProportionalIntegralControlHybridHeatpump implemen
                 /*if (coolingPower_kW > 0) {
         	traceln("Airconditioner active! Cooling power: %s kW", coolingPower_kW);
         	traceln("Current building temperature: %s deg C", buildingTemp_degC);
-        	traceln("MaxComfortTemp: %s", heatingPreferences.getMaxComfortTemperature_degC());
+        	traceln("MaxComfortTemp: %s", heatingPreferences.getMaximumComfortTemperature_degC());
         }*/
             }
-            gc.f_updateFlexAssetFlows(AC, coolingPower_kW / AC.getOutputCapacity_kW(), timeVariables);
+            gc.updateFlexAssetFlows(AC, coolingPower_kW / AC.getOutputCapacity_kW(), timeVariables);
         }
         // Updat flows with found asset powers
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 heatPumpAsset,
                 heatpumpAssetPower_kW / heatPumpAsset.getOutputCapacity_kW(),
                 timeVariables
         );
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 gasBurnerAsset,
                 gasBurnerAssetPower_kW / gasBurnerAsset.getOutputCapacity_kW(),
                 timeVariables
         );
-        // gc.f_updateFlexAssetFlows(building, heatIntoBuilding_kW / building.getCapacityHeat_kW(),
+        // gc.updateFlexAssetFlows(building, heatIntoBuilding_kW / building.getCapacityHeat_kW(),
         // timeVariables);
-        gc.f_updateFlexAssetFlows(
+        gc.updateFlexAssetFlows(
                 building,
                 (heatIntoBuilding_kW - coolingPower_kW) / building.getCapacityHeat_kW(),
                 timeVariables
@@ -252,7 +252,7 @@ public class HeatingManagementProportionalIntegralControlHybridHeatpump implemen
             }
         }
 
-        this.filteredCurrentSetpoint_degC = heatingPreferences.getMinComfortTemperature_degC();
+        this.filteredCurrentSetpoint_degC = heatingPreferences.getMinimumComfortTemperature_degC();
         this.isInitialized = true;
     }
 
@@ -282,15 +282,15 @@ public class HeatingManagementProportionalIntegralControlHybridHeatpump implemen
         return this.filteredCurrentSetpoint_degC;
     }
 
-    public double getIState_hDegC() {
+    public double getIntegralState_hDegC() {
         return this.I_state_hDegC;
     }
 
-    public double getPGain_kWpDegC() {
+    public double getProportionalGain_kWpDegC() {
         return this.P_gain_kWpDegC;
     }
 
-    public double getIGain_kWphDegC() {
+    public double getIntegralGain_kWphDegC() {
         return this.I_gain_kWphDegC;
     }
 

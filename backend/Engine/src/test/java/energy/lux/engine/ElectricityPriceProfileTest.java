@@ -17,7 +17,7 @@ class ElectricityPriceProfileTest {
         em.c_electricityPricePerScenarioYear_eurpMWh.put(2025, new ProfilePointer("day_ahead_price_2025_eurpMWh", new double[] {10, 20, 30, 40}, 1.0, 0.0, OL_ProfileUnits.PRICE_EURPMWH));
         em.c_electricityPricePerScenarioYear_eurpMWh.put(2050, new ProfilePointer("day_ahead_price_2050_eurpMWh", new double[] {1, 2, 3, 4}, 1.0, 0.0, OL_ProfileUnits.PRICE_EURPMWH));
         em.pp_dayAheadElectricityPricing_eurpMWh = new ProfilePointer("epex_price_eurpMWh", new double[] {10, 20, 30, 40}, 1.0, 0.0, OL_ProfileUnits.PRICE_EURPMWH);
-        em.f_addProfile(em.pp_dayAheadElectricityPricing_eurpMWh);
+        em.addProfile(em.pp_dayAheadElectricityPricing_eurpMWh);
         em.v_electricityPriceScenarioYear = 2025;
         return em;
     }
@@ -27,7 +27,7 @@ class ElectricityPriceProfileTest {
         EnergyModel em = modelWithPrices();
         ProfilePointer modelPrice = em.pp_dayAheadElectricityPricing_eurpMWh;
 
-        em.f_setElectricityPriceScenarioYear(2050);
+        em.setElectricityPriceScenarioYear(2050);
 
         // Same object (forecasters and management classes hold it), new values.
         assertEquals(modelPrice, em.pp_dayAheadElectricityPricing_eurpMWh);
@@ -39,7 +39,7 @@ class ElectricityPriceProfileTest {
     @Test
     void yearWithoutPriceIsRefused() {
         EnergyModel em = modelWithPrices();
-        assertThrows(IllegalArgumentException.class, () -> em.f_setElectricityPriceScenarioYear(2040));
+        assertThrows(IllegalArgumentException.class, () -> em.setElectricityPriceScenarioYear(2040));
         assertArrayEquals(new double[] {10, 20, 30, 40}, em.pp_dayAheadElectricityPricing_eurpMWh.getAllValues());
         assertEquals(2025, em.v_electricityPriceScenarioYear);
     }

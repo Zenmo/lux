@@ -45,7 +45,7 @@ public abstract class EA implements Cloneable, I_StoreStatesAndReset {
     }
 
     public void registerEnergyAsset(TimeParameters timeParameters) {
-        this.owner.f_connectToJ_EA(this, timeParameters);
+        this.owner.connectToEA(this, timeParameters);
     }
 
     public void reRegisterEnergyAsset(TimeParameters timeParameters) {
@@ -59,7 +59,7 @@ public abstract class EA implements Cloneable, I_StoreStatesAndReset {
 
     public void removeEnergyAsset() {
         this.isRemoved = true;
-        this.owner.f_removeTheJ_EA(this);
+        this.owner.removeTheEA(this);
     }
 
     public void clear() {
@@ -131,6 +131,6 @@ public abstract class EA implements Cloneable, I_StoreStatesAndReset {
     }
 
     public boolean ownerIsActive() {
-        return this.owner.f_isActive();
+        return this.owner.isActive();
     }
 }

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
  * Micro-model RUNTIME smoke (MIGRATION_PLAN_FABLE §7 Phase 1.4): a hand-built "grid connection"
  * (a minimal I_AssetOwner) holding two consumption energy assets, stepped through one day.
  * Each step samples the profiles, computes each asset's FlowPacket, and aggregates them into a
- * connection-level FlowsMap — the exact per-GC pattern of GridConnection.f_operateFixedAssets.
+ * connection-level FlowsMap — the exact per-GC pattern of GridConnection.operateFixedAssets.
  * Proves the ASSEMBLED engine's physics (EAProfile, ProfilePointer, FlowsMap, time model) RUNS,
  * without the AnyLogic agent lifecycle (no onCreate / Engine / Experiment).
  *
@@ -27,9 +27,9 @@ public class MicroModelTest {
     /** Minimal grid-connection stand-in: the 3-method asset-owner contract. */
     static final class Owner implements I_AssetOwner {
         final List<EA> assets = new ArrayList<>();
-        public void f_connectToJ_EA(EA ea, TimeParameters tp) { assets.add(ea); }
-        public void f_removeTheJ_EA(EA ea) { assets.remove(ea); }
-        public boolean f_isActive() { return true; }
+        public void connectToEA(EA ea, TimeParameters tp) { assets.add(ea); }
+        public void removeTheEA(EA ea) { assets.remove(ea); }
+        public boolean isActive() { return true; }
     }
 
     static ProfilePointer profile(String name, double dt, DoubleUnaryOperator kwhPerQuarterByHour) {
@@ -65,7 +65,7 @@ public class MicroModelTest {
             for (EA ea : gc.assets) {                 // aggregate each asset's flows (GridConnection pattern)
                 EAProfile p = (EAProfile) ea;
                 p.getProfilePointer().updateValue(t_h);
-                FlowPacket fp = p.f_updateAllFlows(tv);
+                FlowPacket fp = p.updateAllFlows(tv);
                 gcFlows.put(OL_EnergyCarriers.ELECTRICITY,
                         gcFlows.get(OL_EnergyCarriers.ELECTRICITY) + fp.flowsMap.get(OL_EnergyCarriers.ELECTRICITY));
             }

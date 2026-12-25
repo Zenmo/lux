@@ -34,27 +34,27 @@ public class GridOperator extends Actor {
     public ArrayList<GridNode> c_congestedGNConsumption = new ArrayList<>();
     public ArrayList<GridNode> c_heatGridNodes = new ArrayList<>();
 
-    public void f_updateCongestionTariff() {
+    public void updateCongestionTariff() {
         for (GridNode n : c_electricityGridNodes) {
             double currentLoad_kW = n.v_filteredLoadCongestionPricing_kW;
 
             if (abs(currentLoad_kW) > v_congestionThreshold_fr * n.p_capacity_kW) {
                 n.v_congested = true;
                 n.v_currentCongestionPrice_eurpkWh = signum(currentLoad_kW) * (abs(currentLoad_kW) / n.p_capacity_kW - v_congestionThreshold_fr) / (1 - v_congestionThreshold_fr) * v_congestionPrice_eurpkWh;
-                n.f_setCongestionTariff(n.v_currentCongestionPrice_eurpkWh);
+                n.setCongestionTariff(n.v_currentCongestionPrice_eurpkWh);
                 if (currentLoad_kW > 0) {
                     n.v_congestionMode = "Overconsumption";
-                    // n.f_setCongestionTariff(n.v_currentCongestionPrice_eurpkWh);
+                    // n.setCongestionTariff(n.v_currentCongestionPrice_eurpkWh);
                 } else {
                     n.v_congestionMode = "Overproduction";
-                    // n.f_setCongestionTariff(-n.v_currentCongestionPrice_eurpkWh);
+                    // n.setCongestionTariff(-n.v_currentCongestionPrice_eurpkWh);
                 }
                 if (!c_congestedGNConsumption.contains(n)) {
                     c_congestedGNConsumption.add(n);
                 }
             } else {
                 if (n.v_congested) {
-                    n.f_setCongestionTariff(0);
+                    n.setCongestionTariff(0);
                     n.v_congested = false;
                     n.v_congestionMode = "No congestion atm";
                     n.v_currentCongestionPrice_eurpkWh = 0;
@@ -78,13 +78,13 @@ public class GridOperator extends Actor {
     }
 
     // ---- Functions ----
-    public void f_connectToChild(GridNode ConnectingChildNode, OL_EnergyCarriers energyType) {
+    public void connectToChild(GridNode ConnectingChildNode, OL_EnergyCarriers energyType) {
         if (energyType == OL_EnergyCarriers.ELECTRICITY) {
             c_electricityGridNodes.add(ConnectingChildNode);
         } else if (energyType == OL_EnergyCarriers.HEAT) {
             c_heatGridNodes.add(ConnectingChildNode);
         } else {
-            traceln("f_connectToChild vanuit GridOperator voegt een type Node toe wat geen ELECTRICITY gridNOde is");
+            traceln("connectToChild vanuit GridOperator voegt een type Node toe wat geen ELECTRICITY gridNOde is");
         }
     }
 }

@@ -37,17 +37,17 @@ class Buildings3dEndpointTest {
     ): EnergyModel {
         val em = EnergyModel()
         for ((id, wkt) in buildings) {
-            val b: GISBuilding = em.add_pop_GIS_Buildings()
+            val b: GISBuilding = em.addGISBuilding()
             b.p_id = id
             b.p_GISObjectType = OL_GISObjectType.BUILDING
             b.GISRegion_coords_3D = wkt
             // A building is drawn only while one of its connections is active, so every fixture needs one.
-            val gc = em.add_pop_gridConnections()
+            val gc = em.addGridConnection()
             gc.v_isActive = active
             b.c_containedGridConnections.add(gc)
         }
         if (regionAt != null) {
-            val r: GISObject = em.add_pop_GIS_Objects()
+            val r: GISObject = em.addGISObject()
             r.p_id = "BU-TEST"
             r.p_GISObjectType = OL_GISObjectType.REGION
             r.p_latitude = regionAt.first
@@ -118,11 +118,11 @@ class Buildings3dEndpointTest {
     fun aBuildingWithNoConnectionsAtAllIsNotDrawn() {
         // REMAINING_BUILDING entries carry geometry but no connections. Nothing ties them to the model.
         val em = EnergyModel()
-        val b = em.add_pop_GIS_Buildings()
+        val b = em.addGISBuilding()
         b.p_id = "PAND-1"
         b.p_GISObjectType = OL_GISObjectType.REMAINING_BUILDING
         b.GISRegion_coords_3D = twoSurfaces
-        val r = em.add_pop_GIS_Objects()
+        val r = em.addGISObject()
         r.p_GISObjectType = OL_GISObjectType.REGION
         r.p_latitude = 51.7
         r.p_longitude = 4.6
@@ -134,7 +134,7 @@ class Buildings3dEndpointTest {
     fun oneActiveConnectionIsEnough() {
         // Buildings with several addresses are the norm; only one of them needs to still be switched on.
         val em = modelWith("PAND-1" to twoSurfaces, regionAt = 51.7 to 4.6, active = false)
-        val extra = em.add_pop_gridConnections()
+        val extra = em.addGridConnection()
         extra.v_isActive = true
         em.pop_GIS_Buildings[0].c_containedGridConnections.add(extra)
 

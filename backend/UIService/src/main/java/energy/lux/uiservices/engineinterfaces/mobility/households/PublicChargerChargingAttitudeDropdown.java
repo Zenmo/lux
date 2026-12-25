@@ -38,7 +38,7 @@ public class PublicChargerChargingAttitudeDropdown implements I_InputDefImplemen
                 ),
                 (m, v, gcs) -> {
                     // The reader reports the sentinel index for "Gevarieerd", a state you can read but not set;
-                    // attitudeForIndex maps it to null and f_addChargingManagement would throw on it.
+                    // attitudeForIndex maps it to null and addChargingManagement would throw on it.
                     OL_ChargingAttitude attitude = SmartChargingUtil.attitudeForIndex((int) v, true);
                     if (attitude != null) {
                         SmartChargingUtil.setChargingAttitude(m, attitude, getPublicChargers(gcs));
@@ -59,9 +59,9 @@ public class PublicChargerChargingAttitudeDropdown implements I_InputDefImplemen
     ) {
         List<GCPublicCharger> active = PublicChargerSlider.activeChargers(chargers);
         OL_ChargingAttitude cur =
-                active.isEmpty() ? OL_ChargingAttitude.SIMPLE : active.get(0).f_getCurrentChargingType();
+                active.isEmpty() ? OL_ChargingAttitude.SIMPLE : active.get(0).getCurrentChargingType();
         for (GCPublicCharger c : active) {
-            if (cur != OL_ChargingAttitude.CUSTOM && c.f_getCurrentChargingType() != cur) {
+            if (cur != OL_ChargingAttitude.CUSTOM && c.getCurrentChargingType() != cur) {
                 cur = OL_ChargingAttitude.CUSTOM;
             }
         }

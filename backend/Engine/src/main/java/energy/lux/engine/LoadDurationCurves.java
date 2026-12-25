@@ -95,9 +95,9 @@ public class LoadDurationCurves implements Serializable {
         int i_weekday = 0;
         int i_weekend = 0;
         // index with peak import
-        int maxIndex = LUXMath.indexOfMax(loadArray_kW);
+        int maxIndex = LUXMath.indexOfMaximum(loadArray_kW);
         // index with peak export
-        int minIndex = LUXMath.indexOfMin(loadArray_kW);
+        int minIndex = LUXMath.indexOfMinimum(loadArray_kW);
         // The peak weeks stay inside the year, so they always hold a whole week.
         int weekSteps = roundToInt(168 / timeStep_h);
         int summerWeekStart = roundToInt(
@@ -152,7 +152,7 @@ public class LoadDurationCurves implements Serializable {
                 i_night++;
             }
             // Weekday/weekend
-            if (((timeParameters.getRunStartTime_h() + i * timeStep_h + timeParameters.getHoursSinceMondayAt1jan_h()) % (24 * 7)) < (24 * 5)) {
+            if (((timeParameters.getRunStartTime_h() + i * timeStep_h + timeParameters.getHoursSinceMondayAt1January_h()) % (24 * 7)) < (24 * 5)) {
                 // Simulation starts on a Thursday, hence the +3 day offset on t_h
                 listNetLoadArrayWeekday_kW.add(-netLoadArrayAnnual_kW[i]);
                 i_weekday++;

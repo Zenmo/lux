@@ -34,16 +34,16 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH
 
     public void manageExternalBatterySetpoints(TimeVariables timeVariables) {
         // Get all members that have a battery that is put on the external setpoint mode
-        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.f_getMemberGridConnectionsCollectionPointer(), GC -> GC.p_batteryAsset != null
-                && GC.f_getBatteryManagement() != null
-                && GC.f_getBatteryManagement() instanceof BatteryManagementExternalSetpoint);
+        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.getMemberGridConnectionsCollectionPointer(), GC -> GC.p_batteryAsset != null
+                && GC.getBatteryManagement() != null
+                && GC.getBatteryManagement() instanceof BatteryManagementExternalSetpoint);
         // Determine prefered charge setpoint of the battery, for maximum (collective) selfconsumption
         // (equal to negative or positive balance) and the total delivery and feedin
         double collectiveChargeSetpoint_kW = 0;
         double totalCurrentFeedin_kW = 0;
         double totalCurrentDelivery_kW = 0;
         double sumOfBatteryCapacities_kWh = 0;
-        for (GridConnection GC : energyCoop.f_getMemberGridConnectionsCollectionPointer()) {
+        for (GridConnection GC : energyCoop.getMemberGridConnectionsCollectionPointer()) {
             double currentBatteryPowerElectric = 0;
             if (memberedGCWithSetpointBatteries.contains(GC)) {
                 currentBatteryPowerElectric = GC.fm_currentAssetFlows_kW.get(
@@ -83,7 +83,7 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH
                 totalCurrentDelivery_kW;
                 // power on each GC.
             }
-            remainingSumOfChargeSetpoints_kW -= ((BatteryManagementExternalSetpoint) GC.f_getBatteryManagement())
+            remainingSumOfChargeSetpoints_kW -= ((BatteryManagementExternalSetpoint) GC.getBatteryManagement())
                 .setChargeSetpoint_kW(GC_Setpoint_kW);
         }
         // If some of the batteries are full, try distribute remaining charge setpoint over all
@@ -98,8 +98,8 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH
                     .getStorageCapacity_kWh() / sumOfBatteryCapacities_kWh);
                 // battery size on each GC.
                 double GC_currentSetpoint_kW =
-                        ((BatteryManagementExternalSetpoint) GC.f_getBatteryManagement()).getChargeSetpoint_kW();
-                remainingSumOfChargeSetpoints_kW -= (((BatteryManagementExternalSetpoint) GC.f_getBatteryManagement())
+                        ((BatteryManagementExternalSetpoint) GC.getBatteryManagement()).getChargeSetpoint_kW();
+                remainingSumOfChargeSetpoints_kW -= (((BatteryManagementExternalSetpoint) GC.getBatteryManagement())
                     .setChargeSetpoint_kW(GC_addedSetpoint_kW + GC_currentSetpoint_kW) - GC_currentSetpoint_kW);
             }
         }

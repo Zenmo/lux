@@ -93,7 +93,7 @@ public final class EnergyCostsChart {
             );
         }
         return new EnergyCosts(
-                energyModel.avgc_data.economicAVGC().getVAT_energy_fr(),
+                energyModel.avgc_data.economicAVGC().getValueAddedTaxEnergy_fr(),
                 carriers.toArray(new EnergyCostCarrier[0])
         );
     }
@@ -150,7 +150,7 @@ public final class EnergyCostsChart {
         double[] monthStartHours = energyModel.p_timeParameters.getMonthStartHours();
         double runStartTime_h = energyModel.p_timeParameters.getRunStartTime_h();
         AverageGCEconomicData economicData = energyModel.avgc_data.economicAVGC();
-        double price_eurpkWh = economicData.getAvgCostOfEnergyCarrier_eurpkWh(carrier);
+        double price_eurpkWh = economicData.getAverageCostOfEnergyCarrier_eurpkWh(carrier);
         double[] taken_kWh = new double[MONTHS_PER_YEAR];
 
         // The month the run starts in.
@@ -187,7 +187,7 @@ public final class EnergyCostsChart {
         }
         // The energy tax per kWh follows from how much is taken from the grid over the whole year, so it is added
         // once the year has been walked through.
-        double energyTax_eurpkWh = economicData.getEnergyTaxesECImport_eurpkWh(carrier, LUXMath.sumArray(taken_kWh));
+        double energyTax_eurpkWh = economicData.getEnergyTaxesEnergyCarrierImport_eurpkWh(carrier, LUXMath.sumArray(taken_kWh));
         for (int index = 0; index < MONTHS_PER_YEAR; index++) {
             importCosts_eur[index] += energyTax_eurpkWh * taken_kWh[index];
         }

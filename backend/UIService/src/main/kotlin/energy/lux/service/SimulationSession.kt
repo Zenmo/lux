@@ -78,7 +78,7 @@ open class SimulationSession @JvmOverloads constructor(
     private var regionScenarioExport: RegionScenarioExport? = null
 
     private val hiddenDataConnectionIds: Set<String> =
-        em.f_getAllGridConnections()
+        em.getAllGridConnections()
             .filter { it.p_owner?.b_dataIsAccessible == false }
             .mapNotNull { it.p_gridConnectionID }
             .toSet()
@@ -169,14 +169,14 @@ open class SimulationSession @JvmOverloads constructor(
                 )
             )
         } else {
-            em.f_runRapidSimulation()
+            em.runRapidSimulation()
             ValuesResult.Recomputed(getResultsData())
         }
     }
 
     open fun createScenarioExport(name: String, scope: ResultsScopeRequest): ByteArray = lock.withLock {
         val (rapidRunData, gridConnections) = when (scope) {
-            is ResultsScopeRequest.Model -> em.rapidRunData to em.f_getActiveGridConnections().toList()
+            is ResultsScopeRequest.Model -> em.rapidRunData to em.getActiveGridConnections().toList()
             is ResultsScopeRequest.Connection -> {
                 val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == scope.id }
                     ?: throw IllegalArgumentException("unknown gridConnection: ${scope.id}")
@@ -185,7 +185,7 @@ open class SimulationSession @JvmOverloads constructor(
             is ResultsScopeRequest.Coop -> {
                 val coop = EnergyHubInputs.getCoopByUid(em, scope.coopId)
                     ?: throw IllegalArgumentException("unknown coop: ${scope.coopId}")
-                coop.v_rapidRunData to coop.f_getMemberGridConnectionsCollectionPointer().toList()
+                coop.v_rapidRunData to coop.getMemberGridConnectionsCollectionPointer().toList()
             }
             is ResultsScopeRequest.Node -> throw IllegalArgumentException("a scenario export needs the whole area, one connection or a held coop")
         }
@@ -296,7 +296,7 @@ open class SimulationSession @JvmOverloads constructor(
             is LiveDataScope.CoopScope -> {
                 val coop = EnergyHubInputs.getCoopByUid(em, scope.coopId)
                     ?: throw LiveScopeNotFoundException("unknown coop: ${scope.coopId}")
-                LiveSource.OwnLiveData(coop.v_liveData, liveMembers(coop.f_getAllActiveChildMemberGridConnections()))
+                LiveSource.OwnLiveData(coop.v_liveData, liveMembers(coop.getAllActiveChildMemberGridConnections()))
             }
             is LiveDataScope.GridNodeScope -> {
                 val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == scope.gridNodeId }
@@ -421,7 +421,7 @@ open class SimulationSession @JvmOverloads constructor(
     /**
      * The same totals for a coop this session holds — an energy hub, a committed map filter or a selected
      * building — named by its id. Nothing is built and nothing is removed: the selection stands, so its coop stands, and
-     * `f_updateActiveAssetsMetaData` has been keeping it current.
+     * `updateActiveAssetsMetaData` has been keeping it current.
      *
      * @throws IllegalArgumentException when this session holds no coop by that id — a selection the
      *     interface still believes in after a clear
@@ -429,7 +429,7 @@ open class SimulationSession @JvmOverloads constructor(
     private fun coopResults(coopId: String): ResultsData = lock.withLock {
         val coop = EnergyHubInputs.getCoopByUid(em, coopId)
             ?: throw IllegalArgumentException("unknown coop: $coopId")
-        val members = coop.f_getMemberGridConnectionsCollectionPointer().toList()
+        val members = coop.getMemberGridConnectionsCollectionPointer().toList()
         require(members.size >= 2) {
             "energy coop needs at least 2 grid connections, got ${members.size}"
         }
@@ -452,7 +452,7 @@ open class SimulationSession @JvmOverloads constructor(
             yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
             // Connection by connection, only those that are switched on: the others take no part in the year.
-            profiles = timeParameters?.let { builder.profiles(rapidRunData, it, coop.f_getAllActiveChildMemberGridConnections()) },
+            profiles = timeParameters?.let { builder.profiles(rapidRunData, it, coop.getAllActiveChildMemberGridConnections()) },
             totals = timeParameters?.let { builder.totals(rapidRunData, it, group = true) },
             netLoadHeatmap = builder.netLoadHeatmap(rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h, netLoad),
             sankey = builder.sankeyDto(rapidRunData),
@@ -503,10 +503,10 @@ open class SimulationSession @JvmOverloads constructor(
             id = gridNodeId,
             nodeType = (gridNode.p_nodeType ?: gridNode.p_heatNodeType)?.toString(),
             carrier = carrier.toString(),
-            downstreamGridNodeIds = gridNode.f_getLowerLVLConnectedGridNodes()
+            downstreamGridNodeIds = gridNode.getLowerLevelConnectedGridNodes()
                 .mapNotNull { it.p_gridNodeID }
                 .toTypedArray(),
-            downstreamGridConnectionIds = gridNode.f_getAllLowerLVLConnectedGridConnections()
+            downstreamGridConnectionIds = gridNode.getAllLowerLevelConnectedGridConnections()
                 .filter { it.v_isActive }
                 .mapNotNull { it.p_gridConnectionID }
                 .toTypedArray(),
@@ -537,7 +537,7 @@ open class SimulationSession @JvmOverloads constructor(
 
     /**
      * The hub configurator's ONE action that changes the model: run the ported contract steps exactly
-     * as the source runs them, then ONE `f_runRapidSimulation`, then the fresh state.
+     * as the source runs them, then ONE `runRapidSimulation`, then the fresh state.
      *
      * See [energy.lux.endpoints.CapacitySharingPostEndpoint]. Like a contract in the source, this is
      * NOT undone: it stays on both connections until [clearCapacitySharingContracts]. The session
@@ -581,7 +581,7 @@ open class SimulationSession @JvmOverloads constructor(
                 weekendCapacities_kW = arrays[1].toList(),
             )
             markCustom()
-            em.f_runRapidSimulation()
+            em.runRapidSimulation()
             CapacitySharingMutation(
                 state = CapacitySharingMapper.state(em),
                 contract = contract,
@@ -597,7 +597,7 @@ open class SimulationSession @JvmOverloads constructor(
     open fun clearCapacitySharingContracts(): CapacitySharingMutation = lock.withLock {
         CapacitySharingEffects.removeAllCapacitySharingContracts(em)
         markCustom()
-        em.f_runRapidSimulation()
+        em.runRapidSimulation()
         CapacitySharingMutation(
             state = CapacitySharingMapper.state(em),
             results = getResultsData(),
@@ -817,14 +817,14 @@ open class SimulationSession @JvmOverloads constructor(
      * Take the custom coop off the model, if there is one.
      *
      * Called before every path that makes a new one, so two can never stand at the same time. A coop left
-     * standing is also one that every later `f_updateActiveAssetsMetaData` keeps refreshing.
+     * standing is also one that every later `updateActiveAssetsMetaData` keeps refreshing.
      *
      * What the sliders already did to the model stays. A coop is a scope, not a container, so unbinding its
      * members leaves their assets alone.
      */
     open fun removeCustomCoop(): Unit = lock.withLock {
         val coop = customCoop() ?: return@withLock
-        em.f_removeEnergyCoop(coop, em.p_timeParameters, em.p_timeVariables)
+        em.removeEnergyCoop(coop, em.p_timeParameters, em.p_timeVariables)
         em.c_actors.remove(coop)
     }
 
@@ -841,7 +841,7 @@ open class SimulationSession @JvmOverloads constructor(
      * @throws IllegalArgumentException for an unknown connection or fewer than two of them
      */
     open fun configureCustomCoop(ids: List<String>): String = lock.withLock {
-        val byId = em.f_getAllGridConnections().associateBy { it.p_gridConnectionID }
+        val byId = em.getAllGridConnections().associateBy { it.p_gridConnectionID }
         val members = ids.distinct().map {
             byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
         }
@@ -850,7 +850,7 @@ open class SimulationSession @JvmOverloads constructor(
         }
         // The old coop comes off first, so the model never carries two.
         removeCustomCoop()
-        em.f_addEnergyCoop(ArrayList(members), em.p_timeParameters, CustomCoop.ACTOR_ID).p_uid
+        em.addEnergyCoop(ArrayList(members), em.p_timeParameters, CustomCoop.ACTOR_ID).p_uid
     }
 
     /** See [energy.lux.endpoints.EnergyHubGetEndpoint]. */
@@ -862,7 +862,7 @@ open class SimulationSession @JvmOverloads constructor(
                 CoopSummary(
                     coopId = coop.p_uid,
                     actorId = coop.p_actorID,
-                    memberIds = coop.f_getMemberGridConnectionsCollectionPointer().map { it.p_gridConnectionID },
+                    memberIds = coop.getMemberGridConnectionsCollectionPointer().map { it.p_gridConnectionID },
                 )
             },
         )
@@ -884,7 +884,7 @@ open class SimulationSession @JvmOverloads constructor(
 
     /**
      * Take the hub down, and its coop with it — a coop left standing is one every later
-     * `f_updateActiveAssetsMetaData` keeps refreshing, and they would pile up across a session.
+     * `updateActiveAssetsMetaData` keeps refreshing, and they would pile up across a session.
      *
      * **The model keeps whatever the hub's sliders did to it.** A coop is a SCOPE, not a container: the
      * effects wrote to the member connections themselves, so removing the coop unbinds the members
@@ -950,7 +950,7 @@ open class SimulationSession @JvmOverloads constructor(
         val gridConnections = em.c_gridConnections.map { gc ->
             GridConnectionAssetData(
                 id = gc.p_gridConnectionID,
-                installedPVPower_kW = gc.f_getInstalledPVPower_kW(),
+                installedPVPower_kW = gc.getInstalledPVPower_kW(),
                 gridLoopId = GridNeighboursLayer.loopIdOf(em, gc),
             )
         }
@@ -1005,7 +1005,7 @@ open class SimulationSession @JvmOverloads constructor(
      * Is this building on the map at all?
      *
      * A building is drawn only while at least one of its grid connections is ACTIVE. A connection can be
-     * switched off and on again by a scenario — `f_setActive` moves it between [EnergyModel.c_gridConnections]
+     * switched off and on again by a scenario — `setActive` moves it between [EnergyModel.c_gridConnections]
      * and `c_pausedGridConnections` and flips `v_isActive` in the same step — so a building tied only to
      * paused connections must disappear, and reappear when one of them comes back. A building with no
      * connections at all (a `REMAINING_BUILDING`) is never drawn.

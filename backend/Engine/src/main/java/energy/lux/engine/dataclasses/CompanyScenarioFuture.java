@@ -86,11 +86,11 @@ public class CompanyScenarioFuture implements Serializable {
         this.plannedPV_kW = plannedPV_kW;
     }
 
-    public void setPlannedPV_year(Integer plannedPV_year) {
+    public void setPlannedPVYear(Integer plannedPV_year) {
         this.plannedPV_year = plannedPV_year;
     }
 
-    public void setPlannedPV_orientation(OL_PVOrientation plannedPV_orientation) {
+    public void setPlannedPVOrientation(OL_PVOrientation plannedPV_orientation) {
         this.plannedPV_orientation = plannedPV_orientation;
     }
 
@@ -110,15 +110,15 @@ public class CompanyScenarioFuture implements Serializable {
         this.plannedTransportSavings_pct = plannedTransportSavings_pct;
     }
 
-    public void setPlannedEVCars(Integer plannedEVCars) {
+    public void setPlannedElectricCars(Integer plannedEVCars) {
         this.plannedEVCars = plannedEVCars;
     }
 
-    public void setPlannedEVVans(Integer plannedEVVans) {
+    public void setPlannedElectricVans(Integer plannedEVVans) {
         this.plannedEVVans = plannedEVVans;
     }
 
-    public void setPlannedEVTrucks(Integer plannedEVTrucks) {
+    public void setPlannedElectricTrucks(Integer plannedEVTrucks) {
         this.plannedEVTrucks = plannedEVTrucks;
     }
 
@@ -170,11 +170,11 @@ public class CompanyScenarioFuture implements Serializable {
         return NullUtil.zeroIfNull(plannedPV_kW);
     }
 
-    public Integer getPlannedPV_year() {
+    public Integer getPlannedPVYear() {
         return plannedPV_year;
     }
 
-    public OL_PVOrientation getPlannedPV_orientation() {
+    public OL_PVOrientation getPlannedPVOrientation() {
         return this.plannedPV_orientation;
     }
 
@@ -194,15 +194,15 @@ public class CompanyScenarioFuture implements Serializable {
         return plannedTransportSavings_pct;
     }
 
-    public Integer getPlannedEVCars() {
+    public Integer getPlannedElectricCars() {
         return plannedEVCars;
     }
 
-    public Integer getPlannedEVVans() {
+    public Integer getPlannedElectricVans() {
         return plannedEVVans;
     }
 
-    public Integer getPlannedEVTrucks() {
+    public Integer getPlannedElectricTrucks() {
         return plannedEVTrucks;
     }
 

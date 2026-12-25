@@ -116,12 +116,12 @@ public class ChargingManagementOffPeak implements I_ChargingManagement {
             double chargeNeedForNextTrip_kWh =
                     chargingRequest.getEnergyNeedForNextTrip_kWh() - chargingRequest
                 // Can be negative if recharging is not needed for next
-                .getCurrentSOC_kWh();
+                .getCurrentStateOfCharge_kWh();
             // trip!
             double chargeSetpoint_kW = 0;
             if (t_h >= chargePoint.getChargeDeadline_h(chargingRequest) && chargeNeedForNextTrip_kWh > 0) {
                 // Must-charge time at max charging power
-                chargeSetpoint_kW = chargePoint.getMaxChargingCapacity_kW(chargingRequest);
+                chargeSetpoint_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
             } else {
                 if (timeIsInReducedChargingInterval && chargeNeedForNextTrip_kWh > 0) {
                     // Margin to be ready with charging before start of next trip
@@ -133,7 +133,7 @@ public class ChargingManagementOffPeak implements I_ChargingManagement {
                                     chargingRequest.getLeaveTime_h() - intervalEndTimeSinceModelStart_hr - chargeTimeMargin_h
                     );
                     double energyThatCanBeChargedAfterIntervalEnded_kWh =
-                            timeBetweenEndOfIntervalAndNextTripStartTime_hr * chargePoint.getMaxChargingCapacity_kW(
+                            timeBetweenEndOfIntervalAndNextTripStartTime_hr * chargePoint.getMaximumChargingCapacity_kW(
                                     chargingRequest
                     );
                     double energyThatNeedsToBeChargedDuringInterval_kWh =
@@ -144,7 +144,7 @@ public class ChargingManagementOffPeak implements I_ChargingManagement {
                     chargeSetpoint_kW = avgPowerDemandTillEndOfInterval_kW;
                 } else {
                     // Dom laden
-                    chargeSetpoint_kW = chargePoint.getMaxChargingCapacity_kW(chargingRequest);
+                    chargeSetpoint_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
                 }
             }
             // Send the chargepower setpoints to the chargepoint

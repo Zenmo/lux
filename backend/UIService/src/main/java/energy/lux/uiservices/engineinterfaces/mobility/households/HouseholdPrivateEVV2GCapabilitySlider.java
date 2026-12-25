@@ -116,6 +116,6 @@ public class HouseholdPrivateEVV2GCapabilitySlider implements I_InputDefImplemen
             evs.add(0, j_ea);
         }
         // (stripped UI staart)
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
     }
 }

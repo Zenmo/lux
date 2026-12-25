@@ -54,7 +54,7 @@ public class EnergyAssetCreator {
            throw new RuntimeException("Loading profile data from excels in loader function itself is no longer supported! -> Add profile data to the survey!");
         } 
         else{
-            ProfilePointer profilePointer = energyModel.f_findProfile(profileName);
+            ProfilePointer profilePointer = energyModel.findProfile(profileName);
             new EAConsumption(parentGC, OL_EnergyAssetType.ELECTRICITY_DEMAND, profileName, yearlyElectricityDemand_kWh,
                     OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, profilePointer);
         }
@@ -218,7 +218,7 @@ public class EnergyAssetCreator {
         double[] a_normalizedPower_fr = Arrays.stream(yearlyElectricityProduction_kWh).map(i -> (1 / dataTimeStep_h) * i / totalProduction_kWh * fullLoadHours_h).toArray();
         double dataStartTime_h = 0.0;
         ProfilePointer profilePointer = new ProfilePointer(("GC: " + parentGC.p_gridConnectionID + " custom pv profile"), a_normalizedPower_fr, dataTimeStep_h, dataStartTime_h, OL_ProfileUnits.NORMALIZEDPOWER);
-        energyModel.f_addProfile(profilePointer);
+        energyModel.addProfile(profilePointer);
         new EAProduction(parentGC, OL_EnergyAssetType.PHOTOVOLTAIC, (parentGC.p_ownerID + "_rooftopPV"), OL_EnergyCarriers.ELECTRICITY, (double) pvPower_kW, energyModel.p_timeParameters, profilePointer);
         Utilities.traceln("Custom PV asset added to GC: " + parentGC.p_ownerID);
     }
@@ -236,7 +236,7 @@ public class EnergyAssetCreator {
     public void f_createGasProfileFromAnnualGasTotal(GridConnection engineGC, double yearlyGasDelivery_m3, EnergyModel energyModel, AverageGCData avgcData) {
         double yearlyGasConsumption_kWh = yearlyGasDelivery_m3 * avgcData.gas_kWhpm3();
         String profileName = "default_building_heat_demand_fr";
-        ProfilePointer buildingHeatConsumptionProfile = energyModel.f_findProfile(profileName);
+        ProfilePointer buildingHeatConsumptionProfile = energyModel.findProfile(profileName);
         new EAConsumption(engineGC, OL_EnergyAssetType.METHANE_DEMAND, profileName, yearlyGasConsumption_kWh, OL_EnergyCarriers.METHANE, energyModel.p_timeParameters, buildingHeatConsumptionProfile);
     }
 
@@ -266,7 +266,7 @@ public class EnergyAssetCreator {
         double gasToHeatEfficiency = f_getGasToHeatEfficiency(heatingType, avgcData);
         double yearlyConsumptionHeat_kWh = yearlyGasDelivery_m3 * avgcData.gas_kWhpm3() * gasToHeatEfficiency * ratioGasUsedForHeating;
         String profileName = "default_building_heat_demand_fr";
-        ProfilePointer profilePointer = energyModel.f_findProfile(profileName);
+        ProfilePointer profilePointer = energyModel.findProfile(profileName);
         new EAConsumption(engineGC, OL_EnergyAssetType.HEAT_DEMAND, profileName, yearlyConsumptionHeat_kWh,
                 OL_EnergyCarriers.HEAT, energyModel.p_timeParameters, profilePointer);
         return yearlyConsumptionHeat_kWh * com.anylogic.engine.UtilitiesArray.max(profilePointer.getAllValues())
@@ -292,7 +292,7 @@ public class EnergyAssetCreator {
      */
     public double f_createHeatProfileFromAnnualHeatTotal(GridConnection engineGC, double yearlyConsumptionHeat_kWh, EnergyModel energyModel) {
         String profileName = "default_building_heat_demand_fr";
-        ProfilePointer profilePointer = energyModel.f_findProfile(profileName);
+        ProfilePointer profilePointer = energyModel.findProfile(profileName);
         new EAConsumption(engineGC, OL_EnergyAssetType.HEAT_DEMAND, profileName, yearlyConsumptionHeat_kWh, OL_EnergyCarriers.HEAT, energyModel.p_timeParameters, profilePointer);
         return yearlyConsumptionHeat_kWh * com.anylogic.engine.UtilitiesArray.max(profilePointer.getAllValues()) / energyModel.p_timeParameters.getTimeStep_h();
     }
@@ -318,7 +318,7 @@ public class EnergyAssetCreator {
     public void f_addBuildingHeatModel(GridConnection parentGC, double floorArea_m2, Double heatDemand_kwhpa, HeatingPreferences heatingPreferences, EnergyModel energyModel, AverageGCData avgcData, LoaderRandom random) {
         double maxPowerHeat_kW = 1000;              // high enough not to limit heat transfer; only used in ratio-of-capacity step
         double lossFactor_WpK;
-        double initialTemp_degC = heatingPreferences.getCurrentPreferedTemperatureSetpoint_degC(0);
+        double initialTemp_degC = heatingPreferences.getCurrentPreferredTemperatureSetpoint_degC(0);
         double buildingCooldownPeriod_hr;
         double heatCapacity_JpK;
         double solarAbsorptionFactor_m2;
@@ -361,7 +361,7 @@ public class EnergyAssetCreator {
         }
         ProfilePointer pp = f_getDHWProfile(numberOfResidents, energyModel, random, map_nrOfResidentsToDHWProfiles_data);
         if (pp == null) {
-            pp = energyModel.f_findProfile("default_house_hot_water_demand_fr");
+            pp = energyModel.findProfile("default_house_hot_water_demand_fr");
             EAConsumption profile = new EAConsumption(GC, OL_EnergyAssetType.HOT_WATER_CONSUMPTION, "default_house_hot_water_demand_fr", yearlyHWD_kWh, OL_EnergyCarriers.HEAT, energyModel.p_timeParameters, pp);
             return profile.getPeakConsumptionPower_kW();
         } else {
@@ -374,10 +374,10 @@ public class EnergyAssetCreator {
         List<DHWProfileData> unassignedProfiles = map_nrOfResidentsToDHWProfiles_data.getOrDefault(numberOfResidents, List.of());
         if (!unassignedProfiles.isEmpty()) {
             DHWProfileData dhwProfile = random.removeRandom(unassignedProfiles);
-            double offset_h = energyModel.p_timeParameters.getHoursSinceMondayAt1jan_h();
+            double offset_h = energyModel.p_timeParameters.getHoursSinceMondayAt1January_h();
             ProfilePointer ppDHWProfile = EngineProfileBuilder.f_createProfilePointer(dhwProfile.DHWProfileID(), dhwProfile.getArgumentsArray(), dhwProfile.getValuesArray(), dhwProfile.profileUnits(), offset_h, energyModel.p_timeParameters);
             energyModel.map_nrOfResidentsToDHWprofiles.computeIfAbsent(numberOfResidents, k -> new ArrayList<>()).add(ppDHWProfile);
-            energyModel.f_addProfile(ppDHWProfile);
+            energyModel.addProfile(ppDHWProfile);
             return ppDHWProfile;
         }
         List<ProfilePointer> assignedProfiles = energyModel.map_nrOfResidentsToDHWprofiles.getOrDefault(numberOfResidents, List.of());
@@ -408,7 +408,7 @@ public class EnergyAssetCreator {
                 throw new RuntimeException("Unsupported cookingtype found! ( " + cookingType + " )");
             }
 
-            ProfilePointer pp = energyModel.f_findProfile("default_house_cooking_demand_fr");
+            ProfilePointer pp = energyModel.findProfile("default_house_cooking_demand_fr");
             new EAConsumption(GC, energyAssetType, "default_house_cooking_demand_fr", yearlyCookingDemand_kWh, energyCarrier, energyModel.p_timeParameters, pp);
             GC.p_cookingMethod = cookingType;
         }
@@ -513,7 +513,7 @@ public class EnergyAssetCreator {
     }
 
     public GridNode f_createDefaultHeatGridNode(EnergyModel energyModel) {
-        GridNode GN_heat = energyModel.add_pop_gridNodes();
+        GridNode GN_heat = energyModel.addGridNode();
         GN_heat.energyModel = energyModel;
         GN_heat.onCreate();
 
@@ -709,7 +709,7 @@ public class EnergyAssetCreator {
     //To do: kan universeel gemaakt worden met juiste constructor voor alle energie dragers.
     public EAFlexProfile f_createFlexProfileHeat(GridConnection GC, double totalHeatDemand_kWhpyr, String defaultProfilePointerName, EnergyModel energyModel){
         //Get default profile pointer values
-        ProfilePointer defaultProfilePointer = energyModel.f_findProfile(defaultProfilePointerName);
+        ProfilePointer defaultProfilePointer = energyModel.findProfile(defaultProfilePointerName);
         double[] originalProfilePointerValues = defaultProfilePointer.getAllValues();
         OL_ProfileUnits profileUnits = defaultProfilePointer.getProfileUnits();
         double dataStartTime_h = defaultProfilePointer.getDataStartTime_h();
@@ -722,7 +722,7 @@ public class EnergyAssetCreator {
         }
 
         ProfilePointer newProfilePointer = new ProfilePointer(GC.p_gridConnectionID + " " + defaultProfilePointerName + " PP", profileValues_kW, dataTimeStep_h, dataStartTime_h, OL_ProfileUnits.KW);
-        energyModel.f_addProfile(newProfilePointer);
+        energyModel.addProfile(newProfilePointer);
 
         return new EAFlexProfile(GC, OL_EnergyCarriers.HEAT, newProfilePointer, OL_AssetFlowCategories.spaceHeating_kW, energyModel.p_timeParameters);
 

@@ -182,6 +182,6 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
             }
         }
         // (stripped UI staart: f_setScenarioToCustom + f_resetSettings)
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
     }
 }

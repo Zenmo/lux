@@ -47,18 +47,18 @@ public class HeatingManagementProfileHybridHeatPump implements I_HeatingManageme
             this.initializeAssets();
         }
         double heatDemand_kW = gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.HEAT);
-        if (heatPumpAsset.getCOP() > 3.0) {
+        if (heatPumpAsset.getCoefficientOfPerformance() > 3.0) {
             if (heatDemand_kW < heatPumpAsset.getOutputCapacity_kW()) {
-                gc.f_updateFlexAssetFlows(
+                gc.updateFlexAssetFlows(
                         heatPumpAsset,
                         heatDemand_kW / heatPumpAsset.getOutputCapacity_kW(),
                         timeVariables
                 );
-                gc.f_updateFlexAssetFlows(gasBurnerAsset, 0.0, timeVariables);
+                gc.updateFlexAssetFlows(gasBurnerAsset, 0.0, timeVariables);
                 return;
             } else if (heatDemand_kW < heatPumpAsset.getOutputCapacity_kW() + gasBurnerAsset.getOutputCapacity_kW()) {
-                gc.f_updateFlexAssetFlows(heatPumpAsset, 1.0, timeVariables);
-                gc.f_updateFlexAssetFlows(
+                gc.updateFlexAssetFlows(heatPumpAsset, 1.0, timeVariables);
+                gc.updateFlexAssetFlows(
                         gasBurnerAsset,
                         (heatDemand_kW - heatPumpAsset.getOutputCapacity_kW()) / gasBurnerAsset.getOutputCapacity_kW(),
                         timeVariables
@@ -74,16 +74,16 @@ public class HeatingManagementProfileHybridHeatPump implements I_HeatingManageme
             }
         } else {
             if (heatDemand_kW < gasBurnerAsset.getOutputCapacity_kW()) {
-                gc.f_updateFlexAssetFlows(
+                gc.updateFlexAssetFlows(
                         gasBurnerAsset,
                         heatDemand_kW / gasBurnerAsset.getOutputCapacity_kW(),
                         timeVariables
                 );
-                gc.f_updateFlexAssetFlows(heatPumpAsset, 0.0, timeVariables);
+                gc.updateFlexAssetFlows(heatPumpAsset, 0.0, timeVariables);
                 return;
             } else if (heatDemand_kW < gasBurnerAsset.getOutputCapacity_kW() + heatPumpAsset.getOutputCapacity_kW()) {
-                gc.f_updateFlexAssetFlows(gasBurnerAsset, 1.0, timeVariables);
-                gc.f_updateFlexAssetFlows(
+                gc.updateFlexAssetFlows(gasBurnerAsset, 1.0, timeVariables);
+                gc.updateFlexAssetFlows(
                         heatPumpAsset,
                         (heatDemand_kW - gasBurnerAsset.getOutputCapacity_kW()) / heatPumpAsset.getOutputCapacity_kW(),
                         timeVariables

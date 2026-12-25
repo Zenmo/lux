@@ -33,13 +33,13 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRate
 
     public void manageExternalBatterySetpoints(TimeVariables timeVariables) {
         // Get all members that have a battery that is put on the external setpoint mode
-        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.f_getMemberGridConnectionsCollectionPointer(), GC -> GC.p_batteryAsset != null
-                && GC.f_getBatteryManagement() != null
-                && GC.f_getBatteryManagement() instanceof BatteryManagementExternalSetpoint);
+        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.getMemberGridConnectionsCollectionPointer(), GC -> GC.p_batteryAsset != null
+                && GC.getBatteryManagement() != null
+                && GC.getBatteryManagement() instanceof BatteryManagementExternalSetpoint);
         // Determine prefered charge setpoint of the battery, for maximum (collective) selfconsumption
         // (equal to negative or positive balance)
         double collectiveChargeSetpoint_kW = 0;
-        for (GridConnection GC : energyCoop.f_getMemberGridConnectionsCollectionPointer()) {
+        for (GridConnection GC : energyCoop.getMemberGridConnectionsCollectionPointer()) {
             double currentBatteryPowerElectric = 0;
             if (memberedGCWithSetpointBatteries.contains(GC)) {
                 currentBatteryPowerElectric = GC.fm_currentAssetFlows_kW.get(
@@ -95,7 +95,7 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRate
             // Iterate over the gc that still have space left in their charge capacity or battery storage
             for (GridConnection GC : memberedGCWithSetpointBatteries_withFreeCapacity) {
                 BatteryManagementExternalSetpoint gridConnectionBatteryAlgorithm =
-                        (BatteryManagementExternalSetpoint) GC.f_getBatteryManagement();
+                        (BatteryManagementExternalSetpoint) GC.getBatteryManagement();
                 double currentBatteryPowerElectric = GC.fm_currentAssetFlows_kW.get(
                         OL_AssetFlowCategories.batteriesChargingPower_kW
                 ) - GC.fm_currentAssetFlows_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);

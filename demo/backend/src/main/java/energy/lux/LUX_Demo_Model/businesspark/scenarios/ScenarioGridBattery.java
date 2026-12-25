@@ -49,6 +49,6 @@ public class ScenarioGridBattery implements I_Scenario {
         GridConnection scenarioBattery = findFirst(energyModel.GridBatteries, GC -> GC.p_gridConnectionID.equals("GB1"));
 
         //Unpause assets
-        scenarioBattery.f_setActive(true, energyModel.p_timeParameters, energyModel.p_timeVariables);
+        scenarioBattery.setActive(true, energyModel.p_timeParameters, energyModel.p_timeVariables);
     }
 }

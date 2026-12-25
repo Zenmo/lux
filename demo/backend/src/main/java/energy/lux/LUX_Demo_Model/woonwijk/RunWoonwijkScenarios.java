@@ -15,7 +15,7 @@ import energy.lux.uiservices.scenarios.I_Scenario;
 /**
  * PHASE 2 (Demo_Woonwijk): run the THREE 2030-Woonwijk household scenarios headless and print a KPI line per
  * scenario — AnyLogic-free. Each scenario is a FRESH load + build (never chained in one em), the scenario is
- * applied through {@link InputCatalog#applyScenario}, then {@code f_runRapidSimulation} runs a full year. Takes
+ * applied through {@link InputCatalog#applyScenario}, then {@code runRapidSimulation} runs a full year. Takes
  * no arguments.
  *
  * <p><b>==&gt; THE TWO 2030 ROWS ARE CURRENTLY NOT THE 2030 MIX. &lt;==</b> A scenario is two things: the preset
@@ -72,8 +72,8 @@ public final class RunWoonwijkScenarios {
 
             InputCatalog catalog = InputCatalogFactory.builder().project(projectData).build().createInputCatalog(em);
             em = catalog.applyScenarioByUUID(uuidOfScenario(catalog, scenario), em);
-            em.f_updateActiveAssetsMetaData();
-            em.f_runRapidSimulation();
+            em.updateActiveAssetsMetaData();
+            em.runRapidSimulation();
             long tRun = System.currentTimeMillis();
 
             double produced = em.v_totalEnergyProduced_MWh;

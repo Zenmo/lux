@@ -52,7 +52,7 @@ public class CurtailManagementPrice implements I_CurtailManagement {
                             OL_EnergyCarriers.ELECTRICITY,
                             -gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY)
                     );
-                    gc.f_removeFlows(flowPacket, j_ea);
+                    gc.removeFlows(flowPacket, j_ea);
                     if (!(gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) < 0.0)) {
                         break;
                     }

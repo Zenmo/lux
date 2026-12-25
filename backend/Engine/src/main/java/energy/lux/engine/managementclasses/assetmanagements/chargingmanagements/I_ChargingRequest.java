@@ -23,7 +23,7 @@ public interface I_ChargingRequest {
     // The maximal capacity for the vehicle
     public double getVehicleChargingCapacity_kW();
 
-    public double getCurrentSOC_kWh();
+    public double getCurrentStateOfCharge_kWh();
 
     public double getStorageCapacity_kWh();
 
@@ -43,5 +43,5 @@ public interface I_ChargingRequest {
     public double getVehicleScaling_fr();
 
     // Sends the power into the EV/ChargingSession to update the SOC, ChargeDeadline etc...
-    public FlowPacket f_updateAllFlows(double powerFraction_fr, TimeVariables timeVariables);
+    public FlowPacket updateAllFlows(double powerFraction_fr, TimeVariables timeVariables);
 }

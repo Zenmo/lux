@@ -32,9 +32,9 @@ class AssetDataEndpointTest {
 
     /** Lets a PV asset be made without the connection wiring it into the model, which needs a full setup. */
     private val noOwner = object : I_AssetOwner {
-        override fun f_connectToJ_EA(ea: EA, timeParameters: TimeParameters?) {}
-        override fun f_removeTheJ_EA(ea: EA) {}
-        override fun f_isActive() = true
+        override fun connectToEA(ea: EA, timeParameters: TimeParameters?) {}
+        override fun removeTheEA(ea: EA) {}
+        override fun isActive() = true
     }
 
     private fun GridConnection.placePV(capacity_kW: Double) {
@@ -45,7 +45,7 @@ class AssetDataEndpointTest {
     }
 
     private fun EnergyModel.addConnection(id: String, installedPV_kW: Double, active: Boolean = true): GridConnection =
-        add_pop_gridConnections().also {
+        addGridConnection().also {
             it.p_gridConnectionID = id
             it.v_isActive = active
             if (installedPV_kW > 0) it.placePV(installedPV_kW)
@@ -53,11 +53,11 @@ class AssetDataEndpointTest {
         }
 
     private fun EnergyModel.underGridNode(connection: GridConnection, profileType: OL_GridNodeProfileLoaderType) {
-        connection.p_parentNodeElectric = add_pop_gridNodes().also { it.p_profileType = profileType }
+        connection.p_parentNodeElectric = addGridNode().also { it.p_profileType = profileType }
     }
 
     private fun EnergyModel.addBuilding(id: String, vararg connections: GridConnection) {
-        val building = add_pop_GIS_Buildings()
+        val building = addGISBuilding()
         building.p_id = id
         building.p_GISObjectType = OL_GISObjectType.BUILDING
         connections.forEach { building.c_containedGridConnections.add(it) }

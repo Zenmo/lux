@@ -18,7 +18,7 @@ import java.util.*;
  *
  * The setpoint holds for one timestep: after the flex profiles are operated, it is reset. Without a setpoint, a flex
  * profile is played unshifted (power fraction 1.0), just like FlexProfileManagementDefault.
- * Whoever sets the setpoints is responsible for forecasting the resulting flows: GridConnection.f_getFixedAssetForecast
+ * Whoever sets the setpoints is responsible for forecasting the resulting flows: GridConnection.getFixedAssetForecast
  * does not include flex profiles of this management.
  */
 public class FlexProfileManagementExternalSetpoint implements I_FlexProfileManagement {
@@ -61,7 +61,7 @@ public class FlexProfileManagementExternalSetpoint implements I_FlexProfileManag
 
     public void manageFlexProfiles(TimeVariables timeVariables) {
         for (EAFlexProfile flexProfile : gc.c_flexProfileAssets) {
-            gc.f_updateFlexAssetFlows(flexProfile, getFlexProfileSetpoint_fr(flexProfile.getEnergyCarrier()), timeVariables);
+            gc.updateFlexAssetFlows(flexProfile, getFlexProfileSetpoint_fr(flexProfile.getEnergyCarrier()), timeVariables);
         }
         // Reset the setpoints again.
         this.currentSetpoints_fr.clear();

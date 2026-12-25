@@ -28,7 +28,7 @@ public class SmokeTest {
             profile[i] = 2.0 + Math.max(0, Math.sin((hourOfDay - 6) / 12.0 * Math.PI)) * 8.0; // kWh/quarter
         }
 
-        // Profile sampling — the core of f_updateTimeseries.
+        // Profile sampling — the core of updateTimeseries.
         ProfilePointer pp = new ProfilePointer(
                 "demo demand", profile, dt, 0.0, OL_ProfileUnits.KWHPQUARTERHOUR);
         System.out.println("profile points        : " + pp.getAllValues().length);

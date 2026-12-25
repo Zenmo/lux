@@ -77,7 +77,7 @@ public class CompanyInputs {
             rejectLeavingRefusedOption(em, def, gc);
             def.effect().apply(em, value, List.of(gc));
         }
-        em.f_updateActiveAssetsMetaData();
+        em.updateActiveAssetsMetaData();
         return true;
     }
 

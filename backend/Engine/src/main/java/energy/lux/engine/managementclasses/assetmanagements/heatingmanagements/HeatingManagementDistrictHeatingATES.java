@@ -77,7 +77,7 @@ public class HeatingManagementDistrictHeatingATES implements I_HeatingManagement
         }
 
         // The storage takes in heat at a positive power fraction, so giving heat is a negative one.
-        gc.f_updateFlexAssetFlows(ates, -currentHeatRequest_kW / capacityHeat_kW, timeVariables);
+        gc.updateFlexAssetFlows(ates, -currentHeatRequest_kW / capacityHeat_kW, timeVariables);
 
         double delivered_kW = -ates.getLastFlows().get(OL_EnergyCarriers.HEAT);
         if (abs(delivered_kW - currentHeatRequest_kW) > TOLERANCE_kW * max(1.0, abs(currentHeatRequest_kW))) {

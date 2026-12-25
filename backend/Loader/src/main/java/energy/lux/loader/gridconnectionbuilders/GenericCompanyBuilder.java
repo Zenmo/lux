@@ -35,7 +35,7 @@ public class GenericCompanyBuilder {
         for (BuildingData genericCompany : buildingDataGenericCompanies) {
             GCUtility companyGC = findFirst(generic_company_GCs, GC -> GC.p_gridConnectionID.equals(genericCompany.address_id()));
             if (companyGC == null) {
-                companyGC = energyModel.add_UtilityConnections();
+                companyGC = energyModel.addUtilityConnection();
                 companyGC.energyModel = energyModel;
                 companyGC.onCreate();
                 generic_company_GCs.add(companyGC);
@@ -62,7 +62,7 @@ public class GenericCompanyBuilder {
                 remainingTotals.adjustTotalFloorSurfaceAnonymousCompanies_m2(companyGC, genericCompany.address_floor_surface_m2());
                 companyGC.p_parentNodeElectricID = genericCompany.gridnode_id();
                 companyGC.v_scenarioMetaData.heatNodeID = genericCompany.heatnode_id();
-                ConnectionOwner COC = energyModel.add_pop_connectionOwners();
+                ConnectionOwner COC = energyModel.addConnectionOwner();
                 COC.energyModel = energyModel;
                 COC.onCreate();
                 COC.p_actorID = genericCompany.address_id();
@@ -152,7 +152,7 @@ public class GenericCompanyBuilder {
                 // companies (p_detailedCompany = true) give their gas back to the pool.
                 double maxHeatOutputPower_kW = energyAssetCreator.f_createHeatProfileFromAnnualGasTotal(companyGC, heatingType, yearlyGasDemand_m3, ratioGasUsedForHeating, energyModel, avgc_data);
                 energyAssetCreator.f_addHeatAsset(companyGC, heatingType, maxHeatOutputPower_kW, energyModel, avgc_data);
-                companyGC.f_addHeatManagement(heatingType, false);
+                companyGC.addHeatManagement(heatingType, false);
 
                 // Set scenario heating type (Functions.java:1481-1482)
                 current_scenario_list.setCurrentHeatingType(heatingType);
@@ -169,9 +169,9 @@ public class GenericCompanyBuilder {
             energyAssetCreator.f_addPVProductionAsset(companyGC, "Rooftop Solar", pv_installed_kwp, companyGC.v_scenarioMetaData.PVOrientation, energyModel);
             // Scenario PV (Functions.java:1495-1498) — Current == Future (no PV plan on generic companies).
             current_scenario_list.setCurrentPV_kW(Utilities.roundToInt(pv_installed_kwp));
-            current_scenario_list.setCurrentPV_orientation(companyGC.v_scenarioMetaData.PVOrientation);
+            current_scenario_list.setCurrentPVOrientation(companyGC.v_scenarioMetaData.PVOrientation);
             future_scenario_list.setPlannedPV_kW(Utilities.roundToInt(pv_installed_kwp));
-            future_scenario_list.setPlannedPV_orientation(companyGC.v_scenarioMetaData.PVOrientation);
+            future_scenario_list.setPlannedPVOrientation(companyGC.v_scenarioMetaData.PVOrientation);
         }
 
         // Scenario battery (Functions.java:1503-1506): generic companies have no battery -> current == future == 0.
@@ -198,7 +198,7 @@ public class GenericCompanyBuilder {
             //Set current scenario cars
             current_scenario_list.setCurrentPetroleumFuelCars(nbCars);
             //Set planned scenario cars
-            future_scenario_list.setPlannedEVCars(0);
+            future_scenario_list.setPlannedElectricCars(0);
         }
 
         //Vans
@@ -217,7 +217,7 @@ public class GenericCompanyBuilder {
             //Set current scenario vans
             current_scenario_list.setCurrentPetroleumFuelVans(nbVans);
             //Set planned scenario vans
-            future_scenario_list.setPlannedEVVans(0);
+            future_scenario_list.setPlannedElectricVans(0);
         }
 
         //Trucks
@@ -236,7 +236,7 @@ public class GenericCompanyBuilder {
             //Set current scenario trucks
             current_scenario_list.setCurrentPetroleumFuelTrucks(nbTrucks);
             //Set planned scenario trucks
-            future_scenario_list.setPlannedEVTrucks(0);
+            future_scenario_list.setPlannedElectricTrucks(0);
         }
     }
 }

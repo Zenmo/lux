@@ -79,7 +79,7 @@ public class CompanyInputsTest {
     static void loadBusinesspark() {
         SurveyProvider.assertFixture();
         em = Loader.builder().project(ProjectSettingsBuilder.getProjectSettings()).user(User.builder().build()).db(new DataReaderBusinesspark()).zormCompanyBuilder(new ZormCompanyBuilderBusinesspark()).build().loadAndBuild();
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         // A real, active company connection with roof surface — the screen's subject.
         for (GCUtility gc : em.UtilityConnections) {
             if (gc.v_isActive && gc.p_roofSurfaceArea_m2 > 0) {
@@ -225,7 +225,7 @@ public class CompanyInputsTest {
         assertTrue(INPUTS.applyValue(em, "sl_rooftopPVCompany", pv0 + 500, company));
         assertEquals(pv0 + 500, CompanyPVUtil.companyPV_kWp(company), 1e-9, "the asset must carry the new kWp");
 
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         double produced1 = company.getRapidRunData().getTotalElectricityProduced_MWh();
         assertTrue(produced1 > produced0 + 1e-6,
                 "500 kWp extra rooftop PV must raise this connection's production: " + produced0 + " -> " + produced1);
@@ -234,7 +234,7 @@ public class CompanyInputsTest {
 
         // restore, so the shared model is left as found for any later assertion
         INPUTS.applyValue(em, "sl_rooftopPVCompany", pv0, company);
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         assertEquals(pv0, CompanyPVUtil.companyPV_kWp(company), 1e-9);
     }
 
@@ -258,12 +258,12 @@ public class CompanyInputsTest {
         assertEquals(List.of(4), radio.getDisabledOptions());
         assertNotNull(radio.getOptionReason(), "the refused option must say why on screen");
 
-        var heatingBefore = company.f_getCurrentHeatingType();
+        var heatingBefore = company.getCurrentHeatingType();
         assertThrows(IllegalArgumentException.class,
                 () -> INPUTS.applyValue(em, "rb_heatingTypePrivateUI", 4.0, company));
         assertThrows(IllegalArgumentException.class,
                 () -> INPUTS.applyValue(em, "rb_heatingTypePrivateUI", 5.0, company), "past the last option");
-        assertEquals(heatingBefore, company.f_getCurrentHeatingType(), "a refused option must change nothing");
+        assertEquals(heatingBefore, company.getCurrentHeatingType(), "a refused option must change nothing");
     }
 
     @Test
@@ -272,7 +272,7 @@ public class CompanyInputsTest {
         // heating choice and the heat saving slider, and a heating type sent anyway is refused.
         GridConnection unheated = null;
         for (GCUtility gc : em.UtilityConnections) {
-            if (gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) {
+            if (gc.getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) {
                 unheated = gc;
                 break;
             }
@@ -295,7 +295,7 @@ public class CompanyInputsTest {
                     () -> INPUTS.applyValue(em, "rb_heatingTypePrivateUI", value, subject));
             assertTrue(refused.getMessage().contains("geen verwarming"), refused.getMessage());
         }
-        assertEquals(OL_GridConnectionHeatingType.NONE, subject.f_getCurrentHeatingType(),
+        assertEquals(OL_GridConnectionHeatingType.NONE, subject.getCurrentHeatingType(),
                 "a refused choice must change nothing");
         assertTrue(subject.c_heatingAssets.isEmpty(), "a refused choice must not build a heating installation");
     }
@@ -307,7 +307,7 @@ public class CompanyInputsTest {
         // refused: a new heating system would be sized on a heat demand they do not have.
         GridConnection noDemand = null;
         for (GCUtility gc : em.UtilityConnections) {
-            if (gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE
+            if (gc.getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE
                     && !HeatReductionIncreaseUtil.hasHeatDemand(gc)) {
                 noDemand = gc;
                 break;
@@ -316,7 +316,7 @@ public class CompanyInputsTest {
         assertNotNull(noDemand, "businesspark must hold a company with heating but no heat demand");
         GridConnection subject = noDemand;
         System.out.println("[G4-4] company without heat demand = " + subject.p_gridConnectionID
-                + "  owner=" + subject.p_ownerID + "  heating=" + subject.f_getCurrentHeatingType());
+                + "  owner=" + subject.p_ownerID + "  heating=" + subject.getCurrentHeatingType());
 
         List<CompanyControl> controls = flatten(CompanyMapper.INSTANCE.toResponse(INPUTS, em, subject));
         CompanyControl radio = controls.stream()
@@ -324,7 +324,7 @@ public class CompanyInputsTest {
         assertTrue(controls.stream().noneMatch(c -> "sl_heatDemandCompanyReduction".equals(c.getId())),
                 "without heat demand there is nothing for the heat saving slider to change");
 
-        var heatingBefore = subject.f_getCurrentHeatingType();
+        var heatingBefore = subject.getCurrentHeatingType();
         int heatingAssetsBefore = subject.c_heatingAssets.size();
         int current = (int) Math.round(radio.getValue());
         for (int option = 0; option < 4; option++) {
@@ -336,7 +336,7 @@ public class CompanyInputsTest {
                     () -> INPUTS.applyValue(em, "rb_heatingTypePrivateUI", value, subject));
             assertTrue(refused.getMessage().contains("warmtevraag"), refused.getMessage());
         }
-        assertEquals(heatingBefore, subject.f_getCurrentHeatingType(), "a refused choice must change nothing");
+        assertEquals(heatingBefore, subject.getCurrentHeatingType(), "a refused choice must change nothing");
         assertEquals(heatingAssetsBefore, subject.c_heatingAssets.size(),
                 "a refused choice must not build a heating installation");
     }
@@ -349,7 +349,7 @@ public class CompanyInputsTest {
         // loaded custom system it can be built here, so it stands in for one.
         GridConnection gasHeated = null;
         for (GCUtility gc : em.UtilityConnections) {
-            if (gc != company && gc.f_getCurrentHeatingType() == OL_GridConnectionHeatingType.GAS_BURNER
+            if (gc != company && gc.getCurrentHeatingType() == OL_GridConnectionHeatingType.GAS_BURNER
                     && HeatReductionIncreaseUtil.hasHeatDemand(gc)) {
                 gasHeated = gc;
                 break;
@@ -373,7 +373,7 @@ public class CompanyInputsTest {
                         () -> INPUTS.applyValue(em, "rb_heatingTypePrivateUI", value, subject));
                 assertTrue(refused.getMessage().contains("can not be changed"), refused.getMessage());
             }
-            assertEquals(OL_GridConnectionHeatingType.HYDROGENBURNER, subject.f_getCurrentHeatingType(),
+            assertEquals(OL_GridConnectionHeatingType.HYDROGENBURNER, subject.getCurrentHeatingType(),
                     "a refused choice must change nothing");
         } finally {
             CompanyHeatingSystemsRadioButton.setCompanyHeatingType(em, subject, OL_GridConnectionHeatingType.GAS_BURNER);

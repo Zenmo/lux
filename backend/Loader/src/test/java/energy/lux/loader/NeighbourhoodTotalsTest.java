@@ -72,7 +72,7 @@ public class NeighbourhoodTotalsTest {
     }
 
     private GridConnection company(double latitude, double longitude) {
-        GridConnection gc = energyModel.add_pop_gridConnections();
+        GridConnection gc = energyModel.addGridConnection();
         gc.energyModel = energyModel;
         gc.p_latitude = latitude;
         gc.p_longitude = longitude;

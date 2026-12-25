@@ -29,7 +29,7 @@ public class GridNodeProfileTest {
         EnergyModel em = new EnergyModel();
         em.p_timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
         em.p_timeVariables = new TimeVariables();
-        GridNode node = em.add_pop_gridNodes();
+        GridNode node = em.addGridNode();
         node.energyModel = em;
         node.onCreate();
         node.p_gridNodeID = NODE_ID;

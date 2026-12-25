@@ -99,7 +99,7 @@ public class ChargingManagementLocalBalancing implements I_ChargingManagement {
         double shareOfLocalBalance_r = 1 / (double) max(1, chargePoint.getCurrentNumberOfChargeRequests());
 
         for (I_ChargingRequest chargingRequest : chargePoint.getCurrentActiveChargingRequests()) {
-            double maxChargingCapacity_kW = chargePoint.getMaxChargingCapacity_kW(chargingRequest);
+            double maxChargingCapacity_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
             // For the next trip, not for a full battery
             double remainingChargeDemand_kWh = max(0, chargingRequest.getRemainingChargeDemand_kWh());
             // Time left before charging at max power has to start

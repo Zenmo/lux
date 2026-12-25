@@ -33,7 +33,7 @@ public class SolarParkBuilder {
 
         for (SolarfarmData dataSolarfarm : c_solarfarm_data) {
             if (!existing_solarFields.contains( dataSolarfarm.gc_id() )) {
-                solarpark = energyModel.add_EnergyProductionSites();
+                solarpark = energyModel.addEnergyProductionSite();
                 solarpark.energyModel = energyModel;
                 solarpark.onCreate();
 
@@ -83,16 +83,16 @@ public class SolarParkBuilder {
                 //Set owner
                 ConnectionOwner owner;
                 if (!existing_actors.contains(solarpark.p_ownerID)){ // check if owner exists already, if not, create new owner.
-                    owner = energyModel.add_pop_connectionOwners();
+                    owner = energyModel.addConnectionOwner();
                     owner.energyModel = energyModel;
-                    owner.onCreate();   // registers into c_actors + c_connectionOwners; without it f_initialize NPEs
+                    owner.onCreate();   // registers into c_actors + c_connectionOwners; without it initialize NPEs
 
                     owner.p_actorID = dataSolarfarm.owner_id();
                     owner.b_dataSharingAgreed = true;
                     existing_actors.add(owner.p_actorID);
                 }
                 else { // Owner exists already: add new GC to existing owner
-                    owner = findFirst(energyModel.f_getConnectionOwners(), p -> p.p_actorID.equals(dataSolarfarm.owner_id()));
+                    owner = findFirst(energyModel.getConnectionOwners(), p -> p.p_actorID.equals(dataSolarfarm.owner_id()));
                 }
                 
                 solarpark.p_owner = owner;

@@ -58,7 +58,7 @@ public class EnergyHubScopeTest {
 
         List<String> houses = new ArrayList<>();
         for (GCHouse house : em.Houses) {
-            if (house.f_isActive() && houses.size() < 2) {
+            if (house.isActive() && houses.size() < 2) {
                 houses.add(house.p_gridConnectionID);
             }
         }
@@ -74,7 +74,7 @@ public class EnergyHubScopeTest {
             }
         }
         assertEquals(1, members.size(), "the residential demo needs an active company");
-        for (GridConnection gc : em.f_getAllGridConnections()) {
+        for (GridConnection gc : em.getAllGridConnections()) {
             if (!(gc instanceof GCHouse) && !members.contains(gc.p_gridConnectionID)) {
                 members.add(gc.p_gridConnectionID);
                 break;
@@ -115,7 +115,7 @@ public class EnergyHubScopeTest {
     void aHubNeedsACompany() {
         SimulationSession session = session();
         List<String> withoutACompany = new ArrayList<>();
-        for (GridConnection gc : em.f_getAllGridConnections()) {
+        for (GridConnection gc : em.getAllGridConnections()) {
             if (!(gc instanceof GCHouse) && !(gc instanceof GCUtility) && withoutACompany.size() < 2) {
                 withoutACompany.add(gc.p_gridConnectionID);
             }

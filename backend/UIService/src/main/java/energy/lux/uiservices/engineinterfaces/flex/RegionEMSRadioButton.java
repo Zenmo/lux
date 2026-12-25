@@ -66,7 +66,7 @@ public class RegionEMSRadioButton implements I_InputDefImplementation {
     public static double emsOptionIndex(List<GCNeighborhood> neighborhoods) {
         Set<Integer> optionIndices = new HashSet<>();
         for (GCNeighborhood NBH : neighborhoods) {
-            if (NBH.f_getEnergyManagement() != null) {
+            if (NBH.getEnergyManagement() != null) {
                 optionIndices.add(emsOptionIndex(NBH));
             }
         }
@@ -94,31 +94,31 @@ public class RegionEMSRadioButton implements I_InputDefImplementation {
     }
 
     private static int emsOptionIndex(GCNeighborhood NBH) {
-        if (NBH.f_getEnergyManagement() instanceof EnergyManagementNeighborhoodLocalBalanceExternal || NBH.f_getEnergyManagement() instanceof EnergyManagementNeighborhoodLocalBalanceInternal) {
+        if (NBH.getEnergyManagement() instanceof EnergyManagementNeighborhoodLocalBalanceExternal || NBH.getEnergyManagement() instanceof EnergyManagementNeighborhoodLocalBalanceInternal) {
             return LOCAL_BALANCE;
         }
-        if (NBH.f_getEnergyManagement() instanceof EnergyManagementDefault) {
+        if (NBH.getEnergyManagement() instanceof EnergyManagementDefault) {
             return SIMPLE;
         }
         return VARYING;
     }
 
     public static void f_setDefaultEMS(EnergyModel em, GCNeighborhood GCNBH) {
-        if (GCNBH.f_getEnergyManagement() != null) {
+        if (GCNBH.getEnergyManagement() != null) {
             TimeParameters timeParameters = em.p_timeParameters;
-            I_HeatingManagement currentHeatingManagement = GCNBH.f_getHeatingManagement();
-            I_CurtailManagement currentCurtailManagement = GCNBH.f_getExternalAssetManagement(I_CurtailManagement.class);
-            GCNBH.f_setEnergyManagement(new EnergyManagementDefault(GCNBH, timeParameters));
+            I_HeatingManagement currentHeatingManagement = GCNBH.getHeatingManagement();
+            I_CurtailManagement currentCurtailManagement = GCNBH.getExternalAssetManagement(I_CurtailManagement.class);
+            GCNBH.setEnergyManagement(new EnergyManagementDefault(GCNBH, timeParameters));
             if (currentHeatingManagement != null) {
-                GCNBH.f_setHeatingManagement(currentHeatingManagement);
+                GCNBH.setHeatingManagement(currentHeatingManagement);
             }
             if (currentCurtailManagement != null) {
-                GCNBH.f_setExternalAssetManagement(currentCurtailManagement);
+                GCNBH.setExternalAssetManagement(currentCurtailManagement);
             }
-            GCNBH.f_setBatteryManagement(new BatteryManagementPrice(GCNBH, timeParameters));
-            GCNBH.f_setChargingManagement(new ChargingManagementSimple(GCNBH, timeParameters));
+            GCNBH.setBatteryManagement(new BatteryManagementPrice(GCNBH, timeParameters));
+            GCNBH.setChargingManagement(new ChargingManagementSimple(GCNBH, timeParameters));
             if (GCNBH.c_flexProfileAssets.size() > 0) {
-                GCNBH.f_setExternalAssetManagement(new FlexProfileManagementDefault(GCNBH, timeParameters));
+                GCNBH.setExternalAssetManagement(new FlexProfileManagementDefault(GCNBH, timeParameters));
             }
         } else {
             traceln("GCNBH found without management!");
@@ -126,7 +126,7 @@ public class RegionEMSRadioButton implements I_InputDefImplementation {
     }
 
     public static void f_setLocalBalanceEMS(EnergyModel em, GCNeighborhood GCNBH) {
-        if (GCNBH.f_getEnergyManagement() != null) {
+        if (GCNBH.getEnergyManagement() != null) {
             f_setLocalBalanceEMS_Internal(em, GCNBH);
         } else {
             traceln("GCNBH found without management!");
@@ -135,32 +135,32 @@ public class RegionEMSRadioButton implements I_InputDefImplementation {
 
     public static void f_setLocalBalanceEMS_External(EnergyModel em, GCNeighborhood GCNBH) {
         TimeParameters timeParameters = em.p_timeParameters;
-        I_HeatingManagement currentHeatingManagement = GCNBH.f_getHeatingManagement();
-        I_CurtailManagement currentCurtailManagement = GCNBH.f_getExternalAssetManagement(I_CurtailManagement.class);
-        GCNBH.f_setEnergyManagement(new EnergyManagementNeighborhoodLocalBalanceExternal(GCNBH, timeParameters));
+        I_HeatingManagement currentHeatingManagement = GCNBH.getHeatingManagement();
+        I_CurtailManagement currentCurtailManagement = GCNBH.getExternalAssetManagement(I_CurtailManagement.class);
+        GCNBH.setEnergyManagement(new EnergyManagementNeighborhoodLocalBalanceExternal(GCNBH, timeParameters));
         if (currentHeatingManagement != null) {
-            GCNBH.f_setHeatingManagement(currentHeatingManagement);
+            GCNBH.setHeatingManagement(currentHeatingManagement);
         }
         if (currentCurtailManagement != null) {
-            GCNBH.f_setExternalAssetManagement(currentCurtailManagement);
+            GCNBH.setExternalAssetManagement(currentCurtailManagement);
         }
         if (GCNBH.c_flexProfileAssets.size() > 0) {
-            GCNBH.f_setExternalAssetManagement(new FlexProfileManagementHeatprofileNeighborhood(GCNBH, timeParameters));
+            GCNBH.setExternalAssetManagement(new FlexProfileManagementHeatprofileNeighborhood(GCNBH, timeParameters));
         }
-        GCNBH.f_setBatteryManagement(new BatteryManagementLocalBalancing(GCNBH, timeParameters));
-        GCNBH.f_setChargingManagement(new ChargingManagementLocalBalancing(GCNBH, timeParameters));
+        GCNBH.setBatteryManagement(new BatteryManagementLocalBalancing(GCNBH, timeParameters));
+        GCNBH.setChargingManagement(new ChargingManagementLocalBalancing(GCNBH, timeParameters));
     }
 
     public static void f_setLocalBalanceEMS_Internal(EnergyModel em, GCNeighborhood GCNBH) {
         TimeParameters timeParameters = em.p_timeParameters;
-        I_HeatingManagement currentHeatingManagement = GCNBH.f_getHeatingManagement();
-        I_CurtailManagement currentCurtailManagement = GCNBH.f_getExternalAssetManagement(I_CurtailManagement.class);
-        GCNBH.f_setEnergyManagement(new EnergyManagementNeighborhoodLocalBalanceInternal(GCNBH, timeParameters));
+        I_HeatingManagement currentHeatingManagement = GCNBH.getHeatingManagement();
+        I_CurtailManagement currentCurtailManagement = GCNBH.getExternalAssetManagement(I_CurtailManagement.class);
+        GCNBH.setEnergyManagement(new EnergyManagementNeighborhoodLocalBalanceInternal(GCNBH, timeParameters));
         if (currentHeatingManagement != null) {
-            GCNBH.f_setHeatingManagement(currentHeatingManagement);
+            GCNBH.setHeatingManagement(currentHeatingManagement);
         }
         if (currentCurtailManagement != null) {
-            GCNBH.f_setExternalAssetManagement(currentCurtailManagement);
+            GCNBH.setExternalAssetManagement(currentCurtailManagement);
         }
     }
 }

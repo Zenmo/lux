@@ -177,7 +177,7 @@ public final class TripConfiguration {
     private static void replaceTripTracker(EnergyModel em, GridConnection gc, I_Vehicle vehicle,
                                            ActivityTrackerTrips currentTripTracker,
                                            ActivityTrackerTrips newTripTracker) {
-        ChargePoint chargePoint = gc.f_getChargePoint();
+        ChargePoint chargePoint = gc.getChargePoint();
 
         gc.c_tripTrackers.remove(currentTripTracker);
 

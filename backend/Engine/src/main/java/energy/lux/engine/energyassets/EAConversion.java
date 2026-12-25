@@ -92,7 +92,7 @@ public class EAConversion extends EAFlex {
     }
 
     @Override
-    public FlowPacket f_updateAllFlows(double powerFraction_fr, TimeVariables timeVariables) {
+    public FlowPacket updateAllFlows(double powerFraction_fr, TimeVariables timeVariables) {
         if (DoubleCompare.lessThanZero(powerFraction_fr)) {
             throw new RuntimeException("Impossible to operate conversion asset with negative powerfraction.");
         } else if (DoubleCompare.equalsZero(powerFraction_fr)) {
@@ -107,7 +107,7 @@ public class EAConversion extends EAFlex {
             );
             return flowPacket;
         } else {
-            return super.f_updateAllFlows(powerFraction_fr, timeVariables);
+            return super.updateAllFlows(powerFraction_fr, timeVariables);
         }
     }
 
@@ -132,13 +132,13 @@ public class EAConversion extends EAFlex {
         }
     }
 
-    public FlowsMap get_heatFromEnergyCarrier_kW() {
+    public FlowsMap getHeatFromEnergyCarrier_kW() {
         FlowsMap flowMap = new FlowsMap();
         flowMap.put(this.energyCarrierConsumed, -this.getLastFlows().get(OL_EnergyCarriers.HEAT));
         return flowMap;
     }
 
-    public FlowsMap get_consumptionForHeating_kW() {
+    public FlowsMap getConsumptionForHeating_kW() {
         FlowsMap flowMap = new FlowsMap();
         if (this.activeProductionEnergyCarriers.contains(OL_EnergyCarriers.HEAT)) {
             // small check to catch conversion assets like electrolysers.

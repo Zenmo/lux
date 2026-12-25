@@ -122,7 +122,7 @@ public class EAStorageElectric extends EAStorage implements Serializable {
         return availableCapacity_kW;
     }
 
-    public double getMaxChargePower_kW() {
+    public double getMaximumChargePower_kW() {
         // Always a positive number!
         return min(
                 chargeCapacity_kW,
@@ -130,7 +130,7 @@ public class EAStorageElectric extends EAStorage implements Serializable {
         );
     }
 
-    public double getMaxDischargePower_kW() {
+    public double getMaximumDischargePower_kW() {
         // Always a positive number!
         return min(
                 chargeCapacity_kW,

@@ -61,7 +61,7 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
         };
         this.updateAmbientTemperature(this.baseTemperature_degC);
 
-        this.COP_r = calculateCOP(this.outputTemperature_degC, this.baseTemperature_degC);
+        this.COP_r = calculateCoefficientOfPerformance(this.outputTemperature_degC, this.baseTemperature_degC);
 
         this.sourceAssetHeatPower_kW = sourceAssetHeatPower_kW;
         this.belowZeroHeatpumpEtaReductionFactor = belowZeroHeatpumpEtaReductionFactor;
@@ -88,7 +88,7 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
             );
         }
 
-        this.COP_r = calculateCOP(this.outputTemperature_degC, this.baseTemperature_degC);
+        this.COP_r = calculateCoefficientOfPerformance(this.outputTemperature_degC, this.baseTemperature_degC);
         // water heatpump should take sourceAsset power transfer limitations into account (e.g. residual
         // heat). Ugly but effectively limiting heat power output.
         if (this.sourceAssetHeatPower_kW > 0) {
@@ -105,16 +105,16 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
         // water heatpump should take sourceAsset power transfer limitations into account (e.g. residual
         // heat). Ugly but effectively limiting heat power output.
         updateParameters(baseTemperature_degC, this.outputTemperature_degC);
-        this.COP_r = calculateCOP(this.outputTemperature_degC, this.baseTemperature_degC);
+        this.COP_r = calculateCoefficientOfPerformance(this.outputTemperature_degC, this.baseTemperature_degC);
         this.outputCapacity_kW = this.inputCapacity_kW * this.COP_r;
     }
 
-    public void setCOP(double COP_r) {
+    public void setCoefficientOfPerformance(double COP_r) {
         this.COP_r = COP_r;
         this.outputCapacity_kW = this.inputCapacity_kW * this.COP_r;
     }
 
-    public double getCOP() {
+    public double getCoefficientOfPerformance() {
         return this.COP_r;
     }
 
@@ -157,11 +157,11 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
         this.updateParameters(this.baseTemperature_degC, this.outputTemperature_degC);
     }
 
-    public OL_AmbientTempType getAmbientTempType() {
+    public OL_AmbientTempType getAmbientTemperatureType() {
         return this.ambientTempType;
     }
 
-    public double calculateCOP(double outputTemperature_degC, double baseTemperature_degC) {
+    public double calculateCoefficientOfPerformance(double outputTemperature_degC, double baseTemperature_degC) {
         // double COP_r = this.eta_r * ( 273.15 + this.outputTemperature_degC ) / (
         // this.outputTemperature_degC - this.baseTemperature_degC );
         double deltaT =

@@ -180,8 +180,8 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
                     availability
             );
             // Check if charging management is present if not: add default management
-            if (((GridConnection) petroleumFuelVehicle.getOwner()).f_getCurrentChargingType() == OL_ChargingAttitude.NONE) {
-                ((GridConnection) petroleumFuelVehicle.getOwner()).f_addChargingManagement(OL_ChargingAttitude.SIMPLE);
+            if (((GridConnection) petroleumFuelVehicle.getOwner()).getCurrentChargingType() == OL_ChargingAttitude.NONE) {
+                ((GridConnection) petroleumFuelVehicle.getOwner()).addChargingManagement(OL_ChargingAttitude.SIMPLE);
             }
 
             gcListOrderedVehiclesPrivateParking.add(ev);

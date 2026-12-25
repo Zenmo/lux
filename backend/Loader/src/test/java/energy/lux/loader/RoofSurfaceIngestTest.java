@@ -40,7 +40,7 @@ public class RoofSurfaceIngestTest {
                 .address_floor_surface_m2(80.0)
                 .roof_surfaces(planes)
                 .build();
-        return new GISBuilder().f_createGISBuilding(data, em.add_pop_gridConnections(), em);
+        return new GISBuilder().f_createGISBuilding(data, em.addGridConnection(), em);
     }
 
     @Test

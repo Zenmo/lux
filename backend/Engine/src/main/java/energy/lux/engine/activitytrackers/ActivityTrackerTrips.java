@@ -337,7 +337,7 @@ public class ActivityTrackerTrips extends ActivityTracker {
      * Its trips before hour 0 simply never come up.
      */
     private double firstWeekStart_h() {
-        return -timeParameters.getHoursSinceMondayAt1jan_h();
+        return -timeParameters.getHoursSinceMondayAt1January_h();
     }
 
     private TripRecord sourceRecord(int trip) {

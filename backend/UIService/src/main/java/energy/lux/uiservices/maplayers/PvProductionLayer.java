@@ -26,7 +26,7 @@ public final class PvProductionLayer {
     }
 
     private static double installedOf(GridConnection gridConnection) {
-        double installed_kW = gridConnection.f_getInstalledPVPower_kW();
+        double installed_kW = gridConnection.getInstalledPVPower_kW();
         if (gridConnection instanceof GCNeighborhood neighbourhood) {
             int houseAndCompanyCount = neighbourhood.p_nbHouseholds + neighbourhood.p_nbCompaniesTotal;
             if (houseAndCompanyCount > 0) {

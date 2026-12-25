@@ -42,10 +42,10 @@ public class PeakWindowTest {
     @Test
     void theHighestAndLowestPointAreTheFirstOfEqualValues() {
         double[] values = {3, 7, -2, 7, -2, 1};
-        assertEquals(1, LUXMath.indexOfMax(values));
-        assertEquals(2, LUXMath.indexOfMin(values));
-        assertEquals(0, LUXMath.indexOfMax(new double[] {5}));
-        assertEquals(0, LUXMath.indexOfMin(new double[] {5}));
+        assertEquals(1, LUXMath.indexOfMaximum(values));
+        assertEquals(2, LUXMath.indexOfMinimum(values));
+        assertEquals(0, LUXMath.indexOfMaximum(new double[] {5}));
+        assertEquals(0, LUXMath.indexOfMinimum(new double[] {5}));
     }
 
     @Test

@@ -95,7 +95,7 @@ public class BatteryScheduler {
                 cheapestTimeIdxsUpwardsSorted = argsort(localMarginalPriceCurveUpwards_eurpMWh);
                 cheapestTimeIdxsDownwardsSorted = argsort(localMarginalPriceCurveDownwards_eurpMWh);
 
-                ChargingStep chargeStep = ScheduleChargingIteration(
+                ChargingStep chargeStep = scheduleChargingIteration(
                         loadWithBES_kW,
                         battery,
                         cheapestTimeIdxsUpwardsSorted,
@@ -111,7 +111,7 @@ public class BatteryScheduler {
                     chargeStep.chargeTimeStep_n = cheapestTimeIdxsUpwardsSorted[0];
                 }
 
-                ChargingStep dischargeStep = ScheduleDischargingIteration(
+                ChargingStep dischargeStep = scheduleDischargingIteration(
                         loadWithBES_kW,
                         battery,
                         cheapestTimeIdxsDownwardsSorted,
@@ -208,7 +208,7 @@ public class BatteryScheduler {
                 cheapestTimeIdxsUpwardsSorted = argsort(localMarginalPriceCurveUpwards_eurpMWh);
                 cheapestTimeIdxsDownwardsSorted = argsort(localMarginalPriceCurveDownwards_eurpMWh);
 
-                ChargingDischargingStep chargeDischargeStep = schedule_battery_discharging_and_charging_iteration(
+                ChargingDischargingStep chargeDischargeStep = scheduleBatteryDischargingAndChargingIteration(
                         loadWithBESpartial_kW,
                         battery,
                         localMarginalPriceCurveUpwards_eurpMWh,
@@ -233,9 +233,9 @@ public class BatteryScheduler {
                     if (leavesItsBounds(battery)) {
                         System.out.printf(
                                 "%n Max SOC: "
-                                + arrayMax(battery.SOC_kWh) / battery.storageCapacity_kWh * 100
+                                + arrayMaximum(battery.SOC_kWh) / battery.storageCapacity_kWh * 100
                                 + "%%, Min SOC: "
-                                + arrayMin(battery.SOC_kWh) / battery.storageCapacity_kWh * 100
+                                + arrayMinimum(battery.SOC_kWh) / battery.storageCapacity_kWh * 100
                                 + "%%"
                         );
                         System.out.printf(
@@ -256,7 +256,7 @@ public class BatteryScheduler {
         return battery.profile_kW;
     }
 
-    public static ChargingDischargingStep schedule_battery_discharging_and_charging_iteration(
+    public static ChargingDischargingStep scheduleBatteryDischargingAndChargingIteration(
             double[] loadWithBES_kW,
             VirtualBattery battery,
             double[] localMarginalPriceCurveUpwards_eurpMWh,
@@ -356,7 +356,7 @@ public class BatteryScheduler {
     }
 
     // Modifies loadProfile_kW in place.
-    public static ChargingStep ScheduleChargingIteration(
+    public static ChargingStep scheduleChargingIteration(
             double[] loadProfile_kW,
             VirtualBattery battery,
             int[] cheapestTimeIdxsUpwardsSorted,
@@ -385,7 +385,7 @@ public class BatteryScheduler {
     }
 
     // Modifies loadProfile_kW in place.
-    public static ChargingStep ScheduleDischargingIteration(
+    public static ChargingStep scheduleDischargingIteration(
             double[] loadProfile_kW,
             VirtualBattery battery,
             int[] cheapestTimeIdxsDownwardsSorted,
@@ -617,7 +617,7 @@ public class BatteryScheduler {
         return b;
     }
 
-    public static double maxInRange(double[] arr, int start, int end) {
+    public static double maximumInRange(double[] arr, int start, int end) {
         double max = arr[start];
         for (int i = start + 1; i < end; i++) {
             if (arr[i] > max) {
@@ -627,7 +627,7 @@ public class BatteryScheduler {
         return max;
     }
 
-    public static double minInRange(double[] arr, int start, int end) {
+    public static double minimumInRange(double[] arr, int start, int end) {
         double min = arr[start];
         for (int i = start + 1; i < end; i++) {
             if (arr[i] < min) {
@@ -637,14 +637,14 @@ public class BatteryScheduler {
         return min;
     }
 
-    public static double arrayMin(double[] array) {
+    public static double arrayMinimum(double[] array) {
         if (array == null || array.length == 0) {
             throw new IllegalArgumentException("Array must not be null or empty");
         }
         return Arrays.stream(array).min().getAsDouble();
     }
 
-    public static double arrayMax(double[] array) {
+    public static double arrayMaximum(double[] array) {
         if (array == null || array.length == 0) {
             throw new IllegalArgumentException("Array must not be null or empty");
         }

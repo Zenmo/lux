@@ -39,7 +39,7 @@ public class EAConversionIronPowderBurnerTest {
 
     @Test
     void deliversWhatIsAskedForAtItsEfficiency() {
-        FlowPacket flows = burner().f_updateAllFlows(0.5, timeVariables);
+        FlowPacket flows = burner().updateAllFlows(0.5, timeVariables);
 
         assertEquals(-750.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOL);
         assertEquals(750.0 / 0.9, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOL);
@@ -48,7 +48,7 @@ public class EAConversionIronPowderBurnerTest {
 
     @Test
     void askedForLittleItBurnsOnlyForThat() {
-        FlowPacket flows = burner().f_updateAllFlows(0.05, timeVariables);
+        FlowPacket flows = burner().updateAllFlows(0.05, timeVariables);
         // 75 kW of heat: no minimum power keeps it burning for more.
         assertEquals(-75.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOL);
         assertEquals(75.0 / 0.9, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOL);
@@ -57,7 +57,7 @@ public class EAConversionIronPowderBurnerTest {
 
     @Test
     void offItBurnsNothing() {
-        FlowPacket flows = burner().f_updateAllFlows(0.0, timeVariables);
+        FlowPacket flows = burner().updateAllFlows(0.0, timeVariables);
 
         assertEquals(0.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOL);
         assertEquals(0.0, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOL);
@@ -84,7 +84,7 @@ public class EAConversionIronPowderBurnerTest {
 
     @Test
     void givenALowestShareItStillBurnsOnlyWhatIsAskedFor() {
-        FlowPacket flows = burnerWithALowestShare().f_updateAllFlows(0.05, timeVariables);
+        FlowPacket flows = burnerWithALowestShare().updateAllFlows(0.05, timeVariables);
         // 75 kW of heat, below its lowest share: keeping to that share is up to its management.
         assertEquals(-75.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOL);
         assertEquals(75.0 / 0.9, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOL);
@@ -103,13 +103,13 @@ public class EAConversionIronPowderBurnerTest {
 
     private static final class StubOwner implements I_AssetOwner {
         @Override
-        public void f_connectToJ_EA(EA ea, TimeParameters timeParameters) {}
+        public void connectToEA(EA ea, TimeParameters timeParameters) {}
 
         @Override
-        public void f_removeTheJ_EA(EA ea) {}
+        public void removeTheEA(EA ea) {}
 
         @Override
-        public boolean f_isActive() {
+        public boolean isActive() {
             return true;
         }
     }

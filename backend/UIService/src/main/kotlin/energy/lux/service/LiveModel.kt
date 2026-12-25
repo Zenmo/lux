@@ -30,7 +30,7 @@ interface LiveModel {
  */
 internal class EnergyModelLiveModel(private val getEnergyModel: () -> EnergyModel) : LiveModel {
     override fun runTimeStep() {
-        getEnergyModel().f_runTimestep()
+        getEnergyModel().runTimestep()
     }
 
     override val timeStep: Duration

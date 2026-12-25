@@ -75,13 +75,13 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
         double chargeSetpoint_kW = ratioOfChargeCapacity_r * this
             // capped between -1 and 1 does already happen in
             .getVehicleChargingCapacity_kW();
-        // f_updateAllFlows()!
+        // updateAllFlows()!
         double chargePower_kW = max(
                 min(
                         chargeSetpoint_kW,
-                        (this.getStorageCapacity_kWh() - this.getCurrentSOC_kWh()) / this.timeParameters.getTimeStep_h()
+                        (this.getStorageCapacity_kWh() - this.getCurrentStateOfCharge_kWh()) / this.timeParameters.getTimeStep_h()
                 ),
-                -this.getCurrentSOC_kWh() / this.timeParameters
+                -this.getCurrentStateOfCharge_kWh() / this.timeParameters
                     // Limit charge power to stay within SoC 0-100
                     .getTimeStep_h()
         );
@@ -138,7 +138,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
             // Call needed to transfer energyUse_kW to add flows
             GC
                 // Call needed to transfer energyUse_kW to add flows
-                .f_updateFlexAssetFlows(
+                .updateFlexAssetFlows(
                         // Call needed to transfer energyUse_kW to add flows
                         this,
                         // Call needed to transfer energyUse_kW to add flows
@@ -154,7 +154,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
             // socket currently free
             // check if we are not already past the last charging session.
             // Find next charging session on this socket
-            while (this.nextSessionIndex < this.chargingSessionDataList.size() && (this.chargingSessionDataList.get(nextSessionIndex).getSocketNb() != this.socketNb || this.chargingSessionDataList.get(nextSessionIndex).getStartTime_h() < timeVariables.getT_h())) {
+            while (this.nextSessionIndex < this.chargingSessionDataList.size() && (this.chargingSessionDataList.get(nextSessionIndex).getSocketNumber() != this.socketNb || this.chargingSessionDataList.get(nextSessionIndex).getStartTime_h() < timeVariables.getT_h())) {
                 this.nextSessionIndex++;
             }
 
@@ -192,14 +192,14 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
                     random() < this.V2GCapabilityProbablityOverride
             );
         }
-        this.currentChargingSessionSOC_kWh = currentChargingSessionData.getInitialSOC_kWh() * this.vehicleScaling;
+        this.currentChargingSessionSOC_kWh = currentChargingSessionData.getInitialStateOfCharge_kWh() * this.vehicleScaling;
     }
 
     public double getVehicleChargingCapacity_kW() {
         return this.currentChargingSessionData.getChargingCapacity_kW() * this.vehicleScaling;
     }
 
-    public double getCurrentSOC_kWh() {
+    public double getCurrentStateOfCharge_kWh() {
         return this.currentChargingSessionSOC_kWh;
     }
 
@@ -212,7 +212,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
     }
 
     public double getRemainingChargeDemand_kWh() {
-        return (this.currentChargingSessionData.getEnergyNeededForNextTrip_kWh() * this.vehicleScaling) - getCurrentSOC_kWh();
+        return (this.currentChargingSessionData.getEnergyNeededForNextTrip_kWh() * this.vehicleScaling) - getCurrentStateOfCharge_kWh();
     }
 
     public double getRemainingAverageChargingDemand_kW(double t_h) {
@@ -280,8 +280,8 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
                 + getVehicleChargingCapacity_kW()
                 + ", getEnergyNeedForNextTrip_kWh: "
                 + getEnergyNeedForNextTrip_kWh()
-                + ", getCurrentSOC_kWh(): "
-                + getCurrentSOC_kWh()
+                + ", getCurrentStateOfCharge_kWh(): "
+                + getCurrentStateOfCharge_kWh()
                 + ", getRemainingChargeDemand_kWh: "
                 + getRemainingChargeDemand_kWh()
                 + ", getLeaveTime_h: "
@@ -305,7 +305,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
         List<ChargingSessionData> out = new ArrayList<>();
         for (int i = this.nextSessionIndex; i < this.chargingSessionDataList.size(); i++) {
             ChargingSessionData s = this.chargingSessionDataList.get(i);
-            if (s.getSocketNb() != this.socketNb) continue;
+            if (s.getSocketNumber() != this.socketNb) continue;
             if (s.getStartTime_h() > untilTime_h) break;
             out.add(s);
         }
@@ -326,7 +326,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
 
     // Fast forward charging sessions when GC is unpaused to prevent massive peaks for GCs that are
     // trying to catch up
-    public void fastForwardCharingSessions(double t_h, I_ChargePointRegistration chargePointRegistration) {
+    public void fastForwardChargingSessions(double t_h, I_ChargePointRegistration chargePointRegistration) {
         // Clear current charging session
         this.currentChargingSessionData = null;
         this.currentSessionChargingBalance_kWh = 0;
@@ -337,7 +337,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
         }
         // Find next charging session that starts after the current time
         while (this.nextSessionIndex < this.chargingSessionDataList.size()
-                && (this.chargingSessionDataList.get(this.nextSessionIndex).getSocketNb() != socketNb
+                && (this.chargingSessionDataList.get(this.nextSessionIndex).getSocketNumber() != socketNb
                 || this.chargingSessionDataList.get(this.nextSessionIndex).getStartTime_h() <= t_h)) {
             this.nextSessionIndex++;
         }

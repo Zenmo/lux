@@ -27,7 +27,7 @@ public class HeatInputsFactory {
     public HeatInputs create(EnergyModel em) {
         // Created per call: the factory is reused across sessions, the RNG must not be.
         LoaderRandom aircoRng = em.Houses.isEmpty() ? null : new LoaderRandom.Seeded(AIRCO_RNG_SEED);
-        List<GridConnection> all = em.f_getAllGridConnections();
+        List<GridConnection> all = em.getAllGridConnections();
 
         List<InputDefDefault> inputObjects = new ArrayList<>();
         if (!getHouses(all).isEmpty()) {
@@ -81,7 +81,7 @@ public class HeatInputsFactory {
         sliders.add(new CompanyHybridHeatPumpSlider().getInputDefWithDescriptions());
         sliders.add(new CompanyDistrictHeatingSlider().getInputDefWithDescriptions());
         // Only show the custom heating type slider if there are custom heating types loaded in at start of model.
-        if (hasHeatingType(getCompanies(em.f_getAllGridConnections()), OL_GridConnectionHeatingType.CUSTOM)) {
+        if (hasHeatingType(getCompanies(em.getAllGridConnections()), OL_GridConnectionHeatingType.CUSTOM)) {
             sliders.add(new CompanyCustomHeatingSlider().getInputDefWithDescriptions());
         }
         return sliders;
@@ -89,7 +89,7 @@ public class HeatInputsFactory {
 
     private static boolean hasHeatingType(List<? extends GridConnection> gcs, OL_GridConnectionHeatingType type) {
         for (GridConnection gc : gcs) {
-            if (gc.f_getCurrentHeatingType() == type) {
+            if (gc.getCurrentHeatingType() == type) {
                 return true;
             }
         }

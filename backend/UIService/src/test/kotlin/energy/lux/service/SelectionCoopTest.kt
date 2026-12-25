@@ -48,12 +48,12 @@ class SelectionCoopTest {
         val garage = connection(model, "garage")
         val shop = connection(model, "shop")
         // Saved while the building of the bakery and the garage was selected.
-        val selectedThen = model.f_addEnergyCoop(arrayListOf<GridConnection>(bakery, garage), model.p_timeParameters, CustomCoop.ACTOR_ID)
+        val selectedThen = model.addEnergyCoop(arrayListOf<GridConnection>(bakery, garage), model.p_timeParameters, CustomCoop.ACTOR_ID)
         val scenario = ScenarioCurrent(model)
         // Now another building is selected.
-        model.f_removeEnergyCoop(selectedThen, model.p_timeParameters, model.p_timeVariables)
+        model.removeEnergyCoop(selectedThen, model.p_timeParameters, model.p_timeVariables)
         model.c_actors.remove(selectedThen)
-        val selectedNow = model.f_addEnergyCoop(arrayListOf<GridConnection>(garage, shop), model.p_timeParameters, CustomCoop.ACTOR_ID)
+        val selectedNow = model.addEnergyCoop(arrayListOf<GridConnection>(garage, shop), model.p_timeParameters, CustomCoop.ACTOR_ID)
 
         val loaded = scenario.applyScenario(model)
 

@@ -18,7 +18,7 @@ import static energy.lux.uiservices.inputs.GridConnectionFilters.*;
 public final class EnergyHubInputs {
     public String configure(EnergyModel em, Collection<String> requestedIds) {
         Map<String, GridConnection> byId = new LinkedHashMap<>();
-        for (GridConnection gc : em.f_getAllGridConnections()) {
+        for (GridConnection gc : em.getAllGridConnections()) {
             byId.put(gc.p_gridConnectionID, gc);
         }
         List<String> members = new ArrayList<>();
@@ -56,9 +56,9 @@ public final class EnergyHubInputs {
         for (String id : assets) {
             sliderConnections.add(byId.get(id));
         }
-        EnergyCoop coop = em.f_addEnergyCoop(selected, em.p_timeParameters, CustomCoop.ACTOR_ID);
+        EnergyCoop coop = em.addEnergyCoop(selected, em.p_timeParameters, CustomCoop.ACTOR_ID);
         if (!sliderConnections.isEmpty()) {
-            coop.f_addMemberGCs(sliderConnections, em.p_timeParameters);
+            coop.addMemberGCs(sliderConnections, em.p_timeParameters);
         }
         return coop.p_uid;
     }

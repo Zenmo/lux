@@ -153,13 +153,13 @@ public class Accumulator {
         }
     }
 
-    public double getIntegralPos_kWh() {
+    public double getIntegralPositive_kWh() {
         // For getting total energy when addSteps was called with power as
         // value
-        return this.getIntegralPos_kWh(0, this.duration_h);
+        return this.getIntegralPositive_kWh(0, this.duration_h);
     }
 
-    public double getIntegralPos_kWh(double startTime_h, double endTime_h) {
+    public double getIntegralPositive_kWh(double startTime_h, double endTime_h) {
         // For getting total energy when addSteps was called with power as value
         if (this.hasTimeSeries) {
             if (startTime_h < 0 || endTime_h > duration_h || startTime_h > endTime_h) {
@@ -172,7 +172,7 @@ public class Accumulator {
                     roundToInt(startTime_h / signalResolution_h),
                     roundToInt(endTime_h / signalResolution_h)
             );
-            return LUXMath.sumArrayPos(interval) * this.signalResolution_h;
+            return LUXMath.sumArrayPositive(interval) * this.signalResolution_h;
         } else if (startTime_h == 0 && endTime_h == duration_h) {
             return this.totalPositiveEnergy_kWh;
         } else {
@@ -182,13 +182,13 @@ public class Accumulator {
         }
     }
 
-    public double getIntegralNeg_kWh() {
+    public double getIntegralNegative_kWh() {
         // For getting total energy when addSteps was called with power as
         // value
-        return this.getIntegralNeg_kWh(0, this.duration_h);
+        return this.getIntegralNegative_kWh(0, this.duration_h);
     }
 
-    public double getIntegralNeg_kWh(double startTime_h, double endTime_h) {
+    public double getIntegralNegative_kWh(double startTime_h, double endTime_h) {
         // For getting total energy when addSteps was called with power as value
         if (this.hasTimeSeries) {
             if (startTime_h < 0 || endTime_h > duration_h || startTime_h > endTime_h) {
@@ -201,7 +201,7 @@ public class Accumulator {
                     roundToInt(startTime_h / signalResolution_h),
                     roundToInt(endTime_h / signalResolution_h)
             );
-            return LUXMath.sumArrayNeg(interval) * this.signalResolution_h;
+            return LUXMath.sumArrayNegative(interval) * this.signalResolution_h;
         } else if (startTime_h == 0 && endTime_h == duration_h) {
             return this.totalNegativeEnergy_kWh;
         } else {
@@ -216,14 +216,14 @@ public class Accumulator {
         return this.getIntegral_kWh(startTime_h, endTime_h) / 1000;
     }
 
-    public double getIntegralPos_MWh(double startTime_h, double endTime_h) {
+    public double getIntegralPositive_MWh(double startTime_h, double endTime_h) {
         // For getting total energy when addSteps was called with power as value
-        return this.getIntegralPos_kWh(startTime_h, endTime_h) / 1000;
+        return this.getIntegralPositive_kWh(startTime_h, endTime_h) / 1000;
     }
 
-    public double getIntegralNeg_MWh(double startTime_h, double endTime_h) {
+    public double getIntegralNegative_MWh(double startTime_h, double endTime_h) {
         // For getting total energy when addSteps was called with power as value
-        return this.getIntegralNeg_kWh(startTime_h, endTime_h) / 1000;
+        return this.getIntegralNegative_kWh(startTime_h, endTime_h) / 1000;
     }
 
     public double getIntegral_MWh() {
@@ -231,16 +231,16 @@ public class Accumulator {
         return this.getIntegral_kWh() / 1000;
     }
 
-    public double getIntegralPos_MWh() {
+    public double getIntegralPositive_MWh() {
         // For getting total energy when addSteps was called with power as
         // value
-        return this.getIntegralPos_kWh() / 1000;
+        return this.getIntegralPositive_kWh() / 1000;
     }
 
-    public double getIntegralNeg_MWh() {
+    public double getIntegralNegative_MWh() {
         // For getting total energy when addSteps was called with power as
         // value
-        return this.getIntegralNeg_kWh() / 1000;
+        return this.getIntegralNegative_kWh() / 1000;
     }
 
     public double[] getTimeSeries_kW() {
@@ -304,7 +304,7 @@ public class Accumulator {
                 && (this.signalResolution_h == acc.signalResolution_h)) {
             this.totalEnergy_kWh += acc.totalEnergy_kWh;
             // These values below we can not determine since we have no timeSeries (but you can still call
-            // getSumPos()...)
+            // getSumPositive()...)
             this.totalPositiveEnergy_kWh = 0;
             this.totalNegativeEnergy_kWh = 0;
             this.maxPower_kW = 0;
@@ -348,7 +348,7 @@ public class Accumulator {
                 && (this.signalResolution_h == acc.signalResolution_h)) {
             this.totalEnergy_kWh -= acc.totalEnergy_kWh;
             // These values below we can not determine since we have no timeSeries (but you can still call
-            // getSumPos()...)
+            // getSumPositive()...)
             this.totalPositiveEnergy_kWh = 0;
             this.totalNegativeEnergy_kWh = 0;
             this.maxPower_kW = 0;

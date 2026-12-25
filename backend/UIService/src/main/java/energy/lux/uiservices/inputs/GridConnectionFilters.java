@@ -21,7 +21,7 @@ public final class GridConnectionFilters {
     public static List<GridConnection> getActive(List<GridConnection> gridConnections) {
         List<GridConnection> out = new ArrayList<>();
         for (GridConnection gc : gridConnections) {
-            if (gc.f_isActive()) {
+            if (gc.isActive()) {
                 out.add(gc);
             }
         }
@@ -31,7 +31,7 @@ public final class GridConnectionFilters {
     public static List<GridConnection> getPaused(List<GridConnection> gridConnections) {
         List<GridConnection> out = new ArrayList<>();
         for (GridConnection gc : gridConnections) {
-            if (!gc.f_isActive()) {
+            if (!gc.isActive()) {
                 out.add(gc);
             }
         }

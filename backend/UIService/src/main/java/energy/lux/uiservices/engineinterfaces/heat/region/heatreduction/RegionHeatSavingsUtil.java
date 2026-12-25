@@ -15,7 +15,7 @@ public class RegionHeatSavingsUtil {
         double totalBaseHeat_kWh = 0;
         double totalSavedHeat_kWh = 0;
         for (GCNeighborhood NBH : neighborhoods) {
-            if (NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
+            if (NBH.getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 I_ProfileAsset heatBase = heatingManagement.getHeatDemandProfile(sector, OL_GridConnectionHeatingType.GAS_BURNER);
                 if (heatBase != null) {
                     double base_kWh = heatBase.getBaseConsumption_kWh();
@@ -29,7 +29,7 @@ public class RegionHeatSavingsUtil {
 
     public static void setHeatSavings_pct(EnergyModel em, OL_Sectors sector, double sliderValue_pct, List<GCNeighborhood> neighborhoods) {
         for (GCNeighborhood NBH : neighborhoods) {
-            if (NBH.f_getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
+            if (NBH.getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 heatingManagement.setHeatSavings_fr(sector, sliderValue_pct / 100.0);
             }
         }

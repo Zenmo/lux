@@ -103,7 +103,7 @@ public class BatteryManagementPeakShaving implements I_BatteryManagement {
     public void manageBattery(TimeVariables timeVariables) {
         if (gc.p_batteryAsset != null && gc.p_batteryAsset.getStorageCapacity_kWh() > 0) {
             if (this.target == null) {
-                gc.f_updateFlexAssetFlows(gc.p_batteryAsset, 0.0, timeVariables);
+                gc.updateFlexAssetFlows(gc.p_batteryAsset, 0.0, timeVariables);
                 return;
             }
             double feedbackGain_kWpSOC = feedbackGain_fr * gc.p_batteryAsset.getCapacityElectric_kW();
@@ -127,7 +127,7 @@ public class BatteryManagementPeakShaving implements I_BatteryManagement {
                     availableChargePower_kW
             );
 
-            gc.f_updateFlexAssetFlows(
+            gc.updateFlexAssetFlows(
                     gc.p_batteryAsset,
                     chargeSetpoint_kW / gc.p_batteryAsset.getCapacityElectric_kW(),
                     timeVariables

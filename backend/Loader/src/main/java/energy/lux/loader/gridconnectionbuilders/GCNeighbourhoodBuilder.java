@@ -43,7 +43,7 @@ public class GCNeighbourhoodBuilder {
 		for (GCNeighbourhoodData nbhData : gcNeighbourhoodDataList) {
 
 			//Create GCNBH
-			GCNeighborhood GCNBH = energyModel.add_Neighborhoods();
+			GCNeighborhood GCNBH = energyModel.addNeighborhood();
 			GCNBH.energyModel = energyModel;
 			GCNBH.onCreate();
 
@@ -157,7 +157,7 @@ public class GCNeighbourhoodBuilder {
 	}
 
 	private void createConsumption(GCNeighborhood GCNBH, String profileName, double yearlyDemand_kWh, OL_AssetFlowCategories category, EnergyModel energyModel) {
-		new EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, profileName, yearlyDemand_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.f_findProfile(profileName), category);
+		new EAConsumption(GCNBH, OL_EnergyAssetType.ELECTRICITY_DEMAND, profileName, yearlyDemand_kWh, OL_EnergyCarriers.ELECTRICITY, energyModel.p_timeParameters, energyModel.findProfile(profileName), category);
 	}
 
 	protected void createVehicles(GCNeighborhood GC_NBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, AverageGCData avgcData, EnergyModel energyModel){
@@ -313,7 +313,7 @@ public class GCNeighbourhoodBuilder {
 		}
 
 		//Een GC met EV's moet een laadmanagement hebben, anders weigert I_EnergyManagement.checkConfiguration het model.
-		if (GC_NBH.f_getCurrentChargingType() == OL_ChargingAttitude.NONE) { GC_NBH.f_addChargingManagement(OL_ChargingAttitude.SIMPLE); }
+		if (GC_NBH.getCurrentChargingType() == OL_ChargingAttitude.NONE) { GC_NBH.addChargingManagement(OL_ChargingAttitude.SIMPLE); }
 
 		////Create the hydrogen vehicles
 		for (int j = 0; j < 3; j++) {
@@ -404,7 +404,7 @@ public class GCNeighbourhoodBuilder {
 		else {
 			//Create heating management
 			HeatingManagementNeighborhood heatingManagement = new HeatingManagementNeighborhood(GCNBH, energyModel.p_timeParameters, OL_GridConnectionHeatingType.CUSTOM);
-			GCNBH.f_setHeatingManagement(heatingManagement);
+			GCNBH.setHeatingManagement(heatingManagement);
 
 			//Create household profiles
 			Map<OL_Sectors, String> heatProfilePointerName = new HashMap<>(Map.of(
@@ -433,7 +433,7 @@ public class GCNeighbourhoodBuilder {
 						//Initialize scaling factor with 0; -> All heating will come from gas burner at initializiation;
 					}
 					else {
-						EAConsumption profile = new EAConsumption(GCNBH, OL_EnergyAssetType.HEAT_DEMAND, profileName, totalHeatDemand_kWh, OL_EnergyCarriers.HEAT, energyModel.p_timeParameters, energyModel.f_findProfile(profileName));
+						EAConsumption profile = new EAConsumption(GCNBH, OL_EnergyAssetType.HEAT_DEMAND, profileName, totalHeatDemand_kWh, OL_EnergyCarriers.HEAT, energyModel.p_timeParameters, energyModel.findProfile(profileName));
 						heatingManagement.addHeatDemandProfile(sector, type, profile);
 
 						if (type == OL_GridConnectionHeatingType.GAS_BURNER) {
@@ -447,7 +447,7 @@ public class GCNeighbourhoodBuilder {
 			}
 
 			//Default flex profile management
-			GCNBH.f_setExternalAssetManagement(new FlexProfileManagementDefault(GCNBH, energyModel.p_timeParameters));
+			GCNBH.setExternalAssetManagement(new FlexProfileManagementDefault(GCNBH, energyModel.p_timeParameters));
 
 			//Determine capacity thermal (2* so it will always be large enough, even with consumption - savings)
 			double capacityThermal_kW = 2 * sum(gasBurnerProfiles, profile -> profile.getPeakConsumptionPower_kW());
@@ -458,7 +458,7 @@ public class GCNeighbourhoodBuilder {
 			new EAConversionHeatDeliverySet(GCNBH, capacityThermal_kW, avgcData.avgEfficiencyDistrictHeatingDeliverySet_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureDistrictHeatingDeliverySet_degC());
 			new EAConversionHydrogenBurner(GCNBH, capacityThermal_kW, avgcData.avgEfficiencyHydrogenBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureHydrogenBurner_degC());
 			EAConversionHeatPump LTHeatPump = new EAConversionHeatPump(GCNBH, capacityThermal_kW/3, avgcData.avgEfficiencyHeatpump_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureElectricHeatpump_degC(), energyModel.pp_ambientTemperature_degC.getCurrentValue(), 0, 1, OL_AmbientTempType.HEAT_GRID );
-			LTHeatPump.setCOP(avgcData.avgLowTempHeatGridHPCOP());
+			LTHeatPump.setCoefficientOfPerformance(avgcData.avgLowTempHeatGridHPCOP());
 
 			//After the capacity sizing, so the gas burner is still sized on the full heat demand
 			applyHeatingFractions(GCNBH, nbhData, heatingManagement);
@@ -483,7 +483,7 @@ public class GCNeighbourhoodBuilder {
 				heatingMethodPct.put(type, NullUtil.zeroIfNull(fractions.get(type)) * 100);
 			}
 			heatingMethodPct.merge(OL_GridConnectionHeatingType.GAS_BURNER, remainder_fr * 100, Double::sum);
-			heatingManagement.setHeatingMethodPct(sector, heatingMethodPct);
+			heatingManagement.setHeatingMethodPercentage(sector, heatingMethodPct);
 		}
 	}
 
@@ -546,7 +546,7 @@ public class GCNeighbourhoodBuilder {
 		energyAssetCreator.f_addStorage(GCNBH, battery_initial_power_capacity_kW, battery_initial_storage_capacity_kWh, OL_EnergyAssetType.STORAGE_ELECTRIC, energyModel);
 		GCNBH.batteryStoragePerHousehold_kWh = avgcData.averageHouseholdBatteryStorageCapacity_kWh();
 		GCNBH.batteryPowerPerHousehold_kW = avgcData.averageHouseholdBatteryStorageCapacity_kWh() / avgcData.avgRatioBatteryCapacity_v_Power();
-		GCNBH.f_setBatteryManagement(new BatteryManagementSelfConsumption(GCNBH, energyModel.p_timeParameters));
+		GCNBH.setBatteryManagement(new BatteryManagementSelfConsumption(GCNBH, energyModel.p_timeParameters));
 	}
 
 	protected void createCHPPlants(GCNeighborhood GCNBH, GCNeighbourhoodData nbhData, EnergyAssetCreator energyAssetCreator, AverageGCData avgcData, EnergyModel energyModel){

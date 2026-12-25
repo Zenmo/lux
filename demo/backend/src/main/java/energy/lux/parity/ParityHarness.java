@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
  *
  * <p><b>{@code --anchors-only}.</b> For the merge gate the only outputs that matter are the totals and the
  * balance closure; the ~500 MB parity document is what makes a run expensive in MEMORY. The flag prints the
- * totals and stops — same loader, same scenario apply, same {@code f_runRapidSimulation}, so the numbers are
+ * totals and stops — same loader, same scenario apply, same {@code runRapidSimulation}, so the numbers are
  * bit-identical to a full run (verified on both projects). Measured 2026-07-25, JDK 25, one run each:
  *
  * <table>
@@ -277,7 +277,7 @@ public final class ParityHarness {
     }
 
     /** Level 4: recompute the balance closure and FAIL on it (engine only warns). Mirrors the engine's own
-     *  {@code f_performEnergyBalanceCheck} (EnergyModel:1207): closure = import + produced -
+     *  {@code performEnergyBalanceCheck} (EnergyModel:1207): closure = import + produced -
      *  (export + consumed + total-delta-stored), where total-delta-stored = battery + thermal. The thermal term
      *  (heat held in EAStorageHeat assets, which EABuilding extends) is 0 for electricity-only runs but
      *  non-zero once houses have heat (end-of-year building thermal mass, ~11 MWh for Woonwijk). We assert the
@@ -391,23 +391,23 @@ public final class ParityHarness {
             housesWithPV.removeAll(housesWithoutPV);
             orderedPVHouses.addAll(housesWithPV);
             HouseholdPVSlider.setPVSystemHouses(em, 20, houses, orderedPVHouses);
-            em.f_updateActiveAssetsMetaData();
+            em.updateActiveAssetsMetaData();
 
             // 2) elektrisch koken 30% (RNG-selectie, aggregaat-faithful).
             HouseholdCookingSlider.setElectricCooking(em, 30, houses, presetRng);
-            em.f_updateActiveAssetsMetaData();
+            em.updateActiveAssetsMetaData();
 
             // 3) elektrische warmtepomp 20% — geordende warmte-huizen (zonder-HP eerst, dan met-HP) per
             // f_initialHeatingSystemsOrder (Zero_Interface:526).
             List<GCHouse> housesWithoutHP = houses.stream()
-                    .filter(gc -> gc.f_getCurrentHeatingType() != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP)
+                    .filter(gc -> gc.getCurrentHeatingType() != OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP)
                     .collect(Collectors.toList());
             List<GridConnection> orderedHeatingHouses = new ArrayList<GridConnection>(housesWithoutHP);
             List<GCHouse> housesWithHP = new ArrayList<>(houses);
             housesWithHP.removeAll(housesWithoutHP);
             orderedHeatingHouses.addAll(housesWithHP);
             HeatingSystemsUtil.setHeatingSystems(em, new ArrayList<GridConnection>(houses), orderedHeatingHouses, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, 20);
-            em.f_updateActiveAssetsMetaData();
+            em.updateActiveAssetsMetaData();
         } else if (isResidential) {
             // RESIDENTIAL 2030 scenarios ("2030: Netcongestie" / "2030: Oplossing") through the shared catalog —
             // the same source of truth RunWoonwijkScenarios uses.
@@ -422,7 +422,7 @@ public final class ParityHarness {
             // (Pre-existing on top of that, and unrelated: cooking/EV house-selection is aggregate-faithful, not
             // AnyLogic-bit-identical — LoaderRandom != AnyLogic stream.)
             em = applyNamedScenario(em, projectData, scenario);
-            em.f_updateActiveAssetsMetaData();
+            em.updateActiveAssetsMetaData();
         } else {
             // BUSINESSPARK Current<->Future scenario apply (Milestone A). Runs on the freshly-loaded model, before
             // the run, through the SAME ScenarioManager the server uses — the project's own scenario classes are
@@ -432,7 +432,7 @@ public final class ParityHarness {
             em = applyNamedScenario(em, projectData, scenario);
         }
 
-        em.f_runRapidSimulation();
+        em.runRapidSimulation();
         return em;
     }
 

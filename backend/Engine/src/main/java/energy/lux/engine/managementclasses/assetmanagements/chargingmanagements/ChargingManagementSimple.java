@@ -71,7 +71,7 @@ public class ChargingManagementSimple implements I_ChargingManagement {
             }
             chargePoint.charge(
                     chargingRequest,
-                    chargePoint.getMaxChargingCapacity_kW(chargingRequest),
+                    chargePoint.getMaximumChargingCapacity_kW(chargingRequest),
                     timeVariables,
                     gc
             );

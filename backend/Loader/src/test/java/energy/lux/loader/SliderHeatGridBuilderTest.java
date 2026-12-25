@@ -88,7 +88,7 @@ public class SliderHeatGridBuilderTest {
         assertFalse(sliderNode.gisObject.p_showOnMap);
 
         // EnergyAssetCreator fallback for a GC without heatNodeID must skip Slider Heatgrid and create "Heatgrid".
-        GCHouse house = em.add_Houses();
+        GCHouse house = em.addHouse();
         house.energyModel = em;
         house.onCreate();
         house.p_gridConnectionID = "HOUSE_DH";

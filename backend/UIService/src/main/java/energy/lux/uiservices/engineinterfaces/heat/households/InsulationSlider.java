@@ -106,6 +106,6 @@ public class InsulationSlider implements I_InputDefImplementation {
                 throw new RuntimeException("Unable to find house that has additional insulation");
             }
         }
-        // (stripped: f_setScenarioToCustom + f_resetSettings — server does one batched f_runRapidSimulation)
+        // (stripped: f_setScenarioToCustom + f_resetSettings — server does one batched runRapidSimulation)
     }
 }

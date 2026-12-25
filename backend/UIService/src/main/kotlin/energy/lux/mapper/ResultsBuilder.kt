@@ -134,14 +134,14 @@ class ResultsBuilder {
         return GroupContract(
             delivery = GroupContractDirection(
                 scenario = GroupContractValues(
-                    groupContractCapacity_kW = finiteOrNull(coop.f_getGroupContractDeliveryCapacity_kW(scenario, timeParameters)),
+                    groupContractCapacity_kW = finiteOrNull(coop.getGroupContractDeliveryCapacity_kW(scenario, timeParameters)),
                     cumulativeIndividualPeak_kW = finiteOrNull(coop.v_cumulativeIndividualPeakDelivery_kW),
                     collectivePeak_kW = finiteOrNull(scenario.peakDelivery_kW),
                     cumulativeContractedCapacity_kW = finiteOrNull(scenario.connectionMetaData?.contractedDeliveryCapacity_kW),
                 ),
                 currentSituation = currentSituation?.let {
                     GroupContractValues(
-                        groupContractCapacity_kW = finiteOrNull(coop.f_getGroupContractDeliveryCapacity_kW(it, timeParameters)),
+                        groupContractCapacity_kW = finiteOrNull(coop.getGroupContractDeliveryCapacity_kW(it, timeParameters)),
                         cumulativeIndividualPeak_kW = finiteOrNull(coop.v_cumulativeIndividualPeakDeliveryOriginal_kW),
                         collectivePeak_kW = finiteOrNull(it.peakDelivery_kW),
                         cumulativeContractedCapacity_kW = finiteOrNull(it.connectionMetaData?.contractedDeliveryCapacity_kW),
@@ -150,14 +150,14 @@ class ResultsBuilder {
             ),
             feedin = GroupContractDirection(
                 scenario = GroupContractValues(
-                    groupContractCapacity_kW = finiteOrNull(coop.f_getGroupContractFeedinCapacity_kW(scenario, timeParameters)),
+                    groupContractCapacity_kW = finiteOrNull(coop.getGroupContractFeedinCapacity_kW(scenario, timeParameters)),
                     cumulativeIndividualPeak_kW = finiteOrNull(coop.v_cumulativeIndividualPeakFeedin_kW),
                     collectivePeak_kW = finiteOrNull(scenario.peakFeedin_kW),
                     cumulativeContractedCapacity_kW = finiteOrNull(scenario.connectionMetaData?.contractedFeedinCapacity_kW),
                 ),
                 currentSituation = currentSituation?.let {
                     GroupContractValues(
-                        groupContractCapacity_kW = finiteOrNull(coop.f_getGroupContractFeedinCapacity_kW(it, timeParameters)),
+                        groupContractCapacity_kW = finiteOrNull(coop.getGroupContractFeedinCapacity_kW(it, timeParameters)),
                         cumulativeIndividualPeak_kW = finiteOrNull(coop.v_cumulativeIndividualPeakFeedinOriginal_kW),
                         collectivePeak_kW = finiteOrNull(it.peakFeedin_kW),
                         cumulativeContractedCapacity_kW = finiteOrNull(it.connectionMetaData?.contractedFeedinCapacity_kW),
@@ -312,7 +312,7 @@ class ResultsBuilder {
         val capexMaintenance = CapexMaintenanceChart.of(energyModel, results, original)
         val investment_eur = capexMaintenance.assets.sumOf { maxOf(0.0, it.investment_eur - (it.currentSituationInvestment_eur ?: 0.0)) }
         val maintenance_eurpyr = capexMaintenance.assets.sumOf { it.maintenancePerYear_eurpyr }
-        val connectionVat_fr = energyModel.avgc_data.economicAVGC()?.getVAT_connectionCosts_fr() ?: 0.0
+        val connectionVat_fr = energyModel.avgc_data.economicAVGC()?.getValueAddedTaxConnectionCosts_fr() ?: 0.0
         return TotalCostsOverTime(
             run = run,
             investment_eur = finiteOrNull(investment_eur) ?: 0.0,

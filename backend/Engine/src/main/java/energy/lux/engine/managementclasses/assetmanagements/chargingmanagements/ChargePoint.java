@@ -75,7 +75,7 @@ public class ChargePoint implements I_ChargePointRegistration {
         return this.currentActiveChargingRequests.contains(chargingRequest);
     }
 
-    public double getMaxChargingCapacity_kW(I_ChargingRequest chargingRequest) {
+    public double getMaximumChargingCapacity_kW(I_ChargingRequest chargingRequest) {
         if (hasSocketRestrictions) {
             return min(
                     chargingRequest.getVehicleChargingCapacity_kW(),
@@ -92,7 +92,7 @@ public class ChargePoint implements I_ChargePointRegistration {
         // Margin to be ready with charging before start of next trip
         double chargeTimeMargin_h = 0.25;
         double nextTripStartTime_h = chargingRequest.getLeaveTime_h();
-        double chargeDeadline_h = nextTripStartTime_h - (chargeNeedForNextTrip_kWh / this.getMaxChargingCapacity_kW(
+        double chargeDeadline_h = nextTripStartTime_h - (chargeNeedForNextTrip_kWh / this.getMaximumChargingCapacity_kW(
                 chargingRequest
         )) - chargeTimeMargin_h;
         return chargeDeadline_h;
@@ -134,7 +134,7 @@ public class ChargePoint implements I_ChargePointRegistration {
         return this.V2GCapable;
     }
 
-    public Integer getNbSockets() {
+    public Integer getNumberOfSockets() {
         return this.nbSockets;
     }
 
@@ -185,8 +185,8 @@ public class ChargePoint implements I_ChargePointRegistration {
         double powerFraction_fr = DoubleCompare.equalsZero(chargingRequest.getVehicleChargingCapacity_kW())
                 ? 0.0
                 : charge_kW / chargingRequest.getVehicleChargingCapacity_kW();
-        FlowPacket flowPacket = chargingRequest.f_updateAllFlows(powerFraction_fr, timeVariables);
-        parentGC.f_addFlows(flowPacket, (EA) chargingRequest);
+        FlowPacket flowPacket = chargingRequest.updateAllFlows(powerFraction_fr, timeVariables);
+        parentGC.addFlows(flowPacket, (EA) chargingRequest);
     }
 
     // Functions used by trip/charging session managers to (de)register at the ChargePoint
@@ -219,14 +219,14 @@ public class ChargePoint implements I_ChargePointRegistration {
             if (socketCapacitiesList_kW == null) {
                 return maxChargeCapacityPerSocket_kW;
             } else {
-                return this.socketCapacitiesList_kW.get(getSocketIndexNb(chargingRequest));
+                return this.socketCapacitiesList_kW.get(getSocketIndexNumber(chargingRequest));
             }
         } else {
             return chargingRequest.getVehicleChargingCapacity_kW();
         }
     }
 
-    private int getSocketIndexNb(I_ChargingRequest chargingRequest) {
+    private int getSocketIndexNumber(I_ChargingRequest chargingRequest) {
         return this.currentActiveChargingRequests.indexOf(chargingRequest);
     }
 }

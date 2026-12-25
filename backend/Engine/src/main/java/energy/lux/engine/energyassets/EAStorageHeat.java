@@ -235,11 +235,11 @@ public class EAStorageHeat extends EAStorage {
         return setTemperature_degC;
     }
 
-    public double getMinTemperature_degC() {
+    public double getMinimumTemperature_degC() {
         return minTemperature_degC;
     }
 
-    public double getMaxTemperature_degC() {
+    public double getMaximumTemperature_degC() {
         return maxTemperature_degC;
     }
 
@@ -263,7 +263,7 @@ public class EAStorageHeat extends EAStorage {
         return ambientTemperature_degC;
     }
 
-    public OL_AmbientTempType getAmbientTempType() {
+    public OL_AmbientTempType getAmbientTemperatureType() {
         return this.ambientTempType;
     }
 

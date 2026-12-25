@@ -15,7 +15,7 @@ public class GISUtil {
 	// Size on the map of one wind turbine: a wind park drawn in the model, or a turbine whose data has no shape
 	public static final double WIND_TURBINE_AREA_M2 = 1000;
 	
-	private static double metersPerDegLonAt(double lat) {
+	private static double metersPerDegreeLongitudeAt(double lat) {
 		return METERS_PER_DEG_LAT * Math.cos(Math.toRadians(lat));
 	}
 	
@@ -35,7 +35,7 @@ public class GISUtil {
 		double side_m = Math.sqrt(area_m2);
 		double halfSide_m = side_m / 2.0;
 		
-		double metersPerDegLon = metersPerDegLonAt(lat);
+		double metersPerDegLon = metersPerDegreeLongitudeAt(lat);
 		
 		double offsetLat = halfSide_m / METERS_PER_DEG_LAT;
 		double offsetLon = halfSide_m / metersPerDegLon;
@@ -59,7 +59,7 @@ public class GISUtil {
 		double circumRadius_m = side_m / Math.sqrt(3.0); // Centroid to apex
 		double inRadius_m = circumRadius_m / 2.0; // Centroid to base, always half the circumradius
 		
-		double metersPerDegLon = metersPerDegLonAt(lat);
+		double metersPerDegLon = metersPerDegreeLongitudeAt(lat);
 		
 		double apexOffsetLat = circumRadius_m / METERS_PER_DEG_LAT;
 		double baseOffsetLat = inRadius_m / METERS_PER_DEG_LAT;
@@ -81,7 +81,7 @@ public class GISUtil {
 		double diagonal_m = Math.sqrt(2.0 * area_m2); // A diamond's diagonal in meters from its area in m²: Area = (d1 * d2) / 2, with d1 == d2 == d  =>  d = sqrt(2 * Area)
 		double halfDiagonal_m = diagonal_m / 2.0;
 		
-		double metersPerDegLon = metersPerDegLonAt(lat);
+		double metersPerDegLon = metersPerDegreeLongitudeAt(lat);
 		
 		double offsetLat = halfDiagonal_m / METERS_PER_DEG_LAT;
 		double offsetLon = halfDiagonal_m / metersPerDegLon;
@@ -105,7 +105,7 @@ public class GISUtil {
 		int numPoints = 48; // Number of points (vertices) to approximate the circle
 		double[] polyCoords = new double[numPoints * 2];
 
-		double metersPerDegLon = metersPerDegLonAt(lat);
+		double metersPerDegLon = metersPerDegreeLongitudeAt(lat);
 
 		for (int i = 0; i < numPoints; i++) {
 		    double angle = 2.0 * Math.PI * i / numPoints;
@@ -144,7 +144,7 @@ public class GISUtil {
 		}
 		meanLat /= n;
 
-		double metersPerDegLon = metersPerDegLonAt(meanLat);
+		double metersPerDegLon = metersPerDegreeLongitudeAt(meanLat);
 
 		double twiceArea = 0.0;
 		for (int i = 0; i < n; i++) {
@@ -178,7 +178,7 @@ public class GISUtil {
 		return isInside;
 	}
 	
-	public static double[] convertCoordinatePointsToLatLonArray(List<GISPoint> coordinateList) {
+	public static double[] convertCoordinatePointsToLatitudeLongitudeArray(List<GISPoint> coordinateList) {
 		/**
 		 * Computes a list of double[] coordinates from a list of coordinate Points.
 		 */

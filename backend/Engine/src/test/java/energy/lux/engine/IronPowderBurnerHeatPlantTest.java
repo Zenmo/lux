@@ -38,22 +38,22 @@ public class IronPowderBurnerHeatPlantTest {
         GridNode root = heatNode(em, "H0", OL_HeatNodeType.ROOT, null);
         GridNode street = heatNode(em, "H1", OL_HeatNodeType.DISTRIBUTION, root);
 
-        GCHouse house = em.add_Houses();
+        GCHouse house = em.addHouse();
         house.energyModel = em;
         house.onCreate();
         house.v_isActive = true;
         house.p_parentNodeHeatID = "H1";
         house.p_parentNodeHeat = street;
-        street.f_connectToChild(house);
+        street.connectToChild(house);
 
-        GCDistrictHeating plant = em.add_DistrictHeatingSystems();
+        GCDistrictHeating plant = em.addDistrictHeatingSystem();
         plant.energyModel = em;
         plant.onCreate();
         plant.p_gridConnectionID = "PLANT";
         plant.p_parentNodeHeatID = "H0";
         plant.p_parentNodeHeat = root;
         plant.v_isActive = true;
-        root.f_connectToChild(plant);
+        root.connectToChild(plant);
         // 1000 kW of heat, 90% efficient.
         EAConversionIronPowderBurner burner =
                 new EAConversionIronPowderBurner(plant, 1000.0, 0.9, TIME_PARAMS, 90.0);
@@ -88,7 +88,7 @@ public class IronPowderBurnerHeatPlantTest {
         em.p_timeParameters = TIME_PARAMS;
         em.p_timeVariables = new TimeVariables(0, TIME_PARAMS);
         em.b_isInitialized = true;
-        GCDistrictHeating plant = em.add_DistrictHeatingSystems();
+        GCDistrictHeating plant = em.addDistrictHeatingSystem();
         plant.energyModel = em;
         plant.onCreate();
         plant.v_isActive = true;
@@ -104,7 +104,7 @@ public class IronPowderBurnerHeatPlantTest {
     }
 
     private static GridNode heatNode(EnergyModel em, String id, OL_HeatNodeType heatNodeType, GridNode parent) {
-        GridNode gn = em.add_pop_gridNodes();
+        GridNode gn = em.addGridNode();
         gn.energyModel = em;
         gn.onCreate();
         gn.p_gridNodeID = id;
@@ -112,7 +112,7 @@ public class IronPowderBurnerHeatPlantTest {
         gn.p_heatNodeType = heatNodeType;
         if (parent != null) {
             gn.p_parentNodeID = parent.p_gridNodeID;
-            parent.f_connectToChild(gn);
+            parent.connectToChild(gn);
         }
         return gn;
     }

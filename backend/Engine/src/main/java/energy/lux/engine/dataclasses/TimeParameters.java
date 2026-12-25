@@ -88,11 +88,11 @@ public final class TimeParameters {
         return monthStartHours;
     }
 
-    public int getDayOfWeek1jan() {
+    public int getDayOfWeek1January() {
         return dayOfWeek1jan;
     }
 
-    public double getHoursSinceMondayAt1jan_h() {
+    public double getHoursSinceMondayAt1January_h() {
         return (dayOfWeek1jan - 1) * 24.0;
     }
 

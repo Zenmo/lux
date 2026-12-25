@@ -53,11 +53,11 @@ public class AverageGCEconomicData {
     public AverageGCEconomicData() {
     }
 
-    public void setMap_energyTaxesECImport_eurpkWh(Map<OL_EnergyCarriers, Double> map_energyTaxesECImport_eurpkWh) {
+    public void setEnergyTaxesEnergyCarrierImportMap_eurpkWh(Map<OL_EnergyCarriers, Double> map_energyTaxesECImport_eurpkWh) {
         this.map_energyTaxesECImport_eurpkWh = map_energyTaxesECImport_eurpkWh;
     }
 
-    public void setMap_bracketDependentEnergyTaxesECImport_eurpkWh(
+    public void setBracketDependentEnergyTaxesEnergyCarrierImportMap_eurpkWh(
             Map<OL_EnergyCarriers, Map<OL_EnergyTaxesBracket, Double>> map_bracketDependentEnergyTaxesECImport_eurpkWh
     ) {
         this.map_bracketDependentEnergyTaxesECImport_eurpkWh = map_bracketDependentEnergyTaxesECImport_eurpkWh;
@@ -67,47 +67,47 @@ public class AverageGCEconomicData {
         this.reductionInEnergyTaxes_eurpyr = p_reductionInEnergyTaxes_eurpyr;
     }
 
-    public void setVAT_energy_fr(double VAT_energy_fr) {
+    public void setValueAddedTaxEnergy_fr(double VAT_energy_fr) {
         this.VAT_energy_fr = VAT_energy_fr;
     }
 
-    public void setMap_avgAssetSizeDependentCAPEX_eurpkW(
+    public void setAverageAssetSizeDependentCAPEXMap_eurpkW(
             Map<OL_EnergyAssetType, Double> map_avgAssetSizeDependentCAPEX_eurpkW
     ) {
         this.map_avgAssetSizeDependentCAPEX_eurpkW = map_avgAssetSizeDependentCAPEX_eurpkW;
     }
 
-    public void setMap_avgAssetStorageDependentCAPEX_eurpkWh(Map<OL_EnergyAssetType, Double> map_avgAssetStorageDependentCAPEX_eurpkWh) {
+    public void setAverageAssetStorageDependentCAPEXMap_eurpkWh(Map<OL_EnergyAssetType, Double> map_avgAssetStorageDependentCAPEX_eurpkWh) {
         this.map_avgAssetStorageDependentCAPEX_eurpkWh = map_avgAssetStorageDependentCAPEX_eurpkWh;
     }
 
-    public void setMap_avgAssetBaseMaintenance_eurpyr(Map<OL_EnergyAssetType, Double> map_avgAssetBaseMaintenance_eurpyr) {
+    public void setAverageAssetBaseMaintenanceMap_eurpyr(Map<OL_EnergyAssetType, Double> map_avgAssetBaseMaintenance_eurpyr) {
         this.map_avgAssetBaseMaintenance_eurpyr = map_avgAssetBaseMaintenance_eurpyr;
     }
 
-    public void setMap_avgAssetSizeDependentMaintenance_eurpkWpyr(
+    public void setAverageAssetSizeDependentMaintenanceMap_eurpkWpyr(
             Map<OL_EnergyAssetType, Double> map_avgAssetSizeDependentMaintenance_eurpkWpyr
     ) {
         this.map_avgAssetSizeDependentMaintenance_eurpkWpyr = map_avgAssetSizeDependentMaintenance_eurpkWpyr;
     }
 
-    public void setMap_avgAssetStorageDependentMaintenance_eurpkWhpyr(Map<OL_EnergyAssetType, Double> map_avgAssetStorageDependentMaintenance_eurpkWhpyr) {
+    public void setAverageAssetStorageDependentMaintenanceMap_eurpkWhpyr(Map<OL_EnergyAssetType, Double> map_avgAssetStorageDependentMaintenance_eurpkWhpyr) {
         this.map_avgAssetStorageDependentMaintenance_eurpkWhpyr = map_avgAssetStorageDependentMaintenance_eurpkWhpyr;
     }
 
-    public void setMap_avgAssetLifeTime_yr(Map<OL_EnergyAssetType, Double> map_avgAssetLifeTime_yr) {
+    public void setAverageAssetLifeTimeMap_yr(Map<OL_EnergyAssetType, Double> map_avgAssetLifeTime_yr) {
         this.map_avgAssetLifeTime_yr = map_avgAssetLifeTime_yr;
     }
 
-    public void setVAT_CAPEXAndMaintenance_fr(double VAT_CAPEXAndMaintenance_fr) {
+    public void setValueAddedTaxCAPEXAndMaintenance_fr(double VAT_CAPEXAndMaintenance_fr) {
         this.VAT_CAPEXAndMaintenance_fr = VAT_CAPEXAndMaintenance_fr;
     }
 
-    public void setVAT_connectionCosts_fr(double VAT_connectionCosts_fr) {
+    public void setValueAddedTaxConnectionCosts_fr(double VAT_connectionCosts_fr) {
         this.VAT_connectionCosts_fr = VAT_connectionCosts_fr;
     }
 
-    public double getEnergyTaxesECImport_eurpkWh(OL_EnergyCarriers EC, double yearlyECImport_kWh) {
+    public double getEnergyTaxesEnergyCarrierImport_eurpkWh(OL_EnergyCarriers EC, double yearlyECImport_kWh) {
         // Excluding VAT!
         Map<OL_EnergyTaxesBracket, Double> bracketTaxes_eurpkWh = map_bracketDependentEnergyTaxesECImport_eurpkWh.get(EC);
         if (bracketTaxes_eurpkWh == null) {
@@ -141,50 +141,50 @@ public class AverageGCEconomicData {
         return reductionInEnergyTaxes_eurpyr;
     }
 
-    public double getVAT_energy_fr() {
+    public double getValueAddedTaxEnergy_fr() {
         return VAT_energy_fr;
     }
 
-    public double getAvgAssetSizeDependentCAPEX_eurpkW(OL_EnergyAssetType assetType) {
+    public double getAverageAssetSizeDependentCAPEX_eurpkW(OL_EnergyAssetType assetType) {
         return map_avgAssetSizeDependentCAPEX_eurpkW.get(assetType);
     }
 
-    public double getAvgAssetStorageDependentCAPEX_eurpkWh(OL_EnergyAssetType assetType) {
+    public double getAverageAssetStorageDependentCAPEX_eurpkWh(OL_EnergyAssetType assetType) {
         return map_avgAssetStorageDependentCAPEX_eurpkWh.get(assetType);
     }
 
-    public double getAvgAssetBaseMaintenance_eurpyr(OL_EnergyAssetType assetType) {
+    public double getAverageAssetBaseMaintenance_eurpyr(OL_EnergyAssetType assetType) {
         return map_avgAssetBaseMaintenance_eurpyr.get(assetType);
     }
 
-    public double getAvgAssetSizeDependentMaintenance_eurpkWpyr(OL_EnergyAssetType assetType) {
+    public double getAverageAssetSizeDependentMaintenance_eurpkWpyr(OL_EnergyAssetType assetType) {
         return map_avgAssetSizeDependentMaintenance_eurpkWpyr.get(assetType);
     }
 
-    public double getAvgAssetStorageDependentMaintenance_eurpkWhpyr(OL_EnergyAssetType assetType) {
+    public double getAverageAssetStorageDependentMaintenance_eurpkWhpyr(OL_EnergyAssetType assetType) {
         return map_avgAssetStorageDependentMaintenance_eurpkWhpyr.get(assetType);
     }
 
-    public double getAvgAssetLifeTime_yr(OL_EnergyAssetType assetType) {
+    public double getAverageAssetLifeTime_yr(OL_EnergyAssetType assetType) {
         return map_avgAssetLifeTime_yr.get(assetType);
     }
 
-    public double getVAT_CAPEXAndMaintenance_fr() {
+    public double getValueAddedTaxCAPEXAndMaintenance_fr() {
         return VAT_CAPEXAndMaintenance_fr;
     }
 
-    public double getVAT_connectionCosts_fr() {
+    public double getValueAddedTaxConnectionCosts_fr() {
         return VAT_connectionCosts_fr;
     }
 
     //// Setters
     // Energy costs
-    public void setMap_avgCostOfEnergyCarrier_eurpkWh(Map<OL_EnergyCarriers, Double> map_avgCostOfEnergyCarrier_eurpkWh) {
+    public void setAverageCostOfEnergyCarrierMap_eurpkWh(Map<OL_EnergyCarriers, Double> map_avgCostOfEnergyCarrier_eurpkWh) {
         this.map_avgCostOfEnergyCarrier_eurpkWh = map_avgCostOfEnergyCarrier_eurpkWh;
     }
 
     // CAPEX & Maintenance
-    public void setMap_avgAssetBaseCAPEX_eur(Map<OL_EnergyAssetType, Double> map_avgAssetBaseCAPEX_eur) {
+    public void setAverageAssetBaseCAPEXMap_eur(Map<OL_EnergyAssetType, Double> map_avgAssetBaseCAPEX_eur) {
         this.map_avgAssetBaseCAPEX_eur = map_avgAssetBaseCAPEX_eur;
     }
 
@@ -195,12 +195,12 @@ public class AverageGCEconomicData {
 
     //// Getters
     // Energy costs
-    public double getAvgCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers EC) {
+    public double getAverageCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers EC) {
         return map_avgCostOfEnergyCarrier_eurpkWh.get(EC);
     }
 
     // CAPEX & Maintenance
-    public double getAvgAssetBaseCAPEX_eur(OL_EnergyAssetType assetType) {
+    public double getAverageAssetBaseCAPEX_eur(OL_EnergyAssetType assetType) {
         return map_avgAssetBaseCAPEX_eur.get(assetType);
     }
 

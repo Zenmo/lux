@@ -52,7 +52,7 @@ public class CustomBatteryOperationModeDropdown implements I_InputDefImplementat
     }
 
     public static int operationModeIndex(GridConnection gc) {
-        I_BatteryManagement current = gc.f_getBatteryManagement();
+        I_BatteryManagement current = gc.getBatteryManagement();
         if (current instanceof BatteryManagementPeakShaving) {
             return 1;
         }
@@ -77,6 +77,6 @@ public class CustomBatteryOperationModeDropdown implements I_InputDefImplementat
         } else {
             operationMode = new BatteryManagementSelfConsumptionGridNode(gc, em.p_timeParameters);
         }
-        gc.f_setBatteryManagement(operationMode);
+        gc.setBatteryManagement(operationMode);
     }
 }

@@ -38,7 +38,7 @@ public final class CustomGcUtil {
 
     public static List<GridConnection> list(EnergyModel energyModel) {
         List<GridConnection> out = new ArrayList<>();
-        for (GridConnection gc : energyModel.f_getAllGridConnections()) {
+        for (GridConnection gc : energyModel.getAllGridConnections()) {
             if (kindOf(gc) != null) out.add(gc);
         }
         return out;
@@ -73,7 +73,7 @@ public final class CustomGcUtil {
 
     public static GISObject createAndLinkGisObject(EnergyModel energyModel, GridConnection gc, String id,
                                                     OL_GISObjectType gisType, double[] ring, String annotation) {
-        GISObject area = energyModel.add_pop_GIS_Objects();
+        GISObject area = energyModel.addGISObject();
         area.energyModel = energyModel;
         area.p_id = id;
         area.p_GISObjectType = gisType;

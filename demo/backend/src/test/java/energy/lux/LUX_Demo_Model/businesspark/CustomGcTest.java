@@ -89,10 +89,10 @@ public class CustomGcTest {
                 .zormCompanyBuilder(new ZormCompanyBuilderBusinesspark())
                 .build()
                 .loadAndBuild();
-        energyModel.f_runRapidSimulation();
+        energyModel.runRapidSimulation();
         customGc = new ElectricityInputsFactory().create(energyModel).customGc();
 
-        node = energyModel.f_getNonRootGridNodes().stream()
+        node = energyModel.getNonRootGridNodes().stream()
                 .filter(gn -> gn.p_latitude != 0 || gn.p_longitude != 0)
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("the demo needs a placed grid node to connect to"));
@@ -191,7 +191,7 @@ public class CustomGcTest {
         assertNotNull(asset, "a custom battery has a storage asset");
         assertEquals(1000.0, asset.getCapacityElectric_kW(), 1e-9);
         assertEquals(energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() * 1000.0, asset.getStorageCapacity_kWh(), 1e-9);
-        assertNotNull(battery.f_getBatteryManagement(), "and an operation mode");
+        assertNotNull(battery.getBatteryManagement(), "and an operation mode");
         assertEquals(OL_GISObjectType.BATTERY, battery.c_connectedGISObjects.get(0).p_GISObjectType);
     }
 
@@ -351,15 +351,15 @@ public class CustomGcTest {
     @Test
     void curtailmentGoesOnAndOffAgain() {
         GridConnection park = CustomSolarfarmAddButton.add(energyModel, oneHectareRing, node.p_gridNodeID);
-        assertFalse(park.f_isAssetManagementActive(I_CurtailManagement.class));
+        assertFalse(park.isAssetManagementActive(I_CurtailManagement.class));
 
         customGc.applyValue(energyModel, park, CustomSolarfarmCurtailmentCheckbox.ID, 1.0);
-        assertTrue(park.f_isAssetManagementActive(I_CurtailManagement.class));
+        assertTrue(park.isAssetManagementActive(I_CurtailManagement.class));
         assertEquals(1.0, control(CustomGcMapper.INSTANCE.toSettings(energyModel, park, customGc),
                 CustomSolarfarmCurtailmentCheckbox.ID).getValue(), 1e-9);
 
         customGc.applyValue(energyModel, park, CustomSolarfarmCurtailmentCheckbox.ID, 0.0);
-        assertFalse(park.f_isAssetManagementActive(I_CurtailManagement.class));
+        assertFalse(park.isAssetManagementActive(I_CurtailManagement.class));
     }
 
     @Test
@@ -400,12 +400,12 @@ public class CustomGcTest {
         GridConnection battery = CustomBatteryAddButton.add(energyModel, node.p_latitude, node.p_longitude, node.p_gridNodeID);
 
         customGc.applyValue(energyModel, battery, CustomBatteryOperationModeDropdown.ID, 1.0);
-        assertTrue(battery.f_getBatteryManagement() instanceof BatteryManagementPeakShaving);
+        assertTrue(battery.getBatteryManagement() instanceof BatteryManagementPeakShaving);
         assertEquals(1.0, control(CustomGcMapper.INSTANCE.toSettings(energyModel, battery, customGc),
                 CustomBatteryOperationModeDropdown.ID).getValue(), 1e-9);
 
         customGc.applyValue(energyModel, battery, CustomBatteryOperationModeDropdown.ID, 2.0);
-        assertTrue(battery.f_getBatteryManagement() instanceof BatteryManagementPrice);
+        assertTrue(battery.getBatteryManagement() instanceof BatteryManagementPrice);
     }
 
     @Test

@@ -54,7 +54,7 @@ public class BackupGeneratorManagementGridNodeCongestion implements I_BackupGene
         for (EAConversion backupGenerator : backupGenerators) {
             double backupGeneratorSetpoint_kW = min(remainingSetpoint_kW, backupGenerator.getOutputCapacity_kW());
             double backupGeneratorPowerFraction_fr = backupGenerator.getOutputCapacity_kW() > 0 ? backupGeneratorSetpoint_kW / backupGenerator.getOutputCapacity_kW() : 0;
-            gc.f_updateFlexAssetFlows(backupGenerator, backupGeneratorPowerFraction_fr, timeVariables);
+            gc.updateFlexAssetFlows(backupGenerator, backupGeneratorPowerFraction_fr, timeVariables);
             remainingSetpoint_kW -= backupGeneratorSetpoint_kW;
         }
     }
@@ -71,11 +71,11 @@ public class BackupGeneratorManagementGridNodeCongestion implements I_BackupGene
         this.targetGridNode = targetGridNode;
     }
 
-    public double getMaxGridNodeLoad_fr() {
+    public double getMaximumGridNodeLoad_fr() {
         return maxGridNodeLoad_fr;
     }
 
-    public void setMaxGridNodeLoad_fr(double maxGridNodeLoad_fr) {
+    public void setMaximumGridNodeLoad_fr(double maxGridNodeLoad_fr) {
         this.maxGridNodeLoad_fr = maxGridNodeLoad_fr;
     }
 
