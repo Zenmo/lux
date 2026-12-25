@@ -33,10 +33,10 @@ public class ChargingManagementMaximumSpread implements I_ChargingManagement {
      * 
      */
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-    	double t_h = timeVariables.getTime_h();
+    	double time_h = timeVariables.getTime_h();
     	
     	for (I_ChargingRequest chargeRequest : chargePoint.getCurrentActiveChargingRequests()) {
-    		chargePoint.charge(chargeRequest, chargeRequest.getRemainingAverageChargingDemand_kW(t_h), timeVariables, gc);
+    		chargePoint.charge(chargeRequest, chargeRequest.getRemainingAverageChargingDemand_kW(time_h), timeVariables, gc);
     	}
     }
     

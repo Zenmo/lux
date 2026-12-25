@@ -47,10 +47,10 @@ public class AssetScheduler {
             double timeStep_h,
             double[] localMarginalPriceCurve_eurpMWh) {
 
-        int[] cheapestTimeIdxsSorted = argsort(localMarginalPriceCurve_eurpMWh);
+        int[] cheapestTimeIndexesSorted = argsort(localMarginalPriceCurve_eurpMWh);
         int i = 0;
 
-        while (asset.profile_kW[cheapestTimeIdxsSorted[i]] >= asset.maximumPower_kW || !asset.allowedOperatingTimes[cheapestTimeIdxsSorted[i]]) {
+        while (asset.profile_kW[cheapestTimeIndexesSorted[i]] >= asset.maximumPower_kW || !asset.allowedOperatingTimes[cheapestTimeIndexesSorted[i]]) {
             i++;
             if (i == loadProfile_kW.length - 1) {
                 throw new RuntimeException("Warning: No more scheduling opportunities available! Work remaining: " + workRemaining_kWh);
@@ -59,8 +59,8 @@ public class AssetScheduler {
 
         double addedPower_kW = Math.min(asset.minimumPower_kW, workRemaining_kWh / timeStep_h);
 
-        loadProfile_kW[cheapestTimeIdxsSorted[i]] += addedPower_kW; // Update the load profile, also for the caller of this method! (test this to be sure?)
-        asset.profile_kW[cheapestTimeIdxsSorted[i]] += addedPower_kW;
+        loadProfile_kW[cheapestTimeIndexesSorted[i]] += addedPower_kW; // Update the load profile, also for the caller of this method! (test this to be sure?)
+        asset.profile_kW[cheapestTimeIndexesSorted[i]] += addedPower_kW;
         workRemaining_kWh -= addedPower_kW * timeStep_h;
 
         return workRemaining_kWh; // no need to return the load profile, as it is modified in place (pass by reference)
@@ -117,24 +117,24 @@ public class BatteryScheduler {
         return b;
     }
 
-    public static double maximumInRange(double[] arr, int start, int end) {
-    double max = arr[start];
+    public static double maximumInRange(double[] array, int start, int end) {
+    double maximum = array[start];
     for (int i = start + 1; i < end; i++) {
-        if (arr[i] > max) {
-            max = arr[i];
+        if (array[i] > maximum) {
+            maximum = array[i];
         }
     }
-    return max;
+    return maximum;
 }
 
-    public static double minimumInRange(double[] arr, int start, int end) {
-    double min = arr[start];
+    public static double minimumInRange(double[] array, int start, int end) {
+    double minimum = array[start];
     for (int i = start + 1; i < end; i++) {
-        if (arr[i] < min) {
-            min = arr[i];
+        if (array[i] < minimum) {
+            minimum = array[i];
         }
     }
-    return min;
+    return minimum;
 }
 
     public static double arrayMinimum(double[] array) {
@@ -172,11 +172,11 @@ public class BatteryScheduler {
         if (battery.storageCapacity_kWh == 0) {
             return battery.profile_kW;
         }
-        double[] loadWithBES_kW = Arrays.copyOf(previousLoadProfile_kW, previousLoadProfile_kW.length);
+        double[] loadWithBattery_kW = Arrays.copyOf(previousLoadProfile_kW, previousLoadProfile_kW.length);
         
-        double[] marginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(subtractArrays(loadWithBES_kW, previousLoadProfile_kW), loadWithBES_kW);
+        double[] marginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(subtractArrays(loadWithBattery_kW, previousLoadProfile_kW), loadWithBattery_kW);
         double lastChargePrice_eurpMWh = arrayMinimum(marginalPriceCurveUpwards_eurpMWh);
-        double[] marginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(subtractArrays(loadWithBES_kW, previousLoadProfile_kW), loadWithBES_kW);
+        double[] marginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(subtractArrays(loadWithBattery_kW, previousLoadProfile_kW), loadWithBattery_kW);
         double lastDischargePrice_eurpMWh = arrayMaximum(marginalPriceCurveDownwards_eurpMWh);
 
         boolean[] availableToCharge = new boolean[previousLoadProfile_kW.length];
@@ -185,64 +185,64 @@ public class BatteryScheduler {
         Arrays.fill(availableToDischarge, true);
 
         int i =0;
-        boolean skipSeperateChargeAndDischarge = false;
-        double addedBESChargePower_kW = 0;
-        double addedBESDischargePower_kW = 0;
-        int indexScheduleBefore = loadWithBES_kW.length;
+        boolean skipSeparateChargeAndDischarge = false;
+        double addedBatteryChargePower_kW = 0;
+        double addedBatteryDischargePower_kW = 0;
+        int indexScheduleBefore = loadWithBattery_kW.length;
 
         while ( i < 5000 ) {
             double[] localMarginalPriceCurveUpwards_eurpMWh;
             double[] localMarginalPriceCurveDownwards_eurpMWh;
-            int[] cheapestTimeIdxsUpwardsSorted;
-            int[] cheapestTimeIdxsDownwardsSorted;
-            if ( !skipSeperateChargeAndDischarge ) {
+            int[] cheapestTimeIndexesUpwardsSorted;
+            int[] cheapestTimeIndexesDownwardsSorted;
+            if ( !skipSeparateChargeAndDischarge ) {
                 // We calculate the new marginal price based on the load and get an array of indices of the sorted price, from lowest price, to highest
                 if ( separateMarketAndCongestion ) {
-                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(subtractArrays(loadWithBES_kW, previousLoadProfile_kW), loadWithBES_kW);
-                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(subtractArrays(loadWithBES_kW, previousLoadProfile_kW), loadWithBES_kW);
+                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(subtractArrays(loadWithBattery_kW, previousLoadProfile_kW), loadWithBattery_kW);
+                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(subtractArrays(loadWithBattery_kW, previousLoadProfile_kW), loadWithBattery_kW);
                 }
                 else {
-                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(loadWithBES_kW, null);
-                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(loadWithBES_kW, null);
+                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(loadWithBattery_kW, null);
+                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(loadWithBattery_kW, null);
                 }
                 
-                cheapestTimeIdxsUpwardsSorted = argsort(localMarginalPriceCurveUpwards_eurpMWh);
-                cheapestTimeIdxsDownwardsSorted = argsort(localMarginalPriceCurveDownwards_eurpMWh);
+                cheapestTimeIndexesUpwardsSorted = argsort(localMarginalPriceCurveUpwards_eurpMWh);
+                cheapestTimeIndexesDownwardsSorted = argsort(localMarginalPriceCurveDownwards_eurpMWh);
                 
                 
-                //Triple<double[], Double, Integer> triple = scheduleChargingIteration( loadWithBES_kW, battery, cheapestTimeIdxsUpwardsSorted, timeStep_h, availableToCharge);
-                ChargingStep chargeStep = scheduleChargingIteration( loadWithBES_kW, battery, cheapestTimeIdxsUpwardsSorted, timeStep_h, availableToCharge);
+                //Triple<double[], Double, Integer> triple = scheduleChargingIteration( loadWithBattery_kW, battery, cheapestTimeIndexesUpwardsSorted, timeStep_h, availableToCharge);
+                ChargingStep chargeStep = scheduleChargingIteration( loadWithBattery_kW, battery, cheapestTimeIndexesUpwardsSorted, timeStep_h, availableToCharge);
                 //System.out.printf("Charge step: %s, power: %s kW %n" , chargeStep.chargeTimeStep_n, chargeStep.addedPower_kW);
-                //loadWithBES_kW = triple.getFirst();
-                addedBESChargePower_kW = chargeStep.addedPower_kW;
+                //loadWithBattery_kW = triple.getFirst();
+                addedBatteryChargePower_kW = chargeStep.addedPower_kW;
                 
                 // If we charged at a certain time, we do not allow discharging at that time in the next iterations
                 if (chargeStep.chargeTimeStep_n != null) {
                     availableToDischarge[chargeStep.chargeTimeStep_n] = false;
                 }
                 else {
-                    chargeStep.chargeTimeStep_n = cheapestTimeIdxsUpwardsSorted[0];
+                    chargeStep.chargeTimeStep_n = cheapestTimeIndexesUpwardsSorted[0];
                 }
 
-                ChargingStep dischargeStep = scheduleDischargingIteration( loadWithBES_kW, battery, cheapestTimeIdxsDownwardsSorted, timeStep_h, availableToDischarge);
+                ChargingStep dischargeStep = scheduleDischargingIteration( loadWithBattery_kW, battery, cheapestTimeIndexesDownwardsSorted, timeStep_h, availableToDischarge);
                 //System.out.printf("Discharge step: %s, power: %s kW %n", dischargeStep.chargeTimeStep_n, dischargeStep.addedPower_kW);
-                //loadWithBES_kW = triple.getFirst();
-                addedBESDischargePower_kW = dischargeStep.addedPower_kW; // triple.getSecond();
+                //loadWithBattery_kW = triple.getFirst();
+                addedBatteryDischargePower_kW = dischargeStep.addedPower_kW; // triple.getSecond();
                 Integer timeStepDischarge_n = dischargeStep.chargeTimeStep_n; // triple.getThird();
                 // If we discharged at a certain time, we do not allow charging at that time in the next iterations
                 if (dischargeStep.chargeTimeStep_n != null) {
                     availableToCharge[dischargeStep.chargeTimeStep_n] = false;
                 }
                 else {
-                    dischargeStep.chargeTimeStep_n = cheapestTimeIdxsDownwardsSorted[cheapestTimeIdxsDownwardsSorted.length - 1];
+                    dischargeStep.chargeTimeStep_n = cheapestTimeIndexesDownwardsSorted[cheapestTimeIndexesDownwardsSorted.length - 1];
                 }
 
                 if (chargeStep.addedPower_kW == 0 && dischargeStep.addedPower_kW == 0) {
-                    boolean b_hasSOCmax = arrayMaximum(battery.stateOfCharge_kWh) >= 0.999 * battery.storageCapacity_kWh;
-                    boolean b_hasSOCmin = arrayMinimum(battery.stateOfCharge_kWh) <= 0.001 * battery.storageCapacity_kWh;
+                    boolean hasMaximumStateOfCharge = arrayMaximum(battery.stateOfCharge_kWh) >= 0.999 * battery.storageCapacity_kWh;
+                    boolean hasMinimumStateOfCharge = arrayMinimum(battery.stateOfCharge_kWh) <= 0.001 * battery.storageCapacity_kWh;
 
-                    if (b_hasSOCmax || b_hasSOCmin) {
-                        skipSeperateChargeAndDischarge = true;
+                    if (hasMaximumStateOfCharge || hasMinimumStateOfCharge) {
+                        skipSeparateChargeAndDischarge = true;
                     } else {
                         System.out.printf("Aborting while loop after %s iterations, no charging or discharging opportunity found and battery not full or empty", i);
                         // No charging or discharging opportunity found, break the loop
@@ -250,19 +250,19 @@ public class BatteryScheduler {
                     }
                     
                 }
-                if (addedBESChargePower_kW > 0 ) {
+                if (addedBatteryChargePower_kW > 0 ) {
                     lastChargePrice_eurpMWh = localMarginalPriceCurveUpwards_eurpMWh[chargeStep.chargeTimeStep_n];
                 }
-                if (addedBESDischargePower_kW > 0) {
+                if (addedBatteryDischargePower_kW > 0) {
                     lastDischargePrice_eurpMWh = localMarginalPriceCurveDownwards_eurpMWh[dischargeStep.chargeTimeStep_n];
                 }   
 
                 if (lastDischargePrice_eurpMWh - lastChargePrice_eurpMWh < priceSpreadThreshold_eurpMWh) {
-                    boolean b_hasSOCmax = arrayMaximum(battery.stateOfCharge_kWh) >= 0.999 * battery.storageCapacity_kWh;
-                    boolean b_hasSOCmin = arrayMinimum(battery.stateOfCharge_kWh) <= 0.001 * battery.storageCapacity_kWh;
+                    boolean hasMaximumStateOfCharge = arrayMaximum(battery.stateOfCharge_kWh) >= 0.999 * battery.storageCapacity_kWh;
+                    boolean hasMinimumStateOfCharge = arrayMinimum(battery.stateOfCharge_kWh) <= 0.001 * battery.storageCapacity_kWh;
                     
-                    if (b_hasSOCmax || b_hasSOCmin) {
-                        skipSeperateChargeAndDischarge = true;
+                    if (hasMaximumStateOfCharge || hasMinimumStateOfCharge) {
+                        skipSeparateChargeAndDischarge = true;
 
                     } else {
                         System.out.printf("Aborting while loop after %s iterations, price spread too small and battery not full or empty", i);
@@ -272,62 +272,62 @@ public class BatteryScheduler {
                 }
 
             }
-            /*if (skipSeperateChargeAndDischarge){
+            /*if (skipSeparateChargeAndDischarge){
                 System.out.printf("Skipping separate charge and discharge, using single iteration method");
                 break;
             }*/
             
-            if (skipSeperateChargeAndDischarge){
-                boolean b_hasSOCmax = (maximumInRange(battery.stateOfCharge_kWh, 0, indexScheduleBefore) >= 0.999 * battery.storageCapacity_kWh);
-                boolean b_hasSOCmin = (minimumInRange(battery.stateOfCharge_kWh, 0, indexScheduleBefore) <= 0.001 * battery.storageCapacity_kWh);
+            if (skipSeparateChargeAndDischarge){
+                boolean hasMaximumStateOfCharge = (maximumInRange(battery.stateOfCharge_kWh, 0, indexScheduleBefore) >= 0.999 * battery.storageCapacity_kWh);
+                boolean hasMinimumStateOfCharge = (minimumInRange(battery.stateOfCharge_kWh, 0, indexScheduleBefore) <= 0.001 * battery.storageCapacity_kWh);
 
                 boolean startWithCharge = true;
 
-                if (b_hasSOCmax && b_hasSOCmin) {
+                if (hasMaximumStateOfCharge && hasMinimumStateOfCharge) {
                     // We create an array of indices where the SOC is maximal/minimal, then store the last index
-                    int idxSOCmax = 0;
+                    int maximumStateOfChargeIndex = 0;
                     for (int j = 0; j < indexScheduleBefore; j++) {
                         if (battery.stateOfCharge_kWh[j] >= 0.999 * battery.storageCapacity_kWh) {
-                            idxSOCmax = j;
+                            maximumStateOfChargeIndex = j;
                         }
                     }
-                    int idxSOCmin = 0;
+                    int minimumStateOfChargeIndex = 0;
                     for (int j = 0; j < indexScheduleBefore; j++) {
                         if (battery.stateOfCharge_kWh[j] <= 0.001 * battery.storageCapacity_kWh) {
-                            idxSOCmin = j;
+                            minimumStateOfChargeIndex = j;
                         }
                     }
-                    startWithCharge = idxSOCmax < idxSOCmin;
-                } else if (b_hasSOCmin) {
+                    startWithCharge = maximumStateOfChargeIndex < minimumStateOfChargeIndex;
+                } else if (hasMinimumStateOfCharge) {
                     startWithCharge = true;
-                } else if (b_hasSOCmax) {
+                } else if (hasMaximumStateOfCharge) {
                     startWithCharge = false;
                 }
                    
                 availableToCharge = Arrays.copyOfRange(availableToCharge, 0, indexScheduleBefore);
                 availableToDischarge = Arrays.copyOfRange(availableToDischarge, 0, indexScheduleBefore);
                 
-                double[] loadWithBESpartial_kW = Arrays.copyOfRange(loadWithBES_kW, 0, indexScheduleBefore);
+                double[] loadWithBatteryPartial_kW = Arrays.copyOfRange(loadWithBattery_kW, 0, indexScheduleBefore);
                 if (separateMarketAndCongestion) {
-                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(subtractArrays(loadWithBESpartial_kW, Arrays.copyOfRange(previousLoadProfile_kW, 0, indexScheduleBefore)), loadWithBESpartial_kW);
-                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(subtractArrays(loadWithBESpartial_kW, Arrays.copyOfRange(previousLoadProfile_kW, 0, indexScheduleBefore)), loadWithBESpartial_kW);
+                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(subtractArrays(loadWithBatteryPartial_kW, Arrays.copyOfRange(previousLoadProfile_kW, 0, indexScheduleBefore)), loadWithBatteryPartial_kW);
+                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(subtractArrays(loadWithBatteryPartial_kW, Arrays.copyOfRange(previousLoadProfile_kW, 0, indexScheduleBefore)), loadWithBatteryPartial_kW);
                 }
                 else {
-                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(loadWithBESpartial_kW, null);
-                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(loadWithBESpartial_kW, null);
+                    localMarginalPriceCurveUpwards_eurpMWh = market.getMarginalPriceCurveUpwards(loadWithBatteryPartial_kW, null);
+                    localMarginalPriceCurveDownwards_eurpMWh = market.getMarginalPriceCurveDownwards(loadWithBatteryPartial_kW, null);
                 }
 
-                cheapestTimeIdxsUpwardsSorted = argsort(localMarginalPriceCurveUpwards_eurpMWh);
-                cheapestTimeIdxsDownwardsSorted = argsort(localMarginalPriceCurveDownwards_eurpMWh);
+                cheapestTimeIndexesUpwardsSorted = argsort(localMarginalPriceCurveUpwards_eurpMWh);
+                cheapestTimeIndexesDownwardsSorted = argsort(localMarginalPriceCurveDownwards_eurpMWh);
 
                                 
                 ChargingDischargingStep chargeDischargeStep = scheduleBatteryDischargingAndChargingIteration(
-                    loadWithBESpartial_kW,
+                    loadWithBatteryPartial_kW,
                     battery,
                     localMarginalPriceCurveUpwards_eurpMWh,
                     localMarginalPriceCurveDownwards_eurpMWh,
-                    cheapestTimeIdxsUpwardsSorted,
-                    cheapestTimeIdxsDownwardsSorted,
+                    cheapestTimeIndexesUpwardsSorted,
+                    cheapestTimeIndexesDownwardsSorted,
                     timeStep_h,
                     availableToCharge,
                     availableToDischarge,
@@ -335,8 +335,8 @@ public class BatteryScheduler {
                     priceSpreadThreshold_eurpMWh
                 );
 
-                for (int j = 0; j < loadWithBESpartial_kW.length; j++) {
-                    loadWithBES_kW[j] = loadWithBESpartial_kW[j];
+                for (int j = 0; j < loadWithBatteryPartial_kW.length; j++) {
+                    loadWithBattery_kW[j] = loadWithBatteryPartial_kW[j];
                 }   
                 if (chargeDischargeStep.addedChargePower_kW > battery.minimumPower_kW * 0.01) { // why the 0.01??
                     availableToCharge[chargeDischargeStep.dischargeTimeStep_n] = false;
@@ -364,12 +364,12 @@ public class BatteryScheduler {
     }
 
     public static ChargingDischargingStep scheduleBatteryDischargingAndChargingIteration(
-        double[] loadWithBES_kW,
+        double[] loadWithBattery_kW,
         BatteryAsset battery,
         double[] localMarginalPriceCurveUpwards_eurpMWh,
         double[] localMarginalPriceCurveDownwards_eurpMWh,
-        int[] cheapestTimeIdxsUpwardsSorted,
-        int[] cheapestTimeIdxsDownwardsSorted,
+        int[] cheapestTimeIndexesUpwardsSorted,
+        int[] cheapestTimeIndexesDownwardsSorted,
         double timeStep_h,
         boolean[] availableToCharge,
         boolean[] availableToDischarge,
@@ -380,9 +380,9 @@ public class BatteryScheduler {
         ChargingStep dischargeStep;
         if (startWithCharge) {
             chargeStep = findBatteryChargingOpportunity(
-                loadWithBES_kW,
+                loadWithBattery_kW,
                 battery,
-                cheapestTimeIdxsUpwardsSorted,
+                cheapestTimeIndexesUpwardsSorted,
                 timeStep_h,
                 availableToCharge,
                 null
@@ -397,18 +397,18 @@ public class BatteryScheduler {
             }
 
             dischargeStep = findBatteryDischargingOpportunity(
-                loadWithBES_kW,
+                loadWithBattery_kW,
                 battery,
-                cheapestTimeIdxsDownwardsSorted,
+                cheapestTimeIndexesDownwardsSorted,
                 timeStep_h,
                 availableToDischarge,
                 chargeStep
             );
         } else {
             dischargeStep = findBatteryDischargingOpportunity(
-                loadWithBES_kW,
+                loadWithBattery_kW,
                 battery,
-                cheapestTimeIdxsDownwardsSorted,
+                cheapestTimeIndexesDownwardsSorted,
                 timeStep_h,
                 availableToDischarge,
                 null
@@ -423,9 +423,9 @@ public class BatteryScheduler {
             }
 
             chargeStep = findBatteryChargingOpportunity(
-                loadWithBES_kW,
+                loadWithBattery_kW,
                 battery,
-                cheapestTimeIdxsUpwardsSorted,
+                cheapestTimeIndexesUpwardsSorted,
                 timeStep_h,
                 availableToCharge,
                 dischargeStep
@@ -452,20 +452,20 @@ public class BatteryScheduler {
         double addedChargePower_kW = internalChargePower_kW / battery.etaCharge_fr;
         double addedDischargePower_kW = internalChargePower_kW * battery.etaDischarge_fr;
         
-        double dSoC_kWh = internalChargePower_kW * timeStep_h;
+        double deltaStateOfCharge_kWh = internalChargePower_kW * timeStep_h;
 
-        loadWithBES_kW[chargeStep.chargeTimeStep_n] += addedChargePower_kW;
+        loadWithBattery_kW[chargeStep.chargeTimeStep_n] += addedChargePower_kW;
         battery.profile_kW[chargeStep.chargeTimeStep_n] += addedChargePower_kW;
 
         for (int i = chargeStep.chargeTimeStep_n; i < battery.stateOfCharge_kWh.length; i++) {
-            battery.stateOfCharge_kWh[i] += dSoC_kWh;
+            battery.stateOfCharge_kWh[i] += deltaStateOfCharge_kWh;
         }
 
-        loadWithBES_kW[dischargeStep.chargeTimeStep_n] -= addedDischargePower_kW;
+        loadWithBattery_kW[dischargeStep.chargeTimeStep_n] -= addedDischargePower_kW;
         battery.profile_kW[dischargeStep.chargeTimeStep_n] -= addedDischargePower_kW;
         
         for (int i = dischargeStep.chargeTimeStep_n; i < battery.stateOfCharge_kWh.length; i++) {
-            battery.stateOfCharge_kWh[i] -= dSoC_kWh;
+            battery.stateOfCharge_kWh[i] -= deltaStateOfCharge_kWh;
         }
         
         return new ChargingDischargingStep(
@@ -480,7 +480,7 @@ public class BatteryScheduler {
     public static ChargingStep scheduleChargingIteration(
         double[] loadProfile_kW,
         BatteryAsset battery,
-        int[] cheapestTimeIdxsUpwardsSorted,
+        int[] cheapestTimeIndexesUpwardsSorted,
         double timeStep_h,
         boolean[] availableToCharge
     ) {
@@ -488,32 +488,32 @@ public class BatteryScheduler {
         ChargingStep chargeStep = findBatteryChargingOpportunity(
             loadProfile_kW,
             battery,
-            cheapestTimeIdxsUpwardsSorted,
+            cheapestTimeIndexesUpwardsSorted,
             timeStep_h,
             availableToCharge,
             null
         );
         
         //Integer timeStepCharge_n = pair.getFirst();
-        //Double addedBESChargePower_kW = pair.getSecond();
+        //Double addedBatteryChargePower_kW = pair.getSecond();
         
         if (chargeStep.chargeTimeStep_n != null) {   
             loadProfile_kW[chargeStep.chargeTimeStep_n] += chargeStep.addedPower_kW;
             battery.profile_kW[chargeStep.chargeTimeStep_n] += chargeStep.addedPower_kW;
 
-            double dSOC_kWh = battery.etaCharge_fr * chargeStep.addedPower_kW * timeStep_h;
+            double deltaStateOfCharge_kWh = battery.etaCharge_fr * chargeStep.addedPower_kW * timeStep_h;
             for (int i = chargeStep.chargeTimeStep_n; i < battery.stateOfCharge_kWh.length; i++) {
-                battery.stateOfCharge_kWh[i] += dSOC_kWh;
+                battery.stateOfCharge_kWh[i] += deltaStateOfCharge_kWh;
             }
         }   
-        //return new Triple(loadProfile_kW, addedBESChargePower_kW, timeStepCharge_n); // no need to return the load profile, as it is modified in place (pass by reference)
+        //return new Triple(loadProfile_kW, addedBatteryChargePower_kW, timeStepCharge_n); // no need to return the load profile, as it is modified in place (pass by reference)
         return chargeStep; // return the time step and the added power for further processing     
     }
 
     public static ChargingStep scheduleDischargingIteration(
         double[] loadProfile_kW,
         BatteryAsset battery,
-        int[] cheapestTimeIdxsDownwardsSorted,
+        int[] cheapestTimeIndexesDownwardsSorted,
         double timeStep_h,
         boolean[] availableToDischarge
     ) {
@@ -521,7 +521,7 @@ public class BatteryScheduler {
         ChargingStep dischargeStep = findBatteryDischargingOpportunity(
             loadProfile_kW,
             battery,
-            cheapestTimeIdxsDownwardsSorted,
+            cheapestTimeIndexesDownwardsSorted,
             timeStep_h,
             availableToDischarge, 
             null
@@ -531,9 +531,9 @@ public class BatteryScheduler {
             loadProfile_kW[dischargeStep.chargeTimeStep_n] -= dischargeStep.addedPower_kW;
             battery.profile_kW[dischargeStep.chargeTimeStep_n] -= dischargeStep.addedPower_kW;
 
-            double dSOC_kWh = dischargeStep.addedPower_kW * timeStep_h / battery.etaDischarge_fr;
+            double deltaStateOfCharge_kWh = dischargeStep.addedPower_kW * timeStep_h / battery.etaDischarge_fr;
             for (int i = dischargeStep.chargeTimeStep_n; i < battery.stateOfCharge_kWh.length; i++) {
-                battery.stateOfCharge_kWh[i] -= dSOC_kWh;
+                battery.stateOfCharge_kWh[i] -= deltaStateOfCharge_kWh;
             }
         }
         return dischargeStep;     
@@ -542,75 +542,75 @@ public class BatteryScheduler {
     public static ChargingStep findBatteryChargingOpportunity(
         double[] loadProfile_kW,
         BatteryAsset battery,
-        int[] cheapestTimeIdxsSorted,
+        int[] cheapestTimeIndexesSorted,
         double timeStep_h,
         boolean[] availableToCharge,
         ChargingStep dischargeStep
     ) {
-        int i_charge = 0;
+        int chargeIndex = 0;
 
-        double roomToCharge_kWh = battery.storageCapacity_kWh - maximumInRange(battery.stateOfCharge_kWh, cheapestTimeIdxsSorted[i_charge], loadProfile_kW.length);
+        double roomToCharge_kWh = battery.storageCapacity_kWh - maximumInRange(battery.stateOfCharge_kWh, cheapestTimeIndexesSorted[chargeIndex], loadProfile_kW.length);
 
         if (dischargeStep!= null && dischargeStep.chargeTimeStep_n != null) {
-            if (dischargeStep.chargeTimeStep_n < cheapestTimeIdxsSorted[i_charge]) {
+            if (dischargeStep.chargeTimeStep_n < cheapestTimeIndexesSorted[chargeIndex]) {
                 roomToCharge_kWh += dischargeStep.addedPower_kW * timeStep_h / battery.etaDischarge_fr;
             }
         }
 
-        while (battery.profile_kW[cheapestTimeIdxsSorted[i_charge]] >= battery.maximumPower_kW ||
+        while (battery.profile_kW[cheapestTimeIndexesSorted[chargeIndex]] >= battery.maximumPower_kW ||
                 roomToCharge_kWh <= 0 ||
-                !availableToCharge[cheapestTimeIdxsSorted[i_charge]]
+                !availableToCharge[cheapestTimeIndexesSorted[chargeIndex]]
                ) { // removed rounding to sixth decimal, java doesn't provide a round function like python, so we use the condition directly
-            if (i_charge == loadProfile_kW.length -1) {
+            if (chargeIndex == loadProfile_kW.length -1) {
                 return new ChargingStep(null, 0); // No charging opportunity found
             }
-            i_charge++;
-            roomToCharge_kWh = battery.storageCapacity_kWh - maximumInRange(battery.stateOfCharge_kWh, cheapestTimeIdxsSorted[i_charge], loadProfile_kW.length);
+            chargeIndex++;
+            roomToCharge_kWh = battery.storageCapacity_kWh - maximumInRange(battery.stateOfCharge_kWh, cheapestTimeIndexesSorted[chargeIndex], loadProfile_kW.length);
             if (dischargeStep!= null && dischargeStep.chargeTimeStep_n != null) {
-                if (dischargeStep.chargeTimeStep_n < cheapestTimeIdxsSorted[i_charge]) {
+                if (dischargeStep.chargeTimeStep_n < cheapestTimeIndexesSorted[chargeIndex]) {
                     roomToCharge_kWh += dischargeStep.addedPower_kW * timeStep_h / battery.etaDischarge_fr;
                 }
             }
         }
-        double addedPower_kW = Math.min(Math.min(battery.minimumPower_kW, roomToCharge_kWh / timeStep_h / battery.etaCharge_fr), battery.maximumPower_kW - battery.profile_kW[cheapestTimeIdxsSorted[i_charge]])    ;
-        return new ChargingStep(cheapestTimeIdxsSorted[i_charge], addedPower_kW); // return the time step and the added power for further processing
+        double addedPower_kW = Math.min(Math.min(battery.minimumPower_kW, roomToCharge_kWh / timeStep_h / battery.etaCharge_fr), battery.maximumPower_kW - battery.profile_kW[cheapestTimeIndexesSorted[chargeIndex]])    ;
+        return new ChargingStep(cheapestTimeIndexesSorted[chargeIndex], addedPower_kW); // return the time step and the added power for further processing
     }
  
     public static ChargingStep findBatteryDischargingOpportunity(
         double[] loadProfile_kW,
         BatteryAsset battery,
-        int[] cheapestTimeIdxsSorted,
+        int[] cheapestTimeIndexesSorted,
         double timeStep_h,
         boolean[] availableToDischarge,
         ChargingStep chargeStep
     ) {
-        int i_discharge = loadProfile_kW.length - 1;
+        int dischargeIndex = loadProfile_kW.length - 1;
 
-        double roomToDischarge_kWh = minimumInRange(battery.stateOfCharge_kWh, cheapestTimeIdxsSorted[i_discharge], loadProfile_kW.length);
+        double roomToDischarge_kWh = minimumInRange(battery.stateOfCharge_kWh, cheapestTimeIndexesSorted[dischargeIndex], loadProfile_kW.length);
 
         if (chargeStep!= null && chargeStep.chargeTimeStep_n != null) {
-            if (chargeStep.chargeTimeStep_n < cheapestTimeIdxsSorted[i_discharge]) {
+            if (chargeStep.chargeTimeStep_n < cheapestTimeIndexesSorted[dischargeIndex]) {
                 roomToDischarge_kWh += chargeStep.addedPower_kW * timeStep_h * battery.etaCharge_fr;
             }
         }
 
-        while (battery.profile_kW[cheapestTimeIdxsSorted[i_discharge]] <= -battery.maximumPower_kW ||
+        while (battery.profile_kW[cheapestTimeIndexesSorted[dischargeIndex]] <= -battery.maximumPower_kW ||
                roomToDischarge_kWh <= 0 ||
-               !availableToDischarge[cheapestTimeIdxsSorted[i_discharge]]) { // removed rounding to 6th decimal, java doesn't provide a round function like python, so we use the condition directly
+               !availableToDischarge[cheapestTimeIndexesSorted[dischargeIndex]]) { // removed rounding to 6th decimal, java doesn't provide a round function like python, so we use the condition directly
             
-            if (i_discharge == 0) {
+            if (dischargeIndex == 0) {
                 return new ChargingStep(null, 0); // No charging opportunity found
             }
-            i_discharge--;
-            roomToDischarge_kWh = minimumInRange(battery.stateOfCharge_kWh, cheapestTimeIdxsSorted[i_discharge], loadProfile_kW.length);
+            dischargeIndex--;
+            roomToDischarge_kWh = minimumInRange(battery.stateOfCharge_kWh, cheapestTimeIndexesSorted[dischargeIndex], loadProfile_kW.length);
             if (chargeStep!= null && chargeStep.chargeTimeStep_n != null) {
-                if (chargeStep.chargeTimeStep_n < cheapestTimeIdxsSorted[i_discharge]) {
+                if (chargeStep.chargeTimeStep_n < cheapestTimeIndexesSorted[dischargeIndex]) {
                     roomToDischarge_kWh += chargeStep.addedPower_kW * timeStep_h * battery.etaCharge_fr;
                 }
             }
         }
-        double addedPower_kW = Math.min(Math.min(battery.minimumPower_kW, roomToDischarge_kWh / timeStep_h * battery.etaDischarge_fr), battery.maximumPower_kW + battery.profile_kW[cheapestTimeIdxsSorted[i_discharge]])    ;
-        return new ChargingStep(cheapestTimeIdxsSorted[i_discharge], addedPower_kW); // return the time step and the added power for further processing
+        double addedPower_kW = Math.min(Math.min(battery.minimumPower_kW, roomToDischarge_kWh / timeStep_h * battery.etaDischarge_fr), battery.maximumPower_kW + battery.profile_kW[cheapestTimeIndexesSorted[dischargeIndex]])    ;
+        return new ChargingStep(cheapestTimeIndexesSorted[dischargeIndex], addedPower_kW); // return the time step and the added power for further processing
     }
 }
 

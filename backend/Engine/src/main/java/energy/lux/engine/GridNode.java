@@ -135,14 +135,14 @@ public class GridNode extends Agent {
     public ArrayList<GridNode> connectedGridNodes = new ArrayList<>();
 
     // ---- AdditionalClassCode ----
-    public static void forceSetOwner(Agent agent, AgentArrayList pop) throws Exception {
-        Agent owner = pop.getOwner();
+    public static void forceSetOwner(Agent agent, AgentArrayList population) throws Exception {
+        Agent owner = population.getOwner();
         Field f = Agent.class.getDeclaredField("d");
         f.setAccessible(true);
         f.set(agent, owner);
-        Field ff = Agent.class.getDeclaredField("j");
-        ff.setAccessible(true);
-        ff.set(agent, pop);
+        Field field = Agent.class.getDeclaredField("j");
+        field.setAccessible(true);
+        field.set(agent, population);
         /*Field c = Agent.class.getDeclaredField("c");
     traceln("Field c: %s", c);
     c.setAccessible(true);
@@ -166,21 +166,21 @@ public class GridNode extends Agent {
         }
     }
 
-    public void connectToChild(Agent ConnectingChildNode) {
-        // subConnections.connectTo(ConnectingChildNode);
-        if (ConnectingChildNode instanceof GridNode) {
-            connectedGridNodes.add((GridNode) ConnectingChildNode);
+    public void connectToChild(Agent connectingChildNode) {
+        // subConnections.connectTo(connectingChildNode);
+        if (connectingChildNode instanceof GridNode) {
+            connectedGridNodes.add((GridNode) connectingChildNode);
         }
 
-        if (ConnectingChildNode instanceof GridConnection) {
-            connectedGridConnections.add((GridConnection) ConnectingChildNode);
+        if (connectingChildNode instanceof GridConnection) {
+            connectedGridConnections.add((GridConnection) connectingChildNode);
         }
 
-        if (ConnectingChildNode instanceof EnergyCoop) {
-            energyCoops.add((EnergyCoop) ConnectingChildNode);
+        if (connectingChildNode instanceof EnergyCoop) {
+            energyCoops.add((EnergyCoop) connectingChildNode);
         }
-        /*if( ConnectingChildNode instanceof EnergyAsset ) {
-    	EA ea = (EA) ConnectingChildNode;
+        /*if( connectingChildNode instanceof EnergyAsset ) {
+    	EA ea = (EA) connectingChildNode;
     	connectedEnergyAssets.add(ea);
     	if (ea instanceof EAConsumption) {
     		connectedConsumptionAssets.add((EAConsumption)ea);
@@ -198,7 +198,7 @@ public class GridNode extends Agent {
     //		//traceln("heatingAsset class " + spaceHeatingAsset.getClass().toString());
     //	}
     	} else {
-    		traceln("connectToChild in EnergyAsset: Exception! EnergyAsset " + ConnectingChildNode.getId() + " is of unknown type or null! ");
+    		traceln("connectToChild in EnergyAsset: Exception! EnergyAsset " + connectingChildNode.getId() + " is of unknown type or null! ");
     	}
     }*/
     }
@@ -526,15 +526,15 @@ public class GridNode extends Agent {
 
     public ArrayList<GridConnection> getAllLowerLevelConnectedGridConnections() {
         if (energyModel.isInitialized) {
-            ArrayList<GridConnection> AllLowerLVLConnectedGridConnections = new ArrayList<GridConnection>();
+            ArrayList<GridConnection> allLowerLevelConnectedGridConnections = new ArrayList<GridConnection>();
 
             for (GridNode GN : getLowerLevelConnectedGridNodes()) {
-                AllLowerLVLConnectedGridConnections.addAll(GN.getConnectedGridConnections());
+                allLowerLevelConnectedGridConnections.addAll(GN.getConnectedGridConnections());
             }
 
-            AllLowerLVLConnectedGridConnections.addAll(this.connectedGridConnections);
+            allLowerLevelConnectedGridConnections.addAll(this.connectedGridConnections);
 
-            return AllLowerLVLConnectedGridConnections;
+            return allLowerLevelConnectedGridConnections;
         } else {
             throw new RuntimeException(
                     "GridNode getAllLowerLevelConnectedGridConnections is not available before initialization."
@@ -547,53 +547,53 @@ public class GridNode extends Agent {
     }
 
     public DataSet getPeakImportWeekDataSet(TimeParameters timeParameters) {
-        Accumulator acc_annualBalance_kW;
+        Accumulator annualBalanceAccumulator_kW;
         if (energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
-            acc_annualBalance_kW = annualElectricityBalanceAccumulator_kW;
+            annualBalanceAccumulator_kW = annualElectricityBalanceAccumulator_kW;
         } else {
-            acc_annualBalance_kW = annualHeatBalanceAccumulator_kW;
+            annualBalanceAccumulator_kW = annualHeatBalanceAccumulator_kW;
         }
 
-        double[] balance_kW = acc_annualBalance_kW.getTimeSeries_kW();
+        double[] balance_kW = annualBalanceAccumulator_kW.getTimeSeries_kW();
         // index with peak import
-        int maxIndex = LUXMath.indexOfMaximum(balance_kW);
+        int maximumIndex = LUXMath.indexOfMaximum(balance_kW);
 
-        double peakTime_h = maxIndex * timeParameters.getTimeStep_h();
-        double duration_h = acc_annualBalance_kW.getDuration();
-        double accStartTime_h = RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
-        DataSet ds =
-                acc_annualBalance_kW.getDataSet(
+        double peakTime_h = maximumIndex * timeParameters.getTimeStep_h();
+        double duration_h = annualBalanceAccumulator_kW.getDuration();
+        double accumulatorStartTime_h = RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
+        DataSet dataSet =
+                annualBalanceAccumulator_kW.getDataSet(
                         timeParameters.getRunStartTime_h(),
-                        accStartTime_h,
-                        accStartTime_h + 24 * 7
+                        accumulatorStartTime_h,
+                        accumulatorStartTime_h + 24 * 7
         );
 
-        return ds;
+        return dataSet;
     }
 
     public DataSet getPeakExportWeekDataSet(TimeParameters timeParameters) {
-        Accumulator acc_annualBalance_kW;
+        Accumulator annualBalanceAccumulator_kW;
         if (energyCarrier == OL_EnergyCarriers.ELECTRICITY) {
-            acc_annualBalance_kW = annualElectricityBalanceAccumulator_kW;
+            annualBalanceAccumulator_kW = annualElectricityBalanceAccumulator_kW;
         } else {
-            acc_annualBalance_kW = annualHeatBalanceAccumulator_kW;
+            annualBalanceAccumulator_kW = annualHeatBalanceAccumulator_kW;
         }
 
-        double[] balance_kW = acc_annualBalance_kW.getTimeSeries_kW();
+        double[] balance_kW = annualBalanceAccumulator_kW.getTimeSeries_kW();
         // index with peak export
-        int minIndex = LUXMath.indexOfMinimum(balance_kW);
+        int minimumIndex = LUXMath.indexOfMinimum(balance_kW);
 
-        double peakTime_h = minIndex * timeParameters.getTimeStep_h();
-        double duration_h = acc_annualBalance_kW.getDuration();
-        double accStartTime_h = RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
-        DataSet ds =
-                acc_annualBalance_kW.getDataSet(
+        double peakTime_h = minimumIndex * timeParameters.getTimeStep_h();
+        double duration_h = annualBalanceAccumulator_kW.getDuration();
+        double accumulatorStartTime_h = RapidRunData.getPeakWindowStart_h(peakTime_h, 7 * 24, duration_h);
+        DataSet dataSet =
+                annualBalanceAccumulator_kW.getDataSet(
                         timeParameters.getRunStartTime_h(),
-                        accStartTime_h,
-                        accStartTime_h + 24 * 7
+                        accumulatorStartTime_h,
+                        accumulatorStartTime_h + 24 * 7
         );
 
-        return ds;
+        return dataSet;
     }
 
     void getCurrentChargingInformation(TimeParameters timeParameters) {
@@ -602,11 +602,11 @@ public class GridNode extends Agent {
 
         for (GridConnection GC : connectedGridConnections) {
             if (GC.getChargingManagement() instanceof ChargingManagementGridBalancing) {
-                for (EAElectricVehicle ev : GC.electricVehicles) {
-                    currentChargingPowerBalancingThisGridNode_kW += ev.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY);
+                for (EAElectricVehicle electricVehicle : GC.electricVehicles) {
+                    currentChargingPowerBalancingThisGridNode_kW += electricVehicle.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY);
                 }
-                for (EAChargingSession cs : GC.chargingSessions) {
-                    currentChargingPowerBalancingThisGridNode_kW += cs.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY);
+                for (EAChargingSession chargingSession : GC.chargingSessions) {
+                    currentChargingPowerBalancingThisGridNode_kW += chargingSession.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY);
                 }
                 currentNumberOfChargeRequestsBalancingThisGridNode += GC
                     .getChargePoint()
@@ -615,8 +615,8 @@ public class GridNode extends Agent {
         }
         // Low pass filter
         double filterTimeScale_h = 5 * 24;
-        double filterDiffGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
-        lowPassedLoadFilter_kW += (currentLoad_kW - currentChargingPowerBalancingThisGridNode_kW - lowPassedLoadFilter_kW) * filterDiffGain_r;
+        double filterDifferenceGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
+        lowPassedLoadFilter_kW += (currentLoad_kW - currentChargingPowerBalancingThisGridNode_kW - lowPassedLoadFilter_kW) * filterDifferenceGain_r;
         // lowPassedLoadFilter_kW += (currentLoad_kW - lowPassedLoadFilter_kW) * filterDifferenceGain_r;
     }
 
@@ -628,10 +628,10 @@ public class GridNode extends Agent {
         return currentChargingPowerBalancingThisGridNode_kW;
     }
 
-    public double calculateHeatNodeTransportLoss_kW(double latConnectedGN, double lonConnectedGN) {
-        double totalDist_m =
-                GISUtil.calculateManhattanDistance_m(latitude, longitude, latConnectedGN, lonConnectedGN);
-        double heatLoss_kW = totalDist_m * heatLossFactorTransport_kWpm;
+    public double calculateHeatNodeTransportLoss_kW(double latitudeConnectedGN, double longitudeConnectedGN) {
+        double totalDistance_m =
+                GISUtil.calculateManhattanDistance_m(latitude, longitude, latitudeConnectedGN, longitudeConnectedGN);
+        double heatLoss_kW = totalDistance_m * heatLossFactorTransport_kWpm;
 
         return heatLoss_kW;
     }

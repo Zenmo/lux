@@ -50,11 +50,11 @@ public class EAStorageHeat extends EAStorage {
             double lossFactor_WpK,
             TimeParameters timeParameters,
             double initialTemperature_degC,
-            double minTemperature_degC,
-            double maxTemperature_degC,
+            double minimumTemperature_degC,
+            double maximumTemperature_degC,
             double setTemperature_degC,
             double heatCapacity_JpK,
-            OL_AmbientTempType ambientTempType
+            OL_AmbientTempType ambientTemperatureType
     ) {
         this.setOwner(owner);
         this.timeParameters = timeParameters;
@@ -63,14 +63,14 @@ public class EAStorageHeat extends EAStorage {
         this.lossFactor_WpK = lossFactor_WpK;
         this.temperature_degC = initialTemperature_degC;
         this.initialTemperature_degC = initialTemperature_degC;
-        this.minimumTemperature_degC = minTemperature_degC;
-        this.maximumTemperature_degC = maxTemperature_degC;
+        this.minimumTemperature_degC = minimumTemperature_degC;
+        this.maximumTemperature_degC = maximumTemperature_degC;
         this.setTemperature_degC = setTemperature_degC;
 
-        if (maxTemperature_degC <= minTemperature_degC) {
+        if (maximumTemperature_degC <= minimumTemperature_degC) {
             throw new IllegalArgumentException(
-                    "Heatbuffer maximumTemperature_degC (" + maxTemperature_degC
-                    + ") must be greater than minimumTemperature_degC (" + minTemperature_degC + ")."
+                    "Heatbuffer maximumTemperature_degC (" + maximumTemperature_degC
+                    + ") must be greater than minimumTemperature_degC (" + minimumTemperature_degC + ")."
             );
         }
         if (this.initialTemperature_degC > this.maximumTemperature_degC
@@ -87,9 +87,9 @@ public class EAStorageHeat extends EAStorage {
         }
 
         this.heatCapacity_JpK = heatCapacity_JpK;
-        this.ambientTemperatureType = ambientTempType;
-        this.storageCapacity_kWh = (maxTemperature_degC - minTemperature_degC) * heatCapacity_JpK / 3.6e+6;
-        this.stateOfCharge_fr = ((initialTemperature_degC - minTemperature_degC) / (maxTemperature_degC - minTemperature_degC));
+        this.ambientTemperatureType = ambientTemperatureType;
+        this.storageCapacity_kWh = (maximumTemperature_degC - minimumTemperature_degC) * heatCapacity_JpK / 3.6e+6;
+        this.stateOfCharge_fr = ((initialTemperature_degC - minimumTemperature_degC) / (maximumTemperature_degC - minimumTemperature_degC));
         this.activeProductionEnergyCarriers.add(OL_EnergyCarriers.HEAT);
         this.activeConsumptionEnergyCarriers.add(OL_EnergyCarriers.HEAT);
         registerEnergyAsset(timeParameters);
@@ -285,14 +285,14 @@ public class EAStorageHeat extends EAStorage {
         return temperature_degC;
     }
 
-    private double computeStateOfCharge_fr(double temp_degC) {
-        return (temp_degC - minimumTemperature_degC) / (maximumTemperature_degC - minimumTemperature_degC);
+    private double computeStateOfCharge_fr(double temperature_degC) {
+        return (temperature_degC - minimumTemperature_degC) / (maximumTemperature_degC - minimumTemperature_degC);
     }
 
     @Override
     protected void updateStateOfCharge(double deltaEnergy_kWh) {
-        double tempDelta_degC = deltaEnergy_kWh / (heatCapacity_JpK / 3.6E6);
-        this.temperature_degC += tempDelta_degC;
+        double temperatureDelta_degC = deltaEnergy_kWh / (heatCapacity_JpK / 3.6E6);
+        this.temperature_degC += temperatureDelta_degC;
         stateOfCharge_fr = computeStateOfCharge_fr(this.temperature_degC);
     }
 }

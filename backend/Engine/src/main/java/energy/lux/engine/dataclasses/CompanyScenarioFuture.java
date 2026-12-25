@@ -86,12 +86,12 @@ public class CompanyScenarioFuture implements Serializable {
         this.plannedPV_kW = plannedPV_kW;
     }
 
-    public void setPlannedPVYear(Integer plannedPV_year) {
-        this.plannedPVYear = plannedPV_year;
+    public void setPlannedPVYear(Integer plannedPVYear) {
+        this.plannedPVYear = plannedPVYear;
     }
 
-    public void setPlannedPVOrientation(OL_PVOrientation plannedPV_orientation) {
-        this.plannedPVOrientation = plannedPV_orientation;
+    public void setPlannedPVOrientation(OL_PVOrientation plannedPVOrientation) {
+        this.plannedPVOrientation = plannedPVOrientation;
     }
 
     public void setPlannedWind_kW(Float plannedWind_kW) {
@@ -110,16 +110,16 @@ public class CompanyScenarioFuture implements Serializable {
         this.plannedTransportSavings_pct = plannedTransportSavings_pct;
     }
 
-    public void setPlannedElectricCars(Integer plannedEVCars) {
-        this.plannedElectricCars = plannedEVCars;
+    public void setPlannedElectricCars(Integer plannedElectricCars) {
+        this.plannedElectricCars = plannedElectricCars;
     }
 
-    public void setPlannedElectricVans(Integer plannedEVVans) {
-        this.plannedElectricVans = plannedEVVans;
+    public void setPlannedElectricVans(Integer plannedElectricVans) {
+        this.plannedElectricVans = plannedElectricVans;
     }
 
-    public void setPlannedElectricTrucks(Integer plannedEVTrucks) {
-        this.plannedElectricTrucks = plannedEVTrucks;
+    public void setPlannedElectricTrucks(Integer plannedElectricTrucks) {
+        this.plannedElectricTrucks = plannedElectricTrucks;
     }
 
     public void setPlannedHydrogenCars(Integer plannedHydrogenCars) {

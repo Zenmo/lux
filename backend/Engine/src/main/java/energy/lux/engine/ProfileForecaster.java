@@ -22,17 +22,17 @@ public class ProfileForecaster {
 
     public ProfileForecaster(
             String forecastName,
-            ProfilePointer pp,
+            ProfilePointer profilePointer,
             double forecastTime_h,
             double currentTime_h,
             double timeStep_h
     ) {
         if (forecastName == null) {
-            this.name = pp.getName() + " " + forecastTime_h + " h";
+            this.name = profilePointer.getName() + " " + forecastTime_h + " h";
         } else {
             this.name = forecastName;
         }
-        this.profilePointer = pp;
+        this.profilePointer = profilePointer;
         this.forecastTime_h = forecastTime_h;
         this.timeStep_h = timeStep_h;
         this.initializeForecast(currentTime_h);
@@ -40,14 +40,14 @@ public class ProfileForecaster {
 
     public void initializeForecast(double currentTime_h) {
         this.currentForecast = 0;
-        for (double t_h = currentTime_h; t_h < currentTime_h + this.forecastTime_h; t_h += this.timeStep_h) {
-            this.currentForecast += this.profilePointer.getValue(t_h) / (this.forecastTime_h / this.timeStep_h);
+        for (double time_h = currentTime_h; time_h < currentTime_h + this.forecastTime_h; time_h += this.timeStep_h) {
+            this.currentForecast += this.profilePointer.getValue(time_h) / (this.forecastTime_h / this.timeStep_h);
         }
     }
 
-    public void updateForecast(double t_h) {
-        this.currentForecast += (this.profilePointer.getValue(t_h + this.forecastTime_h) - this.profilePointer.getValue(
-                t_h
+    public void updateForecast(double time_h) {
+        this.currentForecast += (this.profilePointer.getValue(time_h + this.forecastTime_h) - this.profilePointer.getValue(
+                time_h
         )) / (this.forecastTime_h / this.timeStep_h);
     }
 

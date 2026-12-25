@@ -38,12 +38,12 @@ public final class TimeVariables {
     public TimeVariables() {
     }
 
-    public TimeVariables(int v_timeStepsElapsed, TimeParameters timeParameters) {
-        updateTimeVariables(v_timeStepsElapsed, timeParameters);
+    public TimeVariables(int timeStepsElapsed, TimeParameters timeParameters) {
+        updateTimeVariables(timeStepsElapsed, timeParameters);
     }
 
-    public void updateTimeVariables(int v_timeStepsElapsed, TimeParameters timeParameters) {
-        timeStepsElapsed = v_timeStepsElapsed;
+    public void updateTimeVariables(int timeStepsElapsed, TimeParameters timeParameters) {
+        this.timeStepsElapsed = timeStepsElapsed;
         simulationTime_h = timeStepsElapsed * timeParameters.getTimeStep_h();
         time_h = simulationTime_h + timeParameters.getRunStartTime_h();
         int dayIndex = (int) ((time_h / 24 + timeParameters.getDayOfWeek1January()) % 7);

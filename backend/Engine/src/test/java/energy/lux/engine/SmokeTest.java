@@ -29,16 +29,16 @@ public class SmokeTest {
         }
 
         // Profile sampling — the core of updateTimeseries.
-        ProfilePointer pp = new ProfilePointer(
+        ProfilePointer profilePointer = new ProfilePointer(
                 "demo demand", profile, dt, 0.0, OL_ProfileUnits.KWHPQUARTERHOUR);
-        System.out.println("profile points        : " + pp.getAllValues().length);
-        System.out.printf("sample @ t=00:00 (h=0): %.3f kWh/qh%n", pp.getValue(0.0));
-        System.out.printf("sample @ t=12:00      : %.3f kWh/qh%n", pp.getValue(12.0));
-        System.out.printf("sample @ t=13:15      : %.3f kWh/qh%n", pp.getValue(13.25));
+        System.out.println("profile points        : " + profilePointer.getAllValues().length);
+        System.out.printf("sample @ t=00:00 (h=0): %.3f kWh/qh%n", profilePointer.getValue(0.0));
+        System.out.printf("sample @ t=12:00      : %.3f kWh/qh%n", profilePointer.getValue(12.0));
+        System.out.printf("sample @ t=13:15      : %.3f kWh/qh%n", profilePointer.getValue(13.25));
 
         // Array math helper.
         System.out.printf("annual demand total   : %.1f kWh%n", LUXMath.sumArray(profile));
 
-        assertEquals(n, pp.getAllValues().length, "profile point count");
+        assertEquals(n, profilePointer.getAllValues().length, "profile point count");
     }
 }

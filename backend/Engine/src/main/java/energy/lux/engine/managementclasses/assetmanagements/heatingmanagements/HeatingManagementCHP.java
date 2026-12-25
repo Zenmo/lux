@@ -49,9 +49,9 @@ public class HeatingManagementCHP implements I_HeatingManagement {
 
         double heatingAssetPower_kW = heatDemand_kW;
 
-        double CHPPowerRatioSetPoint =
+        double chpPowerRatioSetPoint =
                 heatingAssetPower_kW / ((EAConversionGasCHP) heatingAsset).getOutputHeatCapacity_kW();
-        gc.updateFlexAssetFlows(heatingAsset, CHPPowerRatioSetPoint, timeVariables);
+        gc.updateFlexAssetFlows(heatingAsset, chpPowerRatioSetPoint, timeVariables);
     }
 
     public void initializeAssets() {

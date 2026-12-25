@@ -75,8 +75,8 @@ public abstract class HeatingFunctionLibrary {
     ) {
         // Calculate the pt production
         double ptProduction_kW = 0;
-        for (EA j_ea : ptAssets) {
-            ptProduction_kW -= j_ea.getLastFlows().get(OL_EnergyCarriers.HEAT);
+        for (EA ea : ptAssets) {
+            ptProduction_kW -= ea.getLastFlows().get(OL_EnergyCarriers.HEAT);
         }
         // Calculate the remaining hot water energy need after pt production, also calculate the
         // remaining unused pt production
@@ -113,10 +113,10 @@ public abstract class HeatingFunctionLibrary {
         }
         if (remainingPTProduction_kW > 0) {
             // Heat (for now always curtail over produced heat!)
-            for (EAProduction j_ea : ptAssets) {
+            for (EAProduction ea : ptAssets) {
                 FlowPacket flowPacket =
-                        j_ea.curtailEnergyCarrierProduction(OL_EnergyCarriers.HEAT, remainingPTProduction_kW);
-                gc.removeFlows(flowPacket, j_ea);
+                        ea.curtailEnergyCarrierProduction(OL_EnergyCarriers.HEAT, remainingPTProduction_kW);
+                gc.removeFlows(flowPacket, ea);
                 // Curtailed energyUse_kW will be a negative number when curtailing a
                 remainingPTProduction_kW += flowPacket.energyUse_kW;
                 // production asset, hence the += !
@@ -135,24 +135,24 @@ public abstract class HeatingFunctionLibrary {
         if (gc.parentNodeHeat == null) {
             return 0.0;
         }
-        List<GridConnection> allLowerLVLConsumerGridConnections = findAll(
+        List<GridConnection> allLowerLevelConsumerGridConnections = findAll(
                 gc.parentNodeHeat.getAllLowerLevelConnectedGridConnections(),
-                lowerLVLGC -> !(lowerLVLGC instanceof GCDistrictHeating)
+                lowerLevelGC -> !(lowerLevelGC instanceof GCDistrictHeating)
         );
         // Heat consumption
         double currentHeatrequest_kW = sum(
-                allLowerLVLConsumerGridConnections,
-                lowerLVLGC -> lowerLVLGC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.HEAT)
+                allLowerLevelConsumerGridConnections,
+                lowerLevelGC -> lowerLevelGC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.HEAT)
         );
         // Heat distribution to consumer losses
         currentHeatrequest_kW += sum(
-                allLowerLVLConsumerGridConnections,
-                lowerLVLGC -> lowerLVLGC.parentNodeHeat.heatLossFactorDistribution_kW
+                allLowerLevelConsumerGridConnections,
+                lowerLevelGC -> lowerLevelGC.parentNodeHeat.heatLossFactorDistribution_kW
         );
         // Heat transport to heatnodes losses
         List<GridNode> transportNodes = findAll(
                 gc.parentNodeHeat.getLowerLevelConnectedGridNodes(),
-                lowerLVLGN -> lowerLVLGN.heatNodeType == OL_HeatNodeType.TRANSPORT
+                lowerLevelGN -> lowerLevelGN.heatNodeType == OL_HeatNodeType.TRANSPORT
         );
         for (GridNode transportNode : transportNodes) {
             for (GridNode childHeatNode : transportNode.getConnectedGridNodes()) {

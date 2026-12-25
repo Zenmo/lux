@@ -137,7 +137,7 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
         );
 
         if (GC.getHeatingManagement() != null) {
-            HeatingManagementNeighborhood heatingManagementNBH = (HeatingManagementNeighborhood) GC.getHeatingManagement();
+            HeatingManagementNeighborhood heatingManagementNeighborhood = (HeatingManagementNeighborhood) GC.getHeatingManagement();
 
             EAFlexProfile flexibleHeatProfileHouseholds = flexibleHeatProfile(OL_Sectors.HOUSEHOLDS);
             EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(OL_Sectors.SERVICES);
@@ -158,10 +158,10 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
             if (heatPump == null) {
                 throw new RuntimeException("EnergyManagementNeighborhoodLocalBalanceInternal active at GC " + GC.gridConnectionID + " with heat flex but without a heatpump being present!");
             }
-            double[] invCOP = new double[numberOfTimeSteps];
+            double[] inverseCoefficientOfPerformance = new double[numberOfTimeSteps];
             ProfilePointer ambientTemperatures = GC.energyModel.ambientTemperatureProfilePointer_degC;
             for (int i = 0; i < numberOfTimeSteps; i++) {
-                invCOP[i] = 1.0 / heatPump.calculateCoefficientOfPerformance(
+                inverseCoefficientOfPerformance[i] = 1.0 / heatPump.calculateCoefficientOfPerformance(
                         heatPump.getOutputTemperature_degC(),
                         ambientTemperatures.getValue(timeVariables.getTime_h() + i * timeParameters.getTimeStep_h())
                 );
@@ -169,11 +169,11 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
 
             double[] originalFlexprofileNettoElectricityBalanceHouseholds_kW = LUXMath.multiplyArrays(
                     originalFlexprofileNettoHeatBalanceHouseholds_kW,
-                    invCOP
+                    inverseCoefficientOfPerformance
             );
             double[] originalFlexprofileNettoElectricityBalanceServices_kW = LUXMath.multiplyArrays(
                     originalFlexprofileNettoHeatBalanceServices_kW,
-                    invCOP
+                    inverseCoefficientOfPerformance
             );
 
             double[] flexProfileSetpointArrayHouseholds_fr = new double[numberOfTimeSteps];
@@ -183,9 +183,9 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
             double[] baseElectricityBalanceForHouseholds_kW = new double[numberOfTimeSteps];
             double[] baseElectricityBalanceForServices_kW = new double[numberOfTimeSteps];
 
-            final int maxSweeps = 50;
+            final int maximumSweeps = 50;
             final double convergenceTolerance_fr = 1e-7;
-            for (int sweep = 0; sweep < maxSweeps; sweep++) {
+            for (int sweep = 0; sweep < maximumSweeps; sweep++) {
                 for (int i = 0; i < numberOfTimeSteps; i++) {
                     baseElectricityBalanceForHouseholds_kW[i] = nettoBalanceForecastElectricity_kW[i] + originalFlexprofileNettoElectricityBalanceServices_kW[i] * flexProfileSetpointArrayServices_fr[i];
                 }
@@ -206,20 +206,20 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
                         numberOfTimeSteps
                 );
 
-                double maxFractionChange_fr = 0.0;
+                double maximumFractionChange_fr = 0.0;
                 for (int i = 0; i < numberOfTimeSteps; i++) {
-                    maxFractionChange_fr = max(
-                            maxFractionChange_fr,
+                    maximumFractionChange_fr = max(
+                            maximumFractionChange_fr,
                             abs(newFlexProfileSetpointArrayHouseholds_fr[i] - flexProfileSetpointArrayHouseholds_fr[i])
                     );
-                    maxFractionChange_fr = max(
-                            maxFractionChange_fr,
+                    maximumFractionChange_fr = max(
+                            maximumFractionChange_fr,
                             abs(newFlexProfileSetpointArrayServices_fr[i] - flexProfileSetpointArrayServices_fr[i])
                     );
                 }
                 flexProfileSetpointArrayHouseholds_fr = newFlexProfileSetpointArrayHouseholds_fr;
                 flexProfileSetpointArrayServices_fr = newFlexProfileSetpointArrayServices_fr;
-                if (maxFractionChange_fr < convergenceTolerance_fr) {
+                if (maximumFractionChange_fr < convergenceTolerance_fr) {
                     break;
                 }
             }
@@ -245,7 +245,7 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
         for (I_ChargingRequest chargingRequest : GC.electricVehicles) {
             double[] chargingSetpointArray_kW = new double[numberOfTimeSteps];
 
-            double maxChargePower_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
+            double maximumChargePower_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
             double storageCapacity_kWh = chargingRequest.getStorageCapacity_kWh();
 
             boolean v2gAllowed = chargingRequest.getV2GCapable() && chargePoint.getV2GCapable();
@@ -253,16 +253,16 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
             List<EAElectricVehicle.ElectricVehicleTrip> tripsInHorizon = new ArrayList<>();
 
             double windowStart_h = horizonStart_h;
-            double socEnteringWindow_kWh = chargingRequest.getCurrentStateOfCharge_kWh();
+            double stateOfChargeEnteringWindow_kWh = chargingRequest.getCurrentStateOfCharge_kWh();
             int firstUpcomingTripIndex = 0;
 
-            if (chargingRequest instanceof EAElectricVehicle ev && ev.getTripTracker() != null) {
-                ActivityTrackerTrips tracker = ev.getTripTracker();
+            if (chargingRequest instanceof EAElectricVehicle electricVehicle && electricVehicle.getTripTracker() != null) {
+                ActivityTrackerTrips tracker = electricVehicle.getTripTracker();
                 v2gAllowed = v2gAllowed && this.v2gActive;
-                energyConsumption_kWhpkm = ev.getEnergyConsumption_kWhpkm();
+                energyConsumption_kWhpkm = electricVehicle.getEnergyConsumption_kWhpkm();
                 List<ActivityTrackerTrips.TripRecord> tripsActiveInHorizon = tracker.getTripsActiveBetween_h(horizonStart_h, horizonEnd_h);
                 if (!tripsActiveInHorizon.isEmpty()) {
-                    tripsInHorizon = ev.getElectricVehicleTripsStartingBetween(tripsActiveInHorizon.get(0).startTime_h(), horizonEnd_h);
+                    tripsInHorizon = electricVehicle.getElectricVehicleTripsStartingBetween(tripsActiveInHorizon.get(0).startTime_h(), horizonEnd_h);
                 }
 
                 if (!tripsInHorizon.isEmpty()) {
@@ -272,7 +272,7 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
 
                     if (firstStart_h <= horizonStart_h && firstEnd_h > horizonStart_h) {
                         windowStart_h = firstEnd_h;
-                        socEnteringWindow_kWh = socEnteringWindow_kWh - energyConsumption_kWhpkm * first.drivenDistance_km();
+                        stateOfChargeEnteringWindow_kWh = stateOfChargeEnteringWindow_kWh - energyConsumption_kWhpkm * first.drivenDistance_km();
                         firstUpcomingTripIndex = 1;
                     }
                 }
@@ -292,9 +292,9 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
                     );
                     double[] windowSetpoints_kW = solveChargingValleyFill(
                             nettoBalanceForecastElectricity_kW,
-                            maxChargePower_kW,
+                            maximumChargePower_kW,
                             demand_kWh,
-                            socEnteringWindow_kWh,
+                            stateOfChargeEnteringWindow_kWh,
                             storageCapacity_kWh,
                             v2gAllowed,
                             timeStep_h,
@@ -316,7 +316,7 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
                     double need_kWh = trip.energyNeedAtDeparture_kWh();
                     if (k + 1 < upcomingTrips.size()) {
                         int[] nextWindow = eligibleSteps(trip.endTime_h(), upcomingTrips.get(k + 1).startTime_h(), horizonStart_h, timeStep_h, numberOfTimeSteps);
-                        double chargeableBeforeNextTrip_kWh = (nextWindow[1] - nextWindow[0]) * maxChargePower_kW * timeStep_h;
+                        double chargeableBeforeNextTrip_kWh = (nextWindow[1] - nextWindow[0]) * maximumChargePower_kW * timeStep_h;
                         need_kWh = max(need_kWh, energyConsumption_kWhpkm * trip.drivenDistance_km() + max(0.0, departureNeed_kWh[k + 1] - chargeableBeforeNextTrip_kWh));
                     }
                     departureNeed_kWh[k] = min(need_kWh, storageCapacity_kWh);
@@ -334,7 +334,7 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
                     }
 
                     double tripEnergy_kWh = energyConsumption_kWhpkm * trip.drivenDistance_km();
-                    double demand_kWh = max(0.0, departureNeed_kWh[k] - socEnteringWindow_kWh);
+                    double demand_kWh = max(0.0, departureNeed_kWh[k] - stateOfChargeEnteringWindow_kWh);
 
                     int[] window = eligibleSteps(
                             windowStart_h,
@@ -345,9 +345,9 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
                     );
                     double[] windowSetpoints_kW = solveChargingValleyFill(
                             nettoBalanceForecastElectricity_kW,
-                            maxChargePower_kW,
+                            maximumChargePower_kW,
                             demand_kWh,
-                            socEnteringWindow_kWh,
+                            stateOfChargeEnteringWindow_kWh,
                             storageCapacity_kWh,
                             v2gAllowed,
                             timeStep_h,
@@ -368,7 +368,7 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
                             numberOfTimeSteps
                     );
 
-                    socEnteringWindow_kWh = min(storageCapacity_kWh, socEnteringWindow_kWh + delivered_kWh) - tripEnergy_kWh;
+                    stateOfChargeEnteringWindow_kWh = min(storageCapacity_kWh, stateOfChargeEnteringWindow_kWh + delivered_kWh) - tripEnergy_kWh;
 
                     windowStart_h = trip.endTime_h();
                 }
@@ -378,18 +378,18 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
         }
 
         if (GC.batteryAsset != null && GC.batteryAsset.getStorageCapacity_kWh() > 0 && GC.batteryAsset instanceof EAStorageElectric battery) {
-            double maxChargePower_kW = battery.getMaximumChargePower_kW();
-            double maxDischargePower_kW = battery.getMaximumDischargePower_kW();
-            double socStart_kWh = battery.getCurrentStateOfCharge_fr() * battery.getStorageCapacity_kWh();
+            double maximumChargePower_kW = battery.getMaximumChargePower_kW();
+            double maximumDischargePower_kW = battery.getMaximumDischargePower_kW();
+            double stateOfChargeStart_kWh = battery.getCurrentStateOfCharge_fr() * battery.getStorageCapacity_kWh();
             double storageCapacity_kWh = battery.getStorageCapacity_kWh();
             double etaCharge_r = battery.getChargingEfficiency_r();
             double etaDischarge_r = battery.getDischargingEfficiency_r();
 
             this.batteryProfileSetpointArray_kW = solveBatteryPeakShave(
                     nettoBalanceForecastElectricity_kW,
-                    maxChargePower_kW,
-                    maxDischargePower_kW,
-                    socStart_kWh,
+                    maximumChargePower_kW,
+                    maximumDischargePower_kW,
+                    stateOfChargeStart_kWh,
                     storageCapacity_kWh,
                     etaCharge_r,
                     etaDischarge_r,
@@ -418,7 +418,7 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
         return flexibleHeatProfile;
     }
 
-    private double[] solveWaterFill(double[] base, double[] flexElec, double[] heat, int n) {
+    private double[] solveWaterFill(double[] base, double[] flexElectricity, double[] heat, int n) {
         final double L = 1.0 - this.maximumFlexProfileShift_fr;
         final double U = 1.0 + this.maximumFlexProfileShift_fr;
         double[] f = new double[n];
@@ -430,54 +430,54 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
 
         double wLow = Double.POSITIVE_INFINITY, wHigh = Double.NEGATIVE_INFINITY;
         for (int i = 0; i < n; i++) {
-            if (flexElec[i] == 0.0) {
+            if (flexElectricity[i] == 0.0) {
                 continue;
             }
-            double tA = base[i] + flexElec[i] * L;
-            double tB = base[i] + flexElec[i] * U;
+            double tA = base[i] + flexElectricity[i] * L;
+            double tB = base[i] + flexElectricity[i] * U;
             wLow = min(wLow, min(tA, tB));
             wHigh = max(wHigh, max(tA, tB));
         }
 
         double level = 1.0;
         if (wLow <= wHigh) {
-            double lo = wLow, hi = wHigh;
-            for (int iter = 0; iter < 200 && (hi - lo) > 1e-9; iter++) {
-                double mid = 0.5 * (lo + hi);
+            double low = wLow, high = wHigh;
+            for (int iteration = 0; iteration < 200 && (high - low) > 1e-9; iteration++) {
+                double middle = 0.5 * (low + high);
                 double heatSum = 0.0;
                 for (int i = 0; i < n; i++) {
-                    if (flexElec[i] == 0.0) {
+                    if (flexElectricity[i] == 0.0) {
                         continue;
                     }
-                    double ff = (mid - base[i]) / flexElec[i];
-                    ff = max(L, min(U, ff));
-                    heatSum += heat[i] * ff;
+                    double field = (middle - base[i]) / flexElectricity[i];
+                    field = max(L, min(U, field));
+                    heatSum += heat[i] * field;
                 }
                 if (heatSum >= totalHeatTarget) {
-                    hi = mid;
+                    high = middle;
                 } else {
-                    lo = mid;
+                    low = middle;
                 }
             }
-            level = 0.5 * (lo + hi);
+            level = 0.5 * (low + high);
         }
 
         for (int i = 0; i < n; i++) {
-            if (flexElec[i] == 0.0) {
+            if (flexElectricity[i] == 0.0) {
                 f[i] = 1.0;
                 continue;
             }
-            double ff = (level - base[i]) / flexElec[i];
-            f[i] = max(L, min(U, ff));
+            double field = (level - base[i]) / flexElectricity[i];
+            f[i] = max(L, min(U, field));
         }
         return f;
     }
 
     private double[] solveChargingValleyFill(
             double[] residualBalance_kW,
-            double maxChargePower_kW,
+            double maximumChargePower_kW,
             double energyDemand_kWh,
-            double socEnteringWindow_kWh,
+            double stateOfChargeEnteringWindow_kWh,
             double storageCapacity_kWh,
             boolean v2gAllowed,
             double timeStep_h,
@@ -487,12 +487,12 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
     ) {
         double[] chargingSetpointArray_kW = new double[numberOfTimeSteps];
 
-        if (maxChargePower_kW <= 0.0 || lastEligibleStep <= firstEligibleStep || energyDemand_kWh <= 0.0 && !v2gAllowed) {
+        if (maximumChargePower_kW <= 0.0 || lastEligibleStep <= firstEligibleStep || energyDemand_kWh <= 0.0 && !v2gAllowed) {
             return chargingSetpointArray_kW;
         }
 
-        final double lowerPowerBound_kW = v2gAllowed ? -maxChargePower_kW : 0.0;
-        final double upperPowerBound_kW = maxChargePower_kW;
+        final double lowerPowerBound_kW = v2gAllowed ? -maximumChargePower_kW : 0.0;
+        final double upperPowerBound_kW = maximumChargePower_kW;
 
         double waterLevelLow_kW = Double.POSITIVE_INFINITY, waterLevelHigh_kW = Double.NEGATIVE_INFINITY;
         for (int i = firstEligibleStep; i < lastEligibleStep; i++) {
@@ -500,21 +500,21 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
             waterLevelHigh_kW = max(waterLevelHigh_kW, residualBalance_kW[i] + upperPowerBound_kW);
         }
 
-        double lo = waterLevelLow_kW, hi = waterLevelHigh_kW;
-        for (int iter = 0; iter < 200 && (hi - lo) > 1e-9; iter++) {
-            double mid = 0.5 * (lo + hi);
+        double low = waterLevelLow_kW, high = waterLevelHigh_kW;
+        for (int iteration = 0; iteration < 200 && (high - low) > 1e-9; iteration++) {
+            double middle = 0.5 * (low + high);
             double netEnergy_kWh = 0.0;
             for (int i = firstEligibleStep; i < lastEligibleStep; i++) {
-                double power_kW = max(lowerPowerBound_kW, min(upperPowerBound_kW, mid - residualBalance_kW[i]));
+                double power_kW = max(lowerPowerBound_kW, min(upperPowerBound_kW, middle - residualBalance_kW[i]));
                 netEnergy_kWh += power_kW * timeStep_h;
             }
             if (netEnergy_kWh >= energyDemand_kWh) {
-                hi = mid;
+                high = middle;
             } else {
-                lo = mid;
+                low = middle;
             }
         }
-        double waterLevel_kW = 0.5 * (lo + hi);
+        double waterLevel_kW = 0.5 * (low + high);
 
         for (int i = firstEligibleStep; i < lastEligibleStep; i++) {
             chargingSetpointArray_kW[i] = max(
@@ -527,17 +527,17 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
             return chargingSetpointArray_kW;
         }
 
-        double soc_kWh = socEnteringWindow_kWh;
+        double stateOfCharge_kWh = stateOfChargeEnteringWindow_kWh;
         for (int i = firstEligibleStep; i < lastEligibleStep; i++) {
-            double newSOC_kWh = soc_kWh + chargingSetpointArray_kW[i] * timeStep_h;
-            if (newSOC_kWh > storageCapacity_kWh) {
-                chargingSetpointArray_kW[i] = (storageCapacity_kWh - soc_kWh) / timeStep_h;
-                newSOC_kWh = storageCapacity_kWh;
-            } else if (newSOC_kWh < 0.0) {
-                chargingSetpointArray_kW[i] = (0.0 - soc_kWh) / timeStep_h;
-                newSOC_kWh = 0.0;
+            double newStateOfCharge_kWh = stateOfCharge_kWh + chargingSetpointArray_kW[i] * timeStep_h;
+            if (newStateOfCharge_kWh > storageCapacity_kWh) {
+                chargingSetpointArray_kW[i] = (storageCapacity_kWh - stateOfCharge_kWh) / timeStep_h;
+                newStateOfCharge_kWh = storageCapacity_kWh;
+            } else if (newStateOfCharge_kWh < 0.0) {
+                chargingSetpointArray_kW[i] = (0.0 - stateOfCharge_kWh) / timeStep_h;
+                newStateOfCharge_kWh = 0.0;
             }
-            soc_kWh = newSOC_kWh;
+            stateOfCharge_kWh = newStateOfCharge_kWh;
         }
 
         double deliveredEnergy_kWh = 0.0;
@@ -551,21 +551,21 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
                 order[k] = firstEligibleStep + k;
             }
             Arrays.sort(order, (a, b) -> Double.compare(residualBalance_kW[a], residualBalance_kW[b]));
-            for (int oi = 0; oi < order.length && shortfall_kWh > 1e-9; oi++) {
-                int i = order[oi];
+            for (int orderIndex = 0; orderIndex < order.length && shortfall_kWh > 1e-9; orderIndex++) {
+                int i = order[orderIndex];
                 double powerHeadroom_kW = upperPowerBound_kW - chargingSetpointArray_kW[i];
                 if (powerHeadroom_kW <= 0.0) {
                     continue;
                 }
-                double socAtStep_kWh = socEnteringWindow_kWh;
+                double stateOfChargeAtStep_kWh = stateOfChargeEnteringWindow_kWh;
                 for (int k = firstEligibleStep; k <= i; k++) {
-                    socAtStep_kWh += chargingSetpointArray_kW[k] * timeStep_h;
+                    stateOfChargeAtStep_kWh += chargingSetpointArray_kW[k] * timeStep_h;
                 }
-                double socRoom_kWh = storageCapacity_kWh - socAtStep_kWh;
-                if (socRoom_kWh <= 0.0) {
+                double stateOfChargeRoom_kWh = storageCapacity_kWh - stateOfChargeAtStep_kWh;
+                if (stateOfChargeRoom_kWh <= 0.0) {
                     continue;
                 }
-                double addEnergy_kWh = min(shortfall_kWh, min(powerHeadroom_kW * timeStep_h, socRoom_kWh));
+                double addEnergy_kWh = min(shortfall_kWh, min(powerHeadroom_kW * timeStep_h, stateOfChargeRoom_kWh));
                 chargingSetpointArray_kW[i] += addEnergy_kWh / timeStep_h;
                 shortfall_kWh -= addEnergy_kWh;
             }
@@ -599,18 +599,18 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
         return new int[]{firstStep, max(firstStep, lastStep)};
     }
 
-    private void accumulate(double[] evArray_kW, double[] runningBalance_kW, double[] windowSetpoints_kW, int n) {
+    private void accumulate(double[] electricVehicleArray_kW, double[] runningBalance_kW, double[] windowSetpoints_kW, int n) {
         for (int i = 0; i < n; i++) {
-            evArray_kW[i] += windowSetpoints_kW[i];
+            electricVehicleArray_kW[i] += windowSetpoints_kW[i];
             runningBalance_kW[i] += windowSetpoints_kW[i];
         }
     }
 
     private double[] solveBatteryPeakShave(
             double[] residualBalance_kW,
-            double maxChargePower_kW,
-            double maxDischargePower_kW,
-            double socStart_kWh,
+            double maximumChargePower_kW,
+            double maximumDischargePower_kW,
+            double stateOfChargeStart_kWh,
             double storageCapacity_kWh,
             double etaCharge_r,
             double etaDischarge_r,
@@ -618,7 +618,7 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
             int numberOfTimeSteps
     ) {
         double[] batterySetpointArray_kW = new double[numberOfTimeSteps];
-        if (maxChargePower_kW <= 0.0 && maxDischargePower_kW <= 0.0) {
+        if (maximumChargePower_kW <= 0.0 && maximumDischargePower_kW <= 0.0) {
             return batterySetpointArray_kW;
         }
 
@@ -631,49 +631,49 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
             return batterySetpointArray_kW;
         }
 
-        double lo = low_kW, hi = high_kW;
+        double low = low_kW, high = high_kW;
         double[] best = batterySetpointArray_kW;
-        for (int iter = 0; iter < 200 && (hi - lo) > 1e-9; iter++) {
-            double W = 0.5 * (lo + hi);
+        for (int iteration = 0; iteration < 200 && (high - low) > 1e-9; iteration++) {
+            double W = 0.5 * (low + high);
             double[] trial = new double[numberOfTimeSteps];
-            double soc_kWh = socStart_kWh;
+            double stateOfCharge_kWh = stateOfChargeStart_kWh;
             boolean hitCeiling = false, hitFloor = false;
 
             for (int i = 0; i < numberOfTimeSteps; i++) {
                 double desired_kW = W - residualBalance_kW[i];
                 double grid_kW;
-                double deltaSOC_kWh;
+                double deltaStateOfCharge_kWh;
                 if (desired_kW >= 0.0) {
-                    grid_kW = min(desired_kW, maxChargePower_kW);
-                    deltaSOC_kWh = etaCharge_r * grid_kW * timeStep_h;
-                    double room_kWh = storageCapacity_kWh - soc_kWh;
-                    if (deltaSOC_kWh > room_kWh) {
-                        deltaSOC_kWh = room_kWh;
+                    grid_kW = min(desired_kW, maximumChargePower_kW);
+                    deltaStateOfCharge_kWh = etaCharge_r * grid_kW * timeStep_h;
+                    double room_kWh = storageCapacity_kWh - stateOfCharge_kWh;
+                    if (deltaStateOfCharge_kWh > room_kWh) {
+                        deltaStateOfCharge_kWh = room_kWh;
                         grid_kW = (room_kWh / timeStep_h) / etaCharge_r;
                         hitCeiling = true;
                     }
                 } else {
-                    grid_kW = max(desired_kW, -maxDischargePower_kW);
-                    deltaSOC_kWh = grid_kW / etaDischarge_r * timeStep_h;
-                    double avail_kWh = soc_kWh;
-                    if (-deltaSOC_kWh > avail_kWh) {
-                        deltaSOC_kWh = -avail_kWh;
-                        grid_kW = (-avail_kWh / timeStep_h) * etaDischarge_r;
+                    grid_kW = max(desired_kW, -maximumDischargePower_kW);
+                    deltaStateOfCharge_kWh = grid_kW / etaDischarge_r * timeStep_h;
+                    double available_kWh = stateOfCharge_kWh;
+                    if (-deltaStateOfCharge_kWh > available_kWh) {
+                        deltaStateOfCharge_kWh = -available_kWh;
+                        grid_kW = (-available_kWh / timeStep_h) * etaDischarge_r;
                         hitFloor = true;
                     }
                 }
                 trial[i] = grid_kW;
-                soc_kWh += deltaSOC_kWh;
+                stateOfCharge_kWh += deltaStateOfCharge_kWh;
             }
 
             best = trial;
             if (hitFloor && !hitCeiling) {
-                lo = W;
+                low = W;
             } else if (hitCeiling && !hitFloor) {
-                hi = W;
+                high = W;
             } else {
-                lo = W - (W - lo) * 0.5;
-                hi = W + (hi - W) * 0.5;
+                low = W - (W - low) * 0.5;
+                high = W + (high - W) * 0.5;
             }
         }
         return best;
@@ -681,20 +681,20 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
 
     public void setV2GActive(boolean activateV2G) {
         this.v2gActive = activateV2G;
-        this.GC.electricVehicles.forEach(ev -> ev.setV2GActive(activateV2G));
-        this.GC.chargingSessions.forEach(cs -> cs.setV2GActive(activateV2G));
+        this.GC.electricVehicles.forEach(electricVehicle -> electricVehicle.setV2GActive(activateV2G));
+        this.GC.chargingSessions.forEach(chargingSession -> chargingSession.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {
         return this.v2gActive;
     }
 
-    public void setMaximumFlexProfileShift_fr(double maxFlexProfileShift_fr) {
-        if (maxFlexProfileShift_fr < 0) {
+    public void setMaximumFlexProfileShift_fr(double maximumFlexProfileShift_fr) {
+        if (maximumFlexProfileShift_fr < 0) {
             throw new RuntimeException(
                     "Trying to set the max flex profile shift of EnergyManagementNeighborhoodLocalBalanceInternal to a negative value, not allowed!");
         }
-        this.maximumFlexProfileShift_fr = maxFlexProfileShift_fr;
+        this.maximumFlexProfileShift_fr = maximumFlexProfileShift_fr;
     }
 
     public OL_GridConnectionHeatingType getCurrentHeatingType() {

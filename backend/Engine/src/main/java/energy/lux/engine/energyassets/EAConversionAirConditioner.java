@@ -60,8 +60,8 @@ public class EAConversionAirConditioner extends EAConversion {
     }
 
     public void updateAmbientTemperature(double ambientTemperature_degC) {
-        double buildingTemp_degC = building.getCurrentTemperature();
-        this.coefficientOfPerformance_r = calculateCoefficientOfPerformance(ambientTemperature_degC, buildingTemp_degC);
+        double buildingTemperature_degC = building.getCurrentTemperature();
+        this.coefficientOfPerformance_r = calculateCoefficientOfPerformance(ambientTemperature_degC, buildingTemperature_degC);
         // this represents the current maximum cooling power (heat extracted from
         this.outputCapacity_kW = this.inputCapacity_kW * this.coefficientOfPerformance_r;
         // building!)
@@ -128,11 +128,11 @@ public class EAConversionAirConditioner extends EAConversion {
         // equal or higher than inside temp. In reality, it can
         // happen that an AC runs with a lower outside temp,
         // but we 'cap' the COP this way.
-        double COP_r = 5 - 0.10 * deltaT // 'expert judgement'-curve, not based on manufacturer or measurement data
+        double coefficientOfPerformance_r = 5 - 0.10 * deltaT // 'expert judgement'-curve, not based on manufacturer or measurement data
                 + 0.00126 * deltaT * deltaT;
         // but on 'typical' efficiencies found online.
         // Ratio of cooling power (extracted heat) to input electric power.
-        return COP_r;
+        return coefficientOfPerformance_r;
     }
 
     @Override

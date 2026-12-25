@@ -47,16 +47,16 @@ public class BatteryManagementPrice implements I_BatteryManagement {
             GridConnection gc,
             TimeParameters timeParameters,
             boolean stayWithinConnectionLimits,
-            double chargeDischarge_offset_eurpkWh,
-            double WTPfeedbackGain_eurpSOC,
+            double chargeDischargeOffset_eurpkWh,
+            double willingnessToPayFeedbackGain_eurpSOC,
             double priceGain_kWhpeur,
             double priceTimescale_h
     ) {
         this.gc = gc;
         this.timeParameters = timeParameters;
         this.stayWithinConnectionLimits = stayWithinConnectionLimits;
-        this.chargeDischargeOffset_eurpkWh = chargeDischarge_offset_eurpkWh;
-        this.willingnessToPayFeedbackGain_eurpSOC = WTPfeedbackGain_eurpSOC;
+        this.chargeDischargeOffset_eurpkWh = chargeDischargeOffset_eurpkWh;
+        this.willingnessToPayFeedbackGain_eurpSOC = willingnessToPayFeedbackGain_eurpSOC;
         this.priceGain_kWhpeur = priceGain_kWhpeur;
         this.lowPassFactor_fr = timeParameters.getTimeStep_h() / priceTimescale_h;
     }
@@ -82,23 +82,23 @@ public class BatteryManagementPrice implements I_BatteryManagement {
             // Base the WTP on a moving average price and the SOC
             electricityPriceLowPassed_eurpkWh += lowPassFactor_fr * (currentElectricityPriceCharge_eurpkWh - electricityPriceLowPassed_eurpkWh);
 
-            double SOC_setpoint_fr = 0.5;
-            double SOC_deficit_fr = SOC_setpoint_fr - gc.batteryAsset
+            double stateOfChargeSetpoint_fr = 0.5;
+            double stateOfChargeDeficit_fr = stateOfChargeSetpoint_fr - gc.batteryAsset
                 // How far away from desired SOC? SOC too LOW is a
                 .getCurrentStateOfCharge_fr();
             // POSITIVE deficit
             // Define WTP price for charging and discharging!
-            double WTP_charge_eurpkWh = electricityPriceLowPassed_eurpkWh - chargeDischargeOffset_eurpkWh
-                    + SOC_deficit_fr * willingnessToPayFeedbackGain_eurpSOC;
-            double WTP_discharge_eurpkWh = electricityPriceLowPassed_eurpkWh
+            double willingnessToPayCharge_eurpkWh = electricityPriceLowPassed_eurpkWh - chargeDischargeOffset_eurpkWh
+                    + stateOfChargeDeficit_fr * willingnessToPayFeedbackGain_eurpSOC;
+            double willingnessToPayDischarge_eurpkWh = electricityPriceLowPassed_eurpkWh
                     + chargeDischargeOffset_eurpkWh
-                    + SOC_deficit_fr * willingnessToPayFeedbackGain_eurpSOC;
+                    + stateOfChargeDeficit_fr * willingnessToPayFeedbackGain_eurpSOC;
             // Choose charging power based on prices and desired SOC level
             double chargeSetpoint_kW = 0;
-            if (WTP_charge_eurpkWh > currentElectricityPriceCharge_eurpkWh) {
-                chargeSetpoint_kW = gc.batteryAsset.getCapacityElectric_kW() * (WTP_charge_eurpkWh - currentElectricityPriceCharge_eurpkWh) * priceGain_kWhpeur;
-            } else if (WTP_discharge_eurpkWh < currentElectricityPriceCharge_eurpkWh) {
-                chargeSetpoint_kW = -gc.batteryAsset.getCapacityElectric_kW() * (currentElectricityPriceCharge_eurpkWh - WTP_discharge_eurpkWh) * priceGain_kWhpeur;
+            if (willingnessToPayCharge_eurpkWh > currentElectricityPriceCharge_eurpkWh) {
+                chargeSetpoint_kW = gc.batteryAsset.getCapacityElectric_kW() * (willingnessToPayCharge_eurpkWh - currentElectricityPriceCharge_eurpkWh) * priceGain_kWhpeur;
+            } else if (willingnessToPayDischarge_eurpkWh < currentElectricityPriceCharge_eurpkWh) {
+                chargeSetpoint_kW = -gc.batteryAsset.getCapacityElectric_kW() * (currentElectricityPriceCharge_eurpkWh - willingnessToPayDischarge_eurpkWh) * priceGain_kWhpeur;
             }
             // limit charging power to available connection capacity
             if (stayWithinConnectionLimits) {

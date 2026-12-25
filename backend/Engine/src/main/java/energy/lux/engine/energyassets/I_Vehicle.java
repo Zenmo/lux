@@ -25,7 +25,7 @@ public interface I_Vehicle {
 
     boolean startTrip(TimeVariables timeVariables);
 
-    boolean endTrip(double tripDist_km);
+    boolean endTrip(double tripDistance_km);
 
     void setVehicleScaling(double vehicleScaling);
 

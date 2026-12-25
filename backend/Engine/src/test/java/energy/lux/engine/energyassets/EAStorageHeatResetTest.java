@@ -23,12 +23,12 @@ public class EAStorageHeatResetTest {
     void storeStatesAndResetSyncsStateOfChargeToMidpoint() {
         TimeParameters timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
         TimeVariables timeVariables = new TimeVariables(0, timeParameters);
-        double minTemp_degC = 40.0;
-        double maxTemp_degC = 80.0;
-        double initialTemp_degC = 0.5 * (minTemp_degC + maxTemp_degC);
+        double minimumTemperature_degC = 40.0;
+        double maximumTemperature_degC = 80.0;
+        double initialTemperature_degC = 0.5 * (minimumTemperature_degC + maximumTemperature_degC);
         double capacity_kWh = 1000.0;
         double power_kW = 400.0;
-        double heatCapacity_JpK = capacity_kWh * 3.6e6 / (maxTemp_degC - minTemp_degC);
+        double heatCapacity_JpK = capacity_kWh * 3.6e6 / (maximumTemperature_degC - minimumTemperature_degC);
 
         EAStorageHeat storage = new EAStorageHeat(
                 new StubOwner(),
@@ -36,10 +36,10 @@ public class EAStorageHeatResetTest {
                 power_kW,
                 0.0,
                 timeParameters,
-                initialTemp_degC,
-                minTemp_degC,
-                maxTemp_degC,
-                minTemp_degC,
+                initialTemperature_degC,
+                minimumTemperature_degC,
+                maximumTemperature_degC,
+                minimumTemperature_degC,
                 heatCapacity_JpK,
                 OL_AmbientTempType.FIXED
         );
@@ -55,7 +55,7 @@ public class EAStorageHeatResetTest {
 
         // Reset to 50% midpoint; charging another step must add +100 kWh rather than clamping at SoC = 1.0.
         storage.storeStatesAndReset();
-        assertEquals(initialTemp_degC, storage.getCurrentTemperature(), TOLERANCE);
+        assertEquals(initialTemperature_degC, storage.getCurrentTemperature(), TOLERANCE);
         assertEquals(500.0, storage.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
 
         storage.operate(1.0, timeVariables);
@@ -63,7 +63,7 @@ public class EAStorageHeatResetTest {
 
         // Restoring the saved full state must also restore SoC = 1.0 and allow discharging.
         storage.restoreStates();
-        assertEquals(maxTemp_degC, storage.getCurrentTemperature(), TOLERANCE);
+        assertEquals(maximumTemperature_degC, storage.getCurrentTemperature(), TOLERANCE);
         assertEquals(1000.0, storage.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
 
         storage.operate(-1.0, timeVariables);
@@ -76,8 +76,8 @@ public class EAStorageHeatResetTest {
         // of the fields that EAStorageHeat hid with its own, and reported every heat storage as empty.
         TimeParameters timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
         TimeVariables timeVariables = new TimeVariables(0, timeParameters);
-        double minTemp_degC = 40.0;
-        double maxTemp_degC = 80.0;
+        double minimumTemperature_degC = 40.0;
+        double maximumTemperature_degC = 80.0;
         double capacity_kWh = 1000.0;
         EAStorageHeat storage = new EAStorageHeat(
                 new StubOwner(),
@@ -86,10 +86,10 @@ public class EAStorageHeatResetTest {
                 0.0,
                 timeParameters,
                 70.0,
-                minTemp_degC,
-                maxTemp_degC,
-                minTemp_degC,
-                capacity_kWh * 3.6e6 / (maxTemp_degC - minTemp_degC),
+                minimumTemperature_degC,
+                maximumTemperature_degC,
+                minimumTemperature_degC,
+                capacity_kWh * 3.6e6 / (maximumTemperature_degC - minimumTemperature_degC),
                 OL_AmbientTempType.FIXED
         );
 
@@ -116,7 +116,7 @@ public class EAStorageHeatResetTest {
     @Test
     void constructorRejectsInvalidTemperatureRange() {
         TimeParameters timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
-        for (double maxTemp_degC : new double[]{40.0, 35.0}) {
+        for (double maximumTemperature_degC : new double[]{40.0, 35.0}) {
             assertThrows(IllegalArgumentException.class, () -> new EAStorageHeat(
                     new StubOwner(),
                     OL_EnergyAssetType.STORAGE_HEAT,
@@ -125,7 +125,7 @@ public class EAStorageHeatResetTest {
                     timeParameters,
                     40.0,
                     40.0,
-                    maxTemp_degC,
+                    maximumTemperature_degC,
                     40.0,
                     3.6e6,
                     OL_AmbientTempType.FIXED

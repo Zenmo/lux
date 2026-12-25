@@ -87,18 +87,18 @@ public class HeatingManagementProportionalIntegralControlHybridHeatpump implemen
 
         double otherHeatDemand_kW = gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.HEAT);
 
-        double buildingTemp_degC = building.getCurrentTemperature();
+        double buildingTemperature_degC = building.getCurrentTemperature();
         double timeOfDay_h = timeVariables.getTimeOfDay_h();
         double buildingHeatingDemand_kW = 0;
 
         HeatingFunctionLibrary.setWindowVentilation_fr(this.building, heatingPreferences.getWindowOpenSetpoint_degc());
 
-        double avgTemp24h_degC = gc.energyModel.ambientTemperatureProfileForecaster_degC.getForecast();
+        double averageTemperature24h_degC = gc.energyModel.ambientTemperatureProfileForecaster_degC.getForecast();
         double currentSetpoint_degC = heatingPreferences.getDayTimeSetPoint_degC();
-        if (avgTemp24h_degC > HeatingFunctionLibrary.heatingDaysAverageTemperatureThreshold_degC) {
+        if (averageTemperature24h_degC > HeatingFunctionLibrary.heatingDaysAverageTemperatureThreshold_degC) {
             currentSetpoint_degC = heatingPreferences.getNightTimeSetPoint_degC();
             if (this.airConditioner != null
-                    && buildingTemp_degC > heatingPreferences.getMaximumComfortTemperature_degC()
+                    && buildingTemperature_degC > heatingPreferences.getMaximumComfortTemperature_degC()
                     && !airConditionerActive) {
                 airConditionerActive = true;
             }
@@ -147,26 +147,26 @@ public class HeatingManagementProportionalIntegralControlHybridHeatpump implemen
         double coolingPower_kW = 0;
 
         if (airConditionerActive) {
-            double deltaT_cooling_degC =
+            double deltaTCooling_degC =
                     (building.getCurrentTemperature() - heatingPreferences.getMaximumComfortTemperature_degC());
-            if (deltaT_cooling_degC < -1) {
+            if (deltaTCooling_degC < -1) {
                 this.airConditionerActive = false;
                 // traceln("Building temp more than 1 degree below maxcomfort, turning off AC!");
             } else {
-                integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + deltaT_cooling_degC * timeParameters
+                integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + deltaTCooling_degC * timeParameters
                     // max(0,...) to prevent buildup of negative
                     .getTimeStep_h());
                 // integrator during warm periods.
                 coolingPower_kW = min(
                         airConditioner.getOutputCapacity_kW(),
-                        max(0, (deltaT_cooling_degC * proportionalGain_kWpDegC * 2
+                        max(0, (deltaTCooling_degC * proportionalGain_kWpDegC * 2
                         // max(0,...), so only cooling allowed, no
                         + integralStateAirConditioner_hDegC * integralGain_kWphDegC))
                 );
                 // heating.
                 /*if (coolingPower_kW > 0) {
         	traceln("Airconditioner active! Cooling power: %s kW", coolingPower_kW);
-        	traceln("Current building temperature: %s deg C", buildingTemp_degC);
+        	traceln("Current building temperature: %s deg C", buildingTemperature_degC);
         	traceln("MaximumComfortTemperature: %s", heatingPreferences.getMaximumComfortTemperature_degC());
         }*/
             }

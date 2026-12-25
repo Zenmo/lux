@@ -59,7 +59,7 @@ public final class TimeParameters {
             @JsonProperty("timeStep_h") double timeStep_h,
             @JsonProperty("startYear") int startYear,
             @JsonProperty("monthStartHours") double[] monthStartHours,
-            @JsonProperty("dayOfWeek1January") int dayOfWeek1jan,
+            @JsonProperty("dayOfWeek1January") int dayOfWeek1January,
             @JsonProperty("runStartTime_h") double runStartTime_h,
             @JsonProperty("runEndTime_h") double runEndTime_h,
             @JsonProperty("summerWeekNumber") int summerWeekNumber,

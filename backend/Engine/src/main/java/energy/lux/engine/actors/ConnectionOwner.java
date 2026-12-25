@@ -67,17 +67,17 @@ public class ConnectionOwner extends Actor {
     }
 
     // ---- Functions ----
-    public void connectToChild(GridConnection ConnectingChildNode) {
-        ownedGridConnections.add(ConnectingChildNode);
-        // ownedGridConnection = ConnectingChildNode;
+    public void connectToChild(GridConnection connectingChildNode) {
+        ownedGridConnections.add(connectingChildNode);
+        // ownedGridConnection = connectingChildNode;
         // traceln("connectToChild in connectionOwner agent, connection contract type: " +
         // contractConnection.connectionContractType);
         /*if (contractConnection.connectionContractType.equals(OL_ConnectionContractType.NFATO)) {
-    	ConnectingChildNode.enableNonFirmContract = true;
-    	ConnectingChildNode.nonFirmContractStart_h = contractConnection.nonFirmContractStart_h;
-    	ConnectingChildNode.nonFirmContractEnd_h = contractConnection.nonFirmContractEnd_h;
-    	ConnectingChildNode.nonFirmContractLevel_kW = contractConnection.nonFirmContractPower_kW;
-    	traceln("Setting nfATO TRUE for gridConnection: " + ConnectingChildNode.gridNodeID);
+    	connectingChildNode.enableNonFirmContract = true;
+    	connectingChildNode.nonFirmContractStart_h = contractConnection.nonFirmContractStart_h;
+    	connectingChildNode.nonFirmContractEnd_h = contractConnection.nonFirmContractEnd_h;
+    	connectingChildNode.nonFirmContractLevel_kW = contractConnection.nonFirmContractPower_kW;
+    	traceln("Setting nfATO TRUE for gridConnection: " + connectingChildNode.gridNodeID);
     }*/
     }
 
@@ -149,13 +149,13 @@ public class ConnectionOwner extends Actor {
     void setContractValues() {
         double methaneDeliveryPrice_eurpkWh = 0.0;
         double methaneDeliveryTax_eurpkWh = 0.0;
-        double methaneVAT_pct = 0.0;
+        double methaneValueAddedTax_pct = 0.0;
         double hydrogenDeliveryPrice_eurpkWh = 0.0;
         double hydrogenDeliveryTax_eurpkWh = 0.0;
-        double hydrogenVAT_pct = 0.0;
+        double hydrogenValueAddedTax_pct = 0.0;
         double heatDeliveryPrice_eurpkWh = 0.0;
         double heatDeliveryTax_eurpkWh = 0.0;
-        double heatVAT_pct = 0.0;
+        double heatValueAddedTax_pct = 0.0;
         String defaultSupplier = "defaultSupplier";
         if (energyCoopID != null) {
             defaultSupplier = energyCoopID;
@@ -165,11 +165,11 @@ public class ConnectionOwner extends Actor {
         double annualFee_eur = 0;
         double deliveryPrice_eurpkWh = 0.2;
         double feedinPrice_eurpkWh = 0.2;
-        double bandwidthTreshold_kW = 0.0;
+        double bandwidthThreshold_kW = 0.0;
         double bandwidthTariff_eurpkWh = 0.0;
-        double nfATOstart_h = 0.0;
-        double nfATOend_h = 0.0;
-        double nfATOcapacity_kW = 0.0;
+        double nonFirmContractStart_h = 0.0;
+        double nonFirmContractEnd_h = 0.0;
+        double nonFirmContractCapacity_kW = 0.0;
         double taxDelivery_eurpkWh = 0.13;
         double taxFeedin_eurpkWh = 0.0;
         double proportionalTax_pct = 21;
@@ -191,7 +191,7 @@ public class ConnectionOwner extends Actor {
                 defaultGridOperator,
                 OL_TransportContractType.DEFAULT,
                 OL_EnergyCarriers.ELECTRICITY,
-                bandwidthTreshold_kW,
+                bandwidthThreshold_kW,
                 bandwidthTariff_eurpkWh,
                 annualFee_eur
         );
@@ -200,9 +200,9 @@ public class ConnectionOwner extends Actor {
                 defaultGridOperator,
                 OL_ConnectionContractType.DEFAULT,
                 OL_EnergyCarriers.ELECTRICITY,
-                nfATOstart_h,
-                nfATOend_h,
-                nfATOcapacity_kW,
+                nonFirmContractStart_h,
+                nonFirmContractEnd_h,
+                nonFirmContractCapacity_kW,
                 annualFee_eur
         );
 
@@ -220,10 +220,10 @@ public class ConnectionOwner extends Actor {
         actorContracts.add(contractConnection);
         actorContracts.add(contractTax);
         // Calculate nett gas and hydrogen price
-        methanePrice_eurpkWh = (methaneDeliveryPrice_eurpkWh + methaneDeliveryTax_eurpkWh) * (1 + methaneVAT_pct);
+        methanePrice_eurpkWh = (methaneDeliveryPrice_eurpkWh + methaneDeliveryTax_eurpkWh) * (1 + methaneValueAddedTax_pct);
         hydrogenPrice_eurpkWh = (hydrogenDeliveryPrice_eurpkWh + hydrogenDeliveryTax_eurpkWh) * (1
-                + hydrogenVAT_pct);
-        heatPrice_eurpkWh = (heatDeliveryPrice_eurpkWh + heatDeliveryTax_eurpkWh) * (1 + heatVAT_pct);
+                + hydrogenValueAddedTax_pct);
+        heatPrice_eurpkWh = (heatDeliveryPrice_eurpkWh + heatDeliveryTax_eurpkWh) * (1 + heatValueAddedTax_pct);
     }
 
     double getElectricityPrice(double currentPowerDrawn_kW) {

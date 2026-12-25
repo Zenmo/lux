@@ -35,12 +35,12 @@ public class ActivityTrackerCooking extends ActivityTracker {
 
     public ActivityTrackerCooking(
             TextFile cookingActivitiesCSV,
-            int CSVRowIndex,
+            int csvRowIndex,
             EAConversionHob hob,
             TimeParameters timeParameters,
             TimeVariables timeVariables
     ) {
-        this.csvRowIndex = CSVRowIndex;
+        this.csvRowIndex = csvRowIndex;
         this.hob = hob;
         double time_h = timeVariables.getSimulationTime_h();
         this.timeParameters = timeParameters;
@@ -50,14 +50,14 @@ public class ActivityTrackerCooking extends ActivityTracker {
         // Skips first line
         cookingActivitiesCSV.readLine();
 
-        while (roundToInt(cookingActivitiesCSV.readDouble()) != CSVRowIndex && cookingActivitiesCSV.canReadMore()) {
+        while (roundToInt(cookingActivitiesCSV.readDouble()) != csvRowIndex && cookingActivitiesCSV.canReadMore()) {
             // Skip until rowIndex found
             cookingActivitiesCSV.readLine();
         }
-        int currentLineNb = cookingActivitiesCSV.getLineNumber();
-        int nbActivities = cookingActivitiesCSV.readInt();
+        int currentLineNumber = cookingActivitiesCSV.getLineNumber();
+        int numberOfActivities = cookingActivitiesCSV.readInt();
 
-        for (int i = 0; i < nbActivities; i++) {
+        for (int i = 0; i < numberOfActivities; i++) {
             // Convert data (min) to hours
             startTimes_h.add(cookingActivitiesCSV.readDouble() / 60.0);
             // Convert data (min) to hours
@@ -96,8 +96,8 @@ public class ActivityTrackerCooking extends ActivityTracker {
                 // end cooking session. Also check if a new one starts in this
                 // timestep!
                 // factor to compensate for the fact that you might not be cooking for the entire timestep.
-                double fr = (time_h - this.endTimes_h.get(this.eventIndex)) / this.timeParameters.getTimeStep_h();
-                this.powerFraction_fr = fr * this.powerFractions_fr.get(this.eventIndex);
+                double fraction = (time_h - this.endTimes_h.get(this.eventIndex)) / this.timeParameters.getTimeStep_h();
+                this.powerFraction_fr = fraction * this.powerFractions_fr.get(this.eventIndex);
 
                 startTimes_h.set(eventIndex, startTimes_h.get(eventIndex) + 24);
                 endTimes_h.set(eventIndex, endTimes_h.get(eventIndex) + 24);
@@ -110,8 +110,8 @@ public class ActivityTrackerCooking extends ActivityTracker {
                 if (time_h >= startTimes_h.get(eventIndex)) {
                     // factor to compensate for the fact that you might not be cooking for the entire
                     // timestep.
-                    fr = (time_h - this.startTimes_h.get(this.eventIndex)) / this.timeParameters.getTimeStep_h();
-                    this.powerFraction_fr = fr * this.powerFractions_fr.get(this.eventIndex);
+                    fraction = (time_h - this.startTimes_h.get(this.eventIndex)) / this.timeParameters.getTimeStep_h();
+                    this.powerFraction_fr = fraction * this.powerFractions_fr.get(this.eventIndex);
                     cooking = true;
                     traceln(
                             "Starting next cooking session in same timestep as previous session ended!! Rowindex %s, "
@@ -124,14 +124,14 @@ public class ActivityTrackerCooking extends ActivityTracker {
         } else if (time_h >= startTimes_h.get(eventIndex)) {
             // start cooking session. Also check if it ends within this timestep!
             // factor to compensate for the fact that you might not be cooking for the entire timestep.
-            double fr = (time_h - this.startTimes_h.get(this.eventIndex)) / this.timeParameters.getTimeStep_h();
-            this.powerFraction_fr = fr * this.powerFractions_fr.get(this.eventIndex);
+            double fraction = (time_h - this.startTimes_h.get(this.eventIndex)) / this.timeParameters.getTimeStep_h();
+            this.powerFraction_fr = fraction * this.powerFractions_fr.get(this.eventIndex);
             cooking = true;
             if (time_h >= endTimes_h.get(eventIndex)) {
                 // end cooking session in the same timestep? Still need to fix energy
                 // use for this case!!
-                fr = (this.endTimes_h.get(this.eventIndex) - this.startTimes_h.get(this.eventIndex)) / this.timeParameters.getTimeStep_h();
-                this.powerFraction_fr = fr * this.powerFractions_fr.get(this.eventIndex);
+                fraction = (this.endTimes_h.get(this.eventIndex) - this.startTimes_h.get(this.eventIndex)) / this.timeParameters.getTimeStep_h();
+                this.powerFraction_fr = fraction * this.powerFractions_fr.get(this.eventIndex);
 
                 startTimes_h.set(eventIndex, startTimes_h.get(eventIndex) + 24);
                 endTimes_h.set(eventIndex, endTimes_h.get(eventIndex) + 24);

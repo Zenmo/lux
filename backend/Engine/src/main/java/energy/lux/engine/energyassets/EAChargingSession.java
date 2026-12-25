@@ -55,12 +55,12 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
     public EAChargingSession(
             I_AssetOwner owner,
             List<ChargingSessionData> chargingSessionDataList,
-            int socketNb,
+            int socketNumber,
             TimeParameters timeParameters
     ) {
         this.setOwner(owner);
         this.timeParameters = timeParameters;
-        this.socketNumber = socketNb;
+        this.socketNumber = socketNumber;
         this.chargingSessionDataList = chargingSessionDataList;
 
         this.activeProductionEnergyCarriers.add(OL_EnergyCarriers.ELECTRICITY);
@@ -215,8 +215,8 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
         return (this.currentChargingSessionData.getEnergyNeededForNextTrip_kWh() * this.vehicleScaling) - getCurrentStateOfCharge_kWh();
     }
 
-    public double getRemainingAverageChargingDemand_kW(double t_h) {
-        return getLeaveTime_h() > t_h ? getRemainingChargeDemand_kWh() / (getLeaveTime_h() - t_h) : 0;
+    public double getRemainingAverageChargingDemand_kW(double time_h) {
+        return getLeaveTime_h() > time_h ? getRemainingChargeDemand_kWh() / (getLeaveTime_h() - time_h) : 0;
     }
 
     public double getVehicleScaling_fr() {
@@ -313,20 +313,20 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
     }
 
     // Availability (If chargingsession is currently active)
-    public boolean getAvailability(double t_h) {
-        return this.currentChargingSessionData != null ? this.currentChargingSessionData.getAvailability(t_h) : false;
+    public boolean getAvailability(double time_h) {
+        return this.currentChargingSessionData != null ? this.currentChargingSessionData.getAvailability(time_h) : false;
     }
 
     // V2G activation and capabilities
-    public void enableV2GCapabilityOverride(boolean enableV2GCapabilityOverride, Double V2GCapabilityProbablityOverride) {
+    public void enableV2GCapabilityOverride(boolean enableV2GCapabilityOverride, Double v2gCapabilityProbabilityOverride) {
         this.overrideV2GCapability = enableV2GCapabilityOverride;
-        this.v2gCapabilityProbabilityOverride = V2GCapabilityProbablityOverride;
+        this.v2gCapabilityProbabilityOverride = v2gCapabilityProbabilityOverride;
         setV2GActive(getV2GActive());
     }
 
     // Fast forward charging sessions when GC is unpaused to prevent massive peaks for GCs that are
     // trying to catch up
-    public void fastForwardChargingSessions(double t_h, I_ChargePointRegistration chargePointRegistration) {
+    public void fastForwardChargingSessions(double time_h, I_ChargePointRegistration chargePointRegistration) {
         // Clear current charging session
         this.currentChargingSessionData = null;
         this.currentSessionChargingBalance_kWh = 0;
@@ -338,7 +338,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
         // Find next charging session that starts after the current time
         while (this.nextSessionIndex < this.chargingSessionDataList.size()
                 && (this.chargingSessionDataList.get(this.nextSessionIndex).getSocketNumber() != socketNumber
-                || this.chargingSessionDataList.get(this.nextSessionIndex).getStartTime_h() <= t_h)) {
+                || this.chargingSessionDataList.get(this.nextSessionIndex).getStartTime_h() <= time_h)) {
             this.nextSessionIndex++;
         }
 
@@ -351,7 +351,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
             this.nextSessionIndex++;
         }
 
-        if (this.currentChargingSessionData != null && this.currentChargingSessionData.getStartTime_h() == t_h) {
+        if (this.currentChargingSessionData != null && this.currentChargingSessionData.getStartTime_h() == time_h) {
             chargePointRegistration.registerChargingRequest(this);
         }
     }

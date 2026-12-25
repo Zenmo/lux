@@ -169,37 +169,37 @@ public class ATESHeatPlantTest {
     }
 
     private static Network network() {
-        EnergyModel em = new EnergyModel();
-        em.timeParameters = TIME_PARAMETERS;
+        EnergyModel energyModel = new EnergyModel();
+        energyModel.timeParameters = TIME_PARAMETERS;
         TimeVariables timeVariables = new TimeVariables(0, TIME_PARAMETERS);
-        em.timeVariables = timeVariables;
-        em.isInitialized = true;
+        energyModel.timeVariables = timeVariables;
+        energyModel.isInitialized = true;
 
-        GridNode root = heatNode(em, "H0", OL_HeatNodeType.ROOT, null);
-        GridNode street = heatNode(em, "H1", OL_HeatNodeType.DISTRIBUTION, root);
+        GridNode root = heatNode(energyModel, "H0", OL_HeatNodeType.ROOT, null);
+        GridNode street = heatNode(energyModel, "H1", OL_HeatNodeType.DISTRIBUTION, root);
 
-        GCHouse house = em.addHouse();
-        house.energyModel = em;
+        GCHouse house = energyModel.addHouse();
+        house.energyModel = energyModel;
         house.onCreate();
         house.isActive = true;
         house.parentNodeHeatID = "H1";
         house.parentNodeHeat = street;
         street.connectToChild(house);
 
-        GCDistrictHeating plant = em.addDistrictHeatingSystem();
-        plant.energyModel = em;
+        GCDistrictHeating plant = energyModel.addDistrictHeatingSystem();
+        plant.energyModel = energyModel;
         plant.onCreate();
         plant.gridConnectionID = "ATES_PLANT";
         plant.parentNodeHeatID = "H0";
         plant.parentNodeHeat = root;
         plant.isActive = true;
         root.connectToChild(plant);
-        return new Network(em, timeVariables, house, plant);
+        return new Network(energyModel, timeVariables, house, plant);
     }
 
-    private static GridNode heatNode(EnergyModel em, String id, OL_HeatNodeType heatNodeType, GridNode parent) {
-        GridNode gn = em.addGridNode();
-        gn.energyModel = em;
+    private static GridNode heatNode(EnergyModel energyModel, String id, OL_HeatNodeType heatNodeType, GridNode parent) {
+        GridNode gn = energyModel.addGridNode();
+        gn.energyModel = energyModel;
         gn.onCreate();
         gn.gridNodeID = id;
         gn.energyCarrier = OL_EnergyCarriers.HEAT;

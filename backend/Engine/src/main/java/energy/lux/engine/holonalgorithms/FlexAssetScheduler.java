@@ -60,15 +60,15 @@ public class FlexAssetScheduler {
             double timeStep_h,
             double[] localMarginalPriceCurve_eurpMWh
     ) {
-        int[] cheapestTimeIdxsSorted = argsort(localMarginalPriceCurve_eurpMWh);
+        int[] cheapestTimeIndexesSorted = argsort(localMarginalPriceCurve_eurpMWh);
         int i = 0;
 
-        while (asset.profile_kW[cheapestTimeIdxsSorted[i]] >= asset.maximumPower_kW - slotConsideredFullMargin_kW
-                || !asset.allowedOperatingTimes[cheapestTimeIdxsSorted[i]]) {
+        while (asset.profile_kW[cheapestTimeIndexesSorted[i]] >= asset.maximumPower_kW - slotConsideredFullMargin_kW
+                || !asset.allowedOperatingTimes[cheapestTimeIndexesSorted[i]]) {
             i++;
             // Bound on the number of slots, not on the last index: stopping a slot early made
             // the most expensive usable slot unreachable, losing up to one timestep of charging.
-            if (i == cheapestTimeIdxsSorted.length) {
+            if (i == cheapestTimeIndexesSorted.length) {
                 // Every slot this asset may use is full. Leaving a rounding remainder is normal,
                 // because of the margin by which a slot already counts as full. Work beyond that
                 // really does not fit and is worth failing over.
@@ -84,8 +84,8 @@ public class FlexAssetScheduler {
 
         double addedPower_kW = Math.min(asset.minimumPower_kW, workRemaining_kWh / timeStep_h);
 
-        loadProfile_kW[cheapestTimeIdxsSorted[i]] += addedPower_kW;
-        asset.profile_kW[cheapestTimeIdxsSorted[i]] += addedPower_kW;
+        loadProfile_kW[cheapestTimeIndexesSorted[i]] += addedPower_kW;
+        asset.profile_kW[cheapestTimeIndexesSorted[i]] += addedPower_kW;
         workRemaining_kWh -= addedPower_kW * timeStep_h;
 
         return workRemaining_kWh;

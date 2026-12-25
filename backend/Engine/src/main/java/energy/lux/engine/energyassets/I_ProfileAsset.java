@@ -21,7 +21,7 @@ public interface I_ProfileAsset {
 
     public void setEnergyAssetType(OL_EnergyAssetType assetType);
 
-    public void setAssetFlowCategory(OL_AssetFlowCategories assetFlowCat);
+    public void setAssetFlowCategory(OL_AssetFlowCategories assetFlowCategory);
 
     // Getters
     public I_AssetOwner getOwner();

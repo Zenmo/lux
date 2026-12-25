@@ -37,28 +37,28 @@ public class ChargePoint implements I_ChargePointRegistration {
     /**
      * Default constructor No restrictions on sockets
      */
-    public ChargePoint(boolean V1GCapable, boolean V2GCapable) {
-        this.v1gCapable = V1GCapable;
-        this.v2gCapable = V2GCapable;
+    public ChargePoint(boolean v1gCapable, boolean v2gCapable) {
+        this.v1gCapable = v1gCapable;
+        this.v2gCapable = v2gCapable;
         this.hasSocketRestrictions = false;
     }
 
     /**
      * With equal restrictions on sockets
      */
-    public ChargePoint(boolean V1GCapable, boolean V2GCapable, int nbSockets, double maxChargeCapacityPerSocket_kW) {
-        this.v1gCapable = V1GCapable;
-        this.v2gCapable = V2GCapable;
-        this.numberOfSockets = nbSockets;
-        this.addSocketRestrictions(maxChargeCapacityPerSocket_kW);
+    public ChargePoint(boolean v1gCapable, boolean v2gCapable, int numberOfSockets, double maximumChargeCapacityPerSocket_kW) {
+        this.v1gCapable = v1gCapable;
+        this.v2gCapable = v2gCapable;
+        this.numberOfSockets = numberOfSockets;
+        this.addSocketRestrictions(maximumChargeCapacityPerSocket_kW);
     }
 
     /**
      * With various restrictions on sockets
      */
-    public ChargePoint(boolean V1GCapable, boolean V2GCapable, List<Double> socketCapacitiesList_kW) {
-        this.v1gCapable = V1GCapable;
-        this.v2gCapable = V2GCapable;
+    public ChargePoint(boolean v1gCapable, boolean v2gCapable, List<Double> socketCapacitiesList_kW) {
+        this.v1gCapable = v1gCapable;
+        this.v2gCapable = v2gCapable;
         this.numberOfSockets = socketCapacitiesList_kW.size();
         this.addSocketRestrictions(socketCapacitiesList_kW);
     }
@@ -98,15 +98,15 @@ public class ChargePoint implements I_ChargePointRegistration {
         return chargeDeadline_h;
     }
 
-    public void addSocketRestrictions(double maxChargeCapacityPerSocket_kW) {
-        if (maxChargeCapacityPerSocket_kW <= 0) {
+    public void addSocketRestrictions(double maximumChargeCapacityPerSocket_kW) {
+        if (maximumChargeCapacityPerSocket_kW <= 0) {
             throw new RuntimeException(
                     "Trying to add socket restrictions to a ChargePoint with maximumChargeCapacityPerSocket_kW = "
-                    + maxChargeCapacityPerSocket_kW
+                    + maximumChargeCapacityPerSocket_kW
             );
         }
         this.hasSocketRestrictions = true;
-        this.maximumChargeCapacityPerSocket_kW = maxChargeCapacityPerSocket_kW;
+        this.maximumChargeCapacityPerSocket_kW = maximumChargeCapacityPerSocket_kW;
     }
 
     public void addSocketRestrictions(List<Double> socketCapacitiesList_kW) {
@@ -122,8 +122,8 @@ public class ChargePoint implements I_ChargePointRegistration {
         this.socketCapacitiesList_kW = socketCapacitiesList_kW;
     }
 
-    public void setV2GCapability(boolean V2GCapable) {
-        this.v2gCapable = V2GCapable;
+    public void setV2GCapability(boolean v2gCapable) {
+        this.v2gCapable = v2gCapable;
     }
 
     public boolean getV1GCapable() {
@@ -201,8 +201,8 @@ public class ChargePoint implements I_ChargePointRegistration {
     }
 
     // V1G and V2G capabilities setters/getters
-    public void setV1GCapability(boolean V1GCapable) {
-        this.v1gCapable = V1GCapable;
+    public void setV1GCapability(boolean v1gCapable) {
+        this.v1gCapable = v1gCapable;
     }
 
     protected void performCheck() {

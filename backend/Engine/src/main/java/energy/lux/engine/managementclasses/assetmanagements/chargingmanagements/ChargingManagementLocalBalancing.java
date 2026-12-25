@@ -46,10 +46,10 @@ public class ChargingManagementLocalBalancing implements I_ChargingManagement {
         this.v2gActive = activateV2G;
         this.gc.electricVehicles.forEach(
                 // NEEDED TO HAVE EV ASSET IN CORRECT assetFlowCatagory
-        ev -> ev.setV2GActive(activateV2G));
+        electricVehicle -> electricVehicle.setV2GActive(activateV2G));
         this.gc.chargingSessions.forEach(
                 // NEEDED TO HAVE CS ASSET IN CORRECT assetFlowCatagory
-        cs -> cs.setV2GActive(activateV2G));
+        chargingSession -> chargingSession.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {
@@ -84,35 +84,35 @@ public class ChargingManagementLocalBalancing implements I_ChargingManagement {
      * leave too little time to charge for the next trip is raised.
      */
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-        double t_h = timeVariables.getTime_h();
+        double time_h = timeVariables.getTime_h();
         double timeStep_h = timeParameters.getTimeStep_h();
         // Use current GC-load (so without EV charging!) as an 'equivalent price' signal, and use EV
         // battery flexibility to make local load flatter.
-        double currentBalanceBeforeEV_kW = gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
-        GCdemandLowPassed_kW += (currentBalanceBeforeEV_kW - GCdemandLowPassed_kW) * filterDifferenceGain_r;
+        double currentBalanceBeforeElectricVehicle_kW = gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
+        GCdemandLowPassed_kW += (currentBalanceBeforeElectricVehicle_kW - GCdemandLowPassed_kW) * filterDifferenceGain_r;
 
         // 'Optimal' value depends on the relative magnitude of the peaks/dips in the GCdemand-before-EV compared to
         // the total charging volume. Too high flexgain could quickly 'drain' flexiblity, too small would mean that
         // peaks/valleys are not filled as much as possible.
-        double flexGain_r_manual = 0.2;
+        double flexGainManual_r = 0.2;
         // Divided by the number of sessions to prevent overcompensation from multiple chargeSessions.
         double shareOfLocalBalance_r = 1 / (double) max(1, chargePoint.getCurrentNumberOfChargeRequests());
 
         for (I_ChargingRequest chargingRequest : chargePoint.getCurrentActiveChargingRequests()) {
-            double maxChargingCapacity_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
+            double maximumChargingCapacity_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
             // For the next trip, not for a full battery
             double remainingChargeDemand_kWh = max(0, chargingRequest.getRemainingChargeDemand_kWh());
             // Time left before charging at max power has to start
-            double remainingFlexTime_h = chargePoint.getChargeDeadline_h(chargingRequest) - t_h;
+            double remainingFlexTime_h = chargePoint.getChargeDeadline_h(chargingRequest) - time_h;
             double timeUntilChargingMustBeDone_h =
-                    remainingFlexTime_h + remainingChargeDemand_kWh / maxChargingCapacity_kW;
+                    remainingFlexTime_h + remainingChargeDemand_kWh / maximumChargingCapacity_kW;
 
-            double avgPowerDemandTillTrip_kW =
+            double averagePowerDemandTillTrip_kW =
                     remainingChargeDemand_kWh / max(timeStep_h, timeUntilChargingMustBeDone_h);
 
-            double chargeSetpoint_kW = avgPowerDemandTillTrip_kW
-                    + (GCdemandLowPassed_kW - currentBalanceBeforeEV_kW)
-                    * shareOfLocalBalance_r * min(1, max(0, remainingFlexTime_h) * flexGain_r_manual);
+            double chargeSetpoint_kW = averagePowerDemandTillTrip_kW
+                    + (GCdemandLowPassed_kW - currentBalanceBeforeElectricVehicle_kW)
+                    * shareOfLocalBalance_r * min(1, max(0, remainingFlexTime_h) * flexGainManual_r);
 
             boolean canDischarge = this.v2gActive
                     && chargePoint.getV2GCapable()
@@ -124,8 +124,8 @@ public class ChargingManagementLocalBalancing implements I_ChargingManagement {
 
             // The least power now with which max power from the next timestep on still meets the deadline
             double minimumSetpoint_kW = min(
-                    min(maxChargingCapacity_kW, remainingChargeDemand_kWh / timeStep_h),
-                    maxChargingCapacity_kW * (1 - remainingFlexTime_h / timeStep_h)
+                    min(maximumChargingCapacity_kW, remainingChargeDemand_kWh / timeStep_h),
+                    maximumChargingCapacity_kW * (1 - remainingFlexTime_h / timeStep_h)
             );
             chargeSetpoint_kW = max(chargeSetpoint_kW, minimumSetpoint_kW);
 

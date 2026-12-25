@@ -50,8 +50,8 @@ public class FlowsMap implements Serializable {
     }
 
     public final FlowsMap removeFlows(FlowsMap f) {
-        int len = valuesArray.length;
-        for (int i = 0; i < len; i++) {
+        int length = valuesArray.length;
+        for (int i = 0; i < length; i++) {
             // this.valuesArray[i]=this.valuesArray[i]+f.valuesArray[i];
             this.valuesArray[i] -= f.valuesArray[i];
         }
@@ -71,8 +71,8 @@ public class FlowsMap implements Serializable {
         // this.clear();
         // this.addFlows(flowMap);
         // Custom 'addflows' version that doesn't add, just 'copies'. Might be faster?
-        int len = valuesArray.length;
-        for (int i = 0; i < len; i++) {
+        int length = valuesArray.length;
+        for (int i = 0; i < length; i++) {
             this.valuesArray[i] = flowMap.valuesArray[i];
         }
         // this.energyCarrierList = flowMap.energyCarrierList.clone(); // This or first clear list and
@@ -94,18 +94,18 @@ public class FlowsMap implements Serializable {
         if (this.energyCarrierList.size() == 0) {
             return "{}";
         }
-        StringBuilder sb = new StringBuilder();
-        sb.append('{');
+        StringBuilder stringBuilder = new StringBuilder();
+        stringBuilder.append('{');
         for (OL_EnergyCarriers key : this.energyCarrierList) {
             double value = this.get(key);
-            sb.append(key);
-            sb.append(" = ");
-            sb.append(value);
-            sb.append("\n ");
+            stringBuilder.append(key);
+            stringBuilder.append(" = ");
+            stringBuilder.append(value);
+            stringBuilder.append("\n ");
         }
-        sb.delete(sb.length() - 2, sb.length());
-        sb.append('}');
-        return sb.toString();
+        stringBuilder.delete(stringBuilder.length() - 2, stringBuilder.length());
+        stringBuilder.append('}');
+        return stringBuilder.toString();
     }
 
     // public FlowsMap addFlows( FlowsMap f) {
@@ -118,8 +118,8 @@ public class FlowsMap implements Serializable {
 
     // public FlowsMap addToExistingFlows( FlowsMap f) {
     public final FlowsMap addFlows(FlowsMap f) {
-        int len = valuesArray.length;
-        for (int i = 0; i < len; i++) {
+        int length = valuesArray.length;
+        for (int i = 0; i < length; i++) {
             // this.valuesArray[i]=this.valuesArray[i]+f.valuesArray[i];
             this.valuesArray[i] += f.valuesArray[i];
         }

@@ -33,16 +33,16 @@ public class HeatingPreferences {
             double startOfNightTime_h,
             double dayTimeSetPoint_degC,
             double nightTimeSetPoint_degC,
-            double maxComfortTemperature_degC,
-            double minComfortTemperature_degC,
+            double maximumComfortTemperature_degC,
+            double minimumComfortTemperature_degC,
             double windowOpenSetpoint_degC
     ) {
         this.startOfDayTime_h = startOfDayTime_h;
         this.startOfNightTime_h = startOfNightTime_h;
         this.dayTimeSetPoint_degC = dayTimeSetPoint_degC;
         this.nightTimeSetPoint_degC = nightTimeSetPoint_degC;
-        this.maximumComfortTemperature_degC = maxComfortTemperature_degC;
-        this.minimumComfortTemperature_degC = minComfortTemperature_degC;
+        this.maximumComfortTemperature_degC = maximumComfortTemperature_degC;
+        this.minimumComfortTemperature_degC = minimumComfortTemperature_degC;
         this.windowOpenSetpoint_degC = windowOpenSetpoint_degC;
     }
 
@@ -58,12 +58,12 @@ public class HeatingPreferences {
         this.nightTimeSetPoint_degC = nightTimeSetPoint_degC;
     }
 
-    public void setMaximumComfortTemperature_degC(double maxComfortTemperature_degC) {
-        this.maximumComfortTemperature_degC = maxComfortTemperature_degC;
+    public void setMaximumComfortTemperature_degC(double maximumComfortTemperature_degC) {
+        this.maximumComfortTemperature_degC = maximumComfortTemperature_degC;
     }
 
-    public void setMinimumComfortTemperature_degC(double minComfortTemperature_degC) {
-        this.minimumComfortTemperature_degC = minComfortTemperature_degC;
+    public void setMinimumComfortTemperature_degC(double minimumComfortTemperature_degC) {
+        this.minimumComfortTemperature_degC = minimumComfortTemperature_degC;
     }
 
     public double getStartOfNightTime_h() {

@@ -52,12 +52,12 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
             createNewFlexProfileSetpointArray(timeVariables);
         }
 
-        HeatingManagementNeighborhood heatingManagementNBH = (HeatingManagementNeighborhood) gc.getHeatingManagement();
+        HeatingManagementNeighborhood heatingManagementNeighborhood = (HeatingManagementNeighborhood) gc.getHeatingManagement();
         EAFlexProfile flexibleHeatProfileHouseholds = flexibleHeatProfile(
-                heatingManagementNBH,
+                heatingManagementNeighborhood,
                 OL_Sectors.HOUSEHOLDS
         );
-        EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(heatingManagementNBH, OL_Sectors.SERVICES);
+        EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(heatingManagementNeighborhood, OL_Sectors.SERVICES);
 
         gc.updateFlexAssetFlows(
                 flexibleHeatProfileHouseholds,
@@ -74,7 +74,7 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
 
     private void createNewFlexProfileSetpointArray(TimeVariables timeVariables) {
         int numberOfTimeSteps = roundToInt(forecastingDuration_h / timeParameters.getTimeStep_h());
-        HeatingManagementNeighborhood heatingManagementNBH = (HeatingManagementNeighborhood) gc.getHeatingManagement();
+        HeatingManagementNeighborhood heatingManagementNeighborhood = (HeatingManagementNeighborhood) gc.getHeatingManagement();
 
         double[] nettoBalanceForecastElectricity_kW = gc.getFixedAssetForecast(
                 timeVariables.getTime_h(),
@@ -84,10 +84,10 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
         );
 
         EAFlexProfile flexibleHeatProfileHouseholds = flexibleHeatProfile(
-                heatingManagementNBH,
+                heatingManagementNeighborhood,
                 OL_Sectors.HOUSEHOLDS
         );
-        EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(heatingManagementNBH, OL_Sectors.SERVICES);
+        EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(heatingManagementNeighborhood, OL_Sectors.SERVICES);
 
         double[] originalFlexprofileNettoHeatBalanceHouseholds_kW = flexibleHeatProfileHouseholds.getForecast_kW(
                 timeVariables.getTime_h(),
@@ -105,10 +105,10 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
         if (heatPump == null) {
             throw new RuntimeException("FlexProfileManagementHeatprofileNeighborhood active at GC " + gc.gridConnectionID + " without a heatpump being present!");
         }
-        double[] invCOP = new double[numberOfTimeSteps];
+        double[] inverseCoefficientOfPerformance = new double[numberOfTimeSteps];
         ProfilePointer ambientTemperatures = gc.energyModel.ambientTemperatureProfilePointer_degC;
         for (int i = 0; i < numberOfTimeSteps; i++) {
-            invCOP[i] = 1.0 / heatPump.calculateCoefficientOfPerformance(
+            inverseCoefficientOfPerformance[i] = 1.0 / heatPump.calculateCoefficientOfPerformance(
                     heatPump.getOutputTemperature_degC(),
                     ambientTemperatures.getValue(timeVariables.getTime_h() + i * timeParameters.getTimeStep_h())
             );
@@ -116,11 +116,11 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
 
         double[] originalFlexprofileNettoElectricityBalanceHouseholds_kW = LUXMath.multiplyArrays(
                 originalFlexprofileNettoHeatBalanceHouseholds_kW,
-                invCOP
+                inverseCoefficientOfPerformance
         );
         double[] originalFlexprofileNettoElectricityBalanceServices_kW = LUXMath.multiplyArrays(
                 originalFlexprofileNettoHeatBalanceServices_kW,
-                invCOP
+                inverseCoefficientOfPerformance
         );
 
         double[] flexProfileSetpointArrayHouseholds_fr = new double[numberOfTimeSteps];
@@ -130,9 +130,9 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
         double[] baseElectricityBalanceForHouseholds_kW = new double[numberOfTimeSteps];
         double[] baseElectricityBalanceForServices_kW = new double[numberOfTimeSteps];
 
-        final int maxSweeps = 50;
+        final int maximumSweeps = 50;
         final double convergenceTolerance_fr = 1e-7;
-        for (int sweep = 0; sweep < maxSweeps; sweep++) {
+        for (int sweep = 0; sweep < maximumSweeps; sweep++) {
             for (int i = 0; i < numberOfTimeSteps; i++) {
                 baseElectricityBalanceForHouseholds_kW[i] = nettoBalanceForecastElectricity_kW[i] + originalFlexprofileNettoElectricityBalanceServices_kW[i] * flexProfileSetpointArrayServices_fr[i];
             }
@@ -153,20 +153,20 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
                     numberOfTimeSteps
             );
 
-            double maxFractionChange_fr = 0.0;
+            double maximumFractionChange_fr = 0.0;
             for (int i = 0; i < numberOfTimeSteps; i++) {
-                maxFractionChange_fr = max(
-                        maxFractionChange_fr,
+                maximumFractionChange_fr = max(
+                        maximumFractionChange_fr,
                         abs(newFlexProfileSetpointArrayHouseholds_fr[i] - flexProfileSetpointArrayHouseholds_fr[i])
                 );
-                maxFractionChange_fr = max(
-                        maxFractionChange_fr,
+                maximumFractionChange_fr = max(
+                        maximumFractionChange_fr,
                         abs(newFlexProfileSetpointArrayServices_fr[i] - flexProfileSetpointArrayServices_fr[i])
                 );
             }
             flexProfileSetpointArrayHouseholds_fr = newFlexProfileSetpointArrayHouseholds_fr;
             flexProfileSetpointArrayServices_fr = newFlexProfileSetpointArrayServices_fr;
-            if (maxFractionChange_fr < convergenceTolerance_fr) {
+            if (maximumFractionChange_fr < convergenceTolerance_fr) {
                 break;
             }
         }
@@ -178,10 +178,10 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
     }
 
     private EAFlexProfile flexibleHeatProfile(
-            HeatingManagementNeighborhood heatingManagementNBH,
+            HeatingManagementNeighborhood heatingManagementNeighborhood,
             OL_Sectors sector
     ) {
-        I_ProfileAsset heatDemandProfile = heatingManagementNBH.getHeatDemandProfile(
+        I_ProfileAsset heatDemandProfile = heatingManagementNeighborhood.getHeatDemandProfile(
                 sector,
                 OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
         );
@@ -191,7 +191,7 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
         return flexibleHeatProfile;
     }
 
-    private double[] solveWaterFill(double[] base, double[] flexElec, double[] heat, int n) {
+    private double[] solveWaterFill(double[] base, double[] flexElectricity, double[] heat, int n) {
         final double L = 1.0 - maximumFlexProfileShift_fr;
         final double U = 1.0 + maximumFlexProfileShift_fr;
         double[] f = new double[n];
@@ -203,55 +203,55 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
 
         double wLow = Double.POSITIVE_INFINITY, wHigh = Double.NEGATIVE_INFINITY;
         for (int i = 0; i < n; i++) {
-            if (flexElec[i] == 0.0) {
+            if (flexElectricity[i] == 0.0) {
                 continue;
             }
-            double tA = base[i] + flexElec[i] * L;
-            double tB = base[i] + flexElec[i] * U;
+            double tA = base[i] + flexElectricity[i] * L;
+            double tB = base[i] + flexElectricity[i] * U;
             wLow = min(wLow, min(tA, tB));
             wHigh = max(wHigh, max(tA, tB));
         }
 
         double level = 1.0;
         if (wLow <= wHigh) {
-            double lo = wLow, hi = wHigh;
-            for (int iter = 0; iter < 200 && (hi - lo) > 1e-9; iter++) {
-                double mid = 0.5 * (lo + hi);
+            double low = wLow, high = wHigh;
+            for (int iteration = 0; iteration < 200 && (high - low) > 1e-9; iteration++) {
+                double middle = 0.5 * (low + high);
                 double heatSum = 0.0;
                 for (int i = 0; i < n; i++) {
-                    if (flexElec[i] == 0.0) {
+                    if (flexElectricity[i] == 0.0) {
                         continue;
                     }
-                    double ff = (mid - base[i]) / flexElec[i];
-                    ff = max(L, min(U, ff));
-                    heatSum += heat[i] * ff;
+                    double field = (middle - base[i]) / flexElectricity[i];
+                    field = max(L, min(U, field));
+                    heatSum += heat[i] * field;
                 }
                 if (heatSum >= totalHeatTarget) {
-                    hi = mid;
+                    high = middle;
                 } else {
-                    lo = mid;
+                    low = middle;
                 }
             }
-            level = 0.5 * (lo + hi);
+            level = 0.5 * (low + high);
         }
 
         for (int i = 0; i < n; i++) {
-            if (flexElec[i] == 0.0) {
+            if (flexElectricity[i] == 0.0) {
                 f[i] = 1.0;
                 continue;
             }
-            double ff = (level - base[i]) / flexElec[i];
-            f[i] = max(L, min(U, ff));
+            double field = (level - base[i]) / flexElectricity[i];
+            f[i] = max(L, min(U, field));
         }
         return f;
     }
 
-    public void setMaximumFlexProfileShift_fr(double maxFlexProfileShift_fr) {
-        if (maxFlexProfileShift_fr < 0) {
+    public void setMaximumFlexProfileShift_fr(double maximumFlexProfileShift_fr) {
+        if (maximumFlexProfileShift_fr < 0) {
             throw new RuntimeException(
                     "Trying to set the max flex profile shift of FlexProfileManagementHeatprofileNeighborhood to a negative value, not allowed!");
         }
-        this.maximumFlexProfileShift_fr = maxFlexProfileShift_fr;
+        this.maximumFlexProfileShift_fr = maximumFlexProfileShift_fr;
     }
 
     public void storeStatesAndReset() {

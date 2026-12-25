@@ -40,8 +40,8 @@ public class ChargingSessionData {
             double chargingDemand_kWh,
             double batterySize_kWh,
             double chargingPower_kW,
-            int socketNb,
-            boolean V2GCapable,
+            int socketNumber,
+            boolean v2gCapable,
             double timeStep_h
     ) {
         this.startTime_h = 0.25 * startTime_quarterhours;
@@ -51,8 +51,8 @@ public class ChargingSessionData {
         this.vehicleMaximumChargingPower_kW = chargingPower_kW;
         // Required to be 0, to prevent jumps in energy in the model
         this.initialStateOfCharge_kWh = 0;
-        this.socketNumber = socketNb - 1;
-        this.v2gCapable = V2GCapable;
+        this.socketNumber = socketNumber - 1;
+        this.v2gCapable = v2gCapable;
         this.timeStep_h = timeStep_h;
         if (this.startTime_h > this.endTime_h) {
             new RuntimeException("StartTime is later then the endtime for ChargingSession");
@@ -119,14 +119,14 @@ public class ChargingSessionData {
         return this.socketNumber;
     }
 
-    public boolean getAvailability(double t_h) {
-        return this.startTime_h < t_h && t_h < this.endTime_h;
+    public boolean getAvailability(double time_h) {
+        return this.startTime_h < time_h && time_h < this.endTime_h;
     }
 
-    public void overrideV2GCapability(boolean V2GCapabilityIsOverriden, boolean V2GCapableOverride) {
-        this.v2gCapabilityIsOverridden = V2GCapabilityIsOverriden;
+    public void overrideV2GCapability(boolean v2gCapabilityIsOverridden, boolean v2gCapableOverride) {
+        this.v2gCapabilityIsOverridden = v2gCapabilityIsOverridden;
         if (this.v2gCapabilityIsOverridden) {
-            this.v2gCapableOverride = V2GCapableOverride;
+            this.v2gCapableOverride = v2gCapableOverride;
         }
     }
 

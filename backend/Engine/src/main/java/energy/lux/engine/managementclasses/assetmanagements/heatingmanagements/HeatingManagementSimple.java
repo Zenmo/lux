@@ -86,19 +86,19 @@ public class HeatingManagementSimple implements I_HeatingManagement {
 
         if (this.building != null) {
             double buildingHeatingDemand_kW = 0;
-            double buildingTemp_degC = building.getCurrentTemperature();
+            double buildingTemperature_degC = building.getCurrentTemperature();
             double timeOfDay_h = timeVariables.getTimeOfDay_h();
             HeatingFunctionLibrary.setWindowVentilation_fr(
                     this.building,
                     heatingPreferences.getWindowOpenSetpoint_degc()
             );
             // Stookdagen approximation > boven 18 graden is niet verwarmen
-            double avgTemp24h_degC = gc.energyModel.ambientTemperatureProfileForecaster_degC.getForecast();
-            if (avgTemp24h_degC > HeatingFunctionLibrary.heatingDaysAverageTemperatureThreshold_degC) {
-                buildingHeatingDemand_kW = max(0, heatingPreferences.getNightTimeSetPoint_degC() - buildingTemp_degC) * this.building.getHeatCapacity_JpK() / 3.6e6 / timeParameters.getTimeStep_h();
+            double averageTemperature24h_degC = gc.energyModel.ambientTemperatureProfileForecaster_degC.getForecast();
+            if (averageTemperature24h_degC > HeatingFunctionLibrary.heatingDaysAverageTemperatureThreshold_degC) {
+                buildingHeatingDemand_kW = max(0, heatingPreferences.getNightTimeSetPoint_degC() - buildingTemperature_degC) * this.building.getHeatCapacity_JpK() / 3.6e6 / timeParameters.getTimeStep_h();
                 if (this.airConditioner != null
                         && !airConditionerActive
-                        && buildingTemp_degC > heatingPreferences.getMaximumComfortTemperature_degC()) {
+                        && buildingTemperature_degC > heatingPreferences.getMaximumComfortTemperature_degC()) {
                     // traceln("Enabling airconditioner!");
                     airConditionerActive = true;
                 }
@@ -106,16 +106,16 @@ public class HeatingManagementSimple implements I_HeatingManagement {
             {
                 if (timeOfDay_h < heatingPreferences.getStartOfDayTime_h()
                         || timeOfDay_h >= heatingPreferences.getStartOfNightTime_h()) {
-                    if (buildingTemp_degC < heatingPreferences.getNightTimeSetPoint_degC()) {
+                    if (buildingTemperature_degC < heatingPreferences.getNightTimeSetPoint_degC()) {
                         // Nighttime and building temperature too low
-                        buildingHeatingDemand_kW = (heatingPreferences.getNightTimeSetPoint_degC() - buildingTemp_degC) * this.building.getHeatCapacity_JpK() / 3.6e6 / timeParameters.getTimeStep_h();
+                        buildingHeatingDemand_kW = (heatingPreferences.getNightTimeSetPoint_degC() - buildingTemperature_degC) * this.building.getHeatCapacity_JpK() / 3.6e6 / timeParameters.getTimeStep_h();
                     } else {
                         // Nighttime and building temperature acceptable
                     }
                 } else {
-                    if (buildingTemp_degC < heatingPreferences.getDayTimeSetPoint_degC()) {
+                    if (buildingTemperature_degC < heatingPreferences.getDayTimeSetPoint_degC()) {
                         // Daytime and building temperature too low
-                        buildingHeatingDemand_kW = (heatingPreferences.getDayTimeSetPoint_degC() - buildingTemp_degC) * this.building.getHeatCapacity_JpK() / 3.6e6 / timeParameters.getTimeStep_h();
+                        buildingHeatingDemand_kW = (heatingPreferences.getDayTimeSetPoint_degC() - buildingTemperature_degC) * this.building.getHeatCapacity_JpK() / 3.6e6 / timeParameters.getTimeStep_h();
                     } else {
                         // Daytime and building temperature acceptable
                     }
@@ -144,28 +144,28 @@ public class HeatingManagementSimple implements I_HeatingManagement {
             double coolingPower_kW = 0;
 
             if (airConditionerActive) {
-                double deltaT_cooling_degC =
+                double deltaTCooling_degC =
                         (building.getCurrentTemperature() - heatingPreferences.getMaximumComfortTemperature_degC());
-                if (deltaT_cooling_degC < -1) {
+                if (deltaTCooling_degC < -1) {
                     this.airConditionerActive = false;
                     // traceln("Building temp more than 1 degree below maxcomfort, turning off AC!");
                 } else {
-                    integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + deltaT_cooling_degC * timeParameters
+                    integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + deltaTCooling_degC * timeParameters
                         // max(0,...) to prevent buildup of negative
                         .getTimeStep_h());
                     // integrator during warm periods.
                     coolingPower_kW = min(
                             airConditioner.getOutputCapacity_kW(),
-                            max(0, (deltaT_cooling_degC * proportionalGain_kWpDegC * 2
+                            max(0, (deltaTCooling_degC * proportionalGain_kWpDegC * 2
                             // max(0,...), so only cooling allowed, no
                             + integralStateAirConditioner_hDegC * integralGain_kWphDegC))
                     );
                     // heating.
                     if (coolingPower_kW > 0) {
                         // traceln("Airconditioner active! Cooling power: %s kW, building temp: %s,
-                        // maximumComfortTemperature: %s", coolingPower_kW, buildingTemp_degC,
+                        // maximumComfortTemperature: %s", coolingPower_kW, buildingTemperature_degC,
                         // heatingPreferences.getMaximumComfortTemperature_degC());
-                        // traceln("Current building temperature: %s deg C", buildingTemp_degC);
+                        // traceln("Current building temperature: %s deg C", buildingTemperature_degC);
                         // traceln("MaximumComfortTemperature: %s", heatingPreferences.getMaximumComfortTemperature_degC());
                     }
                 }

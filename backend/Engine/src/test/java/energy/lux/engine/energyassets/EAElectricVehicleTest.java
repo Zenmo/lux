@@ -32,34 +32,34 @@ public class EAElectricVehicleTest {
     @Test
     void electricVehicleTripsCarryTheEnergyNeedTheElectricVehicleGetsWhenItLeaves() {
         ActivityTrackerTrips tracker = new ActivityTrackerTrips(timeParameters, trips);
-        EAElectricVehicle ev = createElectricVehicle(tracker);
-        tracker.setStartIndex(ev, new TimeVariables(0, timeParameters), noChargePoint);
+        EAElectricVehicle electricVehicle = createElectricVehicle(tracker);
+        tracker.setStartIndex(electricVehicle, new TimeVariables(0, timeParameters), noChargePoint);
 
-        List<ElectricVehicleTrip> evTrips = ev.getElectricVehicleTripsStartingBetween(0, 24);
+        List<ElectricVehicleTrip> electricVehicleTrips = electricVehicle.getElectricVehicleTripsStartingBetween(0, 24);
 
-        assertEquals(List.of(new ElectricVehicleTrip(10.0, 11.0, 30, 25.0), new ElectricVehicleTrip(12.0, 13.0, 100, 30.0)), evTrips);
-        assertEquals(ev.getEnergyNeedForNextTrip_kWh(), evTrips.get(0).energyNeedAtDeparture_kWh());
+        assertEquals(List.of(new ElectricVehicleTrip(10.0, 11.0, 30, 25.0), new ElectricVehicleTrip(12.0, 13.0, 100, 30.0)), electricVehicleTrips);
+        assertEquals(electricVehicle.getEnergyNeedForNextTrip_kWh(), electricVehicleTrips.get(0).energyNeedAtDeparture_kWh());
     }
 
     @Test
     void electricVehicleTripsReportTheDrivenDistance() {
         ActivityTrackerTrips tracker = new ActivityTrackerTrips(timeParameters, trips);
-        EAElectricVehicle ev = createElectricVehicle(tracker);
+        EAElectricVehicle electricVehicle = createElectricVehicle(tracker);
         tracker.setDistanceScaling_fr(0.5);
 
         // 15 km is 3 kWh; the 50 km trip after it fits in the hour between.
         assertEquals(
                 List.of(new ElectricVehicleTrip(10.0, 11.0, 15, 13.0), new ElectricVehicleTrip(12.0, 13.0, 50, 20.0)),
-                ev.getElectricVehicleTripsStartingBetween(0, 24)
+                electricVehicle.getElectricVehicleTripsStartingBetween(0, 24)
         );
     }
 
     // The trip after the last one asked for still counts: the hour after the 30 km trip cannot charge the 100 km one.
     @Test
     void theTripAfterTheLastOneAskedForCounts() {
-        EAElectricVehicle ev = createElectricVehicle(new ActivityTrackerTrips(timeParameters, trips));
+        EAElectricVehicle electricVehicle = createElectricVehicle(new ActivityTrackerTrips(timeParameters, trips));
 
-        assertEquals(List.of(new ElectricVehicleTrip(10.0, 11.0, 30, 25.0)), ev.getElectricVehicleTripsStartingBetween(0, 12));
+        assertEquals(List.of(new ElectricVehicleTrip(10.0, 11.0, 30, 25.0)), electricVehicle.getElectricVehicleTripsStartingBetween(0, 12));
     }
 
     // The run starts on Sunday 1 January, so the first trip after it is Monday 08:00, hour 32. The Monday evening
@@ -69,16 +69,16 @@ public class EAElectricVehicleTest {
         List<TripRecord> week = List.of(new TripRecord(8.0, 8.5, 20), new TripRecord(17.0, 17.75, 20));
         ActivityTrackerTrips tracker =
                 new ActivityTrackerTrips(week, timeParameters, new TimeVariables(0, timeParameters));
-        EAElectricVehicle ev = createElectricVehicle(tracker);
+        EAElectricVehicle electricVehicle = createElectricVehicle(tracker);
 
-        assertEquals(List.of(new ElectricVehicleTrip(32.0, 32.5, 20, 14.0)), ev.getElectricVehicleTripsStartingBetween(0, 33));
+        assertEquals(List.of(new ElectricVehicleTrip(32.0, 32.5, 20, 14.0)), electricVehicle.getElectricVehicleTripsStartingBetween(0, 33));
     }
 
     @Test
     void anElectricVehicleWithoutATripTrackerHasNoTrips() {
-        EAElectricVehicle ev = createElectricVehicle(null);
+        EAElectricVehicle electricVehicle = createElectricVehicle(null);
 
-        assertThrows(IllegalStateException.class, () -> ev.getElectricVehicleTripsStartingBetween(0, 24));
+        assertThrows(IllegalStateException.class, () -> electricVehicle.getElectricVehicleTripsStartingBetween(0, 24));
     }
 
     private static EAElectricVehicle createElectricVehicle(ActivityTrackerTrips tracker) {

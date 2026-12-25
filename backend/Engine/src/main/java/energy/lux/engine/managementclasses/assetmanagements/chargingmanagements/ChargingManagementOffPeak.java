@@ -66,10 +66,10 @@ public class ChargingManagementOffPeak implements I_ChargingManagement {
         this.v2gActive = activateV2G;
         this.gc.electricVehicles.forEach(
                 // NEEDED TO HAVE EV ASSET IN CORRECT assetFlowCatagory
-        ev -> ev.setV2GActive(activateV2G));
+        electricVehicle -> electricVehicle.setV2GActive(activateV2G));
         this.gc.chargingSessions.forEach(
                 // NEEDED TO HAVE CS ASSET IN CORRECT assetFlowCatagory
-        cs -> cs.setV2GActive(activateV2G));
+        chargingSession -> chargingSession.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {
@@ -93,13 +93,13 @@ public class ChargingManagementOffPeak implements I_ChargingManagement {
      * One of the simplest charging algorithms.
      */
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-        double t_h = timeVariables.getTime_h();
+        double time_h = timeVariables.getTime_h();
         // Use current GC-load (so without EV charging!) as an 'equivalent price' signal, and use EV
         // battery flexibility to make local load flatter.
-        double currentBalanceBeforeEV_kW = gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
-        GCdemandLowPassed_kW += (currentBalanceBeforeEV_kW - GCdemandLowPassed_kW) * filterDifferenceGain_r;
+        double currentBalanceBeforeElectricVehicle_kW = gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
+        GCdemandLowPassed_kW += (currentBalanceBeforeElectricVehicle_kW - GCdemandLowPassed_kW) * filterDifferenceGain_r;
         // Determine if time is currently in reduced charging interval
-        double hourOfTheDay = t_h % 24;
+        double hourOfTheDay = time_h % 24;
 
         double intervalLength_hr =
                 (endTimeOfReducedChargingInterval_hr - startTimeOfReducedChargingInterval_hr + 24) % 24;
@@ -108,7 +108,7 @@ public class ChargingManagementOffPeak implements I_ChargingManagement {
             intervalLength_hr = 24;
         }
         double intervalEndTimeSinceModelStart_hr =
-                t_h - ((t_h - startTimeOfReducedChargingInterval_hr + 24) % 24) + intervalLength_hr;
+                time_h - ((time_h - startTimeOfReducedChargingInterval_hr + 24) % 24) + intervalLength_hr;
         boolean timeIsInReducedChargingInterval =
                 ((hourOfTheDay - startTimeOfReducedChargingInterval_hr + 24) % 24) < intervalLength_hr;
 
@@ -119,7 +119,7 @@ public class ChargingManagementOffPeak implements I_ChargingManagement {
                 .getCurrentStateOfCharge_kWh();
             // trip!
             double chargeSetpoint_kW = 0;
-            if (t_h >= chargePoint.getChargeDeadline_h(chargingRequest) && chargeNeedForNextTrip_kWh > 0) {
+            if (time_h >= chargePoint.getChargeDeadline_h(chargingRequest) && chargeNeedForNextTrip_kWh > 0) {
                 // Must-charge time at max charging power
                 chargeSetpoint_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
             } else {
@@ -139,9 +139,9 @@ public class ChargingManagementOffPeak implements I_ChargingManagement {
                     double energyThatNeedsToBeChargedDuringInterval_kWh =
                             max(0, chargeNeedForNextTrip_kWh - energyThatCanBeChargedAfterIntervalEnded_kWh);
 
-                    double avgPowerDemandTillEndOfInterval_kW =
-                            energyThatNeedsToBeChargedDuringInterval_kWh / (intervalEndTimeSinceModelStart_hr - t_h);
-                    chargeSetpoint_kW = avgPowerDemandTillEndOfInterval_kW;
+                    double averagePowerDemandTillEndOfInterval_kW =
+                            energyThatNeedsToBeChargedDuringInterval_kWh / (intervalEndTimeSinceModelStart_hr - time_h);
+                    chargeSetpoint_kW = averagePowerDemandTillEndOfInterval_kW;
                 } else {
                     // Dom laden
                     chargeSetpoint_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);

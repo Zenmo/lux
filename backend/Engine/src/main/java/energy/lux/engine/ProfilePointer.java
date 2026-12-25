@@ -45,8 +45,8 @@ public class ProfilePointer {
         this.profileUnits = profileUnits;
     }
 
-    public void updateValue(double t_h) {
-        this.currentValue = this.getValue(t_h);
+    public void updateValue(double time_h) {
+        this.currentValue = this.getValue(time_h);
     }
 
     public double getCurrentValue() {

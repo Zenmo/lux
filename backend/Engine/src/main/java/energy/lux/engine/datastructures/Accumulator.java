@@ -246,10 +246,10 @@ public class Accumulator {
     public double[] getTimeSeries_kW() {
         if (!hasTimeSeries) {
             // Fill timeseries with constant value
-            double[] timeSeriesTemp = new double[arraySize];
-            double avgValue = this.totalEnergy_kWh / this.duration_h;
-            Arrays.fill(timeSeriesTemp, avgValue);
-            return timeSeriesTemp;
+            double[] temporaryTimeSeries = new double[arraySize];
+            double averageValue = this.totalEnergy_kWh / this.duration_h;
+            Arrays.fill(temporaryTimeSeries, averageValue);
+            return temporaryTimeSeries;
         } else {
             return timeSeries;
         }
@@ -271,23 +271,23 @@ public class Accumulator {
         return duration_h;
     }
 
-    public Accumulator add(Accumulator acc) {
-        if (this.hasTimeSeries && acc.hasTimeSeries && this.duration_h == acc.duration_h) {
-            if (this.signalResolution_h == acc.signalResolution_h) {
+    public Accumulator add(Accumulator accumulator) {
+        if (this.hasTimeSeries && accumulator.hasTimeSeries && this.duration_h == accumulator.duration_h) {
+            if (this.signalResolution_h == accumulator.signalResolution_h) {
                 for (int i = 0; i < timeSeries.length; i++) {
-                    this.timeSeries[i] += acc.timeSeries[i];
+                    this.timeSeries[i] += accumulator.timeSeries[i];
                 }
                 this.maximumPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
                 this.minimumPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
-            } else if (this.signalResolution_h > acc.signalResolution_h
-                    && this.signalResolution_h % acc.signalResolution_h == 0) {
-                // Average the smaller time step acc into the bigger one
+            } else if (this.signalResolution_h > accumulator.signalResolution_h
+                    && this.signalResolution_h % accumulator.signalResolution_h == 0) {
+                // Average the smaller time step accumulator into the bigger one
                 for (int i = 0; i < timeSeries.length; i++) {
                     double averageAddedValue_kW = 0;
-                    int resolutionRatio = (int) (this.signalResolution_h / acc.signalResolution_h);
+                    int resolutionRatio = (int) (this.signalResolution_h / accumulator.signalResolution_h);
                     for (int j = 0; j < resolutionRatio; j++) {
-                        int accIndex = i * resolutionRatio + j;
-                        averageAddedValue_kW += acc.timeSeries[accIndex] / resolutionRatio;
+                        int accumulatorIndex = i * resolutionRatio + j;
+                        averageAddedValue_kW += accumulator.timeSeries[accumulatorIndex] / resolutionRatio;
                     }
                     this.timeSeries[i] += averageAddedValue_kW;
                 }
@@ -299,10 +299,10 @@ public class Accumulator {
                         + "where the added accumulator resolution (timestep_h) cannot be larger than the target."
                 );
             }
-        } else if ((!this.hasTimeSeries && !acc.hasTimeSeries)
-                && (this.duration_h == acc.duration_h)
-                && (this.signalResolution_h == acc.signalResolution_h)) {
-            this.totalEnergy_kWh += acc.totalEnergy_kWh;
+        } else if ((!this.hasTimeSeries && !accumulator.hasTimeSeries)
+                && (this.duration_h == accumulator.duration_h)
+                && (this.signalResolution_h == accumulator.signalResolution_h)) {
+            this.totalEnergy_kWh += accumulator.totalEnergy_kWh;
             // These values below we can not determine since we have no timeSeries (but you can still call
             // getSumPositive()...)
             this.totalPositiveEnergy_kWh = 0;
@@ -315,22 +315,22 @@ public class Accumulator {
         return this;
     }
 
-    public Accumulator subtract(Accumulator acc) {
-        if (this.hasTimeSeries && acc.hasTimeSeries && this.duration_h == acc.duration_h) {
-            if (this.signalResolution_h == acc.signalResolution_h) {
+    public Accumulator subtract(Accumulator accumulator) {
+        if (this.hasTimeSeries && accumulator.hasTimeSeries && this.duration_h == accumulator.duration_h) {
+            if (this.signalResolution_h == accumulator.signalResolution_h) {
                 for (int i = 0; i < timeSeries.length; i++) {
-                    this.timeSeries[i] -= acc.timeSeries[i];
+                    this.timeSeries[i] -= accumulator.timeSeries[i];
                 }
                 this.maximumPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
                 this.minimumPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
-            } else if (this.signalResolution_h > acc.signalResolution_h
-                    && this.signalResolution_h % acc.signalResolution_h == 0) {
+            } else if (this.signalResolution_h > accumulator.signalResolution_h
+                    && this.signalResolution_h % accumulator.signalResolution_h == 0) {
                 for (int i = 0; i < timeSeries.length; i++) {
                     double averageSubtractedValue_kW = 0;
-                    int resolutionRatio = (int) (this.signalResolution_h / acc.signalResolution_h);
+                    int resolutionRatio = (int) (this.signalResolution_h / accumulator.signalResolution_h);
                     for (int j = 0; j < resolutionRatio; j++) {
-                        int accIndex = i * resolutionRatio + j;
-                        averageSubtractedValue_kW += acc.timeSeries[accIndex] / resolutionRatio;
+                        int accumulatorIndex = i * resolutionRatio + j;
+                        averageSubtractedValue_kW += accumulator.timeSeries[accumulatorIndex] / resolutionRatio;
                     }
                     this.timeSeries[i] -= averageSubtractedValue_kW;
                 }
@@ -343,10 +343,10 @@ public class Accumulator {
                         + "target."
                 );
             }
-        } else if ((!this.hasTimeSeries && !acc.hasTimeSeries)
-                && (this.duration_h == acc.duration_h)
-                && (this.signalResolution_h == acc.signalResolution_h)) {
-            this.totalEnergy_kWh -= acc.totalEnergy_kWh;
+        } else if ((!this.hasTimeSeries && !accumulator.hasTimeSeries)
+                && (this.duration_h == accumulator.duration_h)
+                && (this.signalResolution_h == accumulator.signalResolution_h)) {
+            this.totalEnergy_kWh -= accumulator.totalEnergy_kWh;
             // These values below we can not determine since we have no timeSeries (but you can still call
             // getSumPositive()...)
             this.totalPositiveEnergy_kWh = 0;
@@ -361,11 +361,11 @@ public class Accumulator {
 
     public DataSet getDataSet(double startTime_h) {
         if (this.hasTimeSeries) {
-            DataSet ds = new DataSet(timeSeries.length);
+            DataSet dataSet = new DataSet(timeSeries.length);
             for (int i = 0; i < timeSeries.length; i++) {
-                ds.add(startTime_h + i * this.signalResolution_h, roundToDecimal(this.timeSeries[i], 3));
+                dataSet.add(startTime_h + i * this.signalResolution_h, roundToDecimal(this.timeSeries[i], 3));
             }
-            return ds;
+            return dataSet;
         } else {
             throw new RuntimeException("Impossible to create DataSet from accumulator without timeSeries.");
         }
@@ -379,16 +379,16 @@ public class Accumulator {
                 dataSetSignalResolution_h / this.signalResolution_h);
                 if (duration_h % dataSetSignalResolution_h == 0) {
                     int dataSetSize = roundToInt(duration_h / dataSetSignalResolution_h);
-                    DataSet ds = new DataSet(dataSetSize);
+                    DataSet dataSet = new DataSet(dataSetSize);
                     for (int i = 0; i < dataSetSize; i++) {
                         double value = 0;
                         for (int j = 0; j < accumulatorEntries; j++) {
                             value += this.timeSeries[accumulatorEntries * i + j];
                         }
                         value /= accumulatorEntries;
-                        ds.add(startTime_h + i * dataSetSignalResolution_h, roundToDecimal(value, 3));
+                        dataSet.add(startTime_h + i * dataSetSignalResolution_h, roundToDecimal(value, 3));
                     }
-                    return ds;
+                    return dataSet;
                 } else {
                     throw new RuntimeException(
                             "Impossible to create DataSet from accumulator: signal resolution does not divide into timeseries"
@@ -405,23 +405,23 @@ public class Accumulator {
         }
     }
 
-    public DataSet getDataSet(double startTime_h, double accStartTime_h, double accEndTime_h) {
-        double dataSetDuration_h = accEndTime_h - accStartTime_h;
+    public DataSet getDataSet(double startTime_h, double accumulatorStartTime_h, double accumulatorEndTime_h) {
+        double dataSetDuration_h = accumulatorEndTime_h - accumulatorStartTime_h;
         if (dataSetDuration_h > duration_h) {
             throw new RuntimeException("Too long dataSet interval requested from Accumulator.getDataSet().");
         }
-        int startIdx = roundToInt(accStartTime_h / signalResolution_h);
-        int endIdx = roundToInt(accEndTime_h / signalResolution_h);
-        startIdx = max(0, startIdx);
-        // endIdx = max(endIdx, roundToInt(dataSetDuration_h/signalResolution_h));
-        endIdx = min(endIdx, arraySize);
-        // startIdx = min(startIdx, endIdx - roundToInt(dataSetDuration_h/signalResolution_h));
+        int startIndex = roundToInt(accumulatorStartTime_h / signalResolution_h);
+        int endIndex = roundToInt(accumulatorEndTime_h / signalResolution_h);
+        startIndex = max(0, startIndex);
+        // endIndex = max(endIndex, roundToInt(dataSetDuration_h/signalResolution_h));
+        endIndex = min(endIndex, arraySize);
+        // startIndex = min(startIndex, endIndex - roundToInt(dataSetDuration_h/signalResolution_h));
         if (this.hasTimeSeries) {
-            DataSet ds = new DataSet(endIdx - startIdx);
-            for (int i = startIdx; i < endIdx; i++) {
-                ds.add(startTime_h + i * this.signalResolution_h, roundToDecimal(this.timeSeries[i], 3));
+            DataSet dataSet = new DataSet(endIndex - startIndex);
+            for (int i = startIndex; i < endIndex; i++) {
+                dataSet.add(startTime_h + i * this.signalResolution_h, roundToDecimal(this.timeSeries[i], 3));
             }
-            return ds;
+            return dataSet;
         } else {
             throw new RuntimeException("Impossible to create DataSet from accumulator without timeSeries.");
         }
@@ -429,30 +429,30 @@ public class Accumulator {
 
     @Override
     public String toString() {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder stringBuilder = new StringBuilder();
 
-        sb.append("Total Energy [kWh]: ");
-        sb.append(this.totalEnergy_kWh);
-        sb.append(System.lineSeparator());
-        sb.append("Duration [h]: ");
-        sb.append(this.duration_h);
-        sb.append(System.lineSeparator());
-        sb.append("Signal Resolution [h]:");
-        sb.append(this.signalResolution_h);
-        sb.append(System.lineSeparator());
-        sb.append("Has Timeseries: ");
-        sb.append(this.hasTimeSeries);
+        stringBuilder.append("Total Energy [kWh]: ");
+        stringBuilder.append(this.totalEnergy_kWh);
+        stringBuilder.append(System.lineSeparator());
+        stringBuilder.append("Duration [h]: ");
+        stringBuilder.append(this.duration_h);
+        stringBuilder.append(System.lineSeparator());
+        stringBuilder.append("Signal Resolution [h]:");
+        stringBuilder.append(this.signalResolution_h);
+        stringBuilder.append(System.lineSeparator());
+        stringBuilder.append("Has Timeseries: ");
+        stringBuilder.append(this.hasTimeSeries);
 
-        return sb.toString();
+        return stringBuilder.toString();
     }
 
     /* What does this do?
   public double[] getTimeSeriesIntegral_kWh() {
       if (!hasTimeSeries) { // Fill timeseries with constant value
-          double[] timeSeriesTemp = new double[arraySize];
-          double avgValue = this.totalEnergy_kWh / arraySize;
-          Arrays.fill(timeSeriesTemp, avgValue);
-          return timeSeriesTemp;
+          double[] temporaryTimeSeries = new double[arraySize];
+          double averageValue = this.totalEnergy_kWh / arraySize;
+          Arrays.fill(temporaryTimeSeries, averageValue);
+          return temporaryTimeSeries;
       } else {
           return ZeroMath.arrayMultiply(timeSeries.clone(), this.signalResolution_h);
       }

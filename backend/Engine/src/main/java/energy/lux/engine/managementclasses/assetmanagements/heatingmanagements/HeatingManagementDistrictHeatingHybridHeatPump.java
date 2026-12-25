@@ -93,10 +93,10 @@ public class HeatingManagementDistrictHeatingHybridHeatPump implements I_Heating
         this.heatPumpAsset = null;
         this.gasBurnerAsset = null;
         for (EAConversion asset : gc.heatingAssets) {
-            if (asset instanceof EAConversionHeatPump hp) {
-                this.heatPumpAsset = hp;
-            } else if (asset instanceof EAConversionGasBurner gb) {
-                this.gasBurnerAsset = gb;
+            if (asset instanceof EAConversionHeatPump heatpump) {
+                this.heatPumpAsset = heatpump;
+            } else if (asset instanceof EAConversionGasBurner gasBurner) {
+                this.gasBurnerAsset = gasBurner;
             }
         }
         if (this.heatPumpAsset == null || this.gasBurnerAsset == null) {

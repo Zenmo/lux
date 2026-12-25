@@ -17,15 +17,15 @@ public class VirtualFlexAsset {
 
     public VirtualFlexAsset(
             double maximumPower_kW,
-            int powerSteps_nr,
+            int numberOfPowerSteps,
             double timeStep_h,
             double length_h,
             boolean[] allowedOperatingTimes
     ) {
         this.length = (int) Math.round(length_h / timeStep_h);
         this.maximumPower_kW = maximumPower_kW;
-        this.numberOfPowerSteps = powerSteps_nr;
-        this.minimumPower_kW = maximumPower_kW / powerSteps_nr;
+        this.numberOfPowerSteps = numberOfPowerSteps;
+        this.minimumPower_kW = maximumPower_kW / numberOfPowerSteps;
         if (allowedOperatingTimes == null) {
             this.allowedOperatingTimes = new boolean[this.length];
             Arrays.fill(this.allowedOperatingTimes, true);
@@ -41,7 +41,7 @@ public class VirtualFlexAsset {
         return "maximumPower_kW: " + maximumPower_kW + ", profile " + Arrays.toString(profile_kW);
     }
 
-    public void reset(double initialSOC_fr) {
+    public void reset(double initialStateOfCharge_fr) {
         this.profile_kW = new double[this.length];
     }
 }

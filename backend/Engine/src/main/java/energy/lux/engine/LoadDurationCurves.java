@@ -88,23 +88,23 @@ public class LoadDurationCurves implements Serializable {
         ArrayList<Double> listNetLoadArrayWeekday_kW = new ArrayList<>();
         ArrayList<Double> listNetLoadArrayWeekend_kW = new ArrayList<>();
 
-        int i_winter = 0;
-        int i_summer = 0;
-        int i_day = 0;
-        int i_night = 0;
-        int i_weekday = 0;
-        int i_weekend = 0;
+        int winterIndex = 0;
+        int summerIndex = 0;
+        int dayIndex = 0;
+        int nightIndex = 0;
+        int weekdayIndex = 0;
+        int weekendIndex = 0;
         // index with peak import
-        int maxIndex = LUXMath.indexOfMaximum(loadArray_kW);
+        int maximumIndex = LUXMath.indexOfMaximum(loadArray_kW);
         // index with peak export
-        int minIndex = LUXMath.indexOfMinimum(loadArray_kW);
+        int minimumIndex = LUXMath.indexOfMinimum(loadArray_kW);
         // The peak weeks stay inside the year, so they always hold a whole week.
         int weekSteps = roundToInt(168 / timeStep_h);
         int summerWeekStart = roundToInt(
-                RapidRunData.getPeakWindowStart_h(minIndex * timeStep_h, 168, arraySize * timeStep_h) / timeStep_h
+                RapidRunData.getPeakWindowStart_h(minimumIndex * timeStep_h, 168, arraySize * timeStep_h) / timeStep_h
         );
         int winterWeekStart = roundToInt(
-                RapidRunData.getPeakWindowStart_h(maxIndex * timeStep_h, 168, arraySize * timeStep_h) / timeStep_h
+                RapidRunData.getPeakWindowStart_h(maximumIndex * timeStep_h, 168, arraySize * timeStep_h) / timeStep_h
         );
         // double[] annualElectricityBalanceTimeSeries_kW =
         // annualElectricityBalanceAccumulator_kW.getTimeSeries();
@@ -119,46 +119,46 @@ public class LoadDurationCurves implements Serializable {
             if (replaceSummerWinterWithPeaks) {
                 // peak weeks
                 if (i >= summerWeekStart && i < summerWeekStart + weekSteps) {
-                    netLoadArraySummerweek_kW[i_summer] = -netLoadArrayAnnual_kW[i];
-                    i_summer++;
+                    netLoadArraySummerweek_kW[summerIndex] = -netLoadArrayAnnual_kW[i];
+                    summerIndex++;
                 }
 
                 if (i >= winterWeekStart && i < winterWeekStart + weekSteps) {
-                    netLoadArrayWinterweek_kW[i_winter] = -netLoadArrayAnnual_kW[i];
-                    i_winter++;
+                    netLoadArrayWinterweek_kW[winterIndex] = -netLoadArrayAnnual_kW[i];
+                    winterIndex++;
                 }
             } else {
                 // summer/winter
                 if (timeParameters.getRunStartTime_h() + i * timeStep_h > timeParameters.getStartOfSummerWeek_h()
                         && timeParameters.getRunStartTime_h() + i * timeStep_h <= timeParameters.getStartOfSummerWeek_h()
                         + 24 * 7) {
-                    netLoadArraySummerweek_kW[i_summer] = -netLoadArrayAnnual_kW[i];
-                    i_summer++;
+                    netLoadArraySummerweek_kW[summerIndex] = -netLoadArrayAnnual_kW[i];
+                    summerIndex++;
                 }
                 if (timeParameters.getRunStartTime_h() + i * timeStep_h > timeParameters.getStartOfWinterWeek_h()
                         && timeParameters.getRunStartTime_h() + i * timeStep_h <= timeParameters.getStartOfWinterWeek_h()
                         + 24 * 7) {
-                    netLoadArrayWinterweek_kW[i_winter] = -netLoadArrayAnnual_kW[i];
-                    i_winter++;
+                    netLoadArrayWinterweek_kW[winterIndex] = -netLoadArrayAnnual_kW[i];
+                    winterIndex++;
                 }
             }
             // day/night
             if (i * timeStep_h % 24 > 6 && i * timeStep_h % 24 <= 18) {
                 // daytime
-                netLoadArrayDaytime_kW[i_day] = -netLoadArrayAnnual_kW[i];
-                i_day++;
+                netLoadArrayDaytime_kW[dayIndex] = -netLoadArrayAnnual_kW[i];
+                dayIndex++;
             } else {
-                netLoadArrayNighttime_kW[i_night] = -netLoadArrayAnnual_kW[i];
-                i_night++;
+                netLoadArrayNighttime_kW[nightIndex] = -netLoadArrayAnnual_kW[i];
+                nightIndex++;
             }
             // Weekday/weekend
             if (((timeParameters.getRunStartTime_h() + i * timeStep_h + timeParameters.getHoursSinceMondayAt1January_h()) % (24 * 7)) < (24 * 5)) {
                 // Simulation starts on a Thursday, hence the +3 day offset on time_h
                 listNetLoadArrayWeekday_kW.add(-netLoadArrayAnnual_kW[i]);
-                i_weekday++;
+                weekdayIndex++;
             } else {
                 listNetLoadArrayWeekend_kW.add(-netLoadArrayAnnual_kW[i]);
-                i_weekend++;
+                weekendIndex++;
             }
         }
         // Now we have the size of the weekday & weekend arrays.

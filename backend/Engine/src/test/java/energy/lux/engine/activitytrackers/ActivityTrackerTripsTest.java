@@ -163,10 +163,10 @@ public class ActivityTrackerTripsTest {
     @Test
     void anElectricVehicleWithoutATripLeftIsStillRegisteredAtItsChargePoint() {
         ActivityTrackerTrips tracker = new ActivityTrackerTrips(timeParameters, List.of());
-        EAElectricVehicle ev = new EAElectricVehicle(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
+        EAElectricVehicle electricVehicle = new EAElectricVehicle(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
         List<I_ChargingRequest> registered = new ArrayList<>();
 
-        tracker.setStartIndex(ev, new TimeVariables(0, timeParameters), recordingChargePoint(registered));
+        tracker.setStartIndex(electricVehicle, new TimeVariables(0, timeParameters), recordingChargePoint(registered));
 
         assertEquals(1, registered.size());
         assertEquals(0.0, registered.get(0).getEnergyNeedForNextTrip_kWh());
@@ -223,12 +223,12 @@ public class ActivityTrackerTripsTest {
     @Test
     void aRestartLeavesAnElectricVehicleAtHomeRegisteredOnce() {
         ActivityTrackerTrips tracker = new ActivityTrackerTrips(timeParameters, List.of(new TripRecord(10.0, 11.0, 30)));
-        EAElectricVehicle ev = new EAElectricVehicle(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
+        EAElectricVehicle electricVehicle = new EAElectricVehicle(new StubOwner(), 11, 60, 0.5, timeParameters, 0.2, 1, OL_VehicleType.CAR, tracker);
         List<I_ChargingRequest> registered = new ArrayList<>();
         TimeVariables timeVariables = new TimeVariables(0, timeParameters);
-        tracker.setStartIndex(ev, timeVariables, recordingChargePoint(registered));
+        tracker.setStartIndex(electricVehicle, timeVariables, recordingChargePoint(registered));
 
-        tracker.restartAt(ev, timeVariables, recordingChargePoint(registered));
+        tracker.restartAt(electricVehicle, timeVariables, recordingChargePoint(registered));
 
         assertEquals(1, registered.size());
     }
@@ -252,8 +252,8 @@ public class ActivityTrackerTripsTest {
         // The week laid out on the calendar by java.time, not by the tracker's own arithmetic.
         List<Double> expectedStarts_h = new ArrayList<>();
         List<Double> expectedEnds_h = new ArrayList<>();
-        int daysSinceMondayAt1jan = LocalDate.of(year, 1, 1).getDayOfWeek().getValue() - 1;
-        for (double weekStart_h = -24.0 * daysSinceMondayAt1jan; weekStart_h < runEnd_h; weekStart_h += 168) {
+        int daysSinceMondayAt1January = LocalDate.of(year, 1, 1).getDayOfWeek().getValue() - 1;
+        for (double weekStart_h = -24.0 * daysSinceMondayAt1January; weekStart_h < runEnd_h; weekStart_h += 168) {
             for (TripRecord trip : week) {
                 double start_h = firstTimestepAtOrAfter(weekStart_h + trip.startTime_h());
                 double end_h = firstTimestepAtOrAfter(weekStart_h + trip.endTime_h());
@@ -339,7 +339,7 @@ public class ActivityTrackerTripsTest {
             return true;
         }
 
-        public boolean endTrip(double tripDist_km) {
+        public boolean endTrip(double tripDistance_km) {
             available = true;
             tripEnds_h.add(now_h);
             return true;

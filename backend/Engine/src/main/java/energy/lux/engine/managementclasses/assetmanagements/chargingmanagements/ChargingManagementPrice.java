@@ -42,12 +42,12 @@ public class ChargingManagementPrice implements I_ChargingManagement {
     }
 
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-        double t_h = timeVariables.getTime_h();
+        double time_h = timeVariables.getTime_h();
         double currentElectricityPriceConsumption_eurpkWh =
                 gc.energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh.getCurrentValue() * 0.001;
         electricityPriceLowPassed_eurpkWh += (currentElectricityPriceConsumption_eurpkWh - electricityPriceLowPassed_eurpkWh) * priceFilterDifferenceGain_r;
         for (I_ChargingRequest chargingRequest : chargePoint.getCurrentActiveChargingRequests()) {
-            double timeToCharge_h = chargingRequest.getLeaveTime_h() - t_h;
+            double timeToCharge_h = chargingRequest.getLeaveTime_h() - time_h;
             if (timeToCharge_h <= 0) {
                 traceln("ChargingRequest starting after endtime! Skipping session! Duration_h: %s", timeToCharge_h);
             }
@@ -58,8 +58,8 @@ public class ChargingManagementPrice implements I_ChargingManagement {
             // trip!
             double remainingFlexTime_h = chargePoint
                 // measure of flexiblity left in current charging session.
-                .getChargeDeadline_h(chargingRequest) - t_h;
-            double WTPoffset_eurpkW =
+                .getChargeDeadline_h(chargingRequest) - time_h;
+            double willingnessToPayOffset_eurpkW =
                     // Drops willingness to pay price for charging, combined with remainingFlexTime_h.
             0.01;
             double chargeSetpoint_kW = 0;
@@ -67,11 +67,11 @@ public class ChargingManagementPrice implements I_ChargingManagement {
                 // Must-charge time at max charging power
                 chargeSetpoint_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
             } else {
-                double WTPCharging_eurpkWh =
+                double willingnessToPayCharging_eurpkWh =
                         // + urgencyGain_eurpkWh * (
-                electricityPriceLowPassed_eurpkWh - WTPoffset_eurpkW * remainingFlexTime_h;
+                electricityPriceLowPassed_eurpkWh - willingnessToPayOffset_eurpkW * remainingFlexTime_h;
                 // max(0,maximumSpreadChargingPower_kW) /
-                // ev.getCapacityElectric_kW() ); // Scale WTP based on
+                // electricVehicle.getCapacityElectric_kW() ); // Scale WTP based on
                 // flexibility expressed in terms of power-fraction
                 double priceGain_r =
                         // When WTP is higher than current electricity price, ramp up charging power with
@@ -79,7 +79,7 @@ public class ChargingManagementPrice implements I_ChargingManagement {
                 // this gain based on the price-delta.
                 chargeSetpoint_kW = max(
                         0,
-                        chargePoint.getMaximumChargingCapacity_kW(chargingRequest) * (WTPCharging_eurpkWh / currentElectricityPriceConsumption_eurpkWh - 1) * priceGain_r
+                        chargePoint.getMaximumChargingCapacity_kW(chargingRequest) * (willingnessToPayCharging_eurpkWh / currentElectricityPriceConsumption_eurpkWh - 1) * priceGain_r
                 );
                 if (this.v2gActive
                         && chargePoint.getV2GCapable()
@@ -87,19 +87,19 @@ public class ChargingManagementPrice implements I_ChargingManagement {
                         && remainingFlexTime_h > 1
                         && chargeSetpoint_kW == 0) {
                     // Surpluss SOC and high energy price
-                    double V2G_WTS_offset_eurpkWh =
+                    double v2gWillingnessToSellOffset_eurpkWh =
                             // Price must be at least this amount above the moving average to decide to
                     0.02;
                     // discharge EV battery.
-                    double WTSV2G_eurpkWh =
-                            V2G_WTS_offset_eurpkWh
+                    double willingnessToSellV2G_eurpkWh =
+                            v2gWillingnessToSellOffset_eurpkWh
                             + electricityPriceLowPassed_eurpkWh // Scale WillingnessToSell based on
                     ;
                     // flexibility expressed in terms of
                     // power-fraction
                     chargeSetpoint_kW = min(
                             0,
-                            -chargePoint.getMaximumChargingCapacity_kW(chargingRequest) * (currentElectricityPriceConsumption_eurpkWh / WTSV2G_eurpkWh - 1) * priceGain_r
+                            -chargePoint.getMaximumChargingCapacity_kW(chargingRequest) * (currentElectricityPriceConsumption_eurpkWh / willingnessToSellV2G_eurpkWh - 1) * priceGain_r
                     );
                 }
             }
@@ -112,10 +112,10 @@ public class ChargingManagementPrice implements I_ChargingManagement {
         this.v2gActive = activateV2G;
         this.gc.electricVehicles.forEach(
                 // NEEDED TO HAVE EV ASSET IN CORRECT assetFlowCatagory
-        ev -> ev.setV2GActive(activateV2G));
+        electricVehicle -> electricVehicle.setV2GActive(activateV2G));
         this.gc.chargingSessions.forEach(
                 // NEEDED TO HAVE CS ASSET IN CORRECT assetFlowCatagory
-        cs -> cs.setV2GActive(activateV2G));
+        chargingSession -> chargingSession.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {

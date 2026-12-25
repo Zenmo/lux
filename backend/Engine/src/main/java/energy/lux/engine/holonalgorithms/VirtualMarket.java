@@ -37,7 +37,7 @@ public class VirtualMarket {
      * @param gridConnectionLoad_kW the forecast net load of the grid connection without the asset being
      *                              scheduled; the asset's own profile is the flex profile of the price curves.
      */
-    public void setImportTaxes(double[] gridConnectionLoad_kW, double VAT_fr, double energyTax_eurpMWh) {
+    public void setImportTaxes(double[] gridConnectionLoad_kW, double valueAddedTax_fr, double energyTax_eurpMWh) {
         if (gridConnectionLoad_kW.length != this.dailyPriceCurve_eurpMWh.length) {
             throw new IllegalArgumentException(String.format(
                     "The grid connection load has %d timesteps, the price curve %d",
@@ -46,7 +46,7 @@ public class VirtualMarket {
             ));
         }
         this.gridConnectionLoad_kW = gridConnectionLoad_kW.clone();
-        this.valueAddedTax_fr = VAT_fr;
+        this.valueAddedTax_fr = valueAddedTax_fr;
         this.energyTax_eurpMWh = energyTax_eurpMWh;
     }
 

@@ -271,8 +271,8 @@ public class EABuilding extends EAStorageHeat {
 
     @Override
     protected void updateStateOfCharge(double deltaEnergy_kWh) {
-        double tempDelta_degC = deltaEnergy_kWh / (this.heatCapacity_JpK / 3.6E6);
-        this.temperature_degC += tempDelta_degC;
+        double temperatureDelta_degC = deltaEnergy_kWh / (this.heatCapacity_JpK / 3.6E6);
+        this.temperature_degC += temperatureDelta_degC;
     }
 
     private double getInteriorHeatRelease(double heatAbsorbed_kWh) {

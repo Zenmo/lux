@@ -45,7 +45,7 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
             double baseTemperature_degC,
             double sourceAssetHeatPower_kW,
             double belowZeroHeatpumpEtaReductionFactor,
-            OL_AmbientTempType ambientTempType
+            OL_AmbientTempType ambientTemperatureType
     ) {
         this.setOwner(owner);
         this.timeParameters = timeParameters;
@@ -53,8 +53,8 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
         this.eta_r = eta_r;
         this.outputTemperature_degC = outputTemperature_degC;
 
-        this.ambientTemperatureType = ambientTempType;
-        this.energyAssetType = switch (ambientTempType) {
+        this.ambientTemperatureType = ambientTemperatureType;
+        this.energyAssetType = switch (ambientTemperatureType) {
             case AMBIENT_AIR, BUILDING -> OL_EnergyAssetType.HEAT_PUMP_AIR;
             case FIXED -> OL_EnergyAssetType.HEAT_PUMP_GROUND;
             case HEAT_GRID, HEAT_STORAGE -> OL_EnergyAssetType.HEAT_PUMP_WATER;
@@ -109,8 +109,8 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
         this.outputCapacity_kW = this.inputCapacity_kW * this.coefficientOfPerformance_r;
     }
 
-    public void setCoefficientOfPerformance(double COP_r) {
-        this.coefficientOfPerformance_r = COP_r;
+    public void setCoefficientOfPerformance(double coefficientOfPerformance_r) {
+        this.coefficientOfPerformance_r = coefficientOfPerformance_r;
         this.outputCapacity_kW = this.inputCapacity_kW * this.coefficientOfPerformance_r;
     }
 
@@ -169,8 +169,8 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
                 // Limit deltaT to at least 1 degree.
         1,
                 outputTemperature_degC - baseTemperature_degC);
-        double COP_r = 8.74 - 0.190 * deltaT + 0.00126 * deltaT * deltaT;
-        return COP_r;
+        double coefficientOfPerformance_r = 8.74 - 0.190 * deltaT + 0.00126 * deltaT * deltaT;
+        return coefficientOfPerformance_r;
     }
 
     public double getOutputTemperature_degC() {

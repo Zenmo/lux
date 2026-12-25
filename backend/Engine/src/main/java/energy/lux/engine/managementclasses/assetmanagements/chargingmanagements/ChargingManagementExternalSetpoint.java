@@ -37,18 +37,18 @@ public class ChargingManagementExternalSetpoint implements I_ChargingManagement 
         return activeChargingType;
     }
 
-    public void setChargingSetpoints(Map<I_ChargingRequest, Double> map_chargingSetpoints_kW) {
-        this.chargingSetpointsMap_kW = map_chargingSetpoints_kW;
+    public void setChargingSetpoints(Map<I_ChargingRequest, Double> chargingSetpointsMap_kW) {
+        this.chargingSetpointsMap_kW = chargingSetpointsMap_kW;
     }
 
     public void setV2GActive(boolean activateV2G) {
         this.v2gActive = activateV2G;
         this.gc.electricVehicles.forEach(
                 // NEEDED TO HAVE EV ASSET IN CORRECT assetFlowCatagory
-        ev -> ev.setV2GActive(activateV2G));
+        electricVehicle -> electricVehicle.setV2GActive(activateV2G));
         this.gc.chargingSessions.forEach(
                 // NEEDED TO HAVE CS ASSET IN CORRECT assetFlowCatagory
-        cs -> cs.setV2GActive(activateV2G));
+        chargingSession -> chargingSession.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {

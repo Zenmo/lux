@@ -16,13 +16,13 @@ public class BatteryAsset {
     public double[] yearProfile_kW;
     public double[] stateOfCharge_kWh;
 
-    public BatteryAsset(double maximumPower_kW, double batteryPowerStep_kW, double storageCapacity_kWh, double initialSOC_fr, double etaCharge_fr, double etaDischarge_fr, double timeStep_h, int length_h, boolean[] allowedOperatingTimes) {
+    public BatteryAsset(double maximumPower_kW, double batteryPowerStep_kW, double storageCapacity_kWh, double initialStateOfCharge_fr, double etaCharge_fr, double etaDischarge_fr, double timeStep_h, int length_h, boolean[] allowedOperatingTimes) {
         this.length = (int) Math.round(length_h / timeStep_h);
         this.maximumPower_kW = maximumPower_kW;
         this.minimumPower_kW = batteryPowerStep_kW;
         this.storageCapacity_kWh = storageCapacity_kWh;
-        this.initialStateOfCharge_fr = initialSOC_fr;
-        this.initialStateOfCharge_kWh = initialSOC_fr * storageCapacity_kWh;
+        this.initialStateOfCharge_fr = initialStateOfCharge_fr;
+        this.initialStateOfCharge_kWh = initialStateOfCharge_fr * storageCapacity_kWh;
         this.etaCharge_fr = etaCharge_fr;
         this.etaDischarge_fr = etaDischarge_fr;
         this.allowedOperatingTimes = (allowedOperatingTimes == null) ? new boolean[this.length] : allowedOperatingTimes;
@@ -39,9 +39,9 @@ public class BatteryAsset {
     }
 
     //@Override
-    public void reset(double initialSOC_fr) {
-        this.initialStateOfCharge_fr = initialSOC_fr;
-        this.initialStateOfCharge_kWh = initialSOC_fr * this.storageCapacity_kWh;
+    public void reset(double initialStateOfCharge_fr) {
+        this.initialStateOfCharge_fr = initialStateOfCharge_fr;
+        this.initialStateOfCharge_kWh = initialStateOfCharge_fr * this.storageCapacity_kWh;
         this.profile_kW = new double[this.length];
         this.stateOfCharge_kWh = new double[this.length];
         Arrays.fill(this.stateOfCharge_kWh, this.initialStateOfCharge_kWh);

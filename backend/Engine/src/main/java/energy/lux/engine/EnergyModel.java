@@ -432,14 +432,14 @@ public class EnergyModel extends Agent implements I_EnergyData {
         return previousRunData;
     }
 
-    public static void forceSetOwner(Agent agent, AgentArrayList pop) throws Exception {
-        Agent owner = pop.getOwner();
+    public static void forceSetOwner(Agent agent, AgentArrayList population) throws Exception {
+        Agent owner = population.getOwner();
         Field f = Agent.class.getDeclaredField("d");
         f.setAccessible(true);
         f.set(agent, owner);
-        Field ff = Agent.class.getDeclaredField("j");
-        ff.setAccessible(true);
-        ff.set(agent, pop);
+        Field field = Agent.class.getDeclaredField("j");
+        field.setAccessible(true);
+        field.set(agent, population);
         /*Field c = Agent.class.getDeclaredField("c");
     traceln("Field c: %s", c);
     c.setAccessible(true);
@@ -560,14 +560,14 @@ public class EnergyModel extends Agent implements I_EnergyData {
                     totalBatteryDischargeAmount_MWh += storage.getTotalDischargeAmount_kWh() / 1000;
                     totalBatteryChargeAmount_MWh += storage.getTotalChargeAmount_kWh() / 1000;
                     totalBatteryEnergyUsed_MWh += storage.getEnergyUsed_kWh() / 1000;
-                } else if (ea instanceof EAElectricVehicle ev) {
-                    totalBatteryDischargeAmount_MWh += ev.getTotalDischargeAmount_kWh() / 1000;
-                    totalBatteryChargeAmount_MWh += ev.getTotalChargeAmount_kWh() / 1000;
-                    totalBatteryEnergyUsed_MWh += ev.getEnergyUsed_kWh() / 1000;
-                } else if (ea instanceof EAChargingSession cs) {
-                    totalBatteryDischargeAmount_MWh += cs.getTotalDischargeAmount_kWh() / 1000;
-                    totalBatteryChargeAmount_MWh += cs.getTotalChargeAmount_kWh() / 1000;
-                    totalBatteryEnergyUsed_MWh += cs.getEnergyUsed_kWh() / 1000;
+                } else if (ea instanceof EAElectricVehicle electricVehicle) {
+                    totalBatteryDischargeAmount_MWh += electricVehicle.getTotalDischargeAmount_kWh() / 1000;
+                    totalBatteryChargeAmount_MWh += electricVehicle.getTotalChargeAmount_kWh() / 1000;
+                    totalBatteryEnergyUsed_MWh += electricVehicle.getEnergyUsed_kWh() / 1000;
+                } else if (ea instanceof EAChargingSession chargingSession) {
+                    totalBatteryDischargeAmount_MWh += chargingSession.getTotalDischargeAmount_kWh() / 1000;
+                    totalBatteryChargeAmount_MWh += chargingSession.getTotalChargeAmount_kWh() / 1000;
+                    totalBatteryEnergyUsed_MWh += chargingSession.getEnergyUsed_kWh() / 1000;
                 }
             }
         }
@@ -609,9 +609,9 @@ public class EnergyModel extends Agent implements I_EnergyData {
             }
         }
 
-        for (GCDistrictHeating GCDH : districtHeatingSystems) {
-            if (GCDH.isActive()) {
-                GCDH.calculateEnergyBalance(timeVariables, isRapidRun);
+        for (GCDistrictHeating districtHeatingGC : districtHeatingSystems) {
+            if (districtHeatingGC.isActive()) {
+                districtHeatingGC.calculateEnergyBalance(timeVariables, isRapidRun);
             }
         }
         // OLD LOCATION OF AGGREGATOR CALL, NECESSARY IF MANAGEMENT IS WITHOUT TIME STEP DELAY
@@ -637,8 +637,8 @@ public class EnergyModel extends Agent implements I_EnergyData {
 
         currentEnergyImport_kW = 0.0;
         currentEnergyExport_kW = 0.0;
-        for (OL_EnergyCarriers EC : liveData.activeEnergyCarriers) {
-            double netFlow_kW = currentBalanceFlowsMap_kW.get(EC);
+        for (OL_EnergyCarriers energyCarrier : liveData.activeEnergyCarriers) {
+            double netFlow_kW = currentBalanceFlowsMap_kW.get(energyCarrier);
             currentEnergyImport_kW += max(0, netFlow_kW);
             currentEnergyExport_kW += max(0, -netFlow_kW);
         }
@@ -711,7 +711,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
 
         double startTime1 = System.currentTimeMillis();
 
-        int v_timeStepsElapsed_live = timeStepsElapsed;
+        int timeStepsElapsedLive = timeStepsElapsed;
         timeStepsElapsed = 0;
         timeVariables.updateTimeVariables(timeStepsElapsed, timeParameters);
         //// Store and reset model states
@@ -748,28 +748,28 @@ public class EnergyModel extends Agent implements I_EnergyData {
             GN.resetStates(timeParameters);
         }
 
-        for (ConnectionOwner CO : addedConnectionOwners) {
-            CO.resetStates();
+        for (ConnectionOwner connectionOwner : addedConnectionOwners) {
+            connectionOwner.resetStates();
         }
 
-        for (EnergyCoop EC : energyCoops) {
-            if (EC.rapidRunData != null) {
+        for (EnergyCoop energyCoop : energyCoops) {
+            if (energyCoop.rapidRunData != null) {
                 if (storePreviousRapidRunData) {
-                    EC.previousRunData = EC.rapidRunData;
+                    energyCoop.previousRunData = energyCoop.rapidRunData;
                 }
             }
-            EC.rapidRunData = new RapidRunData(timeParameters, true);
-            EC.rapidRunData.assetsMetaData = EC.liveAssetsMetaData.getClone();
-            EC.rapidRunData.assetsMetaData.saveActiveAssetAndCapacities(EC.getAllChildMemberGridConnections());
-            EC.rapidRunData.connectionMetaData = EC.liveConnectionMetaData.getClone();
-            EC.rapidRunData.setStoreTotalAssetFlows(true);
-            EC.rapidRunData.initializeAccumulators(
-                    EC.liveData.activeEnergyCarriers,
-                    EC.liveData.activeConsumptionEnergyCarriers,
-                    EC.liveData.activeProductionEnergyCarriers,
-                    EC.liveAssetsMetaData.activeAssetFlows
+            energyCoop.rapidRunData = new RapidRunData(timeParameters, true);
+            energyCoop.rapidRunData.assetsMetaData = energyCoop.liveAssetsMetaData.getClone();
+            energyCoop.rapidRunData.assetsMetaData.saveActiveAssetAndCapacities(energyCoop.getAllChildMemberGridConnections());
+            energyCoop.rapidRunData.connectionMetaData = energyCoop.liveConnectionMetaData.getClone();
+            energyCoop.rapidRunData.setStoreTotalAssetFlows(true);
+            energyCoop.rapidRunData.initializeAccumulators(
+                    energyCoop.liveData.activeEnergyCarriers,
+                    energyCoop.liveData.activeConsumptionEnergyCarriers,
+                    energyCoop.liveData.activeProductionEnergyCarriers,
+                    energyCoop.liveAssetsMetaData.activeAssetFlows
             );
-            EC.resetStates();
+            energyCoop.resetStates();
         }
 
         profiles.forEach(p -> p.updateValue(timeParameters.getRunStartTime_h()));
@@ -845,15 +845,15 @@ public class EnergyModel extends Agent implements I_EnergyData {
 
         traceln("---FINISHED YEAR MODEL RUN----");
         //// Return model to previous state to continue simulation run
-        timeStepsElapsed = v_timeStepsElapsed_live;
+        timeStepsElapsed = timeStepsElapsedLive;
         timeVariables.updateTimeVariables(timeStepsElapsed, timeParameters);
 
         for (GridConnection GC : gridConnections) {
             GC.resetStatesAfterRapidRun();
         }
 
-        for (EnergyCoop EC : energyCoops) {
-            EC.resetStatesAfterRapidRun();
+        for (EnergyCoop energyCoop : energyCoops) {
+            energyCoop.resetStatesAfterRapidRun();
         }
 
         isRapidRun = false;
@@ -886,7 +886,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
     public void calculateKeyPerformanceIndicators() {
         gridNodes.forEach(gn -> gn.calculateKeyPerformanceIndicators());
 
-        energyCoops.forEach(ec -> ec.calculateKeyPerformanceIndicators());
+        energyCoops.forEach(energyCoop -> energyCoop.calculateKeyPerformanceIndicators());
         // Totals from accumulators:
         totalElectricityConsumed_MWh = rapidRunData.getTotalElectricityConsumed_MWh();
         totalElectricityProduced_MWh = rapidRunData.getTotalElectricityProduced_MWh();
@@ -1061,7 +1061,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         // Only relevant for deserialisation:
         pausedGridConnections.forEach(GC -> GC.initialize(timeParameters, timeVariables));
 
-        addedConnectionOwners.forEach(CO -> CO.initialize());
+        addedConnectionOwners.forEach(connectionOwner -> connectionOwner.initialize());
         // Initializing Live Data Class
         liveAssetsMetaData.updateActiveAssetData(gridConnections);
         for (GridConnection GC : gridConnections) {
@@ -1073,7 +1073,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         initializePause();
 
         //Needs to happen after initializePause!
-        energyCoops.forEach(EC -> EC.initialize(
+        energyCoops.forEach(energyCoop -> energyCoop.initialize(
                 // Not yet robust when there is no supplier initialized!
                 timeParameters
         ));
@@ -1305,17 +1305,17 @@ public class EnergyModel extends Agent implements I_EnergyData {
             TimeVariables timeVariables
     ) {
         // Connect GCs, connectionOwners and energyCoop and gather data
-        for (Agent CO : energyCoop.coopCustomers) {
-            if (CO instanceof ConnectionOwner) {
-                ((ConnectionOwner) CO).coopParent = null;
-                ((ConnectionOwner) CO).initialize();
+        for (Agent connectionOwner : energyCoop.coopCustomers) {
+            if (connectionOwner instanceof ConnectionOwner) {
+                ((ConnectionOwner) connectionOwner).coopParent = null;
+                ((ConnectionOwner) connectionOwner).initialize();
             }
         }
 
-        for (Agent CO : energyCoop.coopMembers) {
-            if (CO instanceof ConnectionOwner) {
-                ((ConnectionOwner) CO).coopParent = null;
-                ((ConnectionOwner) CO).initialize();
+        for (Agent connectionOwner : energyCoop.coopMembers) {
+            if (connectionOwner instanceof ConnectionOwner) {
+                ((ConnectionOwner) connectionOwner).coopParent = null;
+                ((ConnectionOwner) connectionOwner).initialize();
             }
         }
         // Removing this coop from the list of coops in the GC
@@ -1385,7 +1385,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
                         );
                 }
             }
-            if (e instanceof EAConversionHeatPump hp) {
+            if (e instanceof EAConversionHeatPump heatpump) {
                 switch (((EAConversionHeatPump) e).getAmbientTemperatureType()) {
                     case FIXED:
                         // Do nothing, use preset ambient temp
@@ -1437,17 +1437,17 @@ public class EnergyModel extends Agent implements I_EnergyData {
         double totalHeatProduced_MWh = 0;
         for (EA e : energyAssets) {
             if (e.ownerIsActive()) {
-                double EnergyUsed_kWh = e.getEnergyUsed_kWh();
-                if (EnergyUsed_kWh > 0) {
+                double energyUsed_kWh = e.getEnergyUsed_kWh();
+                if (energyUsed_kWh > 0) {
                     if (e instanceof EAConversionGasCHP) {
-                        totalEnergyUsed_MWh += EnergyUsed_kWh / 1000;
+                        totalEnergyUsed_MWh += energyUsed_kWh / 1000;
                         // electricityProduced_kWh = ((EAConversionGasCHP)e).getElectricityProduced_kWh();
                         // electricityProduced_MWh += electricityProduced_kWh/1000;
                     } else {
-                        totalEnergyUsed_MWh += EnergyUsed_kWh / 1000;
+                        totalEnergyUsed_MWh += energyUsed_kWh / 1000;
                     }
                 } else {
-                    totalEnergyProducedByAssets_MWh -= EnergyUsed_kWh / 1000;
+                    totalEnergyProducedByAssets_MWh -= energyUsed_kWh / 1000;
                     if (e instanceof EABuilding) {
                         traceln("Building has produced more energy than it has used?? Is lossfactor too low?");
                         traceln("Lossfactor: %s", ((EABuilding) e).getLossFactor_WpK());
@@ -1465,7 +1465,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
                     totalEnergyChargedOutsideModel_MWh += ((EAElectricVehicle) e).getEnergyChargedOutsideModelArea_kWh() / 1000;
                 }
                 if (e instanceof EAConversionHeatPump) {
-                    totalHeatProduced_MWh -= EnergyUsed_kWh / 1000;
+                    totalHeatProduced_MWh -= energyUsed_kWh / 1000;
                 }
             }
         }
@@ -1528,9 +1528,9 @@ public class EnergyModel extends Agent implements I_EnergyData {
         // totalSelfConsumedEnergy_MWh.
         // Remaining difference due to different temps of houses start vs end?
         traceln("");
-        for (OL_EnergyCarriers EC : liveData.activeEnergyCarriers) {
-            traceln("Import " + EC.toString() + ": " + rapidRunData.getTotalImport_MWh(EC) + " MWh");
-            traceln("Export " + EC.toString() + ": " + rapidRunData.getTotalExport_MWh(EC) + " MWh");
+        for (OL_EnergyCarriers energyCarrier : liveData.activeEnergyCarriers) {
+            traceln("Import " + energyCarrier.toString() + ": " + rapidRunData.getTotalImport_MWh(energyCarrier) + " MWh");
+            traceln("Export " + energyCarrier.toString() + ": " + rapidRunData.getTotalExport_MWh(energyCarrier) + " MWh");
         }
 
         traceln("");
@@ -1584,7 +1584,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         heatFromEnergyCarrierFlowsMap_kW = new FlowsMap();
         consumptionForHeatingFlowsMap_kW = new FlowsMap();
         // Reconstruct the LiveData class in the EnergyCoops
-        energyCoops.forEach(ec -> ec.startAfterDeserialisation(timeParameters));
+        energyCoops.forEach(energyCoop -> energyCoop.startAfterDeserialisation(timeParameters));
         // Reconstruct the LiveData class in the GridConnections and add EnergyCarriers
         List<GridConnection> allGridConnections = new ArrayList<>(gridConnections);
         allGridConnections.addAll(pausedGridConnections);
@@ -1636,28 +1636,28 @@ public class EnergyModel extends Agent implements I_EnergyData {
     }
 
     public Pair<DataSetMap, DataSetMap> getPeakWeekDataSets() {
-        double[] elecBalance_kW =
+        double[] electricityBalance_kW =
                 rapidRunData.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW();
         double timeStep_h = timeParameters.getTimeStep_h();
         int weekSteps = roundToInt(7 * 24 / timeStep_h);
 
-        int startIdx = roundToInt(rapidRunData.getHighestBalanceWeekStart_h(OL_EnergyCarriers.ELECTRICITY) / timeStep_h);
-        int endIdx = min(startIdx + weekSteps, elecBalance_kW.length);
+        int startIndex = roundToInt(rapidRunData.getHighestBalanceWeekStart_h(OL_EnergyCarriers.ELECTRICITY) / timeStep_h);
+        int endIndex = min(startIndex + weekSteps, electricityBalance_kW.length);
         DataSetMap peakImportWeekAssetFlows = new DataSetMap(OL_AssetFlowCategories.class);
-        for (OL_AssetFlowCategories AC : rapidRunData.assetFlowsAccumulators_kW.keySet()) {
-            double[] assetFlowArray_kW = rapidRunData.assetFlowsAccumulators_kW.get(AC).getTimeSeries_kW();
-            for (int i = startIdx; i < endIdx; i++) {
-                peakImportWeekAssetFlows.get(AC).add(timeParameters.getTimeStep_h() * i, assetFlowArray_kW[i]);
+        for (OL_AssetFlowCategories assetFlowCategory : rapidRunData.assetFlowsAccumulators_kW.keySet()) {
+            double[] assetFlowArray_kW = rapidRunData.assetFlowsAccumulators_kW.get(assetFlowCategory).getTimeSeries_kW();
+            for (int i = startIndex; i < endIndex; i++) {
+                peakImportWeekAssetFlows.get(assetFlowCategory).add(timeParameters.getTimeStep_h() * i, assetFlowArray_kW[i]);
             }
         }
 
-        startIdx = roundToInt(rapidRunData.getLowestBalanceWeekStart_h(OL_EnergyCarriers.ELECTRICITY) / timeStep_h);
-        endIdx = min(startIdx + weekSteps, elecBalance_kW.length);
+        startIndex = roundToInt(rapidRunData.getLowestBalanceWeekStart_h(OL_EnergyCarriers.ELECTRICITY) / timeStep_h);
+        endIndex = min(startIndex + weekSteps, electricityBalance_kW.length);
         DataSetMap peakExportWeekAssetFlows = new DataSetMap(OL_AssetFlowCategories.class);
-        for (OL_AssetFlowCategories AC : rapidRunData.assetFlowsAccumulators_kW.keySet()) {
-            double[] assetFlowArray_kW = rapidRunData.assetFlowsAccumulators_kW.get(AC).getTimeSeries_kW();
-            for (int i = startIdx; i < endIdx; i++) {
-                peakExportWeekAssetFlows.get(AC).add(timeParameters.getTimeStep_h() * i, assetFlowArray_kW[i]);
+        for (OL_AssetFlowCategories assetFlowCategory : rapidRunData.assetFlowsAccumulators_kW.keySet()) {
+            double[] assetFlowArray_kW = rapidRunData.assetFlowsAccumulators_kW.get(assetFlowCategory).getTimeSeries_kW();
+            for (int i = startIndex; i < endIndex; i++) {
+                peakExportWeekAssetFlows.get(assetFlowCategory).add(timeParameters.getTimeStep_h() * i, assetFlowArray_kW[i]);
             }
         }
 
@@ -1675,8 +1675,8 @@ public class EnergyModel extends Agent implements I_EnergyData {
     void runAggregators() {
         // Function used to perform central management functions (like setpoint battery steering)
         // Run energy coop aggrator
-        for (EnergyCoop EC : energyCoops) {
-            EC.operateAggregatorEnergyManagement(timeVariables);
+        for (EnergyCoop energyCoop : energyCoops) {
+            energyCoop.operateAggregatorEnergyManagement(timeVariables);
         }
     }
 
@@ -1695,7 +1695,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         // The trip trackers restart from the clock, which runTimestep only moves after this.
         timeVariables.updateTimeVariables(timeStepsElapsed, timeParameters);
         gridConnections.forEach(GC -> GC.restartTripTrackers(timeVariables));
-        getAllGridConnections().forEach(GC -> GC.chargingSessions.forEach(cs -> cs.restartSessionIndex(GC.chargePoint)));
+        getAllGridConnections().forEach(GC -> GC.chargingSessions.forEach(chargingSession -> chargingSession.restartSessionIndex(GC.chargePoint)));
         clearAllLiveDatasets();
         traceln("The simulation has been looped.");
     }
@@ -1706,7 +1706,7 @@ public class EnergyModel extends Agent implements I_EnergyData {
         // Energy Model
         liveData.resetLiveDatasets();
         // Energy Coops
-        energyCoops.forEach(EC -> EC.liveData.resetLiveDatasets());
+        energyCoops.forEach(energyCoop -> energyCoop.liveData.resetLiveDatasets());
         // GridConnections
         gridConnections.forEach(GC -> GC.liveData.resetLiveDatasets());
         pausedGridConnections.forEach(GC -> GC.liveData.resetLiveDatasets());

@@ -46,8 +46,8 @@ public class EAAirConditioner extends EAFlex {
         }
     }
 
-    public void turnOnAirConditioner(int nbTimesteps) {
-        this.remainingONtimesteps = nbTimesteps;
+    public void turnOnAirConditioner(int numberOfTimesteps) {
+        this.remainingONtimesteps = numberOfTimesteps;
     }
 
     @Override

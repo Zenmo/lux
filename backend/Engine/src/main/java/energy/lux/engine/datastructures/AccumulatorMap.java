@@ -50,19 +50,19 @@ public class AccumulatorMap<E extends Enum<E>> implements Serializable {
     }
 
     public AccumulatorMap getClone() {
-        AccumulatorMap am = new AccumulatorMap(enumClass);
-        for (var EC : this.enumSet) {
-            am.put(EC, accumulatorArray[EC.ordinal()].getClone());
+        AccumulatorMap accumulatorMap = new AccumulatorMap(enumClass);
+        for (var key : this.enumSet) {
+            accumulatorMap.put(key, accumulatorArray[key.ordinal()].getClone());
         }
-        return am;
+        return accumulatorMap;
     }
 
     public Accumulator get(E key) {
         return accumulatorArray[key.ordinal()];
     }
 
-    public void put(E key, Accumulator acc) {
-        accumulatorArray[key.ordinal()] = acc;
+    public void put(E key, Accumulator accumulator) {
+        accumulatorArray[key.ordinal()] = accumulator;
         enumSet.add(key);
     }
 
@@ -75,11 +75,11 @@ public class AccumulatorMap<E extends Enum<E>> implements Serializable {
     }
 
     public double totalIntegralPositive_kWh() {
-        double totalIntegralPos_kWh = 0.0;
-        for (var EC : enumSet) {
-            totalIntegralPos_kWh += accumulatorArray[EC.ordinal()].getIntegralPositive_kWh();
+        double totalIntegralPositive_kWh = 0.0;
+        for (var key : enumSet) {
+            totalIntegralPositive_kWh += accumulatorArray[key.ordinal()].getIntegralPositive_kWh();
         }
-        return totalIntegralPos_kWh;
+        return totalIntegralPositive_kWh;
     }
 
     public double totalIntegralPositive_MWh() {
@@ -87,11 +87,11 @@ public class AccumulatorMap<E extends Enum<E>> implements Serializable {
     }
 
     public double totalIntegralNegative_kWh() {
-        double totalIntegralNeg_kWh = 0.0;
-        for (var EC : enumSet) {
-            totalIntegralNeg_kWh += accumulatorArray[EC.ordinal()].getIntegralNegative_kWh();
+        double totalIntegralNegative_kWh = 0.0;
+        for (var key : enumSet) {
+            totalIntegralNegative_kWh += accumulatorArray[key.ordinal()].getIntegralNegative_kWh();
         }
-        return totalIntegralNeg_kWh;
+        return totalIntegralNegative_kWh;
     }
 
     public double totalIntegralNegative_MWh() {
@@ -104,89 +104,89 @@ public class AccumulatorMap<E extends Enum<E>> implements Serializable {
     }
 
     public void reset() {
-        for (var EC : enumSet) {
-            accumulatorArray[EC.ordinal()].reset();
+        for (var key : enumSet) {
+            accumulatorArray[key.ordinal()].reset();
         }
     }
 
     public AccumulatorMap<E> add(AccumulatorMap<E> accumulatorMap) {
-        for (var EC : accumulatorMap.enumSet) {
-            if (!this.enumSet.contains(EC)) {
+        for (var key : accumulatorMap.enumSet) {
+            if (!this.enumSet.contains(key)) {
                 // make a new one?
                 traceln("this enumSet: " + this.enumSet);
                 traceln("other enumSet: " + accumulatorMap.enumSet);
                 throw new RuntimeException("Tried to add two AccumulatorMaps without matching keys.");
             }
-            this.get(EC).add(accumulatorMap.get(EC));
+            this.get(key).add(accumulatorMap.get(key));
         }
         return this;
     }
 
     public AccumulatorMap<E> subtract(AccumulatorMap<E> accumulatorMap) {
-        for (var EC : accumulatorMap.enumSet) {
-            if (!this.enumSet.contains(EC)) {
+        for (var key : accumulatorMap.enumSet) {
+            if (!this.enumSet.contains(key)) {
                 // make a new one?
                 throw new RuntimeException("Tried to subtract two AccumulatorMaps without matching keys.");
             }
-            this.get(EC).subtract(accumulatorMap.get(EC));
+            this.get(key).subtract(accumulatorMap.get(key));
         }
         return this;
     }
 
     public DataSetMap getDataSetMap(double startTime_h) {
-        DataSetMap dsm = new DataSetMap(this.enumClass);
-        for (var EC : this.enumSet) {
-            dsm.put(EC, this.get(EC).getDataSet(startTime_h));
+        DataSetMap dataSetMap = new DataSetMap(this.enumClass);
+        for (var key : this.enumSet) {
+            dataSetMap.put(key, this.get(key).getDataSet(startTime_h));
         }
-        return dsm;
+        return dataSetMap;
     }
 
     public DataSetMap getDataSetMap(double startTime_h, double dataSetSignalResolution_h) {
-        DataSetMap dsm = new DataSetMap(this.enumClass);
-        for (var EC : this.enumSet) {
-            dsm.put(EC, this.get(EC).getDataSet(startTime_h, dataSetSignalResolution_h));
+        DataSetMap dataSetMap = new DataSetMap(this.enumClass);
+        for (var key : this.enumSet) {
+            dataSetMap.put(key, this.get(key).getDataSet(startTime_h, dataSetSignalResolution_h));
         }
-        return dsm;
+        return dataSetMap;
     }
 
     public String toString() {
         if (this.accumulatorArray.length == 0) {
             return "{}";
         }
-        StringBuilder sb = new StringBuilder();
-        sb.append('{');
+        StringBuilder stringBuilder = new StringBuilder();
+        stringBuilder.append('{');
         for (E key : this.enumSet) {
-            Accumulator acc = this.get(key);
+            Accumulator accumulator = this.get(key);
             // double value = this.get(key);
-            if (acc.getIntegral_kWh() == 0.0) {
+            if (accumulator.getIntegral_kWh() == 0.0) {
                 continue;
             }
 
-            sb.append(key);
-            sb.append(" ");
-            sb.append(acc.toString());
-            // sb.append(" = ");
-            // sb.append(value);
-            sb.append(", ");
+            stringBuilder.append(key);
+            stringBuilder.append(" ");
+            stringBuilder.append(accumulator.toString());
+            // stringBuilder.append(" = ");
+            // stringBuilder.append(value);
+            stringBuilder.append(", ");
         }
-        // sb.delete(sb.length()-2, sb.length());
-        sb.append('}');
-        return sb.toString();
+        // stringBuilder.delete(stringBuilder.length()-2, stringBuilder.length());
+        stringBuilder.append('}');
+        return stringBuilder.toString();
     }
 
     /*
   public double totalSum() {
   	double totalSum = 0.0;
   	for (var EC : energyCarrierList) {
-  		totalSum += accumulatorArray[EC.ordinal()].getSum();
+  		totalSum += accumulatorArray[key.ordinal()].getSum();
   	}
   	return totalSum;
   }
   */
     public double totalIntegral_kWh() {
         double totalIntegral_kWh = 0.0;
-        for (var EC : enumSet) {
-            totalIntegral_kWh += accumulatorArray[EC.ordinal()].getIntegral_kWh();
+        for (var key : enumSet) {
+            totalIntegral_kWh += accumulatorArray[key.ordinal()].getIntegral_kWh();
         }
         return totalIntegral_kWh;
     }

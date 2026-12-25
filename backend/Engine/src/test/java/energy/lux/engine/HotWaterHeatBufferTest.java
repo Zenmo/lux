@@ -93,12 +93,12 @@ public class HotWaterHeatBufferTest {
     }
 
     private static GCHouse house() {
-        EnergyModel em = new EnergyModel();
-        em.timeParameters = TIME_PARAMETERS;
-        em.timeVariables = new TimeVariables(0, TIME_PARAMETERS);
-        em.isInitialized = true;
-        GCHouse house = em.addHouse();
-        house.energyModel = em;
+        EnergyModel energyModel = new EnergyModel();
+        energyModel.timeParameters = TIME_PARAMETERS;
+        energyModel.timeVariables = new TimeVariables(0, TIME_PARAMETERS);
+        energyModel.isInitialized = true;
+        GCHouse house = energyModel.addHouse();
+        house.energyModel = energyModel;
         house.onCreate();
         house.gridConnectionID = "HOUSE";
         house.isActive = true;

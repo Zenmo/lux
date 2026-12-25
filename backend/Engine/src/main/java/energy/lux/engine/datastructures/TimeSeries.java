@@ -69,14 +69,14 @@ public class TimeSeries implements Serializable {
     }
 
     public TimeSeries getClone() {
-        TimeSeries ts = new TimeSeries(this.signalResolution_h, this.duration_h);
-        ts.timeStep_h = this.timeStep_h;
-        ts.timeSeries = this.timeSeries.clone();
-        ts.maximum = this.maximum;
-        ts.minimum = this.minimum;
-        ts.numberOfStepsAdded = this.numberOfStepsAdded;
-        ts.numberOfStepsAddedThisEntry = this.numberOfStepsAddedThisEntry;
-        return ts;
+        TimeSeries clonedTimeSeries = new TimeSeries(this.signalResolution_h, this.duration_h);
+        clonedTimeSeries.timeStep_h = this.timeStep_h;
+        clonedTimeSeries.timeSeries = this.timeSeries.clone();
+        clonedTimeSeries.maximum = this.maximum;
+        clonedTimeSeries.minimum = this.minimum;
+        clonedTimeSeries.numberOfStepsAdded = this.numberOfStepsAdded;
+        clonedTimeSeries.numberOfStepsAddedThisEntry = this.numberOfStepsAddedThisEntry;
+        return clonedTimeSeries;
     }
 
     public void addStep(double value) {
@@ -139,10 +139,10 @@ public class TimeSeries implements Serializable {
         return duration_h;
     }
 
-    public TimeSeries add(TimeSeries zts) {
-        if ((this.duration_h == zts.duration_h) && (this.signalResolution_h == zts.signalResolution_h)) {
+    public TimeSeries add(TimeSeries otherTimeSeries) {
+        if ((this.duration_h == otherTimeSeries.duration_h) && (this.signalResolution_h == otherTimeSeries.signalResolution_h)) {
             for (int i = 0; i < this.timeSeries.length; i++) {
-                this.timeSeries[i] += zts.timeSeries[i];
+                this.timeSeries[i] += otherTimeSeries.timeSeries[i];
             }
         } else {
             throw new RuntimeException("Impossible to add these incompatible timeSeries");
@@ -150,10 +150,10 @@ public class TimeSeries implements Serializable {
         return this;
     }
 
-    public TimeSeries subtract(TimeSeries zts) {
-        if ((this.duration_h == zts.duration_h) && (this.signalResolution_h == zts.signalResolution_h)) {
+    public TimeSeries subtract(TimeSeries otherTimeSeries) {
+        if ((this.duration_h == otherTimeSeries.duration_h) && (this.signalResolution_h == otherTimeSeries.signalResolution_h)) {
             for (int i = 0; i < this.timeSeries.length; i++) {
-                this.timeSeries[i] -= zts.timeSeries[i];
+                this.timeSeries[i] -= otherTimeSeries.timeSeries[i];
             }
         } else {
             throw new RuntimeException("Impossible to subtract these incompatible timeSeries");
@@ -162,30 +162,30 @@ public class TimeSeries implements Serializable {
     }
 
     public DataSet getDataSet(double startTime_h) {
-        DataSet ds = new DataSet(timeSeries.length);
+        DataSet dataSet = new DataSet(timeSeries.length);
         for (int i = 0; i < timeSeries.length; i++) {
-            ds.add(startTime_h + i * this.signalResolution_h, this.timeSeries[i]);
+            dataSet.add(startTime_h + i * this.signalResolution_h, this.timeSeries[i]);
         }
 
-        return ds;
+        return dataSet;
     }
 
-    public DataSet getDataSet(double startTime_h, double accStartTime_h, double accEndTime_h) {
-        double dataSetDuration_h = accEndTime_h - accStartTime_h;
+    public DataSet getDataSet(double startTime_h, double accumulatorStartTime_h, double accumulatorEndTime_h) {
+        double dataSetDuration_h = accumulatorEndTime_h - accumulatorStartTime_h;
         if (dataSetDuration_h > duration_h) {
             throw new RuntimeException("Too long dataSet interval requested from Accumulator.getDataSet().");
         }
-        int startIdx = roundToInt(accStartTime_h / this.signalResolution_h);
-        int endIdx = roundToInt(accEndTime_h / this.signalResolution_h);
-        startIdx = max(0, startIdx);
-        // endIdx = max(endIdx, roundToInt(dataSetDuration_h/signalResolution_h));
-        endIdx = min(endIdx, roundToInt(duration_h / signalResolution_h));
-        // startIdx = min(startIdx, endIdx - roundToInt(dataSetDuration_h/signalResolution_h));
-        DataSet ds = new DataSet(endIdx - startIdx);
-        for (int i = startIdx; i < endIdx; i++) {
-            ds.add(startTime_h + i * this.signalResolution_h, roundToDecimal(this.timeSeries[i], 3));
+        int startIndex = roundToInt(accumulatorStartTime_h / this.signalResolution_h);
+        int endIndex = roundToInt(accumulatorEndTime_h / this.signalResolution_h);
+        startIndex = max(0, startIndex);
+        // endIndex = max(endIndex, roundToInt(dataSetDuration_h/signalResolution_h));
+        endIndex = min(endIndex, roundToInt(duration_h / signalResolution_h));
+        // startIndex = min(startIndex, endIndex - roundToInt(dataSetDuration_h/signalResolution_h));
+        DataSet dataSet = new DataSet(endIndex - startIndex);
+        for (int i = startIndex; i < endIndex; i++) {
+            dataSet.add(startTime_h + i * this.signalResolution_h, roundToDecimal(this.timeSeries[i], 3));
         }
-        return ds;
+        return dataSet;
     }
 
     public int getLength() {
@@ -194,11 +194,11 @@ public class TimeSeries implements Serializable {
 
     @Override
     public String toString() {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder stringBuilder = new StringBuilder();
 
-        sb.append("TimeSeries, current number of steps in time-series: ");
-        sb.append(this.numberOfStepsAdded);
+        stringBuilder.append("TimeSeries, current number of steps in time-series: ");
+        stringBuilder.append(this.numberOfStepsAdded);
 
-        return sb.toString();
+        return stringBuilder.toString();
     }
 }

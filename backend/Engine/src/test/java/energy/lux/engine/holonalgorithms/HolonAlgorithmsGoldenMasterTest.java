@@ -69,14 +69,14 @@ public class HolonAlgorithmsGoldenMasterTest {
         SyntheticDay day = SyntheticDay.generate(random);
         double maximumPower_kW = 3 + 7 * random.nextDouble();
         double storageCapacity_kWh = 5 + 15 * random.nextDouble();
-        double initialSOC_fr = 0.1 + 0.8 * random.nextDouble();
+        double initialStateOfCharge_fr = 0.1 + 0.8 * random.nextDouble();
         double efficiency_fr = 0.88 + 0.08 * random.nextDouble();
 
         VirtualBattery battery = new VirtualBattery(
                 maximumPower_kW,
                 maximumPower_kW / powerStepsNumber,
                 storageCapacity_kWh,
-                initialSOC_fr,
+                initialStateOfCharge_fr,
                 efficiency_fr,
                 efficiency_fr,
                 timeStep_h,

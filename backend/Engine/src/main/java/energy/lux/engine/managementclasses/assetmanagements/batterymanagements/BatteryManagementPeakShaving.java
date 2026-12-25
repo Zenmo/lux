@@ -47,9 +47,9 @@ public class BatteryManagementPeakShaving implements I_BatteryManagement {
         }
     }
 
-    public BatteryManagementPeakShaving(GridConnection gc, double SOC_setpoint_fr, double feedbackGain_fr) {
+    public BatteryManagementPeakShaving(GridConnection gc, double stateOfChargeSetpoint_fr, double feedbackGain_fr) {
         this.gc = gc;
-        this.stateOfChargeSetpoint_fr = SOC_setpoint_fr;
+        this.stateOfChargeSetpoint_fr = stateOfChargeSetpoint_fr;
         this.feedbackGain_fr = feedbackGain_fr;
         if (gc instanceof GCGridBattery) {
             target = null;
@@ -110,14 +110,14 @@ public class BatteryManagementPeakShaving implements I_BatteryManagement {
             double chargeSetpoint_kW =
                     (stateOfChargeSetpoint_fr - gc.batteryAsset.getCurrentStateOfCharge_fr()) * feedbackGain_kWpSOC;
             // Try to stay within the target connection capacity
-            double v_allowedDeliveryCapacity_kW = getDeliveryCapacity_kW();
-            double v_allowedFeedinCapacity_kW = getFeedinCapacity_kW();
+            double allowedDeliveryCapacity_kW = getDeliveryCapacity_kW();
+            double allowedFeedinCapacity_kW = getFeedinCapacity_kW();
             double balanceElectricity_kW = getBalanceElectricity_kW();
             double availableChargePower_kW =
                     // Max battery charging power within safety margins
-            v_allowedDeliveryCapacity_kW - balanceElectricity_kW;
+            allowedDeliveryCapacity_kW - balanceElectricity_kW;
             double availableDischargePower_kW =
-                    v_allowedFeedinCapacity_kW
+                    allowedFeedinCapacity_kW
                     + balanceElectricity_kW // Max discharging power within safety margins
             ;
 

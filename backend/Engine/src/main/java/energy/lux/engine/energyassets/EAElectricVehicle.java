@@ -138,13 +138,13 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
         double // capped between -1 and 1. (does already happen in
         chargeSetpoint_kW = ratioOfChargeCapacity_r * this.capacityElectric_kW * vehicleScaling;
         // updateAllFlows()!)
-        double boundedSOC_fr = min(1, max(0, stateOfCharge_fr));
+        double boundedStateOfCharge_fr = min(1, max(0, stateOfCharge_fr));
         double chargePower_kW = max(
                 min(
                         chargeSetpoint_kW,
-                        (1 - boundedSOC_fr) * storageCapacity_kWh * vehicleScaling / this.timeParameters.getTimeStep_h()
+                        (1 - boundedStateOfCharge_fr) * storageCapacity_kWh * vehicleScaling / this.timeParameters.getTimeStep_h()
                 ),
-                -boundedSOC_fr * storageCapacity_kWh * vehicleScaling / this.timeParameters
+                -boundedStateOfCharge_fr * storageCapacity_kWh * vehicleScaling / this.timeParameters
                     // Limit charge power to stay within SoC 0-100
                     .getTimeStep_h()
         );
@@ -198,7 +198,7 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
         }
     }
 
-    public boolean endTrip(double tripDist_km) {
+    public boolean endTrip(double tripDistance_km) {
         if (available) {
             traceln("Trip not ended because EV never left!");
             return false;
@@ -206,14 +206,14 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
             this.available = true;
             return true;
         } else {
-            // mileage_km += tripDist_km;
-            double consumption_fr = (tripDist_km * energyConsumption_kWhpkm) / (storageCapacity_kWh);
+            // mileage_km += tripDistance_km;
+            double consumption_fr = (tripDistance_km * energyConsumption_kWhpkm) / (storageCapacity_kWh);
             // traceln("EAElectricVehicle.endTrip(), trip consumption: %s [pct of SoC], specific consumption kWh/km:
             // %s", 100*consumption_fr, energyConsumption_kWhpkm);
-            stateOfCharge_fr -= (tripDist_km * vehicleScaling * energyConsumption_kWhpkm) / (storageCapacity_kWh * vehicleScaling);
+            stateOfCharge_fr -= (tripDistance_km * vehicleScaling * energyConsumption_kWhpkm) / (storageCapacity_kWh * vehicleScaling);
 
-            energyUsed_kWh += tripDist_km * vehicleScaling * energyConsumption_kWhpkm;
-            energyUse_kW += tripDist_km * vehicleScaling * energyConsumption_kWhpkm / this.timeParameters.getTimeStep_h();
+            energyUsed_kWh += tripDistance_km * vehicleScaling * energyConsumption_kWhpkm;
+            energyUse_kW += tripDistance_km * vehicleScaling * energyConsumption_kWhpkm / this.timeParameters.getTimeStep_h();
             if (stateOfCharge_fr < 0) {
                 traceln(
                         "EV of type: "
@@ -249,12 +249,12 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
         double distanceScaling_fr = this.tripTracker.getDistanceScaling_fr();
         List<TripRecord> trips = this.tripTracker.getTripsStartingBetween_h(from_h, to_h);
         Optional<TripRecord> tripAfterTheLast = this.tripTracker.getFirstTripStartingAtOrAfter_h(to_h);
-        List<ElectricVehicleTrip> evTrips = new ArrayList<>();
+        List<ElectricVehicleTrip> electricVehicleTrips = new ArrayList<>();
         for (int i = 0; i < trips.size(); i++) {
             Optional<TripRecord> followingTrip = i + 1 < trips.size() ? Optional.of(trips.get(i + 1)) : tripAfterTheLast;
-            evTrips.add(createElectricVehicleTrip(trips.get(i), followingTrip, distanceScaling_fr));
+            electricVehicleTrips.add(createElectricVehicleTrip(trips.get(i), followingTrip, distanceScaling_fr));
         }
-        return evTrips;
+        return electricVehicleTrips;
     }
 
     /**
@@ -377,8 +377,8 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
         return max(0, this.getEnergyNeedForNextTrip_kWh() - this.getCurrentStateOfCharge_kWh());
     }
 
-    public double getRemainingAverageChargingDemand_kW(double t_h) {
-        return getLeaveTime_h() > t_h ? getRemainingChargeDemand_kWh() / (getLeaveTime_h() - t_h) : 0;
+    public double getRemainingAverageChargingDemand_kW(double time_h) {
+        return getLeaveTime_h() > time_h ? getRemainingChargeDemand_kWh() / (getLeaveTime_h() - time_h) : 0;
     }
 
     public double getChargingTimeToFull_MIN() {
@@ -435,17 +435,17 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
 
     @Override
     public String toString() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("SOC = " + roundToDecimal(this.stateOfCharge_fr, 2));
-        sb.append(", ");
-        sb.append("storageCapacity_kWh = " + this.storageCapacity_kWh);
-        sb.append(", ");
-        sb.append("chargingCapacity_kW = " + this.capacityElectric_kW);
-        sb.append(", ");
-        sb.append("charged_kWh = " + roundToDecimal(this.charged_kWh, 2));
-        sb.append(", ");
-        sb.append("vehicleScaling = " + this.vehicleScaling);
-        return sb.toString();
+        StringBuilder stringBuilder = new StringBuilder();
+        stringBuilder.append("SOC = " + roundToDecimal(this.stateOfCharge_fr, 2));
+        stringBuilder.append(", ");
+        stringBuilder.append("storageCapacity_kWh = " + this.storageCapacity_kWh);
+        stringBuilder.append(", ");
+        stringBuilder.append("chargingCapacity_kW = " + this.capacityElectric_kW);
+        stringBuilder.append(", ");
+        stringBuilder.append("charged_kWh = " + roundToDecimal(this.charged_kWh, 2));
+        stringBuilder.append(", ");
+        stringBuilder.append("vehicleScaling = " + this.vehicleScaling);
+        return stringBuilder.toString();
     }
 
     // Methods from I_Vehicle

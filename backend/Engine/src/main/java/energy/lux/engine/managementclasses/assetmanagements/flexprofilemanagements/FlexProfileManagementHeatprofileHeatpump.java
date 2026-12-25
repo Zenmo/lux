@@ -81,13 +81,13 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
     }
 
     // Setters
-    public void setMaximumFlexProfileShift_fr(double maxFlexProfileShift_fr) {
-        if (maxFlexProfileShift_fr < 0) {
+    public void setMaximumFlexProfileShift_fr(double maximumFlexProfileShift_fr) {
+        if (maximumFlexProfileShift_fr < 0) {
             throw new RuntimeException(
                     "Trying to set the max flex profile shift of FlexProfileManagementHeatprofileHeatpump to a negative value, not allowed!"
             );
         }
-        this.maximumFlexProfileShift_fr = maxFlexProfileShift_fr;
+        this.maximumFlexProfileShift_fr = maximumFlexProfileShift_fr;
     }
 
     //// Store and reset states
@@ -131,18 +131,18 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
         // Calculate the actual power the heating asset would use (by calculating the efficiency) and
         // add to nettoBalance_kW
         EAConversionHeatPump heatPump = (EAConversionHeatPump) gc.heatingAssets.get(0);
-        double[] invCOP = new double[numberOfTimeSteps];
+        double[] inverseCoefficientOfPerformance = new double[numberOfTimeSteps];
         // Todo -> Make work for other ambient temp types!
         ProfilePointer ambientTemperatures = gc.energyModel.ambientTemperatureProfilePointer_degC;
         for (int i = 0; i < numberOfTimeSteps; i++) {
-            invCOP[i] = 1.0 / heatPump.calculateCoefficientOfPerformance(
+            inverseCoefficientOfPerformance[i] = 1.0 / heatPump.calculateCoefficientOfPerformance(
                     heatPump.getOutputTemperature_degC(),
                     ambientTemperatures.getValue(timeVariables.getTime_h() + i * timeParameters.getTimeStep_h())
             );
         }
         originalFlexprofileNettoElectricityBalance_kW = LUXMath.multiplyArrays(
                 originalFlexprofileNettoHeatBalance_kW,
-                invCOP
+                inverseCoefficientOfPerformance
         );
         // Calculate total
         double[] totalElectricityBalanceForecast_kW =
@@ -151,7 +151,7 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
         double[] newFlexProfileSetpointArray = new double[numberOfTimeSteps];
         // --- Peak shaving + self-consumption via water-filling, total heat is conserved ---
         // One "water level" W on the total electricity curve does everything:
-        // total[i] = base[i] + flexElec[i] * f[i]
+        // total[i] = base[i] + flexElectricity[i] * f[i]
         // Steps that can reach W settle at total[i] = W; steps that can't are pinned
         // at their shift limit (f = L or f = U). Raising W pours the fixed heat budget
         // into the lowest valleys first -> (a) minimises the peak and (b) fills the
@@ -161,7 +161,7 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
         final double U = 1.0 + maximumFlexProfileShift_fr;
 
         final double[] base = nettoBalanceForecastElectricity_kW;
-        final double[] flexElec = originalFlexprofileNettoElectricityBalance_kW;
+        final double[] flexElectricity = originalFlexprofileNettoElectricityBalance_kW;
         final double[] heat = originalFlexprofileNettoHeatBalance_kW;
         // Heat to preserve over the horizon (== the sum at f == 1 everywhere).
         double totalHeatTarget = 0.0;
@@ -172,11 +172,11 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
         double wLow = Double.POSITIVE_INFINITY, wHigh = Double.NEGATIVE_INFINITY;
         for (int i = 0; i < numberOfTimeSteps; i++) {
             // no electricity coupling, no heat
-            if (flexElec[i] == 0.0) {
+            if (flexElectricity[i] == 0.0) {
                 continue;
             }
-            double tA = base[i] + flexElec[i] * L;
-            double tB = base[i] + flexElec[i] * U;
+            double tA = base[i] + flexElectricity[i] * L;
+            double tB = base[i] + flexElectricity[i] * U;
             wLow = min(wLow, min(tA, tB));
             wHigh = max(wHigh, max(tA, tB));
         }
@@ -184,35 +184,35 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
         double level = 1.0;
         if (wLow <= wHigh) {
             // sum_i heat[i]*f(W) is monotonically increasing in W (per-step slope is
-            // heat[i]/flexElec[i] == COP[i] > 0), so binary-search the W that conserves heat.
-            double lo = wLow, hi = wHigh;
-            for (int iter = 0; iter < 200 && (hi - lo) > 1e-9; iter++) {
-                double mid = 0.5 * (lo + hi);
+            // heat[i]/flexElectricity[i] == COP[i] > 0), so binary-search the W that conserves heat.
+            double low = wLow, high = wHigh;
+            for (int iteration = 0; iteration < 200 && (high - low) > 1e-9; iteration++) {
+                double middle = 0.5 * (low + high);
                 double heatSum = 0.0;
                 for (int i = 0; i < numberOfTimeSteps; i++) {
-                    if (flexElec[i] == 0.0) {
+                    if (flexElectricity[i] == 0.0) {
                         continue;
                     }
-                    double f = (mid - base[i]) / flexElec[i];
+                    double f = (middle - base[i]) / flexElectricity[i];
                     f = max(L, min(U, f));
                     heatSum += heat[i] * f;
                 }
                 if (heatSum >= totalHeatTarget) {
-                    hi = mid;
+                    high = middle;
                 } else {
-                    lo = mid;
+                    low = middle;
                 }
             }
-            level = 0.5 * (lo + hi);
+            level = 0.5 * (low + high);
         }
         // Materialise the power fractions at the solved level.
         for (int i = 0; i < numberOfTimeSteps; i++) {
-            if (flexElec[i] == 0.0) {
+            if (flexElectricity[i] == 0.0) {
                 // nothing to shift here
                 newFlexProfileSetpointArray[i] = 1.0;
                 continue;
             }
-            double f = (level - base[i]) / flexElec[i];
+            double f = (level - base[i]) / flexElectricity[i];
             newFlexProfileSetpointArray[i] = max(L, min(U, f));
         }
         // Store new array

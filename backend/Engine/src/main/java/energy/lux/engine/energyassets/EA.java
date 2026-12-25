@@ -122,8 +122,8 @@ public abstract class EA implements Cloneable, I_StoreStatesAndReset {
         this.energyAssetType = assetType;
     }
 
-    public void setAssetFlowCategory(OL_AssetFlowCategories assetFlowCat) {
-        this.assetFlowCategory = assetFlowCat;
+    public void setAssetFlowCategory(OL_AssetFlowCategories assetFlowCategory) {
+        this.assetFlowCategory = assetFlowCategory;
     }
 
     protected void setOwner(I_AssetOwner owner) {

@@ -169,7 +169,7 @@ public class EAFuelVehicle extends EAFixed implements I_Vehicle {
         }
     }
 
-    public boolean endTrip(double tripDist_km) {
+    public boolean endTrip(double tripDistance_km) {
         if (available) {
             traceln("Trip not ended because vehicle never left!");
             return false;
@@ -183,12 +183,12 @@ public class EAFuelVehicle extends EAFixed implements I_Vehicle {
         this.available = available;
     }
 
-    public boolean progressTrip(double marginalTripDist_km) {
+    public boolean progressTrip(double marginalTripDistance_km) {
         if (available) {
             traceln("Trip not updated because vehicle never left!");
             return false;
         } else {
-            double energyUsedThisTimestep_kWh = marginalTripDist_km * vehicleScaling * energyConsumption_kWhpkm;
+            double energyUsedThisTimestep_kWh = marginalTripDistance_km * vehicleScaling * energyConsumption_kWhpkm;
             energyUsed_kWh += energyUsedThisTimestep_kWh;
             energyUse_kW += energyUsedThisTimestep_kWh / timeParameters.getTimeStep_h();
             return true;

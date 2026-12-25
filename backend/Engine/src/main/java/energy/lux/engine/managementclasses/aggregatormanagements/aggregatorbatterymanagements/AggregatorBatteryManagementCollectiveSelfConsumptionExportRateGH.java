@@ -67,16 +67,16 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH
         double remainingSumOfChargeSetpoints_kW = collectiveChargeSetpoint_kW;
         // Divide setpoint proportional to feedin power per GC
         for (GridConnection GC : memberedGCWithSetpointBatteries) {
-            double GC_Setpoint_kW = 0;
+            double setpointGC_kW = 0;
             if (collectiveChargeSetpoint_kW > 0) {
-                GC_Setpoint_kW = collectiveChargeSetpoint_kW * max(
+                setpointGC_kW = collectiveChargeSetpoint_kW * max(
                         0,
                         -GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY)
                 ) / // Divide summed charge-power proportional to feedin power
                 totalCurrentFeedin_kW;
                 // on each GC.
             } else if (collectiveChargeSetpoint_kW < 0) {
-                GC_Setpoint_kW = collectiveChargeSetpoint_kW * max(
+                setpointGC_kW = collectiveChargeSetpoint_kW * max(
                         0,
                         GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY)
                 ) / // Divide summed charge-power proportional to delivery
@@ -84,23 +84,23 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH
                 // power on each GC.
             }
             remainingSumOfChargeSetpoints_kW -= ((BatteryManagementExternalSetpoint) GC.getBatteryManagement())
-                .setChargeSetpoint_kW(GC_Setpoint_kW);
+                .setChargeSetpoint_kW(setpointGC_kW);
         }
         // If some of the batteries are full, try distribute remaining charge setpoint over all
         // batteries, proportional to batterysize
         if (Math.abs(remainingSumOfChargeSetpoints_kW) > 0.01) {
             // traceln("Dividing positive charge power proportional to battery size");
-            double chargeSetpointToBeDevided_kW = remainingSumOfChargeSetpoints_kW;
+            double chargeSetpointToBeDivided_kW = remainingSumOfChargeSetpoints_kW;
             for (GridConnection GC : memberedGCWithSetpointBatteries) {
-                double GC_addedSetpoint_kW =
-                        chargeSetpointToBeDevided_kW * (GC.batteryAsset
+                double addedSetpointGC_kW =
+                        chargeSetpointToBeDivided_kW * (GC.batteryAsset
                     // Divide summed charge-power proportional to
                     .getStorageCapacity_kWh() / sumOfBatteryCapacities_kWh);
                 // battery size on each GC.
-                double GC_currentSetpoint_kW =
+                double currentSetpointGC_kW =
                         ((BatteryManagementExternalSetpoint) GC.getBatteryManagement()).getChargeSetpoint_kW();
                 remainingSumOfChargeSetpoints_kW -= (((BatteryManagementExternalSetpoint) GC.getBatteryManagement())
-                    .setChargeSetpoint_kW(GC_addedSetpoint_kW + GC_currentSetpoint_kW) - GC_currentSetpoint_kW);
+                    .setChargeSetpoint_kW(addedSetpointGC_kW + currentSetpointGC_kW) - currentSetpointGC_kW);
             }
         }
     }

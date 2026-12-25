@@ -88,19 +88,19 @@ public class ConnectionMetaData {
     }
 
     public double getCurrentSharedFeedinCapacity_kW() {
-        return sum(capacitySharingContracts, csc -> csc.getCurrentSharedFeedinCapacity_kW((GridConnection) parentAgent));
+        return sum(capacitySharingContracts, capacitySharingContract -> capacitySharingContract.getCurrentSharedFeedinCapacity_kW((GridConnection) parentAgent));
     }
 
     public double getSharedDeliveryCapacityAtHourOfWeekendDay_kW(int hourOfDay) {
-        return sum(capacitySharingContracts, csc -> csc.getSharedDeliveryCapacityAtHourOfWeekendDay_kW(hourOfDay));
+        return sum(capacitySharingContracts, capacitySharingContract -> capacitySharingContract.getSharedDeliveryCapacityAtHourOfWeekendDay_kW(hourOfDay));
     }
 
     public double getSharedFeedinCapacityAtHourOfWeekDay_kW(int hourOfDay) {
-        return sum(capacitySharingContracts, csc -> csc.getSharedFeedinCapacityAtHourOfWeekDay_kW(hourOfDay));
+        return sum(capacitySharingContracts, capacitySharingContract -> capacitySharingContract.getSharedFeedinCapacityAtHourOfWeekDay_kW(hourOfDay));
     }
 
     public double getSharedFeedinCapacityAtHourOfWeekendDay_kW(int hourOfDay) {
-        return sum(capacitySharingContracts, csc -> csc.getSharedFeedinCapacityAtHourOfWeekendDay_kW(hourOfDay));
+        return sum(capacitySharingContracts, capacitySharingContract -> capacitySharingContract.getSharedFeedinCapacityAtHourOfWeekendDay_kW(hourOfDay));
     }
 
     public double getDefaultContractedFeedinCapacity_kW() {
@@ -217,12 +217,12 @@ public class ConnectionMetaData {
 
     // Update capacity sharing contract
     public void updateGridCapacitySharingManager(TimeVariables timeVariables) {
-        capacitySharingContracts.forEach(csc -> csc.update((GridConnection) parentAgent, timeVariables));
+        capacitySharingContracts.forEach(capacitySharingContract -> capacitySharingContract.update((GridConnection) parentAgent, timeVariables));
     }
 
     // Get shared capacity
     public double getCurrentSharedDeliveryCapacity_kW() {
-        return sum(capacitySharingContracts, csc -> csc.getCurrentSharedDeliveryCapacity_kW(
+        return sum(capacitySharingContracts, capacitySharingContract -> capacitySharingContract.getCurrentSharedDeliveryCapacity_kW(
                 (GridConnection) parentAgent
         ));
     }
@@ -248,7 +248,7 @@ public class ConnectionMetaData {
 
     // Capacity sharing at certain time
     public double getSharedDeliveryCapacityAtHourOfWeekDay_kW(int hourOfDay) {
-        return sum(capacitySharingContracts, csc -> csc.getSharedDeliveryCapacityAtHourOfWeekDay_kW(hourOfDay));
+        return sum(capacitySharingContracts, capacitySharingContract -> capacitySharingContract.getSharedDeliveryCapacityAtHourOfWeekDay_kW(hourOfDay));
     }
 
     // Get only default contracted capacity

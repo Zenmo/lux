@@ -66,8 +66,8 @@ public class CompanyScenarioCurrent implements Serializable {
         this.currentPV_kW = currentPV_kW;
     }
 
-    public void setCurrentPVOrientation(OL_PVOrientation currentPV_orientation) {
-        this.currentPVOrientation = currentPV_orientation;
+    public void setCurrentPVOrientation(OL_PVOrientation currentPVOrientation) {
+        this.currentPVOrientation = currentPVOrientation;
     }
 
     public void setCurrentWind_kW(Float currentWind_kW) {
@@ -110,28 +110,28 @@ public class CompanyScenarioCurrent implements Serializable {
         this.currentHydrogenTrucks = currentHydrogenTrucks;
     }
 
-    public void setCurrentElectricCars(Integer currentEVCars) {
-        this.currentElectricCars = currentEVCars;
+    public void setCurrentElectricCars(Integer currentElectricCars) {
+        this.currentElectricCars = currentElectricCars;
     }
 
-    public void setCurrentElectricVans(Integer currentEVVans) {
-        this.currentElectricVans = currentEVVans;
+    public void setCurrentElectricVans(Integer currentElectricVans) {
+        this.currentElectricVans = currentElectricVans;
     }
 
-    public void setCurrentElectricTrucks(Integer currentEVTrucks) {
-        this.currentElectricTrucks = currentEVTrucks;
+    public void setCurrentElectricTrucks(Integer currentElectricTrucks) {
+        this.currentElectricTrucks = currentElectricTrucks;
     }
 
-    public void setCurrentElectricCarChargePower_kW(Double currentEVCarChargePower_kW) {
-        this.currentElectricCarChargePower_kW = currentEVCarChargePower_kW;
+    public void setCurrentElectricCarChargePower_kW(Double currentElectricCarChargePower_kW) {
+        this.currentElectricCarChargePower_kW = currentElectricCarChargePower_kW;
     }
 
-    public void setCurrentElectricVanChargePower_kW(Double currentEVVanChargePower_kW) {
-        this.currentElectricVanChargePower_kW = currentEVVanChargePower_kW;
+    public void setCurrentElectricVanChargePower_kW(Double currentElectricVanChargePower_kW) {
+        this.currentElectricVanChargePower_kW = currentElectricVanChargePower_kW;
     }
 
-    public void setCurrentElectricTruckChargePower_kW(Double currentEVTruckChargePower_kW) {
-        this.currentElectricTruckChargePower_kW = currentEVTruckChargePower_kW;
+    public void setCurrentElectricTruckChargePower_kW(Double currentElectricTruckChargePower_kW) {
+        this.currentElectricTruckChargePower_kW = currentElectricTruckChargePower_kW;
     }
 
     public boolean getIsCurrentlyActive() {

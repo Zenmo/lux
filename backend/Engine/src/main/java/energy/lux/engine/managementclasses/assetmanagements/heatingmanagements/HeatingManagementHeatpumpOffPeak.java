@@ -84,7 +84,7 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
             this.initializeAssets();
             calculatePreHeatParameters(timeVariables);
         }
-        double t_h = timeVariables.getTime_h();
+        double time_h = timeVariables.getTime_h();
         double timeOfDay_h = timeVariables.getTimeOfDay_h();
         // Calculate preheat paramters for the next reduced heating interval
         if (timeOfDay_h == endTimeOfReducedHeatingInterval_hr) {
@@ -136,9 +136,9 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
             // If avg temperature is high enough, keep setpoint
             // at nighttime setpoint.
             currentSetpoint_degC = heatingPreferences.getNightTimeSetPoint_degC();
-            double buildingTemp_degC = building.getCurrentTemperature();
+            double buildingTemperature_degC = building.getCurrentTemperature();
             if (this.airConditioner != null
-                    && buildingTemp_degC > heatingPreferences.getMaximumComfortTemperature_degC()
+                    && buildingTemperature_degC > heatingPreferences.getMaximumComfortTemperature_degC()
                     && !airConditionerActive) {
                 airConditionerActive = true;
             }
@@ -206,19 +206,19 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
 
         double coolingPower_kW = 0;
         if (airConditionerActive) {
-            double deltaT_cooling_degC =
+            double deltaTCooling_degC =
                     (building.getCurrentTemperature() - heatingPreferences.getMaximumComfortTemperature_degC());
-            if (deltaT_cooling_degC < -1) {
+            if (deltaTCooling_degC < -1) {
                 this.airConditionerActive = false;
                 // traceln("Building temp more than 1 degree below maxcomfort, turning off AC!");
             } else {
-                integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + deltaT_cooling_degC * timeParameters
+                integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + deltaTCooling_degC * timeParameters
                     // max(0,...) to prevent buildup of negative
                     .getTimeStep_h());
                 // integrator during warm periods.
                 coolingPower_kW = min(
                         airConditioner.getOutputCapacity_kW(),
-                        max(0, (deltaT_cooling_degC * proportionalGain_kWpDegC * 2
+                        max(0, (deltaTCooling_degC * proportionalGain_kWpDegC * 2
                         // max(0,...), so only cooling allowed, no
                         + integralStateAirConditioner_hDegC * integralGain_kWphDegC))
                 );
@@ -384,29 +384,29 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
     }
 
     private void calculatePreHeatParameters(TimeVariables timeVariables) {
-        double energyModel_time_h = timeVariables.getTime_h();
-        double p_timestep_h = timeParameters.getTimeStep_h();
+        double energyModelTime_h = timeVariables.getTime_h();
+        double timestep_h = timeParameters.getTimeStep_h();
         ProfilePointer ambientTemperatureProfilePointer = gc.energyModel.ambientTemperatureProfilePointer_degC;
 
-        int intervalLength_timeSteps = roundToInt(this.reducedHeatingIntervalLength_hr / p_timestep_h)
+        int intervalLength_timeSteps = roundToInt(this.reducedHeatingIntervalLength_hr / timestep_h)
                 + 1 // + 1 to account for time step delay in losses
         ;
 
         double[] ambientTemperatureDuringInterval_degC = new double[intervalLength_timeSteps];
 
-        double nextIntervalStart_t_h =
-                energyModel_time_h - ((energyModel_time_h - startTimeOfReducedHeatingInterval_hr + 24) % 24);
-        if (nextIntervalStart_t_h < energyModel_time_h) {
+        double nextIntervalStartTime_h =
+                energyModelTime_h - ((energyModelTime_h - startTimeOfReducedHeatingInterval_hr + 24) % 24);
+        if (nextIntervalStartTime_h < energyModelTime_h) {
             // move to next day if already passed
-            nextIntervalStart_t_h += 24.0;
+            nextIntervalStartTime_h += 24.0;
         }
         // Get the ambient temperature profile for the interval
         for (int i = 0; i < intervalLength_timeSteps; i++) {
-            double time = nextIntervalStart_t_h + i * p_timestep_h;
+            double time = nextIntervalStartTime_h + i * timestep_h;
             ambientTemperatureDuringInterval_degC[i] = ambientTemperatureProfilePointer.getValue(time);
         }
         // Get the building thermal properties and convert into the same units
-        double lossFactorPerTimeStep_kWhpK = this.building.getLossFactor_WpK() / 1000.0 * p_timestep_h;
+        double lossFactorPerTimeStep_kWhpK = this.building.getLossFactor_WpK() / 1000.0 * timestep_h;
         double buildingHeatCapacity_kWhpK = this.building.getHeatCapacity_JpK() / (3.6e6);
         // Start calculation from the known comfort temperature that the building should minimally be at
         // the end of the reduced heating interval

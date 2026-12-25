@@ -65,7 +65,7 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
         double availableElectricPower_kW =
                 max(0, allowedDeliveryCapacity_kW - gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY));
         // Define forecast time
-        double forecast_time_h = electrolyserAsset.getStartUpTimeStandby_h() + 2 * timeParameters.getTimeStep_h();
+        double forecastTime_h = electrolyserAsset.getStartUpTimeStandby_h() + 2 * timeParameters.getTimeStep_h();
         // Get current target values
         FlowsMap flowsMap = electrolyserAsset.getLastFlows();
         double previousElectrolyserConsumption_kW = max(0, flowsMap.get(OL_EnergyCarriers.ELECTRICITY));
@@ -76,7 +76,7 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
             electrolyserStateControlSurplus(
                     electrolyserAsset,
                     currentTargetPowerFlow_kW,
-                    forecast_time_h,
+                    forecastTime_h,
                     timeParameters,
                     timeVariables
             );
@@ -199,25 +199,25 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
     private void electrolyserStateControlSurplus(
             EAConversionElectrolyser electrolyserAsset,
             double currentTargetPowerFlow_kW,
-            double forecast_time_h,
+            double forecastTime_h,
             TimeParameters timeParameters,
             TimeVariables timeVariables
     ) {
-        double t_h = timeVariables.getTime_h();
+        double time_h = timeVariables.getTime_h();
         if (forecastFixed_kW.size() == 0) {
-            for (double fixed_kW : getTargetFixedForecast_kW(t_h, t_h + forecast_time_h)) {
+            for (double fixed_kW : getTargetFixedForecast_kW(time_h, time_h + forecastTime_h)) {
                 forecastFixed_kW.add(fixed_kW);
                 forecastTargetPowerFlows_kW.add(currentTargetPowerFlow_kW - forecastFixed_kW.get(0) + fixed_kW);
             }
-        } else if (timeVariables.getTimeStepsElapsed() < (8760 - forecast_time_h) / timeParameters.getTimeStep_h()) {
-            double forecastEndTime_h = t_h + forecast_time_h - timeParameters.getTimeStep_h();
+        } else if (timeVariables.getTimeStepsElapsed() < (8760 - forecastTime_h) / timeParameters.getTimeStep_h()) {
+            double forecastEndTime_h = time_h + forecastTime_h - timeParameters.getTimeStep_h();
             double futureFixed_kW = getTargetFixedForecastAt_kW(forecastEndTime_h);
             forecastFixed_kW.remove(0);
             forecastFixed_kW.add(futureFixed_kW);
             double currentFixed_kW = forecastFixed_kW.get(0);
 
             forecastTargetPowerFlows_kW.remove(0);
-            int lastWeekIndex = lastWeekTargetPowerFlows_kW.size() - 1 - roundToInt((t_h - (forecastEndTime_h - 168)) / timeParameters.getTimeStep_h());
+            int lastWeekIndex = lastWeekTargetPowerFlows_kW.size() - 1 - roundToInt((time_h - (forecastEndTime_h - 168)) / timeParameters.getTimeStep_h());
             if (forecastLastWeekBased && lastWeekIndex >= 0) {
                 double lastWeekTargetPowerFlow_kW = lastWeekTargetPowerFlows_kW.getY(lastWeekIndex);
                 double lastWeekFixed_kW = getTargetFixedForecastAt_kW(forecastEndTime_h - 168);
@@ -238,9 +238,9 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
             STANDBY:
                 // Check if electrolyser will be able to be functional at least two time steps when powering
                 // up, if so: power_up = true.
-                if (forecastTargetPowerFlows_kW.get(roundToInt(forecast_time_h / timeParameters.getTimeStep_h()) - 2) < 0
+                if (forecastTargetPowerFlows_kW.get(roundToInt(forecastTime_h / timeParameters.getTimeStep_h()) - 2) < 0
                         && forecastTargetPowerFlows_kW.get(
-                                roundToInt(forecast_time_h / timeParameters.getTimeStep_h()) - 1
+                                roundToInt(forecastTime_h / timeParameters.getTimeStep_h()) - 1
                 ) < 0) {
                     electrolyserAsset.setElectrolyserState(OL_ElectrolyserState.POWER_UP);
                     electrolyserAsset.setRemainingPowerUpDuration_timesteps(
@@ -260,14 +260,14 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
                 if (currentTargetPowerFlow_kW < 0) {
                     electrolyserAsset.setElectrolyserState(OL_ElectrolyserState.FUNCTIONAL);
                 } else {
-                    boolean power_down = true;
+                    boolean powerDown = true;
                     for (int i = 0; i < forecastTargetPowerFlows_kW.size() - 2; i++) {
                         if (forecastTargetPowerFlows_kW.get(i) < 0) {
-                            power_down = false;
+                            powerDown = false;
                         }
                     }
                     // Set mode based on power down or not.
-                    if (power_down) {
+                    if (powerDown) {
                         electrolyserAsset.setElectrolyserState(OL_ElectrolyserState.STANDBY);
                     }
                 }

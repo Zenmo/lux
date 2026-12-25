@@ -54,11 +54,11 @@ public class ActivityTrackerTrips extends ActivityTracker {
             @JsonProperty("timeParameters") TimeParameters timeParameters,
             @JsonProperty("tripRecords") List<TripRecord> tripRecords,
             @JsonProperty("repeatsWeekly") boolean repeatsWeekly,
-            @JsonProperty("csvRowIndex") Integer CSVRowIndex
+            @JsonProperty("csvRowIndex") Integer csvRowIndex
     ) {
         this.timeParameters = timeParameters;
         this.repeatsWeekly = repeatsWeekly;
-        this.csvRowIndex = CSVRowIndex;
+        this.csvRowIndex = csvRowIndex;
         this.tripRecords.addAll(tripRecords);
         if (!repeatsWeekly) {
             this.tripRecords.sort(Comparator.comparingDouble(TripRecord::startTime_h));
@@ -71,11 +71,11 @@ public class ActivityTrackerTrips extends ActivityTracker {
      */
     public ActivityTrackerTrips(
             TextFile tripsCSV,
-            int CSVRowIndex,
+            int csvRowIndex,
             TimeParameters timeParameters,
             TimeVariables timeVariables
     ) {
-        this(timeParameters, readWeekFromCsv(tripsCSV, CSVRowIndex), true, CSVRowIndex);
+        this(timeParameters, readWeekFromCsv(tripsCSV, csvRowIndex), true, csvRowIndex);
         setStartIndexBeforeAnyVehicle(timeVariables);
     }
 
@@ -101,19 +101,19 @@ public class ActivityTrackerTrips extends ActivityTracker {
     }
 
     // The week of trips in row csvRowIndex of the trip CSV, in hours since Monday 00:00.
-    private static List<TripRecord> readWeekFromCsv(TextFile tripsCSV, int CSVRowIndex) {
+    private static List<TripRecord> readWeekFromCsv(TextFile tripsCSV, int csvRowIndex) {
         tripsCSV.close();
         tripsCSV.canReadMore();
         // Skips first line
         tripsCSV.readLine();
-        while (roundToInt(tripsCSV.readDouble()) != CSVRowIndex && tripsCSV.canReadMore()) {
+        while (roundToInt(tripsCSV.readDouble()) != csvRowIndex && tripsCSV.canReadMore()) {
             // Skip until rowIndex found
             tripsCSV.readLine();
         }
-        int nbActivities = tripsCSV.readInt();
+        int numberOfActivities = tripsCSV.readInt();
 
         List<TripRecord> week = new ArrayList<>();
-        for (int i = 0; i < nbActivities; i++) {
+        for (int i = 0; i < numberOfActivities; i++) {
             week.add(new TripRecord(tripsCSV.readDouble() / 60.0, tripsCSV.readDouble() / 60.0, tripsCSV.readDouble()));
         }
         return week;
@@ -231,9 +231,9 @@ public class ActivityTrackerTrips extends ActivityTracker {
     ) {
         if (!vehicle.getAvailability()) {
             vehicle.endTrip(tripDistance_km);
-        } else if (vehicle instanceof EAElectricVehicle ev && chargePointRegistration.isRegistered(ev)) {
+        } else if (vehicle instanceof EAElectricVehicle electricVehicle && chargePointRegistration.isRegistered(electricVehicle)) {
             // setStartIndex registers it again.
-            chargePointRegistration.deregisterChargingRequest(ev);
+            chargePointRegistration.deregisterChargingRequest(electricVehicle);
         }
         setStartIndex(vehicle, timeVariables, chargePointRegistration);
     }
@@ -249,8 +249,8 @@ public class ActivityTrackerTrips extends ActivityTracker {
             I_ChargePointRegistration chargePointRegistration
     ) {
         prepareNextTrip(timeVariables.getTime_h());
-        if (vehicle instanceof EAElectricVehicle ev) {
-            prepareCharging(ev, chargePointRegistration);
+        if (vehicle instanceof EAElectricVehicle electricVehicle) {
+            prepareCharging(electricVehicle, chargePointRegistration);
         }
     }
 
@@ -277,19 +277,19 @@ public class ActivityTrackerTrips extends ActivityTracker {
         tripDistance_km = distanceScaling_fr * distance_km(eventIndex);
     }
 
-    private void prepareCharging(EAElectricVehicle ev, I_ChargePointRegistration chargePointRegistration) {
+    private void prepareCharging(EAElectricVehicle electricVehicle, I_ChargePointRegistration chargePointRegistration) {
         if (!hasTrip(eventIndex)) {
             // Still registered, unlike the ISIE source, where the EV then never charged again. With no next trip
             // there is no need and no buffer for one, so demand-driven charging managements see nothing to do.
-            ev.setEnergyNeedForNextTrip_kWh(0);
+            electricVehicle.setEnergyNeedForNextTrip_kWh(0);
         } else {
-            ev.traceIfTripIsNotFeasible(tripDistance_km, idleTimeToNextTrip_h);
-            ev.setEnergyNeedForNextTrip_kWh(
-                    ev.getEnergyNeedAtDeparture_kWh(tripOnTimeline(eventIndex), getTripAfter(eventIndex), distanceScaling_fr)
+            electricVehicle.traceIfTripIsNotFeasible(tripDistance_km, idleTimeToNextTrip_h);
+            electricVehicle.setEnergyNeedForNextTrip_kWh(
+                    electricVehicle.getEnergyNeedAtDeparture_kWh(tripOnTimeline(eventIndex), getTripAfter(eventIndex), distanceScaling_fr)
             );
         }
         // Register EV at the chargepoint
-        chargePointRegistration.registerChargingRequest(ev);
+        chargePointRegistration.registerChargingRequest(electricVehicle);
     }
 
     /**
@@ -407,8 +407,8 @@ public class ActivityTrackerTrips extends ActivityTracker {
         );
 
         vehicle.startTrip(timeVariables);
-        if (vehicle instanceof EAElectricVehicle EV) {
-            chargePointRegistration.deregisterChargingRequest(EV);
+        if (vehicle instanceof EAElectricVehicle electricVehicle) {
+            chargePointRegistration.deregisterChargingRequest(electricVehicle);
         }
     }
 

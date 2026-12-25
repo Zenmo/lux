@@ -36,7 +36,7 @@ public class TransportContract extends Contract implements Serializable {
             String contractScope,
             OL_TransportContractType transportContractType,
             OL_EnergyCarriers energyCarrier,
-            double bandwidthTreshold_kW,
+            double bandwidthThreshold_kW,
             double bandwidthTariff_eurpkWh,
             double annualFee_eur
     ) {
@@ -44,7 +44,7 @@ public class TransportContract extends Contract implements Serializable {
         this.contractScope = contractScope;
         this.energyCarrier = energyCarrier;
         this.transportContractType = transportContractType;
-        this.bandwidthThreshold_kW = bandwidthTreshold_kW;
+        this.bandwidthThreshold_kW = bandwidthThreshold_kW;
         this.bandwidthTariff_eurpkWh = bandwidthTariff_eurpkWh;
         // this.contractType = OL_ContractType.TRANSPORT;
         this.annualFee_eur = annualFee_eur;

@@ -41,135 +41,135 @@ public class LiveData {
     }
 
     public void addTimeStep(
-            double AnyLogicTime_h,
-            FlowsMap fm_currentBalanceFlows_kW,
-            FlowsMap fm_currentConsumptionFlows_kW,
-            FlowsMap fm_currentProductionFlows_kW,
+            double simulationTime_h,
+            FlowsMap currentBalanceFlowsMap_kW,
+            FlowsMap currentConsumptionFlowsMap_kW,
+            FlowsMap currentProductionFlowsMap_kW,
             ValueMap<OL_AssetFlowCategories> assetFlowsMap,
-            double v_currentPrimaryEnergyProduction_kW,
-            double v_currentFinalEnergyConsumption_kW,
-            double v_currentPrimaryEnergyProductionHeatpumps_kW,
-            double v_currentEnergyCurtailed_kW,
+            double currentPrimaryEnergyProduction_kW,
+            double currentFinalEnergyConsumption_kW,
+            double currentPrimaryEnergyProductionHeatpumps_kW,
+            double currentEnergyCurtailed_kW,
             double currentStoredEnergyBatteries_kWh,
             double currentInstalledBatteryCapacity_kWh
     ) {
         // Energy carrier flows
-        for (OL_EnergyCarriers EC : activeConsumptionEnergyCarriers) {
-            this.liveDemandDataSetMap_kW.get(EC).add(AnyLogicTime_h, roundToDecimal(fm_currentConsumptionFlows_kW.get(EC), 3));
+        for (OL_EnergyCarriers energyCarrier : activeConsumptionEnergyCarriers) {
+            this.liveDemandDataSetMap_kW.get(energyCarrier).add(simulationTime_h, roundToDecimal(currentConsumptionFlowsMap_kW.get(energyCarrier), 3));
         }
-        for (OL_EnergyCarriers EC : activeProductionEnergyCarriers) {
-            this.liveSupplyDataSetMap_kW.get(EC).add(AnyLogicTime_h, roundToDecimal(fm_currentProductionFlows_kW.get(EC), 3));
+        for (OL_EnergyCarriers energyCarrier : activeProductionEnergyCarriers) {
+            this.liveSupplyDataSetMap_kW.get(energyCarrier).add(simulationTime_h, roundToDecimal(currentProductionFlowsMap_kW.get(energyCarrier), 3));
         }
         // Electricity balance
         this.liveElectricityBalance_kW.add(
-                AnyLogicTime_h,
-                fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY)
+                simulationTime_h,
+                currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY)
         );
         // Total demand and supply
-        this.totalDemand_kW.add(AnyLogicTime_h, v_currentFinalEnergyConsumption_kW);
-        this.totalSupply_kW.add(AnyLogicTime_h, v_currentPrimaryEnergyProduction_kW);
+        this.totalDemand_kW.add(simulationTime_h, currentFinalEnergyConsumption_kW);
+        this.totalSupply_kW.add(simulationTime_h, currentPrimaryEnergyProduction_kW);
         // Live capacity datasets
-        this.gridCapacityDemand_kW.add(AnyLogicTime_h, connectionMetaData.getContractedDeliveryCapacity_kW());
-        this.gridCapacitySupply_kW.add(AnyLogicTime_h, -connectionMetaData.getContractedFeedinCapacity_kW());
+        this.gridCapacityDemand_kW.add(simulationTime_h, connectionMetaData.getContractedDeliveryCapacity_kW());
+        this.gridCapacitySupply_kW.add(simulationTime_h, -connectionMetaData.getContractedFeedinCapacity_kW());
         //// Gather specific electricity flows from corresponding energy assets
-        for (OL_AssetFlowCategories AC : liveAssetFlowsDataSetMap_kW.keySet()) {
-            liveAssetFlowsDataSetMap_kW.get(AC).add(AnyLogicTime_h, roundToDecimal(assetFlowsMap.get(AC), 3));
+        for (OL_AssetFlowCategories assetFlowCategory : liveAssetFlowsDataSetMap_kW.keySet()) {
+            liveAssetFlowsDataSetMap_kW.get(assetFlowCategory).add(simulationTime_h, roundToDecimal(assetFlowsMap.get(assetFlowCategory), 3));
         }
         // Batteries
-        this.batteryStoredEnergyLiveWeek_MWh.add(AnyLogicTime_h, currentStoredEnergyBatteries_kWh / 1000);
+        this.batteryStoredEnergyLiveWeek_MWh.add(simulationTime_h, currentStoredEnergyBatteries_kWh / 1000);
         if (currentInstalledBatteryCapacity_kWh > 0) {
             this.batteryStateOfCharge_fr.add(
-                    AnyLogicTime_h,
+                    simulationTime_h,
                     roundToDecimal(
                             currentStoredEnergyBatteries_kWh / currentInstalledBatteryCapacity_kWh,
                             3
                     )
             );
         } else {
-            this.batteryStateOfCharge_fr.add(AnyLogicTime_h, 0);
+            this.batteryStateOfCharge_fr.add(simulationTime_h, 0);
         }
     }
 
     public void addEnergyCarriersAndAssetFlowCategoriesFromEA(
-            EA j_ea,
+            EA ea,
             boolean isInitialized,
             TimeParameters timeParameters,
             TimeVariables timeVariables
     ) {
-        for (OL_EnergyCarriers EC : j_ea.getActiveProductionEnergyCarriers()) {
-            this.addProductionEnergyCarrier(EC, isInitialized, timeParameters, timeVariables);
+        for (OL_EnergyCarriers energyCarrier : ea.getActiveProductionEnergyCarriers()) {
+            this.addProductionEnergyCarrier(energyCarrier, isInitialized, timeParameters, timeVariables);
         }
 
-        for (OL_EnergyCarriers EC : j_ea.getActiveConsumptionEnergyCarriers()) {
-            this.addConsumptionEnergyCarrier(EC, isInitialized, timeParameters, timeVariables);
+        for (OL_EnergyCarriers energyCarrier : ea.getActiveConsumptionEnergyCarriers()) {
+            this.addConsumptionEnergyCarrier(energyCarrier, isInitialized, timeParameters, timeVariables);
         }
 
-        if (j_ea.getAssetFlowCategory() != null) {
-            this.addAssetFlowCategory(j_ea.getAssetFlowCategory(), isInitialized, timeParameters, timeVariables);
+        if (ea.getAssetFlowCategory() != null) {
+            this.addAssetFlowCategory(ea.getAssetFlowCategory(), isInitialized, timeParameters, timeVariables);
         }
     }
 
     public void addProductionEnergyCarrier(
-            OL_EnergyCarriers EC,
+            OL_EnergyCarriers energyCarrier,
             boolean isInitialized,
             TimeParameters timeParameters,
             TimeVariables timeVariables
     ) {
-        if (!this.activeProductionEnergyCarriers.contains(EC)) {
-            this.activeEnergyCarriers.add(EC);
-            this.activeProductionEnergyCarriers.add(EC);
+        if (!this.activeProductionEnergyCarriers.contains(energyCarrier)) {
+            this.activeEnergyCarriers.add(energyCarrier);
+            this.activeProductionEnergyCarriers.add(energyCarrier);
             if (isInitialized) {
-                this.liveSupplyDataSetMap_kW.put(EC, DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables));
+                this.liveSupplyDataSetMap_kW.put(energyCarrier, DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables));
             }
         }
     }
 
     public void addConsumptionEnergyCarrier(
-            OL_EnergyCarriers EC,
+            OL_EnergyCarriers energyCarrier,
             boolean isInitialized,
             TimeParameters timeParameters,
             TimeVariables timeVariables
     ) {
-        if (!this.activeConsumptionEnergyCarriers.contains(EC)) {
-            this.activeEnergyCarriers.add(EC);
-            this.activeConsumptionEnergyCarriers.add(EC);
+        if (!this.activeConsumptionEnergyCarriers.contains(energyCarrier)) {
+            this.activeEnergyCarriers.add(energyCarrier);
+            this.activeConsumptionEnergyCarriers.add(energyCarrier);
             if (isInitialized) {
-                this.liveDemandDataSetMap_kW.put(EC, DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables));
+                this.liveDemandDataSetMap_kW.put(energyCarrier, DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables));
             }
         }
     }
 
     public void addAssetFlowCategory(
-            OL_AssetFlowCategories AFC,
+            OL_AssetFlowCategories assetFlowCategory,
             boolean isInitialized,
             TimeParameters timeParameters,
             TimeVariables timeVariables
     ) {
-        if (!this.assetsMetaData.activeAssetFlows.contains(AFC)) {
-            this.assetsMetaData.activeAssetFlows.add(AFC);
+        if (!this.assetsMetaData.activeAssetFlows.contains(assetFlowCategory)) {
+            this.assetsMetaData.activeAssetFlows.add(assetFlowCategory);
             if (isInitialized) {
                 this.liveAssetFlowsDataSetMap_kW.put(
-                        AFC,
+                        assetFlowCategory,
                         DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
                 );
             }
             // There are currently three exceptional cases in OL_AssetFlowCategories.
-            // Batteries and ATES systems have two AFC per EA, EVs can have a second AFC.
-            if (AFC == OL_AssetFlowCategories.batteriesChargingPower_kW) {
+            // Batteries and ATES systems have two asset flow categories per EA, EVs can have a second one.
+            if (assetFlowCategory == OL_AssetFlowCategories.batteriesChargingPower_kW) {
                 this.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.batteriesDischargingPower_kW);
                 this.liveAssetFlowsDataSetMap_kW.put(
                         OL_AssetFlowCategories.batteriesDischargingPower_kW,
                         DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
                 );
             }
-            if (AFC == OL_AssetFlowCategories.heatIntoATES_kW) {
+            if (assetFlowCategory == OL_AssetFlowCategories.heatIntoATES_kW) {
                 this.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.heatOutOfATES_kW);
                 this.liveAssetFlowsDataSetMap_kW.put(
                         OL_AssetFlowCategories.heatOutOfATES_kW,
                         DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
                 );
             }
-            if (AFC == OL_AssetFlowCategories.V2GPower_kW
+            if (assetFlowCategory == OL_AssetFlowCategories.V2GPower_kW
                     && !this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.evChargingPower_kW)) {
                 // also add evCharging!
                 this.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.evChargingPower_kW);
@@ -182,24 +182,24 @@ public class LiveData {
     }
 
     public String toString() {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder stringBuilder = new StringBuilder();
 
-        sb.append("Active Energy Carriers: ");
-        sb.append(this.activeEnergyCarriers);
-        sb.append(System.lineSeparator());
-        sb.append("Consumption Carriers: ");
-        sb.append(this.activeConsumptionEnergyCarriers);
-        sb.append(System.lineSeparator());
-        sb.append("Production Carriers: ");
-        sb.append(this.activeProductionEnergyCarriers);
-        sb.append(System.lineSeparator());
-        sb.append("Asset Flow Caterogies: ");
-        sb.append(this.assetsMetaData.activeAssetFlows);
-        sb.append(System.lineSeparator());
-        sb.append("Number of datapoints: ");
-        sb.append(this.totalDemand_kW.size());
+        stringBuilder.append("Active Energy Carriers: ");
+        stringBuilder.append(this.activeEnergyCarriers);
+        stringBuilder.append(System.lineSeparator());
+        stringBuilder.append("Consumption Carriers: ");
+        stringBuilder.append(this.activeConsumptionEnergyCarriers);
+        stringBuilder.append(System.lineSeparator());
+        stringBuilder.append("Production Carriers: ");
+        stringBuilder.append(this.activeProductionEnergyCarriers);
+        stringBuilder.append(System.lineSeparator());
+        stringBuilder.append("Asset Flow Caterogies: ");
+        stringBuilder.append(this.assetsMetaData.activeAssetFlows);
+        stringBuilder.append(System.lineSeparator());
+        stringBuilder.append("Number of datapoints: ");
+        stringBuilder.append(this.totalDemand_kW.size());
 
-        return sb.toString();
+        return stringBuilder.toString();
     }
 
     /*
@@ -224,22 +224,22 @@ public class LiveData {
    * Used by the 'looping' live simulation.
    */
     public void resetLiveDatasets() {
-        for (OL_EnergyCarriers EC : activeConsumptionEnergyCarriers) {
-            if (liveDemandDataSetMap_kW.get(EC) != null) {
-                liveDemandDataSetMap_kW.get(EC).reset();
+        for (OL_EnergyCarriers energyCarrier : activeConsumptionEnergyCarriers) {
+            if (liveDemandDataSetMap_kW.get(energyCarrier) != null) {
+                liveDemandDataSetMap_kW.get(energyCarrier).reset();
             }
         }
 
-        for (OL_EnergyCarriers EC : activeProductionEnergyCarriers) {
-            if (liveSupplyDataSetMap_kW.get(EC) != null) {
-                liveSupplyDataSetMap_kW.get(EC).reset();
+        for (OL_EnergyCarriers energyCarrier : activeProductionEnergyCarriers) {
+            if (liveSupplyDataSetMap_kW.get(energyCarrier) != null) {
+                liveSupplyDataSetMap_kW.get(energyCarrier).reset();
             }
         }
 
-        for (OL_AssetFlowCategories AC : assetsMetaData.activeAssetFlows) {
+        for (OL_AssetFlowCategories assetFlowCategory : assetsMetaData.activeAssetFlows) {
             // First add missing assetFlow datasets if there are any
-            if (liveAssetFlowsDataSetMap_kW.get(AC) != null) {
-                liveAssetFlowsDataSetMap_kW.get(AC).reset();
+            if (liveAssetFlowsDataSetMap_kW.get(assetFlowCategory) != null) {
+                liveAssetFlowsDataSetMap_kW.get(assetFlowCategory).reset();
             }
         }
 

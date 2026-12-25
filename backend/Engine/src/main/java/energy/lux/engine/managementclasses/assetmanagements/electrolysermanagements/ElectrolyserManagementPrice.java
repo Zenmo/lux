@@ -46,27 +46,27 @@ public class ElectrolyserManagementPrice implements I_ElectrolyserManagement {
      */
     public ElectrolyserManagementPrice(
             GridConnection gc,
-            double electricityPriceMaxForProfit_eurpkWh,
+            double electricityPriceMaximumForProfit_eurpkWh,
             TimeParameters timeParameters
     ) {
         this.gc = gc;
         this.timeParameters = timeParameters;
-        this.electricityPriceMaximumForProfit_eurpkWh = electricityPriceMaxForProfit_eurpkWh;
+        this.electricityPriceMaximumForProfit_eurpkWh = electricityPriceMaximumForProfit_eurpkWh;
     }
 
     public void manageElectrolyser(TimeVariables timeVariables) {
         // Get the electrolyser asset
         EAConversionElectrolyser electrolyserAsset = (EAConversionElectrolyser) findFirst(gc.conversionAssets, asset -> asset.getEAType() == OL_EnergyAssetType.ELECTROLYSER);
         // Define forecast time
-        double forecast_time_h = electrolyserAsset.getStartUpTimeStandby_h() + 2 * timeParameters.getTimeStep_h();
+        double forecastTime_h = electrolyserAsset.getStartUpTimeStandby_h() + 2 * timeParameters.getTimeStep_h();
         // Set electrolyser state
         if (electrolyserAsset.usesElectrolyserStates()) {
-            electrolyserStateControlPrice(electrolyserAsset, forecast_time_h, timeVariables);
+            electrolyserStateControlPrice(electrolyserAsset, forecastTime_h, timeVariables);
         }
         // Get the limit of the GC itself
-        double v_allowedDeliveryCapacity_kW = gc.liveConnectionMetaData.getContractedDeliveryCapacity_kW();
+        double allowedDeliveryCapacity_kW = gc.liveConnectionMetaData.getContractedDeliveryCapacity_kW();
         double availableElectricPower_kW =
-                max(0, v_allowedDeliveryCapacity_kW - gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY));
+                max(0, allowedDeliveryCapacity_kW - gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY));
         // Define the electrolyserSetpoint_kW based on the current state
         double electrolyserSetpointElectric_kW = 0;
         if (electrolyserAsset.usesElectrolyserStates()) {
@@ -99,8 +99,8 @@ public class ElectrolyserManagementPrice implements I_ElectrolyserManagement {
         );
     }
 
-    public void setElectricityPriceMaximumForProfit_eurpkWh(double electricityPriceMaxForProfit_eurpkWh) {
-        this.electricityPriceMaximumForProfit_eurpkWh = electricityPriceMaxForProfit_eurpkWh;
+    public void setElectricityPriceMaximumForProfit_eurpkWh(double electricityPriceMaximumForProfit_eurpkWh) {
+        this.electricityPriceMaximumForProfit_eurpkWh = electricityPriceMaximumForProfit_eurpkWh;
     }
 
     public void restoreStates() {
@@ -122,12 +122,12 @@ public class ElectrolyserManagementPrice implements I_ElectrolyserManagement {
 
     private void electrolyserStateControlPrice(
             EAConversionElectrolyser electrolyserAsset,
-            double forecast_time_h,
+            double forecastTime_h,
             TimeVariables timeVariables
     ) {
         double currentElectricityPrice_eurpkWh =
                 gc.energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh.getCurrentValue() / 1000.0;
-        int forecastSteps = roundToInt(forecast_time_h / timeParameters.getTimeStep_h());
+        int forecastSteps = roundToInt(forecastTime_h / timeParameters.getTimeStep_h());
         // Initialize forecast list
         if (forecastElectricityPrice_eurpkWh.size() == 0) {
             for (int i = timeVariables.getTimeStepsElapsed(); i < timeVariables.getTimeStepsElapsed() + forecastSteps; i++) {
@@ -142,7 +142,7 @@ public class ElectrolyserManagementPrice implements I_ElectrolyserManagement {
             forecastElectricityPrice_eurpkWh.remove(0);
             forecastElectricityPrice_eurpkWh.add(
                     gc.energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh.getValue(
-                            timeVariables.getTime_h() + forecast_time_h
+                            timeVariables.getTime_h() + forecastTime_h
                     ) / 1000.0
             );
         }

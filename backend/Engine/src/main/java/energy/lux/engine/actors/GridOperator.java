@@ -78,11 +78,11 @@ public class GridOperator extends Actor {
     }
 
     // ---- Functions ----
-    public void connectToChild(GridNode ConnectingChildNode, OL_EnergyCarriers energyType) {
+    public void connectToChild(GridNode connectingChildNode, OL_EnergyCarriers energyType) {
         if (energyType == OL_EnergyCarriers.ELECTRICITY) {
-            electricityGridNodes.add(ConnectingChildNode);
+            electricityGridNodes.add(connectingChildNode);
         } else if (energyType == OL_EnergyCarriers.HEAT) {
-            heatGridNodes.add(ConnectingChildNode);
+            heatGridNodes.add(connectingChildNode);
         } else {
             traceln("connectToChild vanuit GridOperator voegt een type Node toe wat geen ELECTRICITY gridNOde is");
         }

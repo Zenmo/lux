@@ -65,8 +65,8 @@ public class DataSetMap<E extends Enum<E>> implements Serializable {
         return dataset;
     }
 
-    public void put(E key, DataSet ds) {
-        datasetArray[key.ordinal()] = ds;
+    public void put(E key, DataSet dataSet) {
+        datasetArray[key.ordinal()] = dataSet;
         enumSet.add(key);
     }
 
@@ -84,18 +84,18 @@ public class DataSetMap<E extends Enum<E>> implements Serializable {
         if (this.enumSet.size() == 0) {
             return "{}";
         }
-        StringBuilder sb = new StringBuilder();
-        sb.append('{');
+        StringBuilder stringBuilder = new StringBuilder();
+        stringBuilder.append('{');
         for (E key : this.enumSet) {
             DataSet value = this.get(key);
-            int len = value.toString().length();
-            sb.append(key);
-            sb.append(" = ");
-            sb.append(value.toString().substring(0, min(400, len)));
-            sb.append(", \n");
+            int length = value.toString().length();
+            stringBuilder.append(key);
+            stringBuilder.append(" = ");
+            stringBuilder.append(value.toString().substring(0, min(400, length)));
+            stringBuilder.append(", \n");
         }
-        sb.delete(sb.length() - 4, sb.length());
-        sb.append('}');
-        return sb.toString();
+        stringBuilder.delete(stringBuilder.length() - 4, stringBuilder.length());
+        stringBuilder.append('}');
+        return stringBuilder.toString();
     }
 }

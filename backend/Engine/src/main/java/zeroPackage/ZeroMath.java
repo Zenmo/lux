@@ -12,19 +12,19 @@ public class ZeroMath {
     }
 
     public static double arraySumPositive(double[] array) {
-        double posSum = 0;
+        double positiveSum = 0;
         for (double value : array) {
-            posSum += Math.max(0.0, value);
+            positiveSum += Math.max(0.0, value);
         }
-        return posSum;
+        return positiveSum;
     }
 
     public static double arraySumNegative(double[] array) {
-        double negSum = 0;
+        double negativeSum = 0;
         for (double value : array) {
-            negSum += Math.min(0.0, value);
+            negativeSum += Math.min(0.0, value);
         }
-        return negSum;
+        return negativeSum;
     }
 
     public static double[] arrayMultiply(double[] array, double multiplier) { // Void because original array is

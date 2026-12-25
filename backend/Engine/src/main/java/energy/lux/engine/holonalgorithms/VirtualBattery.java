@@ -36,7 +36,7 @@ public class VirtualBattery {
             double maximumPower_kW,
             double batteryPowerStep_kW,
             double storageCapacity_kWh,
-            double initialSOC_fr,
+            double initialStateOfCharge_fr,
             double etaCharge_fr,
             double etaDischarge_fr,
             double timeStep_h,
@@ -48,7 +48,7 @@ public class VirtualBattery {
                 maximumPower_kW,
                 batteryPowerStep_kW,
                 storageCapacity_kWh,
-                initialSOC_fr,
+                initialStateOfCharge_fr,
                 etaCharge_fr,
                 etaDischarge_fr,
                 timeStep_h,
@@ -61,11 +61,11 @@ public class VirtualBattery {
      * @param allowedOperatingTimes the timesteps the battery may charge or discharge in; null for all of them.
      */
     public VirtualBattery(
-            double maxChargePower_kW,
-            double maxDischargePower_kW,
+            double maximumChargePower_kW,
+            double maximumDischargePower_kW,
             double powerStep_kW,
             double storageCapacity_kWh,
-            double initialSOC_fr,
+            double initialStateOfCharge_fr,
             double etaCharge_fr,
             double etaDischarge_fr,
             double timeStep_h,
@@ -73,12 +73,12 @@ public class VirtualBattery {
             boolean[] allowedOperatingTimes
     ) {
         this.length = (int) Math.round(length_h / timeStep_h);
-        this.maximumChargePower_kW = maxChargePower_kW;
-        this.maximumDischargePower_kW = maxDischargePower_kW;
+        this.maximumChargePower_kW = maximumChargePower_kW;
+        this.maximumDischargePower_kW = maximumDischargePower_kW;
         this.powerStep_kW = powerStep_kW;
         this.storageCapacity_kWh = storageCapacity_kWh;
-        this.initialStateOfCharge_fr = initialSOC_fr;
-        this.initialStateOfCharge_kWh = initialSOC_fr * storageCapacity_kWh;
+        this.initialStateOfCharge_fr = initialStateOfCharge_fr;
+        this.initialStateOfCharge_kWh = initialStateOfCharge_fr * storageCapacity_kWh;
         this.etaCharge_fr = etaCharge_fr;
         this.etaDischarge_fr = etaDischarge_fr;
         this.allowedOperatingTimes = allowedOperatingTimes == null
@@ -99,14 +99,14 @@ public class VirtualBattery {
      * forecast. The scheduler never moves the state of charge out of these bounds, but it does not move it into
      * them either: a state of charge that starts below its floor has to be brought up by the caller first.
      */
-    public void setStateOfChargeBounds(double[] minimumSOC_kWh, double[] maximumSOC_kWh) {
-        assertLength(minimumSOC_kWh.length, "minimumStateOfCharge_kWh");
-        assertLength(maximumSOC_kWh.length, "maximumStateOfCharge_kWh");
+    public void setStateOfChargeBounds(double[] minimumStateOfCharge_kWh, double[] maximumStateOfCharge_kWh) {
+        assertLength(minimumStateOfCharge_kWh.length, "minimumStateOfCharge_kWh");
+        assertLength(maximumStateOfCharge_kWh.length, "maximumStateOfCharge_kWh");
         for (int i = 0; i < this.length; i++) {
-            assertBoundsAreOrdered(i, minimumSOC_kWh[i], maximumSOC_kWh[i]);
+            assertBoundsAreOrdered(i, minimumStateOfCharge_kWh[i], maximumStateOfCharge_kWh[i]);
         }
-        this.minimumStateOfCharge_kWh = minimumSOC_kWh;
-        this.maximumStateOfCharge_kWh = maximumSOC_kWh;
+        this.minimumStateOfCharge_kWh = minimumStateOfCharge_kWh;
+        this.maximumStateOfCharge_kWh = maximumStateOfCharge_kWh;
     }
 
     @Override
@@ -119,9 +119,9 @@ public class VirtualBattery {
                 + Arrays.toString(profile_kW);
     }
 
-    public void reset(double initialSOC_fr) {
-        this.initialStateOfCharge_fr = initialSOC_fr;
-        this.initialStateOfCharge_kWh = initialSOC_fr * this.storageCapacity_kWh;
+    public void reset(double initialStateOfCharge_fr) {
+        this.initialStateOfCharge_fr = initialStateOfCharge_fr;
+        this.initialStateOfCharge_kWh = initialStateOfCharge_fr * this.storageCapacity_kWh;
         this.profile_kW = new double[this.length];
         this.stateOfCharge_kWh = new double[this.length];
         Arrays.fill(this.stateOfCharge_kWh, this.initialStateOfCharge_kWh);
@@ -144,14 +144,14 @@ public class VirtualBattery {
         }
     }
 
-    private void assertBoundsAreOrdered(int timeStep, double minimumSOC_kWh, double maximumSOC_kWh) {
-        if (minimumSOC_kWh < 0 || minimumSOC_kWh > maximumSOC_kWh || maximumSOC_kWh > this.storageCapacity_kWh) {
+    private void assertBoundsAreOrdered(int timeStep, double minimumStateOfCharge_kWh, double maximumStateOfCharge_kWh) {
+        if (minimumStateOfCharge_kWh < 0 || minimumStateOfCharge_kWh > maximumStateOfCharge_kWh || maximumStateOfCharge_kWh > this.storageCapacity_kWh) {
             throw new IllegalArgumentException(String.format(
                     "State of charge bounds at timestep %d must satisfy 0 <= floor <= ceiling <= %s kWh, got floor %s and ceiling %s",
                     timeStep,
                     this.storageCapacity_kWh,
-                    minimumSOC_kWh,
-                    maximumSOC_kWh
+                    minimumStateOfCharge_kWh,
+                    maximumStateOfCharge_kWh
             ));
         }
     }

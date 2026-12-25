@@ -86,13 +86,13 @@ public class ChargingManagementPriceScheduled implements I_ChargingManagement {
      * price differences.
      */
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-        double t_h = timeVariables.getTime_h();
+        double time_h = timeVariables.getTime_h();
         double timeStep_h = this.timeParameters.getTimeStep_h();
         List<I_ChargingRequest> currentChargingRequests = chargePoint.getCurrentActiveChargingRequests();
         abortSessionsWithChangedLeaveTime(currentChargingRequests);
         for (I_ChargingRequest chargingRequest : currentChargingRequests) {
             if (!previousChargingRequests.contains(chargingRequest)) {
-                double duration_h = chargingRequest.getLeaveTime_h() - t_h;
+                double duration_h = chargingRequest.getLeaveTime_h() - time_h;
                 if (duration_h <= 0) {
                     traceln("ChargingRequest starting after endtime! Duration_h: %s", duration_h);
                 }
@@ -100,17 +100,17 @@ public class ChargingManagementPriceScheduled implements I_ChargingManagement {
                 // Can be negative if recharging is not needed for next trip!
                 double chargeNeedForNextTrip_kWh =
                         chargingRequest.getStorageCapacity_kWh() - chargingRequest.getCurrentStateOfCharge_kWh();
-                double maxChargePower_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
+                double maximumChargePower_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
                 // getValue repeats the year, for a departure after the last price
                 double[] priceCurve = new double[length];
                 for (int i = 0; i < length; i++) {
-                    priceCurve[i] = gc.energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh.getValue(t_h + i * timeStep_h);
+                    priceCurve[i] = gc.energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh.getValue(time_h + i * timeStep_h);
                 }
 
                 // The last three Market arguments are zero: no self consumption saving and no congestion.
                 Market market = new Market(priceCurve, marketFeedback_eurpMWhpkW, 0, 0, 0);
                 FlexConsumptionAsset asset = new FlexConsumptionAsset(
-                        maxChargePower_kW,
+                        maximumChargePower_kW,
                         20,
                         timeStep_h,
                         length * timeStep_h,
@@ -119,7 +119,7 @@ public class ChargingManagementPriceScheduled implements I_ChargingManagement {
 
                 chargeNeedForNextTrip_kWh = max(
                         0,
-                        min(chargeNeedForNextTrip_kWh, maxChargePower_kW * length * timeStep_h)
+                        min(chargeNeedForNextTrip_kWh, maximumChargePower_kW * length * timeStep_h)
                 );
 
                 double[] chargeProfile_kW = new double[length];

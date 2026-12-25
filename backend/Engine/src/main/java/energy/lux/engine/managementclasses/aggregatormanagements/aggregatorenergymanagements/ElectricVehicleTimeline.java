@@ -36,11 +36,11 @@ public class ElectricVehicleTimeline {
     ) {}
     public record Vehicle(double storageCapacity_kWh, double maximumPower_kW, double energyConsumption_kWhpkm) {
         // The charging capacity is the vehicle's, the charge point is ignored.
-        public static Vehicle of(EAElectricVehicle ev) {
+        public static Vehicle of(EAElectricVehicle electricVehicle) {
             return new Vehicle(
-                    ev.getStorageCapacity_kWh(),
-                    ev.getVehicleChargingCapacity_kW(),
-                    ev.getEnergyConsumption_kWhpkm()
+                    electricVehicle.getStorageCapacity_kWh(),
+                    electricVehicle.getVehicleChargingCapacity_kW(),
+                    electricVehicle.getEnergyConsumption_kWhpkm()
             );
         }
     }
@@ -104,7 +104,7 @@ public class ElectricVehicleTimeline {
      * when it decided on that timestep, the read delay before time_h. A trip that had ended by then is in it already;
      * every other trip takes its energy from its first timestep away on, or from time_h when it is underway then.
      */
-    public double[] getStateOfChargeWithoutCharging_kWh(double time_h, double currentSOC_kWh) {
+    public double[] getStateOfChargeWithoutCharging_kWh(double time_h, double currentStateOfCharge_kWh) {
         int firstTimeStep = (int) Math.round((time_h - timeAtStart_h) / timeStep_h);
         if (firstTimeStep < 0 || firstTimeStep >= timeSteps) {
             throw new IllegalArgumentException(String.format(
@@ -115,7 +115,7 @@ public class ElectricVehicleTimeline {
             ));
         }
         double[] stateOfCharge_kWh = new double[timeSteps - firstTimeStep];
-        Arrays.fill(stateOfCharge_kWh, currentSOC_kWh);
+        Arrays.fill(stateOfCharge_kWh, currentStateOfCharge_kWh);
         double stateOfChargeReadAt_h = time_h - settings.stateOfChargeReadDelayTimeSteps() * timeStep_h;
         for (TripEnergy trip : tripEnergies) {
             if (trip.endTime_h() <= stateOfChargeReadAt_h) {

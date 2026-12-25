@@ -20,15 +20,15 @@ public class DataSetConstructor {
    * It is empty in the sense that it has value zero for all timesteps that are before the current model time.
    */
     public static DataSet getNewLiveWeekDataSet(TimeParameters timeParameters, TimeVariables timeVariables) {
-        DataSet ds = new DataSet(roundToInt(HOURS_IN_WEEK / timeParameters.getTimeStep_h()));
+        DataSet dataSet = new DataSet(roundToInt(HOURS_IN_WEEK / timeParameters.getTimeStep_h()));
 
         double endTime = timeVariables.getSimulationTime_h();
         double startTime = max(0, timeVariables.getSimulationTime_h() - HOURS_IN_WEEK);
 
         for (double t = startTime; t <= endTime; t += timeParameters.getTimeStep_h()) {
-            ds.add(t, 0);
+            dataSet.add(t, 0);
         }
 
-        return ds;
+        return dataSet;
     }
 }

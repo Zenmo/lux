@@ -74,7 +74,7 @@ public class EAConversionElectrolyser extends EAConversion implements Serializab
             TimeParameters timeParameters,
             OL_ElectrolyserState initialElectrolyserState,
             double idlePowerLoadRatio_r,
-            double mininumProductionRatio_r,
+            double minimumProductionRatio_r,
             double loadChangeTime_h,
             double startUpTimeShutdown_h,
             double startUpTimeStandby_h,
@@ -84,7 +84,7 @@ public class EAConversionElectrolyser extends EAConversion implements Serializab
         this.initialElectrolyserState = initialElectrolyserState;
         this.electrolyserState = initialElectrolyserState;
         this.idlePowerLoadRatio_r = idlePowerLoadRatio_r;
-        this.minimumProductionRatio_r = mininumProductionRatio_r;
+        this.minimumProductionRatio_r = minimumProductionRatio_r;
         this.startUpTimeStandby_h = startUpTimeStandby_h;
         this.loadChangeTime_h = loadChangeTime_h;
         this.startUpTimeShutdown_h = startUpTimeShutdown_h;
@@ -129,8 +129,8 @@ public class EAConversionElectrolyser extends EAConversion implements Serializab
         this.idlePowerLoadRatio_r = idlePowerLoadRatio_r;
     }
 
-    public void setMinimumProductionRatio_r(double mininumProductionRatio_r) {
-        this.minimumProductionRatio_r = mininumProductionRatio_r;
+    public void setMinimumProductionRatio_r(double minimumProductionRatio_r) {
+        this.minimumProductionRatio_r = minimumProductionRatio_r;
     }
 
     public void setStartUpTimeStandby_h(double startUpTimeStandby_h) {

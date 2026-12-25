@@ -192,26 +192,26 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     }
 
     public static double getGroupContractDeliveryCapacity_kW(LoadDurationCurves loadDurationCurves, TimeParameters timeParameters) {
-        DataSet data_netbelastingDuurkromme_kW = loadDurationCurves.loadDurationCurveTotal_kW;
-        int arraySize = data_netbelastingDuurkromme_kW.size();
+        DataSet netbelastingDuurkromme_kW = loadDurationCurves.loadDurationCurveTotal_kW;
+        int arraySize = netbelastingDuurkromme_kW.size();
         if (arraySize < 8760 / timeParameters.getTimeStep_h()) {
             traceln("GroupContractDeliveryCapacity is zero because simulation is less than a full year long!");
             return 0.0;
         } else {
-            return max(0, data_netbelastingDuurkromme_kW.getY(roundToInt(0.25 * 35 / timeParameters.getTimeStep_h())));
+            return max(0, netbelastingDuurkromme_kW.getY(roundToInt(0.25 * 35 / timeParameters.getTimeStep_h())));
         }
     }
 
     public double getGroupContractFeedinCapacity_kW(RapidRunData rapidRunData, TimeParameters timeParameters) {
-        DataSet data_netbelastingDuurkromme_kW = rapidRunData.getLoadDurationCurves().loadDurationCurveTotal_kW;
-        int arraySize = data_netbelastingDuurkromme_kW.size();
+        DataSet netbelastingDuurkromme_kW = rapidRunData.getLoadDurationCurves().loadDurationCurveTotal_kW;
+        int arraySize = netbelastingDuurkromme_kW.size();
         if (arraySize < 8760 / timeParameters.getTimeStep_h()) {
             traceln("GroupContractDeliveryCapacity is zero because simulation is less than a full year long!");
             return 0.0;
         } else {
             return -min(
                     0,
-                    data_netbelastingDuurkromme_kW.getY(
+                    netbelastingDuurkromme_kW.getY(
                             arraySize - roundToInt(0.25 * 35 / timeParameters.getTimeStep_h())
                     )
             );
@@ -250,9 +250,9 @@ public class EnergyCoop extends Actor implements I_EnergyData {
 
         for (int i = 0; i < liveWeekSize; i++) {
             // Variables for each timestep
-            FlowsMap fm_demand_kW = new FlowsMap();
-            FlowsMap fm_supply_kW = new FlowsMap();
-            ValueMap<OL_AssetFlowCategories> fm_currentAssetFlows_kW = new ValueMap(OL_AssetFlowCategories.class);
+            FlowsMap demandFlowsMap_kW = new FlowsMap();
+            FlowsMap supplyFlowsMap_kW = new FlowsMap();
+            ValueMap<OL_AssetFlowCategories> currentAssetFlowsMap_kW = new ValueMap(OL_AssetFlowCategories.class);
 
             double electricityDemandCapacityLiveWeek_kW = 0;
             double electricitySupplyCapacityLiveWeek_kW = 0;
@@ -262,14 +262,14 @@ public class EnergyCoop extends Actor implements I_EnergyData {
             double totalSupplyLiveWeek_kW = 0;
             // For each timestep sum across all active child GridConnections
             for (GridConnection gc : gcList) {
-                for (OL_EnergyCarriers EC_consumption : gc.liveData.activeConsumptionEnergyCarriers) {
-                    fm_demand_kW.addFlow(EC_consumption, getLiveWeekValue(gc.liveData.liveDemandDataSetMap_kW.get(EC_consumption), i, liveWeekSize));
+                for (OL_EnergyCarriers energyCarrierConsumption : gc.liveData.activeConsumptionEnergyCarriers) {
+                    demandFlowsMap_kW.addFlow(energyCarrierConsumption, getLiveWeekValue(gc.liveData.liveDemandDataSetMap_kW.get(energyCarrierConsumption), i, liveWeekSize));
                 }
-                for (OL_EnergyCarriers EC_production : gc.liveData.activeProductionEnergyCarriers) {
-                    fm_supply_kW.addFlow(EC_production, getLiveWeekValue(gc.liveData.liveSupplyDataSetMap_kW.get(EC_production), i, liveWeekSize));
+                for (OL_EnergyCarriers energyCarrierProduction : gc.liveData.activeProductionEnergyCarriers) {
+                    supplyFlowsMap_kW.addFlow(energyCarrierProduction, getLiveWeekValue(gc.liveData.liveSupplyDataSetMap_kW.get(energyCarrierProduction), i, liveWeekSize));
                 }
-                for (OL_AssetFlowCategories AC : gc.liveAssetsMetaData.activeAssetFlows) {
-                    fm_currentAssetFlows_kW.addFlow(AC, getLiveWeekValue(gc.liveData.liveAssetFlowsDataSetMap_kW.get(AC), i, liveWeekSize));
+                for (OL_AssetFlowCategories assetFlowCategory : gc.liveAssetsMetaData.activeAssetFlows) {
+                    currentAssetFlowsMap_kW.addFlow(assetFlowCategory, getLiveWeekValue(gc.liveData.liveAssetFlowsDataSetMap_kW.get(assetFlowCategory), i, liveWeekSize));
                 }
 
                 electricityDemandCapacityLiveWeek_kW += getLiveWeekValue(gc.liveData.gridCapacityDemand_kW, i, liveWeekSize);
@@ -282,21 +282,21 @@ public class EnergyCoop extends Actor implements I_EnergyData {
             // Write aggregated timestep results into the EnergyCooperative's own live datasets
             double timeAxisValue = startTime_h + i * energyModel.timeParameters.getTimeStep_h();
 
-            for (OL_EnergyCarriers EC_consumption : liveData.activeConsumptionEnergyCarriers) {
+            for (OL_EnergyCarriers energyCarrierConsumption : liveData.activeConsumptionEnergyCarriers) {
                 liveData.liveDemandDataSetMap_kW
-                    .get(EC_consumption)
-                    .add(timeAxisValue, roundToDecimal(fm_demand_kW.get(EC_consumption), 3));
+                    .get(energyCarrierConsumption)
+                    .add(timeAxisValue, roundToDecimal(demandFlowsMap_kW.get(energyCarrierConsumption), 3));
             }
-            for (OL_EnergyCarriers EC_production : liveData.activeProductionEnergyCarriers) {
-                liveData.liveSupplyDataSetMap_kW.get(EC_production).add(
+            for (OL_EnergyCarriers energyCarrierProduction : liveData.activeProductionEnergyCarriers) {
+                liveData.liveSupplyDataSetMap_kW.get(energyCarrierProduction).add(
                         timeAxisValue,
-                        roundToDecimal(fm_supply_kW.get(EC_production), 3)
+                        roundToDecimal(supplyFlowsMap_kW.get(energyCarrierProduction), 3)
                 );
             }
-            for (OL_AssetFlowCategories AC : fm_currentAssetFlows_kW.keySet()) {
-                liveData.liveAssetFlowsDataSetMap_kW.get(AC).add(
+            for (OL_AssetFlowCategories assetFlowCategory : currentAssetFlowsMap_kW.keySet()) {
+                liveData.liveAssetFlowsDataSetMap_kW.get(assetFlowCategory).add(
                         timeAxisValue,
-                        roundToDecimal(fm_currentAssetFlows_kW.get(AC), 3)
+                        roundToDecimal(currentAssetFlowsMap_kW.get(assetFlowCategory), 3)
                 );
             }
 
@@ -422,8 +422,8 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     }
 
     // ---- Functions ----
-    void connectToChild(Actor ConnectingChildActor, OL_EnergyCarriers EnergyCarrier) {
-        /*switch( EnergyCarrier ) {
+    void connectToChild(Actor connectingChildActor, OL_EnergyCarriers energyCarrier) {
+        /*switch( energyCarrier ) {
     		case ELECTRICITY:
     			subConnectionsElectricity.connectTo(ConnectingChildNode);
     		break;
@@ -440,25 +440,25 @@ public class EnergyCoop extends Actor implements I_EnergyData {
 
     		break;
     }*/
-        if (ConnectingChildActor.actorGroup != null) {
-            if (ConnectingChildActor.actorGroup.contains("production")
-                    || ConnectingChildActor.actorGroup.contains("Production")
-                    || ConnectingChildActor.actorGroup.contains("member")) {
+        if (connectingChildActor.actorGroup != null) {
+            if (connectingChildActor.actorGroup.contains("production")
+                    || connectingChildActor.actorGroup.contains("Production")
+                    || connectingChildActor.actorGroup.contains("member")) {
                 // Count owned production-sites as 'behind the meter'
-                coopMembers.add(ConnectingChildActor);
-                memberGridConnections.addAll(((ConnectionOwner) ConnectingChildActor).ownedGridConnections);
-                (((ConnectionOwner) ConnectingChildActor).ownedGridConnections).forEach(gc -> gc.parentCoops.add(
+                coopMembers.add(connectingChildActor);
+                memberGridConnections.addAll(((ConnectionOwner) connectingChildActor).ownedGridConnections);
+                (((ConnectionOwner) connectingChildActor).ownedGridConnections).forEach(gc -> gc.parentCoops.add(
                         this
                 ));
-                // traceln("Adding: %s", ((ConnectionOwner)ConnectingChildActor).ownedGridConnections);
+                // traceln("Adding: %s", ((ConnectionOwner)connectingChildActor).ownedGridConnections);
             } else {
-                coopCustomers.add(ConnectingChildActor);
-                customerGridConnections.addAll(((ConnectionOwner) ConnectingChildActor).ownedGridConnections);
+                coopCustomers.add(connectingChildActor);
+                customerGridConnections.addAll(((ConnectionOwner) connectingChildActor).ownedGridConnections);
             }
         } else {
-            coopCustomers.add(ConnectingChildActor);
-            customerGridConnections.addAll(((ConnectionOwner) ConnectingChildActor).ownedGridConnections);
-            // traceln("Adding: %s", ((ConnectionOwner)ConnectingChildActor).ownedGridConnections);
+            coopCustomers.add(connectingChildActor);
+            customerGridConnections.addAll(((ConnectionOwner) connectingChildActor).ownedGridConnections);
+            // traceln("Adding: %s", ((ConnectionOwner)connectingChildActor).ownedGridConnections);
         }
         /*
     if ( contractGridOperator.equals("NODALPRICING")) {
@@ -522,20 +522,20 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         for (Agent a : coopMembers) {
             // Take 'behind the meter' production and consumption!
             if (a instanceof EnergyCoop) {
-                EnergyCoop EC = (EnergyCoop) a;
+                EnergyCoop energyCoop = (EnergyCoop) a;
 
-                currentBalanceFlowsMap_kW.addFlows(EC.currentBalanceFlowsMap_kW);
-                currentProductionFlowsMap_kW.addFlows(EC.currentProductionFlowsMap_kW);
-                currentConsumptionFlowsMap_kW.addFlows(EC.currentConsumptionFlowsMap_kW);
-                heatFromEnergyCarrierFlowsMap_kW.addFlows(EC.heatFromEnergyCarrierFlowsMap_kW);
-                consumptionForHeatingFlowsMap_kW.addFlows(EC.consumptionForHeatingFlowsMap_kW);
-                currentAssetFlowsMap_kW.addFlows(EC.currentAssetFlowsMap_kW);
-                currentPrimaryEnergyProduction_kW += EC.currentPrimaryEnergyProduction_kW;
-                currentFinalEnergyConsumption_kW += EC.currentFinalEnergyConsumption_kW;
-                currentEnergyCurtailed_kW += EC.currentEnergyCurtailed_kW;
-                batteryStoredEnergy_kWh += EC.batteryStoredEnergy_kWh;
-                currentPrimaryEnergyProductionHeatpumps_kW += EC.currentPrimaryEnergyProductionHeatpumps_kW;
-                currentOwnElectricityProduction_kW += EC.currentProductionFlowsMap_kW.get(
+                currentBalanceFlowsMap_kW.addFlows(energyCoop.currentBalanceFlowsMap_kW);
+                currentProductionFlowsMap_kW.addFlows(energyCoop.currentProductionFlowsMap_kW);
+                currentConsumptionFlowsMap_kW.addFlows(energyCoop.currentConsumptionFlowsMap_kW);
+                heatFromEnergyCarrierFlowsMap_kW.addFlows(energyCoop.heatFromEnergyCarrierFlowsMap_kW);
+                consumptionForHeatingFlowsMap_kW.addFlows(energyCoop.consumptionForHeatingFlowsMap_kW);
+                currentAssetFlowsMap_kW.addFlows(energyCoop.currentAssetFlowsMap_kW);
+                currentPrimaryEnergyProduction_kW += energyCoop.currentPrimaryEnergyProduction_kW;
+                currentFinalEnergyConsumption_kW += energyCoop.currentFinalEnergyConsumption_kW;
+                currentEnergyCurtailed_kW += energyCoop.currentEnergyCurtailed_kW;
+                batteryStoredEnergy_kWh += energyCoop.batteryStoredEnergy_kWh;
+                currentPrimaryEnergyProductionHeatpumps_kW += energyCoop.currentPrimaryEnergyProductionHeatpumps_kW;
+                currentOwnElectricityProduction_kW += energyCoop.currentProductionFlowsMap_kW.get(
                         OL_EnergyCarriers.ELECTRICITY
                 );
             }
@@ -563,14 +563,14 @@ public class EnergyCoop extends Actor implements I_EnergyData {
             // Don't look at 'behind the meter' production/consumption, but use 'nett
             // flow' as measure of consumption/production
             if (a instanceof EnergyCoop) {
-                EnergyCoop EC = (EnergyCoop) a;
+                EnergyCoop energyCoop = (EnergyCoop) a;
 
-                currentBalanceFlowsMap_kW.addFlows(EC.currentBalanceFlowsMap_kW);
-                currentProductionFlowsMap_kW.addFlows(EC.currentProductionFlowsMap_kW);
-                currentConsumptionFlowsMap_kW.addFlows(EC.currentConsumptionFlowsMap_kW);
-                currentAssetFlowsMap_kW.addFlows(EC.currentAssetFlowsMap_kW);
-                currentCustomerFeedIn_kW += EC.currentCustomerFeedIn_kW;
-                currentCustomerDelivery_kW += EC.currentCustomerDelivery_kW;
+                currentBalanceFlowsMap_kW.addFlows(energyCoop.currentBalanceFlowsMap_kW);
+                currentProductionFlowsMap_kW.addFlows(energyCoop.currentProductionFlowsMap_kW);
+                currentConsumptionFlowsMap_kW.addFlows(energyCoop.currentConsumptionFlowsMap_kW);
+                currentAssetFlowsMap_kW.addFlows(energyCoop.currentAssetFlowsMap_kW);
+                currentCustomerFeedIn_kW += energyCoop.currentCustomerFeedIn_kW;
+                currentCustomerDelivery_kW += energyCoop.currentCustomerDelivery_kW;
             }
         }
 
@@ -892,15 +892,15 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         for (Agent a : coopMembers) {
             // Take 'behind the meter' production and consumption!
             if (a instanceof EnergyCoop) {
-                EnergyCoop EC = (EnergyCoop) a;
-                EC.getCumulativeIndividualGCValues();
-                cumulativeIndividualSelfconsumptionElectricity_MWh += EC.cumulativeIndividualSelfconsumptionElectricity_MWh;
-                cumulativeIndividualPeakDelivery_kW += EC.cumulativeIndividualPeakDelivery_kW;
-                cumulativeIndividualPeakFeedin_kW += EC.cumulativeIndividualPeakFeedin_kW;
+                EnergyCoop energyCoop = (EnergyCoop) a;
+                energyCoop.getCumulativeIndividualGCValues();
+                cumulativeIndividualSelfconsumptionElectricity_MWh += energyCoop.cumulativeIndividualSelfconsumptionElectricity_MWh;
+                cumulativeIndividualPeakDelivery_kW += energyCoop.cumulativeIndividualPeakDelivery_kW;
+                cumulativeIndividualPeakFeedin_kW += energyCoop.cumulativeIndividualPeakFeedin_kW;
 
-                if (originalRapidRunData != null && EC.originalRapidRunData != null) {
-                    cumulativeIndividualPeakDeliveryOriginal_kW += EC.cumulativeIndividualPeakDeliveryOriginal_kW;
-                    cumulativeIndividualPeakFeedinOriginal_kW += EC.cumulativeIndividualPeakFeedinOriginal_kW;
+                if (originalRapidRunData != null && energyCoop.originalRapidRunData != null) {
+                    cumulativeIndividualPeakDeliveryOriginal_kW += energyCoop.cumulativeIndividualPeakDeliveryOriginal_kW;
+                    cumulativeIndividualPeakFeedinOriginal_kW += energyCoop.cumulativeIndividualPeakFeedinOriginal_kW;
                 }
             }
         }
@@ -980,18 +980,18 @@ public class EnergyCoop extends Actor implements I_EnergyData {
     void recalculateStateOfChargeDataSetLive() {
         double totalInstalledBatteryStorageCapacity_MWh = getTotalInstalledBatteryStorageCapacity_MWh();
 
-        double currentSOC = 0;
+        double currentStateOfCharge = 0;
         int liveWeekSize = liveData.batteryStoredEnergyLiveWeek_MWh.size();
 
         for (int i = 0; i < liveWeekSize; i++) {
             if (totalInstalledBatteryStorageCapacity_MWh > 0) {
-                currentSOC = liveData.batteryStoredEnergyLiveWeek_MWh.getY(i) / totalInstalledBatteryStorageCapacity_MWh;
+                currentStateOfCharge = liveData.batteryStoredEnergyLiveWeek_MWh.getY(i) / totalInstalledBatteryStorageCapacity_MWh;
             } else {
-                currentSOC = 0;
+                currentStateOfCharge = 0;
             }
             liveData.batteryStateOfCharge_fr.add(
                     liveData.batteryStoredEnergyLiveWeek_MWh.getX(i),
-                    roundToDecimal(currentSOC, 3)
+                    roundToDecimal(currentStateOfCharge, 3)
             );
         }
     }
@@ -1016,30 +1016,30 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         rapidRunData = new RapidRunData(timeParameters, true);
         rapidRunData.assetsMetaData = new AssetsMetaData(this);
 
-        EnumSet<OL_EnergyCarriers> activeEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
-        EnumSet<OL_EnergyCarriers> activeConsumptionEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
-        EnumSet<OL_EnergyCarriers> activeProductionEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
-        EnumSet<OL_AssetFlowCategories> activeAssetFlows_rapidRun = EnumSet.noneOf(OL_AssetFlowCategories.class);
-        Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets_rapidRun = new HashMap<>();
-        Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW_rapidRun = new HashMap<>();
-        Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh_rapidRun = new HashMap<>();
+        EnumSet<OL_EnergyCarriers> activeEnergyCarriersRapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        EnumSet<OL_EnergyCarriers> activeConsumptionEnergyCarriersRapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        EnumSet<OL_EnergyCarriers> activeProductionEnergyCarriersRapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        EnumSet<OL_AssetFlowCategories> activeAssetFlowsRapidRun = EnumSet.noneOf(OL_AssetFlowCategories.class);
+        Map<OL_EnergyAssetType, Double> numberOfActiveAssetsRapidRunMap = new HashMap<>();
+        Map<OL_EnergyAssetType, Double> activeAssetsCapacityRapidRunMap_kW = new HashMap<>();
+        Map<OL_EnergyAssetType, Double> activeAssetsStorageCapacityRapidRunMap_kWh = new HashMap<>();
         // Need to do this, for if the sliders have changed, otherwise potential errors/missing data
         boolean storeTotalAssetFlows = true;
         for (GridConnection GC : memberGridConnections) {
             if (GC.isActive) {
-                activeEnergyCarriers_rapidRun.addAll(GC.rapidRunData.activeEnergyCarriers);
-                activeConsumptionEnergyCarriers_rapidRun.addAll(GC.rapidRunData.activeConsumptionEnergyCarriers);
-                activeProductionEnergyCarriers_rapidRun.addAll(GC.rapidRunData.activeProductionEnergyCarriers);
-                activeAssetFlows_rapidRun.addAll(GC.rapidRunData.assetsMetaData.activeAssetFlows);
+                activeEnergyCarriersRapidRun.addAll(GC.rapidRunData.activeEnergyCarriers);
+                activeConsumptionEnergyCarriersRapidRun.addAll(GC.rapidRunData.activeConsumptionEnergyCarriers);
+                activeProductionEnergyCarriersRapidRun.addAll(GC.rapidRunData.activeProductionEnergyCarriers);
+                activeAssetFlowsRapidRun.addAll(GC.rapidRunData.assetsMetaData.activeAssetFlows);
                 GC.rapidRunData.assetsMetaData
                     .getNumberOfActiveAssetsMap()
-                    .forEach((key, value) -> map_numberOfActiveAssets_rapidRun.merge(key, value, Double::sum));
+                    .forEach((key, value) -> numberOfActiveAssetsRapidRunMap.merge(key, value, Double::sum));
                 GC.rapidRunData.assetsMetaData
                     .getActiveAssetsCapacityMap()
-                    .forEach((key, value) -> map_activeAssetsCapacity_kW_rapidRun.merge(key, value, Double::sum));
+                    .forEach((key, value) -> activeAssetsCapacityRapidRunMap_kW.merge(key, value, Double::sum));
                 GC.rapidRunData.assetsMetaData
                     .getActiveAssetsStorageCapacityMap()
-                    .forEach((key, value) -> map_activeAssetsStorageCapacity_kWh_rapidRun.merge(key, value, Double::sum));
+                    .forEach((key, value) -> activeAssetsStorageCapacityRapidRunMap_kWh.merge(key, value, Double::sum));
 
                 if (GC.rapidRunData.getStoreTotalAssetFlows() == false) {
                     storeTotalAssetFlows = false;
@@ -1053,16 +1053,16 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         rapidRunData.connectionMetaData = liveConnectionMetaData.getClone();
         // Initialize the rapid run data
         rapidRunData.initializeAccumulators(
-                activeEnergyCarriers_rapidRun,
-                activeConsumptionEnergyCarriers_rapidRun,
-                activeProductionEnergyCarriers_rapidRun,
-                activeAssetFlows_rapidRun
+                activeEnergyCarriersRapidRun,
+                activeConsumptionEnergyCarriersRapidRun,
+                activeProductionEnergyCarriersRapidRun,
+                activeAssetFlowsRapidRun
         );
         // Initialize the asset maps
         rapidRunData.assetsMetaData.setActiveAssetsInformationMaps(
-                map_numberOfActiveAssets_rapidRun,
-                map_activeAssetsCapacity_kW_rapidRun,
-                map_activeAssetsStorageCapacity_kWh_rapidRun
+                numberOfActiveAssetsRapidRunMap,
+                activeAssetsCapacityRapidRunMap_kW,
+                activeAssetsStorageCapacityRapidRunMap_kWh
         );
     }
 
@@ -1228,33 +1228,33 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         originalRapidRunData = new RapidRunData(timeParameters, true);
         originalRapidRunData.assetsMetaData = new AssetsMetaData(this);
 
-        EnumSet<OL_EnergyCarriers> activeEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
-        EnumSet<OL_EnergyCarriers> activeConsumptionEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
-        EnumSet<OL_EnergyCarriers> activeProductionEnergyCarriers_rapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
-        EnumSet<OL_AssetFlowCategories> activeAssetFlows_rapidRun = EnumSet.noneOf(OL_AssetFlowCategories.class);
-        Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets_rapidRun = new HashMap<>();
-        Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW_rapidRun = new HashMap<>();
-        Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh_rapidRun = new HashMap<>();
+        EnumSet<OL_EnergyCarriers> activeEnergyCarriersRapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        EnumSet<OL_EnergyCarriers> activeConsumptionEnergyCarriersRapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        EnumSet<OL_EnergyCarriers> activeProductionEnergyCarriersRapidRun = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        EnumSet<OL_AssetFlowCategories> activeAssetFlowsRapidRun = EnumSet.noneOf(OL_AssetFlowCategories.class);
+        Map<OL_EnergyAssetType, Double> numberOfActiveAssetsRapidRunMap = new HashMap<>();
+        Map<OL_EnergyAssetType, Double> activeAssetsCapacityRapidRunMap_kW = new HashMap<>();
+        Map<OL_EnergyAssetType, Double> activeAssetsStorageCapacityRapidRunMap_kWh = new HashMap<>();
         // Need to do this, for if the sliders have changed, otherwise potential errors/missing data
         // ????
         boolean storeTotalAssetFlows = true;
         for (GridConnection GC : memberGridConnections) {
             if (GC.isActive) {
-                activeEnergyCarriers_rapidRun.addAll(GC.originalRapidRunData.activeEnergyCarriers);
-                activeConsumptionEnergyCarriers_rapidRun.addAll(
+                activeEnergyCarriersRapidRun.addAll(GC.originalRapidRunData.activeEnergyCarriers);
+                activeConsumptionEnergyCarriersRapidRun.addAll(
                         GC.originalRapidRunData.activeConsumptionEnergyCarriers
                 );
-                activeProductionEnergyCarriers_rapidRun.addAll(GC.originalRapidRunData.activeProductionEnergyCarriers);
-                activeAssetFlows_rapidRun.addAll(GC.originalRapidRunData.assetsMetaData.activeAssetFlows);
+                activeProductionEnergyCarriersRapidRun.addAll(GC.originalRapidRunData.activeProductionEnergyCarriers);
+                activeAssetFlowsRapidRun.addAll(GC.originalRapidRunData.assetsMetaData.activeAssetFlows);
                 GC.originalRapidRunData.assetsMetaData
                     .getNumberOfActiveAssetsMap()
-                    .forEach((key, value) -> map_numberOfActiveAssets_rapidRun.merge(key, value, Double::sum));
+                    .forEach((key, value) -> numberOfActiveAssetsRapidRunMap.merge(key, value, Double::sum));
                 GC.originalRapidRunData.assetsMetaData
                     .getActiveAssetsCapacityMap()
-                    .forEach((key, value) -> map_activeAssetsCapacity_kW_rapidRun.merge(key, value, Double::sum));
+                    .forEach((key, value) -> activeAssetsCapacityRapidRunMap_kW.merge(key, value, Double::sum));
                 GC.originalRapidRunData.assetsMetaData
                     .getActiveAssetsStorageCapacityMap()
-                    .forEach((key, value) -> map_activeAssetsStorageCapacity_kWh_rapidRun.merge(key, value, Double::sum));
+                    .forEach((key, value) -> activeAssetsStorageCapacityRapidRunMap_kWh.merge(key, value, Double::sum));
 
                 if (GC.rapidRunData.getStoreTotalAssetFlows() == false) {
                     storeTotalAssetFlows = false;
@@ -1268,16 +1268,16 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         originalRapidRunData.connectionMetaData = liveConnectionMetaData.getClone();
         // Initialize the rapid run data
         originalRapidRunData.initializeAccumulators(
-                activeEnergyCarriers_rapidRun,
-                activeConsumptionEnergyCarriers_rapidRun,
-                activeProductionEnergyCarriers_rapidRun,
-                activeAssetFlows_rapidRun
+                activeEnergyCarriersRapidRun,
+                activeConsumptionEnergyCarriersRapidRun,
+                activeProductionEnergyCarriersRapidRun,
+                activeAssetFlowsRapidRun
         );
         // Initialize the asset maps
         originalRapidRunData.assetsMetaData.setActiveAssetsInformationMaps(
-                map_numberOfActiveAssets_rapidRun,
-                map_activeAssetsCapacity_kW_rapidRun,
-                map_activeAssetsStorageCapacity_kWh_rapidRun
+                numberOfActiveAssetsRapidRunMap,
+                activeAssetsCapacityRapidRunMap_kW,
+                activeAssetsStorageCapacityRapidRunMap_kWh
         );
     }
 
@@ -1295,12 +1295,12 @@ public class EnergyCoop extends Actor implements I_EnergyData {
         for (Agent a : coopMembers) {
             // Take 'behind the meter' production and consumption!
             if (a instanceof EnergyCoop) {
-                EnergyCoop EC = (EnergyCoop) a;
-                EC.getOriginalCumulativeIndividualGCValues();
+                EnergyCoop energyCoop = (EnergyCoop) a;
+                energyCoop.getOriginalCumulativeIndividualGCValues();
 
-                if (originalRapidRunData != null && EC.originalRapidRunData != null) {
-                    cumulativeIndividualPeakDeliveryOriginal_kW += EC.cumulativeIndividualPeakDeliveryOriginal_kW;
-                    cumulativeIndividualPeakFeedinOriginal_kW += EC.cumulativeIndividualPeakFeedinOriginal_kW;
+                if (originalRapidRunData != null && energyCoop.originalRapidRunData != null) {
+                    cumulativeIndividualPeakDeliveryOriginal_kW += energyCoop.cumulativeIndividualPeakDeliveryOriginal_kW;
+                    cumulativeIndividualPeakFeedinOriginal_kW += energyCoop.cumulativeIndividualPeakFeedinOriginal_kW;
                 }
             }
         }

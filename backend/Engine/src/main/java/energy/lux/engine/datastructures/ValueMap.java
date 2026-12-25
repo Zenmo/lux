@@ -56,8 +56,8 @@ public class ValueMap<E extends Enum<E>> implements Serializable {
     }
 
     public final ValueMap removeFlows(ValueMap f) {
-        int len = valuesArray.length;
-        for (int i = 0; i < len; i++) {
+        int length = valuesArray.length;
+        for (int i = 0; i < length; i++) {
             // this.valuesArray[i]=this.valuesArray[i]+f.valuesArray[i];
             this.valuesArray[i] -= f.valuesArray[i];
         }
@@ -77,8 +77,8 @@ public class ValueMap<E extends Enum<E>> implements Serializable {
         // this.clear();
         // this.addFlows(flowMap);
         // Custom 'addflows' version that doesn't add, just 'copies'. Might be faster?
-        int len = valuesArray.length;
-        for (int i = 0; i < len; i++) {
+        int length = valuesArray.length;
+        for (int i = 0; i < length; i++) {
             this.valuesArray[i] = flowMap.valuesArray[i];
         }
         // this.flowCategories = flowMap.flowCategories.clone(); // This or first clear list and then
@@ -100,24 +100,24 @@ public class ValueMap<E extends Enum<E>> implements Serializable {
         if (this.enumSet.size() == 0) {
             return "{}";
         }
-        StringBuilder sb = new StringBuilder();
-        sb.append('{');
+        StringBuilder stringBuilder = new StringBuilder();
+        stringBuilder.append('{');
         for (E key : this.enumSet) {
             double value = this.get(key);
-            sb.append(key);
-            sb.append(" = ");
-            sb.append(value);
-            sb.append("\n ");
+            stringBuilder.append(key);
+            stringBuilder.append(" = ");
+            stringBuilder.append(value);
+            stringBuilder.append("\n ");
         }
-        sb.delete(sb.length() - 2, sb.length());
-        sb.append('}');
-        return sb.toString();
+        stringBuilder.delete(stringBuilder.length() - 2, stringBuilder.length());
+        stringBuilder.append('}');
+        return stringBuilder.toString();
     }
 
     // public AssetFlowsMap addToExistingFlows( AssetFlowsMap f) {
     public final ValueMap addFlows(ValueMap f) {
-        int len = valuesArray.length;
-        for (int i = 0; i < len; i++) {
+        int length = valuesArray.length;
+        for (int i = 0; i < length; i++) {
             // this.valuesArray[i]=this.valuesArray[i]+f.valuesArray[i];
             this.valuesArray[i] += f.valuesArray[i];
         }

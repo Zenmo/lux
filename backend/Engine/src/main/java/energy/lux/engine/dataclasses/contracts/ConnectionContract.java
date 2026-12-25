@@ -32,9 +32,9 @@ public class ConnectionContract extends Contract implements Serializable {
             String contractScope,
             OL_ConnectionContractType contractType,
             OL_EnergyCarriers energyCarrier,
-            double nfATOstart_h,
-            double nfATOend_h,
-            double nfATOpower_kW,
+            double nonFirmContractStart_h,
+            double nonFirmContractEnd_h,
+            double nonFirmContractPower_kW,
             double annualFee_eur
     ) {
         // ID of actor that is the other 'end' of this contract.
@@ -42,9 +42,9 @@ public class ConnectionContract extends Contract implements Serializable {
         // Fixed or variable energy price?
         this.connectionContractType = contractType;
         this.energyCarrier = energyCarrier;
-        this.nonFirmContractStart_h = nfATOstart_h;
-        this.nonFirmContractEnd_h = nfATOend_h;
-        this.nonFirmContractPower_kW = nfATOpower_kW;
+        this.nonFirmContractStart_h = nonFirmContractStart_h;
+        this.nonFirmContractEnd_h = nonFirmContractEnd_h;
+        this.nonFirmContractPower_kW = nonFirmContractPower_kW;
         // this.contractType = OL_ContractType.CONNECTION;
         this.annualFee_eur = annualFee_eur;
     }

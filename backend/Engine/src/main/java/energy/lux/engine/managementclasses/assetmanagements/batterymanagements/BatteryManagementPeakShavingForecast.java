@@ -155,10 +155,10 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
         // seperately for each GC
         for (GridConnection gc : targetGridConnections) {
             electricityProfiles.addAll(
-                    findAll(gc.profileAssets, j_ea -> j_ea.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)
+                    findAll(gc.profileAssets, ea -> ea.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)
             );
             List<EAProfile> heatDemandProfiles = new ArrayList<>();
-            heatDemandProfiles.addAll(findAll(gc.profileAssets, j_ea -> j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT));
+            heatDemandProfiles.addAll(findAll(gc.profileAssets, ea -> ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT));
             heatProfiles.put(gc.gridConnectionID, heatDemandProfiles);
         }
 

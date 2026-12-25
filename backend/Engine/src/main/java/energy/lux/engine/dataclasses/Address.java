@@ -109,21 +109,21 @@ public class Address {
         if (streetAddress == null) {
             return "Onbekend adres";
         }
-        StringBuilder sb = new StringBuilder(streetAddress);
+        StringBuilder stringBuilder = new StringBuilder(streetAddress);
 
         if (this.postalcode != null || this.city != null) {
-            sb.append(",");
+            stringBuilder.append(",");
         }
         if (this.postalcode != null) {
-            sb.append(" ");
-            sb.append(this.postalcode);
+            stringBuilder.append(" ");
+            stringBuilder.append(this.postalcode);
         }
         if (this.city != null) {
-            sb.append(" ");
-            sb.append(this.city);
+            stringBuilder.append(" ");
+            stringBuilder.append(this.city);
         }
 
-        return sb.toString();
+        return stringBuilder.toString();
     }
 
     // Get the street with the house number, letter and addition. Null when the street is unknown.
@@ -131,22 +131,22 @@ public class Address {
         if (this.streetName == null) {
             return null;
         }
-        StringBuilder sb = new StringBuilder(this.streetName);
+        StringBuilder stringBuilder = new StringBuilder(this.streetName);
 
         if (this.houseNumber != null) {
-            sb.append(" ");
-            sb.append(this.houseNumber);
+            stringBuilder.append(" ");
+            stringBuilder.append(this.houseNumber);
             if (this.houseLetter != null) {
-                sb.append(" ");
-                sb.append(this.houseLetter);
+                stringBuilder.append(" ");
+                stringBuilder.append(this.houseLetter);
             }
             if (this.houseAddition != null) {
-                sb.append(" ");
-                sb.append(this.houseAddition);
+                stringBuilder.append(" ");
+                stringBuilder.append(this.houseAddition);
             }
         }
 
-        return sb.toString();
+        return stringBuilder.toString();
     }
 
     // Setters
@@ -167,18 +167,18 @@ public class Address {
     // lower space, except the first letter of every word
     private String getFormattedName(String name) {
         String[] words = name.trim().toLowerCase().split("\\s+");
-        StringBuilder sb = new StringBuilder();
+        StringBuilder stringBuilder = new StringBuilder();
 
         for (String word : words) {
-            sb.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1)).append(" ");
+            stringBuilder.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1)).append(" ");
         }
 
-        return sb.toString().trim();
+        return stringBuilder.toString().trim();
     }
 
     // Check used to see if address (String) item is filled in/usefull
-    private boolean isNotEmptyString(String str) {
-        // Return true if str is not null, empty and doesnt only contain spaces
-        return str != null && !str.trim().isEmpty();
+    private boolean isNotEmptyString(String string) {
+        // Return true if string is not null, empty and doesnt only contain spaces
+        return string != null && !string.trim().isEmpty();
     }
 }

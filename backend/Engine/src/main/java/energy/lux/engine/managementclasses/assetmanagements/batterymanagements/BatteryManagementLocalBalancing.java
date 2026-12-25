@@ -49,14 +49,14 @@ public class BatteryManagementLocalBalancing implements I_BatteryManagement {
 
     public BatteryManagementLocalBalancing(
             GridConnection gc,
-            double SOC_setpoint_fr,
+            double stateOfChargeSetpoint_fr,
             double feedbackGain_ph,
             TimeParameters timeParameters
     ) {
         this.gc = gc;
         this.timeParameters = timeParameters;
         this.filterDifferenceGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
-        this.stateOfChargeSetpoint_fr = SOC_setpoint_fr;
+        this.stateOfChargeSetpoint_fr = stateOfChargeSetpoint_fr;
         this.feedbackGain_kWpSOC = gc.batteryAsset.getStorageCapacity_kWh() * feedbackGain_ph;
     }
 
@@ -89,13 +89,13 @@ public class BatteryManagementLocalBalancing implements I_BatteryManagement {
             double chargeSetpoint_kW = (stateOfChargeSetpoint_fr - gc.batteryAsset.getCurrentStateOfCharge_fr()) * feedbackGain_kWpSOC
                     + balancingGain_fr * (GCdemandLowPassed_kW - currentBalanceBeforeBattery_kW);
             // Try to stay within the target connection capacity
-            double v_allowedDeliveryCapacity_kW = getDeliveryCapacity_kW();
-            double v_allowedFeedinCapacity_kW = getFeedinCapacity_kW();
+            double allowedDeliveryCapacity_kW = getDeliveryCapacity_kW();
+            double allowedFeedinCapacity_kW = getFeedinCapacity_kW();
             // Max battery charging power within safety margins
             double // Max battery charging power within safety margins
-            availableChargePower_kW = v_allowedDeliveryCapacity_kW - currentBalanceBeforeBattery_kW;
+            availableChargePower_kW = allowedDeliveryCapacity_kW - currentBalanceBeforeBattery_kW;
             double availableDischargePower_kW =
-                    v_allowedFeedinCapacity_kW
+                    allowedFeedinCapacity_kW
                     + currentBalanceBeforeBattery_kW // Max discharging power within safety margins
             ;
 

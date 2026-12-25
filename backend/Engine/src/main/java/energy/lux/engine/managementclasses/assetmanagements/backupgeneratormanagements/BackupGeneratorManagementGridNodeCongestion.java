@@ -29,10 +29,10 @@ public class BackupGeneratorManagementGridNodeCongestion implements I_BackupGene
         this.timeParameters = timeParameters;
     }
 
-    public BackupGeneratorManagementGridNodeCongestion(GridConnection gc, GridNode targetGridNode, double maxGridNodeLoad_fr, TimeParameters timeParameters) {
+    public BackupGeneratorManagementGridNodeCongestion(GridConnection gc, GridNode targetGridNode, double maximumGridNodeLoad_fr, TimeParameters timeParameters) {
         this.gc = gc;
         this.targetGridNode = targetGridNode;
-        this.maximumGridNodeLoad_fr = maxGridNodeLoad_fr;
+        this.maximumGridNodeLoad_fr = maximumGridNodeLoad_fr;
         this.timeParameters = timeParameters;
     }
 
@@ -45,8 +45,8 @@ public class BackupGeneratorManagementGridNodeCongestion implements I_BackupGene
         }
 
         double gridNodeLoadWithoutBackupGenerators_kW = targetGridNode.currentLoad_kW + previousBackupGeneratorOutput_kW;
-        double maxGridNodeLoad_kW = maximumGridNodeLoad_fr * targetGridNode.capacity_kW;
-        double remainingSetpoint_kW = max(0, gridNodeLoadWithoutBackupGenerators_kW - maxGridNodeLoad_kW);
+        double maximumGridNodeLoad_kW = maximumGridNodeLoad_fr * targetGridNode.capacity_kW;
+        double remainingSetpoint_kW = max(0, gridNodeLoadWithoutBackupGenerators_kW - maximumGridNodeLoad_kW);
 
         double availableFeedinCapacity_kW = max(0, gc.liveConnectionMetaData.getContractedFeedinCapacity_kW() + gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY));
         remainingSetpoint_kW = min(remainingSetpoint_kW, availableFeedinCapacity_kW);
@@ -75,8 +75,8 @@ public class BackupGeneratorManagementGridNodeCongestion implements I_BackupGene
         return maximumGridNodeLoad_fr;
     }
 
-    public void setMaximumGridNodeLoad_fr(double maxGridNodeLoad_fr) {
-        this.maximumGridNodeLoad_fr = maxGridNodeLoad_fr;
+    public void setMaximumGridNodeLoad_fr(double maximumGridNodeLoad_fr) {
+        this.maximumGridNodeLoad_fr = maximumGridNodeLoad_fr;
     }
 
     public void restoreStates() {

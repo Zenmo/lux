@@ -179,18 +179,18 @@ public class AssetsMetaData {
     }
 
     public void setActiveAssetsInformationMaps(
-            Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets,
-            Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW,
-            Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh
+            Map<OL_EnergyAssetType, Double> numberOfActiveAssetsMap,
+            Map<OL_EnergyAssetType, Double> activeAssetsCapacityMap_kW,
+            Map<OL_EnergyAssetType, Double> activeAssetsStorageCapacityMap_kWh
     ) {
         if (this.activeAssetsCapacityMap_kW != null || this.numberOfActiveAssetsMap != null) {
             throw new RuntimeException(
                     "Trying to save active assets, in assetMetaData, for the second time. Not allowed."
             );
         }
-        this.numberOfActiveAssetsMap = map_numberOfActiveAssets;
-        this.activeAssetsCapacityMap_kW = map_activeAssetsCapacity_kW;
-        this.activeAssetsStorageCapacityMap_kWh = map_activeAssetsStorageCapacity_kWh;
+        this.numberOfActiveAssetsMap = numberOfActiveAssetsMap;
+        this.activeAssetsCapacityMap_kW = activeAssetsCapacityMap_kW;
+        this.activeAssetsStorageCapacityMap_kWh = activeAssetsStorageCapacityMap_kWh;
     }
 
     @Override

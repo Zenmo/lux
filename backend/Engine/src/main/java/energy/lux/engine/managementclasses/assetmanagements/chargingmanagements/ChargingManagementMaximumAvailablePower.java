@@ -38,7 +38,7 @@ public class ChargingManagementMaximumAvailablePower implements I_ChargingManage
     }
 
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-        double t_h = timeVariables.getTime_h();
+        double time_h = timeVariables.getTime_h();
 
         double remainingChargingPower_kW = gc.liveConnectionMetaData.getContractedDeliveryCapacity_kW() - gc.currentBalanceFlowsMap_kW.get(
                 ELECTRICITY
@@ -49,8 +49,8 @@ public class ChargingManagementMaximumAvailablePower implements I_ChargingManage
         ArrayList<I_ChargingRequest> copiedChargingRequestList =
                 new ArrayList<>(chargePoint.getCurrentActiveChargingRequests());
         // this.chargePoint.getCurrentActiveChargingRequests().forEach(chargingRequest ->
-        // {if(ev.getAvailability() && ev.getCurrentStateOfCharge_fr()<1) {
-        // copiedVehicleList.add(ev);}}); // only vehicle that are available and not full
+        // {if(electricVehicle.getAvailability() && electricVehicle.getCurrentStateOfCharge_fr()<1) {
+        // copiedVehicleList.add(electricVehicle);}}); // only vehicle that are available and not full
         // int countDeletedItems = 0;
         // Sort chargingRequests by time until charge deadline
         copiedChargingRequestList.sort((chargingRequest1, chargingRequest2) -> Double.compare(
@@ -63,7 +63,7 @@ public class ChargingManagementMaximumAvailablePower implements I_ChargingManage
                     max(0, chargingRequest.getEnergyNeedForNextTrip_kWh() - chargingRequest.getCurrentStateOfCharge_kWh());
 
             double chargingSetpoint_kW;
-            if (t_h >= chargePoint.getChargeDeadline_h(chargingRequest) && chargeNeedForNextTrip_kWh > 0) {
+            if (time_h >= chargePoint.getChargeDeadline_h(chargingRequest) && chargeNeedForNextTrip_kWh > 0) {
                 // Must-charge time at max charging power
                 chargingSetpoint_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
             } else {
@@ -86,10 +86,10 @@ public class ChargingManagementMaximumAvailablePower implements I_ChargingManage
         this.v2gActive = activateV2G;
         this.gc.electricVehicles.forEach(
                 // NEEDED TO HAVE EV ASSET IN CORRECT assetFlowCatagory
-        ev -> ev.setV2GActive(activateV2G));
+        electricVehicle -> electricVehicle.setV2GActive(activateV2G));
         this.gc.chargingSessions.forEach(
                 // NEEDED TO HAVE CS ASSET IN CORRECT assetFlowCatagory
-        cs -> cs.setV2GActive(activateV2G));
+        chargingSession -> chargingSession.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {
