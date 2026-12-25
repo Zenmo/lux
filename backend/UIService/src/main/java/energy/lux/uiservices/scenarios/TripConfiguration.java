@@ -46,7 +46,7 @@ import java.util.*;
  * {@link Stored}.
  *
  * <p><b>Where the state lives.</b> The source keeps three maps on the single shared {@code UI_company} agent,
- * keyed by {@code GC.p_uid}. Headless there is no such agent and there are no maps: the custom&rarr;original link
+ * keyed by {@code GC.uid}. Headless there is no such agent and there are no maps: the custom&rarr;original link
  * is a field on {@link ActivityTrackerTrips}, and the menu grid, the weekly distance and the reset affordance
  * are read back out of the custom tracker's own trip records. Nothing about a configuration sits beside the
  * model, so it survives a model swap and rides into a saved scenario with the trackers themselves.
@@ -154,10 +154,10 @@ public final class TripConfiguration {
     private static int replaceAllCurrentTripTrackersWithCustom(EnergyModel em, GridConnection gc,
                                                                OL_VehicleType vehicleType,
                                                                List<ActivityTrackerTrips.TripRecord> records) {
-        TimeVariables timeVariables = em.p_timeVariables;
-        TimeParameters timeParameters = em.p_timeParameters;
+        TimeVariables timeVariables = em.timeVariables;
+        TimeParameters timeParameters = em.timeParameters;
         int n = 0;
-        for (I_Vehicle vehicle : new ArrayList<>(gc.c_vehicleAssets)) {
+        for (I_Vehicle vehicle : new ArrayList<>(gc.vehicleAssets)) {
             if (vehicle.getVehicleType() != vehicleType) continue;
             ActivityTrackerTrips currentTripTracker = vehicle.getTripTracker();
             if (currentTripTracker == null) continue;
@@ -179,17 +179,17 @@ public final class TripConfiguration {
                                            ActivityTrackerTrips newTripTracker) {
         ChargePoint chargePoint = gc.getChargePoint();
 
-        gc.c_tripTrackers.remove(currentTripTracker);
+        gc.tripTrackers.remove(currentTripTracker);
 
         if (vehicle instanceof EAElectricVehicle ev && chargePoint != null && chargePoint.isRegistered(ev)) {
             chargePoint.deregisterChargingRequest(ev);
         }
 
         newTripTracker.setDistanceScaling_fr(currentTripTracker.getDistanceScaling_fr());
-        gc.c_tripTrackers.add(newTripTracker);
+        gc.tripTrackers.add(newTripTracker);
         vehicle.setTripTracker(newTripTracker);
         vehicle.setAvailability(true);
-        newTripTracker.setStartIndex(vehicle, em.p_timeVariables, chargePoint);
+        newTripTracker.setStartIndex(vehicle, em.timeVariables, chargePoint);
     }
 
     /**
@@ -212,7 +212,7 @@ public final class TripConfiguration {
      */
     public static int resetToOriginal(EnergyModel em, GridConnection gc) {
         int n = 0;
-        for (I_Vehicle vehicle : new ArrayList<>(gc.c_vehicleAssets)) {
+        for (I_Vehicle vehicle : new ArrayList<>(gc.vehicleAssets)) {
             ActivityTrackerTrips custom = vehicle.getTripTracker();
             ActivityTrackerTrips original = custom != null ? custom.getOriginalTripTracker() : null;
             if (original == null) continue;
@@ -261,7 +261,7 @@ public final class TripConfiguration {
 
     /** Does this connection carry any custom trip configuration at all? Drives the dialog's "reset" affordance. */
     public static boolean hasCustom(EnergyModel em, GridConnection gc) {
-        for (I_Vehicle vehicle : gc.c_vehicleAssets) {
+        for (I_Vehicle vehicle : gc.vehicleAssets) {
             ActivityTrackerTrips tripTracker = vehicle.getTripTracker();
             if (tripTracker != null && tripTracker.getOriginalTripTracker() != null) return true;
         }
@@ -270,7 +270,7 @@ public final class TripConfiguration {
 
     /** The custom tracker this connection's vehicles of one class are on, or null when none of them is. */
     private static ActivityTrackerTrips customTripTracker(GridConnection gc, OL_VehicleType vehicleType) {
-        for (I_Vehicle vehicle : gc.c_vehicleAssets) {
+        for (I_Vehicle vehicle : gc.vehicleAssets) {
             if (vehicle.getVehicleType() != vehicleType) continue;
             ActivityTrackerTrips tripTracker = vehicle.getTripTracker();
             if (tripTracker != null && tripTracker.getOriginalTripTracker() != null) return tripTracker;

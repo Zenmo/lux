@@ -59,15 +59,15 @@ public class GroupContractResultsTest {
 
         GCUtility withRoof = null;
         withOwnData = new ArrayList<>();
-        for (GCUtility gc : em.UtilityConnections) {
-            if (!gc.v_isActive || gc.p_owner == null) {
+        for (GCUtility gc : em.utilityConnections) {
+            if (!gc.isActive || gc.owner == null) {
                 continue;
             }
-            if (!gc.p_owner.p_detailedCompany) {
+            if (!gc.owner.detailedCompany) {
                 if (withoutOwnData == null) {
                     withoutOwnData = gc;
                 }
-            } else if (withRoof == null && gc.p_roofSurfaceArea_m2 > 0) {
+            } else if (withRoof == null && gc.roofSurfaceArea_m2 > 0) {
                 withRoof = gc;
                 withOwnData.add(0, gc);
             } else if (withOwnData.size() < 3) {
@@ -87,35 +87,35 @@ public class GroupContractResultsTest {
     void aGroupIsServedTheNumbersTheEngineHoldsForIt() {
         GroupContract served = groupContractOf(withOwnData);
 
-        EnergyCoop group = em.addEnergyCoop(new ArrayList<>(withOwnData), em.p_timeParameters, "test group");
+        EnergyCoop group = em.addEnergyCoop(new ArrayList<>(withOwnData), em.timeParameters, "test group");
         try {
-            RapidRunData scenario = group.v_rapidRunData;
-            RapidRunData currentSituation = group.v_originalRapidRunData;
+            RapidRunData scenario = group.rapidRunData;
+            RapidRunData currentSituation = group.originalRapidRunData;
             assertNotNull(currentSituation, "every member delivered own data, so there is a current situation");
 
             assertValues(served.getDelivery().getScenario(),
-                    group.getGroupContractDeliveryCapacity_kW(scenario, em.p_timeParameters),
-                    group.v_cumulativeIndividualPeakDelivery_kW,
+                    group.getGroupContractDeliveryCapacity_kW(scenario, em.timeParameters),
+                    group.cumulativeIndividualPeakDelivery_kW,
                     scenario.getPeakDelivery_kW(),
                     scenario.connectionMetaData.getContractedDeliveryCapacity_kW());
             assertValues(served.getDelivery().getCurrentSituation(),
-                    group.getGroupContractDeliveryCapacity_kW(currentSituation, em.p_timeParameters),
-                    group.v_cumulativeIndividualPeakDeliveryOriginal_kW,
+                    group.getGroupContractDeliveryCapacity_kW(currentSituation, em.timeParameters),
+                    group.cumulativeIndividualPeakDeliveryOriginal_kW,
                     currentSituation.getPeakDelivery_kW(),
                     currentSituation.connectionMetaData.getContractedDeliveryCapacity_kW());
             assertValues(served.getFeedin().getScenario(),
-                    group.getGroupContractFeedinCapacity_kW(scenario, em.p_timeParameters),
-                    group.v_cumulativeIndividualPeakFeedin_kW,
+                    group.getGroupContractFeedinCapacity_kW(scenario, em.timeParameters),
+                    group.cumulativeIndividualPeakFeedin_kW,
                     scenario.getPeakFeedin_kW(),
                     scenario.connectionMetaData.getContractedFeedinCapacity_kW());
             assertValues(served.getFeedin().getCurrentSituation(),
-                    group.getGroupContractFeedinCapacity_kW(currentSituation, em.p_timeParameters),
-                    group.v_cumulativeIndividualPeakFeedinOriginal_kW,
+                    group.getGroupContractFeedinCapacity_kW(currentSituation, em.timeParameters),
+                    group.cumulativeIndividualPeakFeedinOriginal_kW,
                     currentSituation.getPeakFeedin_kW(),
                     currentSituation.connectionMetaData.getContractedFeedinCapacity_kW());
         } finally {
-            em.removeEnergyCoop(group, em.p_timeParameters, em.p_timeVariables);
-            em.c_actors.remove(group);
+            em.removeEnergyCoop(group, em.timeParameters, em.timeVariables);
+            em.actors.remove(group);
         }
     }
 
@@ -166,7 +166,7 @@ public class GroupContractResultsTest {
     void theAreaAndOneConnectionCarryNoGroupContract() {
         ResultsData area = session.getResultsData(ResultsScopeRequest.Model.INSTANCE);
         ResultsData connection = session.getResultsData(
-                new ResultsScopeRequest.Connection(withOwnData.get(0).p_gridConnectionID));
+                new ResultsScopeRequest.Connection(withOwnData.get(0).gridConnectionID));
 
         for (ResultsData results : List.of(area, connection)) {
             assertNull(results.getGroupContract());
@@ -188,7 +188,7 @@ public class GroupContractResultsTest {
     }
 
     private static List<String> ids(List<GridConnection> connections) {
-        return connections.stream().map(gc -> gc.p_gridConnectionID).toList();
+        return connections.stream().map(gc -> gc.gridConnectionID).toList();
     }
 
     private static void assertValues(

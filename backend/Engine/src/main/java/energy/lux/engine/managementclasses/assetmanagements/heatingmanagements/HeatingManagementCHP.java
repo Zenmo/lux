@@ -45,7 +45,7 @@ public class HeatingManagementCHP implements I_HeatingManagement {
             this.initializeAssets();
         }
 
-        double heatDemand_kW = gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.HEAT);
+        double heatDemand_kW = gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.HEAT);
 
         double heatingAssetPower_kW = heatDemand_kW;
 
@@ -59,17 +59,17 @@ public class HeatingManagementCHP implements I_HeatingManagement {
             throw new RuntimeException(this.getClass() + " does not support heating type: " + this.currentHeatingType);
         }
         List<EAProduction> ptAssets =
-                findAll(gc.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOTHERMAL);
+                findAll(gc.productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOTHERMAL);
         if (ptAssets.size() > 0) {
             throw new RuntimeException(this.getClass()
                     + " does not make sense to use this heating management with PT.");
         }
-        if (gc.p_heatBuffer != null) {
+        if (gc.heatBuffer != null) {
             throw new RuntimeException(
                     this.getClass() + " does not make sense to use this heating management with heatbuffer."
             );
         }
-        if (gc.p_BuildingThermalAsset != null) {
+        if (gc.buildingThermalAsset != null) {
             throw new RuntimeException(
                     this.getClass() + " does not make sense to use this heating management with heatbuffer."
             );
@@ -79,10 +79,10 @@ public class HeatingManagementCHP implements I_HeatingManagement {
         if (heatProfile == null) {
             throw new RuntimeException(this.getClass() + " requires a heat demand profile/consumption asset.");
         }
-        if (gc.c_heatingAssets.size() != 1) {
+        if (gc.heatingAssets.size() != 1) {
             throw new RuntimeException(this.getClass() + " requires exactly one heating asset.");
         }
-        this.heatingAsset = gc.c_heatingAssets.get(0);
+        this.heatingAsset = gc.heatingAssets.get(0);
         if (heatingAsset instanceof EAConversionGasCHP) {
             this.currentHeatingType = OL_GridConnectionHeatingType.GAS_CHP;
         } else {

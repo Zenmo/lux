@@ -44,14 +44,14 @@ public class BatteryManagementSelfConsumptionGridNode implements I_BatteryManage
      * the battery is empty.
      */
     public void manageBattery(TimeVariables timeVariables) {
-        if (gc.p_batteryAsset != null && gc.p_batteryAsset.getStorageCapacity_kWh() > 0) {
-            double nodePreviousLoad_kW = gc.p_parentNodeElectric.v_currentLoad_kW;
+        if (gc.batteryAsset != null && gc.batteryAsset.getStorageCapacity_kWh() > 0) {
+            double nodePreviousLoad_kW = gc.parentNodeElectric.currentLoad_kW;
             double chargeSetpoint_kW =
-                    -(nodePreviousLoad_kW - gc.p_batteryAsset.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY));
+                    -(nodePreviousLoad_kW - gc.batteryAsset.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY));
 
             gc.updateFlexAssetFlows(
-                    gc.p_batteryAsset,
-                    chargeSetpoint_kW / gc.p_batteryAsset.getCapacityElectric_kW(),
+                    gc.batteryAsset,
+                    chargeSetpoint_kW / gc.batteryAsset.getCapacityElectric_kW(),
                     timeVariables
             );
         }

@@ -49,13 +49,13 @@ public class CustomBatteryStorageSlider implements I_InputDefImplementation {
     }
 
     public static double storage_MWh(GridConnection gc) {
-        EAStorageElectric asset = gc.p_batteryAsset;
+        EAStorageElectric asset = gc.batteryAsset;
         return asset != null ? asset.getStorageCapacity_kWh() / 1000.0 : 0.0;
     }
 
     // Effect
     public static void setStorage_MWh(EnergyModel em, GridConnection gc, double storage_MWh) {
-        EAStorageElectric asset = gc.p_batteryAsset;
+        EAStorageElectric asset = gc.batteryAsset;
         if (asset == null) {
             return;
         }
@@ -65,6 +65,6 @@ public class CustomBatteryStorageSlider implements I_InputDefImplementation {
         double[] powerRange_MW = CustomBatteryPowerSlider.range_MW(em, gc);
         double power_kW = Math.min(Math.max(power_MW, powerRange_MW[0]), powerRange_MW[1]) * 1000.0;
         asset.setCapacityElectric_kW(power_kW);
-        gc.v_liveConnectionMetaData.setCapacities_kW(power_kW, power_kW, power_kW);
+        gc.liveConnectionMetaData.setCapacities_kW(power_kW, power_kW, power_kW);
     }
 }

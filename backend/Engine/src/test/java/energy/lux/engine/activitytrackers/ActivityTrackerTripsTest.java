@@ -50,8 +50,8 @@ public class ActivityTrackerTripsTest {
 
         for (int step = 0; step * timeStep_h < runEnd_h; step++) {
             timeVariables.updateTimeVariables(step, timeParameters);
-            weekVehicle.now_h = timeVariables.getT_h();
-            runVehicle.now_h = timeVariables.getT_h();
+            weekVehicle.now_h = timeVariables.getTime_h();
+            runVehicle.now_h = timeVariables.getTime_h();
             weekTracker.manageActivities(weekVehicle, timeVariables, noChargePoint);
             runTracker.manageActivities(runVehicle, timeVariables, noChargePoint);
             // After the last trip of the run, only the repeated week still has a next trip.
@@ -121,7 +121,7 @@ public class ActivityTrackerTripsTest {
 
         for (int step = 0; step * timeStep_h < 72; step++) {
             timeVariables.updateTimeVariables(step, timeParameters);
-            vehicle.now_h = timeVariables.getT_h();
+            vehicle.now_h = timeVariables.getTime_h();
             tracker.manageActivities(vehicle, timeVariables, noChargePoint);
         }
 
@@ -147,7 +147,7 @@ public class ActivityTrackerTripsTest {
 
         for (int step = 0; step * timeStep_h < 48; step++) {
             timeVariables.updateTimeVariables(step, timeParameters);
-            vehicle.now_h = timeVariables.getT_h();
+            vehicle.now_h = timeVariables.getTime_h();
             tracker.manageActivities(vehicle, timeVariables, noChargePoint);
         }
 
@@ -207,7 +207,7 @@ public class ActivityTrackerTripsTest {
         for (int loop = 0; loop < 2; loop++) {
             for (int step = 0; step * timeStep_h < 85; step++) {
                 timeVariables.updateTimeVariables(step, loopParameters);
-                vehicle.now_h = timeVariables.getT_h();
+                vehicle.now_h = timeVariables.getTime_h();
                 tracker.manageActivities(vehicle, timeVariables, noChargePoint);
             }
             assertFalse(vehicle.getAvailability());
@@ -245,7 +245,7 @@ public class ActivityTrackerTripsTest {
 
         for (int step = 0; step < (runEnd_h - runStart_h) / timeStep_h; step++) {
             timeVariables.updateTimeVariables(step, runParameters);
-            vehicle.now_h = timeVariables.getT_h();
+            vehicle.now_h = timeVariables.getTime_h();
             tracker.manageActivities(vehicle, timeVariables, noChargePoint);
         }
 
@@ -335,7 +335,7 @@ public class ActivityTrackerTripsTest {
 
         public boolean startTrip(TimeVariables timeVariables) {
             available = false;
-            tripStarts_h.add(timeVariables.getT_h());
+            tripStarts_h.add(timeVariables.getTime_h());
             return true;
         }
 

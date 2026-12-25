@@ -38,8 +38,8 @@ class SerializerUtilTest {
     void houseWithPblParametersSurvivesModelRoundTrip() {
         EnergyModel model = new EnergyModel();
         GCHouse house = model.addHouse();
-        house.p_gridConnectionID = "house-1";
-        house.p_PBLParameters = new PBLParameters(
+        house.gridConnectionID = "house-1";
+        house.pblParameters = new PBLParameters(
                 OL_PBL_DwellingType.TYPE_5,
                 OL_PBL_OwnershipType.TYPE_0,
                 null,
@@ -49,8 +49,8 @@ class SerializerUtilTest {
 
         EnergyModel restored = SerializerUtil.deserialize(SerializerUtil.serialize(model), EnergyModel.class);
 
-        assertEquals(1, restored.Houses.size());
-        PBLParameters restoredParams = restored.Houses.get(0).p_PBLParameters;
+        assertEquals(1, restored.houses.size());
+        PBLParameters restoredParams = restored.houses.get(0).pblParameters;
         assertNotNull(restoredParams);
         assertEquals(OL_PBL_DwellingType.TYPE_5, restoredParams.getDwellingType());
         assertEquals(OL_PBL_OwnershipType.TYPE_0, restoredParams.getOwnershipType());

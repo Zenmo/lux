@@ -32,8 +32,8 @@ public class RegionHouseholdBatteriesSlider implements I_InputDefImplementation 
         double totalHouseholds = 0.0;
         double totalHouseholdsWithBattery = 0.0;
         for (GCNeighborhood NBH : neighborhoods) {
-            totalHouseholds += NBH.p_nbHouseholds;
-            totalHouseholdsWithBattery += NBH.p_nbHouseholds * NBH.householdsWithBattery_pct / 100.0;
+            totalHouseholds += NBH.numberOfHouseholds;
+            totalHouseholdsWithBattery += NBH.numberOfHouseholds * NBH.householdsWithBattery_pct / 100.0;
         }
         if (totalHouseholds == 0) {
             return 0.0;
@@ -51,23 +51,23 @@ public class RegionHouseholdBatteriesSlider implements I_InputDefImplementation 
     }
 
     private static double householdsWithBattery(GCNeighborhood NBH) {
-        return NBH.p_nbHouseholds * NBH.householdsWithBattery_pct / 100.0;
+        return NBH.numberOfHouseholds * NBH.householdsWithBattery_pct / 100.0;
     }
 
     public static double householdsWithBattery_pct(GCNeighborhood NBH, double householdBatteryCapacity_kWh) {
-        if (NBH.p_nbHouseholds == 0) {
+        if (NBH.numberOfHouseholds == 0) {
             return 0.0;
         }
         if (!(NBH.batteryStoragePerHousehold_kWh > 0)) {
-            throw new IllegalStateException("Neighbourhood " + NBH.p_gridConnectionID + " has no home battery size");
+            throw new IllegalStateException("Neighbourhood " + NBH.gridConnectionID + " has no home battery size");
         }
-        return 100.0 * householdBatteryCapacity_kWh / (NBH.p_nbHouseholds * NBH.batteryStoragePerHousehold_kWh);
+        return 100.0 * householdBatteryCapacity_kWh / (NBH.numberOfHouseholds * NBH.batteryStoragePerHousehold_kWh);
     }
 
     // Effect
     public static void setHouseholdBatteries_pct(double sliderValue_pct, List<GCNeighborhood> neighborhoods) {
         for (GCNeighborhood NBH : neighborhoods) {
-            EAStorageElectric GridBattery = (EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof EAStorageElectric);
+            EAStorageElectric GridBattery = (EAStorageElectric) findFirst(NBH.storageAssets, EA -> EA instanceof EAStorageElectric);
             // The grid battery part keeps its storage and power; only the home batteries change.
             double gridBatteryCapacity_kWh = RegionGridBatteriesSlider.gridBatteryCapacity_kWh(NBH);
             double gridBatteryPower_kW = Math.max(0.0, GridBattery.getCapacityElectric_kW() - householdBatteryPower_kW(NBH));

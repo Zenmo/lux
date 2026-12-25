@@ -26,31 +26,31 @@ public class LoadDurationCurves implements Serializable {
     private boolean firstRun = true;
     public int arraySize;
     private double[] netLoadArrayAnnual_kW;
-    public double[] loadDuractionCurveTotal_kW;
+    public double[] loadDurationCurveTotalArray_kW;
     private double[] netLoadArraySummerweek_kW;
     private double[] netLoadArrayWinterweek_kW;
     private double[] netLoadArrayDaytime_kW;
     private double[] netLoadArrayNighttime_kW;
     private double[] netLoadArrayWeekday_kW;
     private double[] netLoadArrayWeekend_kW;
-    public DataSet ds_loadDurationCurveTotal_kW;
-    // area.v_dataNetbelastingDuurkrommeYearVorige_kW = new
-    // DataSet(roundToInt(365*24/energyModel.p_timeStep_h));
-    public DataSet ds_loadDurationCurveSummer_kW;
-    // = new DataSet(roundToInt(7*24/energyModel.p_timeStep_h));
-    public DataSet ds_loadDurationCurveWinter_kW;
-    // = new DataSet(roundToInt(7*24/energyModel.p_timeStep_h));
-    public DataSet ds_loadDurationCurveDaytime_kW;
+    public DataSet loadDurationCurveTotal_kW;
+    // area.dataNetbelastingDuurkrommeYearVorige_kW = new
+    // DataSet(roundToInt(365*24/energyModel.timeStep_h));
+    public DataSet loadDurationCurveSummer_kW;
+    // = new DataSet(roundToInt(7*24/energyModel.timeStep_h));
+    public DataSet loadDurationCurveWinter_kW;
+    // = new DataSet(roundToInt(7*24/energyModel.timeStep_h));
+    public DataSet loadDurationCurveDaytime_kW;
     // = new
-    // DataSet(roundToInt((energyModel.p_runEndTime_h-energyModel.p_runStartTime_h)/2/energyModel.p_timeStep_h));
-    public DataSet ds_loadDurationCurveNighttime_kW;
+    // DataSet(roundToInt((energyModel.runEndTime_h-energyModel.runStartTime_h)/2/energyModel.timeStep_h));
+    public DataSet loadDurationCurveNighttime_kW;
     // = new
-    // DataSet(roundToInt((energyModel.p_runEndTime_h-energyModel.p_runStartTime_h)/2/energyModel.p_timeStep_h));
-    public DataSet ds_loadDurationCurveWeekday_kW;
+    // DataSet(roundToInt((energyModel.runEndTime_h-energyModel.runStartTime_h)/2/energyModel.timeStep_h));
+    public DataSet loadDurationCurveWeekday_kW;
     // = new DataSet(roundToInt(arraySize/7.0*5)+100);
-    public DataSet ds_loadDurationCurveWeekend_kW;
+    public DataSet loadDurationCurveWeekend_kW;
     // = new DataSet(roundToInt(arraySize/7.0*2)+100);
-    public DataSet ds_previousLoadDurationCurveTotal_kW;
+    public DataSet previousLoadDurationCurveTotal_kW;
 
     /**
      * Default constructor
@@ -67,18 +67,18 @@ public class LoadDurationCurves implements Serializable {
         double timeStep_h = timeParameters.getTimeStep_h();
 
         this.arraySize = loadArray_kW.length;
-        if (ds_loadDurationCurveTotal_kW != null) {
-            if (ds_previousLoadDurationCurveTotal_kW != null) {
+        if (loadDurationCurveTotal_kW != null) {
+            if (previousLoadDurationCurveTotal_kW != null) {
                 // Not second run either!
-                ds_previousLoadDurationCurveTotal_kW.reset();
+                previousLoadDurationCurveTotal_kW.reset();
             } else {
-                ds_previousLoadDurationCurveTotal_kW = new DataSet(arraySize);
+                previousLoadDurationCurveTotal_kW = new DataSet(arraySize);
             }
             firstRun = false;
         }
 
         this.netLoadArrayAnnual_kW = Arrays.copyOf(loadArray_kW, arraySize);
-        this.loadDuractionCurveTotal_kW = new double[arraySize];
+        this.loadDurationCurveTotalArray_kW = new double[arraySize];
         this.netLoadArraySummerweek_kW = new double[roundToInt(168 / timeStep_h)];
         this.netLoadArrayWinterweek_kW = new double[roundToInt(168 / timeStep_h)];
         this.netLoadArrayDaytime_kW = new double[arraySize / 2];
@@ -107,13 +107,13 @@ public class LoadDurationCurves implements Serializable {
                 RapidRunData.getPeakWindowStart_h(maxIndex * timeStep_h, 168, arraySize * timeStep_h) / timeStep_h
         );
         // double[] annualElectricityBalanceTimeSeries_kW =
-        // acc_annualElectricityBalance_kW.getTimeSeries();
+        // annualElectricityBalanceAccumulator_kW.getTimeSeries();
         boolean replaceSummerWinterWithPeaks = true;
 
         for (int i = 0; i < arraySize; i++) {
             if (!firstRun) {
                 // First we make sure to store our previous Load Curve
-                ds_previousLoadDurationCurveTotal_kW.add(i * timeStep_h, ds_loadDurationCurveTotal_kW.getY(i));
+                previousLoadDurationCurveTotal_kW.add(i * timeStep_h, loadDurationCurveTotal_kW.getY(i));
             }
 
             if (replaceSummerWinterWithPeaks) {
@@ -153,7 +153,7 @@ public class LoadDurationCurves implements Serializable {
             }
             // Weekday/weekend
             if (((timeParameters.getRunStartTime_h() + i * timeStep_h + timeParameters.getHoursSinceMondayAt1January_h()) % (24 * 7)) < (24 * 5)) {
-                // Simulation starts on a Thursday, hence the +3 day offset on t_h
+                // Simulation starts on a Thursday, hence the +3 day offset on time_h
                 listNetLoadArrayWeekday_kW.add(-netLoadArrayAnnual_kW[i]);
                 i_weekday++;
             } else {
@@ -183,38 +183,38 @@ public class LoadDurationCurves implements Serializable {
         // Year
         //   	arraySize = netLoadArrayAnnual_kW.length;
         // ArrayUtils.reverse(netLoadArrayAnnual_kW);
-        ds_loadDurationCurveTotal_kW = new DataSet(roundToInt(arraySize));
+        loadDurationCurveTotal_kW = new DataSet(roundToInt(arraySize));
         for (int i = 0; i < arraySize; i++) {
-            loadDuractionCurveTotal_kW[i] = netLoadArrayAnnual_kW[arraySize - i - 1];
-            ds_loadDurationCurveTotal_kW.add(i * timeStep_h, loadDuractionCurveTotal_kW[i]);
+            loadDurationCurveTotalArray_kW[i] = netLoadArrayAnnual_kW[arraySize - i - 1];
+            loadDurationCurveTotal_kW.add(i * timeStep_h, loadDurationCurveTotalArray_kW[i]);
         }
         // Week
         arraySize = netLoadArraySummerweek_kW.length;
-        ds_loadDurationCurveSummer_kW = new DataSet(arraySize);
-        ds_loadDurationCurveWinter_kW = new DataSet(arraySize);
+        loadDurationCurveSummer_kW = new DataSet(arraySize);
+        loadDurationCurveWinter_kW = new DataSet(arraySize);
         for (int i = 0; i < arraySize; i++) {
-            ds_loadDurationCurveSummer_kW.add(i * timeStep_h, -netLoadArraySummerweek_kW[i]);
-            ds_loadDurationCurveWinter_kW.add(i * timeStep_h, -netLoadArrayWinterweek_kW[i]);
+            loadDurationCurveSummer_kW.add(i * timeStep_h, -netLoadArraySummerweek_kW[i]);
+            loadDurationCurveWinter_kW.add(i * timeStep_h, -netLoadArrayWinterweek_kW[i]);
         }
         // Day / Night
         arraySize = netLoadArrayDaytime_kW.length;
-        ds_loadDurationCurveDaytime_kW = new DataSet(arraySize);
-        ds_loadDurationCurveNighttime_kW = new DataSet(arraySize);
+        loadDurationCurveDaytime_kW = new DataSet(arraySize);
+        loadDurationCurveNighttime_kW = new DataSet(arraySize);
         for (int i = 0; i < arraySize; i++) {
-            ds_loadDurationCurveDaytime_kW.add(i * timeStep_h, -netLoadArrayDaytime_kW[i]);
-            ds_loadDurationCurveNighttime_kW.add(i * timeStep_h, -netLoadArrayNighttime_kW[i]);
+            loadDurationCurveDaytime_kW.add(i * timeStep_h, -netLoadArrayDaytime_kW[i]);
+            loadDurationCurveNighttime_kW.add(i * timeStep_h, -netLoadArrayNighttime_kW[i]);
         }
         // Weekday
         arraySize = netLoadArrayWeekday_kW.length;
-        ds_loadDurationCurveWeekday_kW = new DataSet(arraySize);
+        loadDurationCurveWeekday_kW = new DataSet(arraySize);
         for (int i = 0; i < arraySize; i++) {
-            ds_loadDurationCurveWeekday_kW.add(i * timeStep_h, -netLoadArrayWeekday_kW[i]);
+            loadDurationCurveWeekday_kW.add(i * timeStep_h, -netLoadArrayWeekday_kW[i]);
         }
         // Weekend
         arraySize = netLoadArrayWeekend_kW.length;
-        ds_loadDurationCurveWeekend_kW = new DataSet(arraySize);
+        loadDurationCurveWeekend_kW = new DataSet(arraySize);
         for (int i = 0; i < arraySize; i++) {
-            ds_loadDurationCurveWeekend_kW.add(i * timeStep_h, -netLoadArrayWeekend_kW[i]);
+            loadDurationCurveWeekend_kW.add(i * timeStep_h, -netLoadArrayWeekend_kW[i]);
         }
     }
 

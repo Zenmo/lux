@@ -18,10 +18,10 @@ import java.util.*;
 @JsonIdentityInfo(generator = ObjectIdGenerators.UUIDGenerator.class, property = "@id")
 public final class TimeVariables {
     //// Time Variables -> Updated every timestep
-    private double // Current energymodel runtime: t_h = 0, corresponds to 'jan 1 0:00' of the start year
-    t_h;
-    private double // anyLogicTime is the experiment time used for DataSets/ResultsUI. t = 0
-    anyLogicTime_h;
+    private double // Current energymodel runtime: time_h = 0, corresponds to 'jan 1 0:00' of the start year
+    time_h;
+    private double // simulationTime is the experiment time used for DataSets/ResultsUI. t = 0
+    simulationTime_h;
     // corresponds to the start of the simulation
     private double timeOfDay_h;
     private int timeStepsElapsed;
@@ -44,26 +44,26 @@ public final class TimeVariables {
 
     public void updateTimeVariables(int v_timeStepsElapsed, TimeParameters timeParameters) {
         timeStepsElapsed = v_timeStepsElapsed;
-        anyLogicTime_h = timeStepsElapsed * timeParameters.getTimeStep_h();
-        t_h = anyLogicTime_h + timeParameters.getRunStartTime_h();
-        int dayIndex = (int) ((t_h / 24 + timeParameters.getDayOfWeek1January()) % 7);
+        simulationTime_h = timeStepsElapsed * timeParameters.getTimeStep_h();
+        time_h = simulationTime_h + timeParameters.getRunStartTime_h();
+        int dayIndex = (int) ((time_h / 24 + timeParameters.getDayOfWeek1January()) % 7);
         dayOfWeek = OL_Days.values()[dayIndex];
-        isDaytime = t_h % 24 > 6 && t_h % 24 < 18;
-        isWeekday = (t_h + timeParameters.getHoursSinceMondayAt1January_h()) % (24 * 7) < (24 * 5);
-        isSummerWeek = (t_h % 8760) >= timeParameters.getStartOfSummerWeek_h()
-                && (t_h % 8760) < timeParameters.getStartOfSummerWeek_h() + 24 * 7;
-        isWinterWeek = (t_h % 8760) >= timeParameters.getStartOfWinterWeek_h()
-                && (t_h % 8760) < timeParameters.getStartOfWinterWeek_h() + 24 * 7;
-        isLastTimeStepOfDay = t_h % 24 == (24 - timeParameters.getTimeStep_h());
-        timeOfDay_h = t_h % 24;
+        isDaytime = time_h % 24 > 6 && time_h % 24 < 18;
+        isWeekday = (time_h + timeParameters.getHoursSinceMondayAt1January_h()) % (24 * 7) < (24 * 5);
+        isSummerWeek = (time_h % 8760) >= timeParameters.getStartOfSummerWeek_h()
+                && (time_h % 8760) < timeParameters.getStartOfSummerWeek_h() + 24 * 7;
+        isWinterWeek = (time_h % 8760) >= timeParameters.getStartOfWinterWeek_h()
+                && (time_h % 8760) < timeParameters.getStartOfWinterWeek_h() + 24 * 7;
+        isLastTimeStepOfDay = time_h % 24 == (24 - timeParameters.getTimeStep_h());
+        timeOfDay_h = time_h % 24;
     }
 
-    public double getT_h() {
-        return t_h;
+    public double getTime_h() {
+        return time_h;
     }
 
-    public double getAnyLogicTime_h() {
-        return anyLogicTime_h;
+    public double getSimulationTime_h() {
+        return simulationTime_h;
     }
 
     public double getTimeOfDay_h() {
@@ -102,7 +102,7 @@ public final class TimeVariables {
      * The current model time.
      */
     public Instant getInstant(TimeParameters timeParameters) {
-        return timeParameters.instantOfHourOfYear(t_h);
+        return timeParameters.instantOfHourOfYear(time_h);
     }
 
     public Date getDate(Experiment experiment, TimeParameters timeParameters) {
@@ -117,10 +117,10 @@ public final class TimeVariables {
     @Override
     public String toString() {
         return "TimeVariables{"
-                + "t_h="
-                + t_h
-                + ", anyLogicTime_h="
-                + anyLogicTime_h
+                + "time_h="
+                + time_h
+                + ", simulationTime_h="
+                + simulationTime_h
                 + ", timeOfDay_h="
                 + timeOfDay_h
                 + ", timeStepsElapsed="

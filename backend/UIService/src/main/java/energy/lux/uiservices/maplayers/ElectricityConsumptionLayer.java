@@ -19,9 +19,9 @@ public final class ElectricityConsumptionLayer {
      */
     public static double consumedOf(GISObject building) {
         double consumed_MWh = 0.0;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
             RapidRunData yearResults = gridConnection.getRapidRunData();
-            if (!gridConnection.v_isActive || yearResults == null) {
+            if (!gridConnection.isActive || yearResults == null) {
                 continue;
             }
             double connectionConsumed_MWh = yearResults.getTotalElectricityConsumed_MWh();
@@ -34,7 +34,7 @@ public final class ElectricityConsumptionLayer {
 
     private static double consumedOf(GridConnection gridConnection, double connectionConsumed_MWh) {
         if (gridConnection instanceof GCNeighborhood neighbourhood) {
-            int houseAndCompanyCount = neighbourhood.p_nbHouseholds + neighbourhood.p_nbCompaniesTotal;
+            int houseAndCompanyCount = neighbourhood.numberOfHouseholds + neighbourhood.numberOfCompaniesTotal;
             if (houseAndCompanyCount > 0) {
                 return connectionConsumed_MWh / houseAndCompanyCount;
             }

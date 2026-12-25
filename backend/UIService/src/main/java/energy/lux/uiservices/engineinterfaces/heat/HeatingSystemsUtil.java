@@ -26,7 +26,7 @@ public class HeatingSystemsUtil {
         int nbGCsWithHeating = 0;
         int nbGCsWithThisHeatingType = 0;
         for (GridConnection gc : gcs) {
-            if (gc.v_isActive && gc.getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
+            if (gc.isActive && gc.getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
                 nbGCsWithHeating++;
                 if (gc.getCurrentHeatingType() == type) {
                     nbGCsWithThisHeatingType++;
@@ -48,7 +48,7 @@ public class HeatingSystemsUtil {
         // en bij verlagen onder het spook-aantal loopt hij op een null. Dit bereik is precies de rand daarvoor.
         int total = 0, ownAll = 0, ownGhost = 0, othersConvertible = 0;
         for (GridConnection gc : gcList) {
-            if (!gc.v_isActive || gc.getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) {
+            if (!gc.isActive || gc.getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) {
                 continue;
             }
             total++;
@@ -127,7 +127,7 @@ public class HeatingSystemsUtil {
         List<GridConnection> gasBurnerGCs = new ArrayList<>(), hybridHeatpumpGCs = new ArrayList<>(), electricHeatpumpGCs =
                 new ArrayList<>(), HTHeatGridGCs = new ArrayList<>(), LTHeatGridGCs = new ArrayList<>();
         for (GridConnection GC : gcList) {
-            if (GC.v_isActive && GC.getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
+            if (GC.isActive && GC.getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE) {
                 totalNrOfHeatingSystems++;
                 switch (GC.getCurrentHeatingType()) {
                     case GAS_BURNER:
@@ -263,17 +263,17 @@ public class HeatingSystemsUtil {
             double maxHeatOutputPower_kW
     ) {
         maxHeatOutputPower_kW = maxHeatOutputPower_kW * 2;
-        AverageGCData avgc_data = em.avgc_data;
-        TimeParameters timeParameters = em.p_timeParameters;
+        AverageGCData avgc_data = em.averageGCData;
+        TimeParameters timeParameters = em.timeParameters;
         switch (heatAssetType) {
             case GAS_BURNER:
                 {
                     double heatOutputCapacityGasBurner_kW =
-                            max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
+                            max(avgc_data.minimumGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
                     new EAConversionGasBurner(
                             parentGC,
                             heatOutputCapacityGasBurner_kW,
-                            avgc_data.avgEfficiencyGasBurner_fr(),
+                            avgc_data.averageEfficiencyGasBurner_fr(),
                             timeParameters,
                             90
                     );
@@ -282,38 +282,38 @@ public class HeatingSystemsUtil {
             case HYBRID_HEATPUMP:
                 {
                     double inputCapacityElectric_kW =
-                            max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / 3);
+                            max(avgc_data.minimumHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / 3);
                     addHeatPump(
                             parentGC,
                             timeParameters,
                             inputCapacityElectric_kW,
-                            avgc_data.avgEfficiencyHeatpump_fr(),
-                            avgc_data.avgOutputTemperatureHybridHeatpump_degC(),
-                            em.pp_ambientTemperature_degC.getCurrentValue(),
+                            avgc_data.averageEfficiencyHeatpump_fr(),
+                            avgc_data.averageOutputTemperatureHybridHeatpump_degC(),
+                            em.ambientTemperatureProfilePointer_degC.getCurrentValue(),
                             OL_AmbientTempType.AMBIENT_AIR
                     );
                     double heatOutputCapacityGasBurner_kW =
-                            max(avgc_data.minGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
+                            max(avgc_data.minimumGasBurnerOutputCapacity_kW(), maxHeatOutputPower_kW);
                     new EAConversionGasBurner(
                             parentGC,
                             heatOutputCapacityGasBurner_kW,
-                            avgc_data.avgEfficiencyGasBurner_fr(),
+                            avgc_data.averageEfficiencyGasBurner_fr(),
                             timeParameters,
-                            avgc_data.avgOutputTemperatureGasBurner_degC()
+                            avgc_data.averageOutputTemperatureGasBurner_degC()
                     );
                     break;
                 }
             case ELECTRIC_HEATPUMP:
                 {
                     double inputCapacityElectric_kW =
-                            max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW);
+                            max(avgc_data.minimumHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW);
                     addHeatPump(
                             parentGC,
                             timeParameters,
                             inputCapacityElectric_kW,
-                            avgc_data.avgEfficiencyHeatpump_fr(),
-                            avgc_data.avgOutputTemperatureElectricHeatpump_degC(),
-                            em.pp_ambientTemperature_degC.getCurrentValue(),
+                            avgc_data.averageEfficiencyHeatpump_fr(),
+                            avgc_data.averageOutputTemperatureElectricHeatpump_degC(),
+                            em.ambientTemperatureProfilePointer_degC.getCurrentValue(),
                             OL_AmbientTempType.AMBIENT_AIR
                     );
                     break;
@@ -321,10 +321,10 @@ public class HeatingSystemsUtil {
             case GAS_CHP:
                 {
                     double outputCapacityElectric_kW =
-                            (maxHeatOutputPower_kW / avgc_data.avgEfficiencyCHP_thermal_fr()) * avgc_data.avgEfficiencyCHP_electric_fr();
-                    double outputTemperature_degC = avgc_data.avgOutputTemperatureCHP_degC();
+                            (maxHeatOutputPower_kW / avgc_data.averageEfficiencyCHPThermal_fr()) * avgc_data.averageEfficiencyCHPElectric_fr();
+                    double outputTemperature_degC = avgc_data.averageOutputTemperatureCHP_degC();
                     double efficiency =
-                            avgc_data.avgEfficiencyCHP_thermal_fr() + avgc_data.avgEfficiencyCHP_electric_fr();
+                            avgc_data.averageEfficiencyCHPThermal_fr() + avgc_data.averageEfficiencyCHPElectric_fr();
                     new EAConversionGasCHP(
                             parentGC,
                             outputCapacityElectric_kW,
@@ -338,9 +338,9 @@ public class HeatingSystemsUtil {
             case DISTRICTHEAT:
                 {
                     double heatOutputCapacityDeliverySet_kW =
-                            max(avgc_data.minDistrictHeatingDeliverySetOutputCapacity_kW(), maxHeatOutputPower_kW);
-                    double outputTemperature_degC = avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
-                    double efficiency = avgc_data.avgEfficiencyDistrictHeatingDeliverySet_fr();
+                            max(avgc_data.minimumDistrictHeatingDeliverySetOutputCapacity_kW(), maxHeatOutputPower_kW);
+                    double outputTemperature_degC = avgc_data.averageOutputTemperatureDistrictHeatingDeliverySet_degC();
+                    double efficiency = avgc_data.averageEfficiencyDistrictHeatingDeliverySet_fr();
                     new EAConversionHeatDeliverySet(
                             parentGC,
                             heatOutputCapacityDeliverySet_kW,
@@ -353,19 +353,19 @@ public class HeatingSystemsUtil {
                 }
             case LT_DISTRICTHEAT:
                 {
-                    double cop = avgc_data.avgLowTempHeatGridHPCOP();
+                    double cop = avgc_data.averageLowTemperatureHeatGridHeatpumpCoefficientOfPerformance();
                     if (cop <= 0) {
                         throw new IllegalStateException("Low-temperature heat grid COP must be positive.");
                     }
                     double inputCapacityElectric_kW =
-                            max(avgc_data.minHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / cop);
+                            max(avgc_data.minimumHeatpumpElectricCapacity_kW(), maxHeatOutputPower_kW / cop);
                     EAConversionHeatPump heatPump = addHeatPump(
                             parentGC,
                             timeParameters,
                             inputCapacityElectric_kW,
-                            avgc_data.avgEfficiencyHeatpump_fr(),
-                            avgc_data.avgOutputTemperatureElectricHeatpump_degC(),
-                            em.pp_ambientTemperature_degC.getCurrentValue(),
+                            avgc_data.averageEfficiencyHeatpump_fr(),
+                            avgc_data.averageOutputTemperatureElectricHeatpump_degC(),
+                            em.ambientTemperatureProfilePointer_degC.getCurrentValue(),
                             OL_AmbientTempType.HEAT_GRID
                     );
                     // Heat-grid heat pumps keep a fixed configured COP because ambient temperature updates skip them.
@@ -404,10 +404,10 @@ public class HeatingSystemsUtil {
      */
     public static void connectToSliderHeatGrid(EnergyModel em, GridConnection gc) {
         GridNode sliderHeatGrid = findFirst(
-                em.pop_gridNodes,
-                node -> node.p_energyCarrier == OL_EnergyCarriers.HEAT
-                        && node.p_heatNodeType == OL_HeatNodeType.ROOT
-                        && SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(node.p_gridNodeID)
+                em.gridNodes,
+                node -> node.energyCarrier == OL_EnergyCarriers.HEAT
+                        && node.heatNodeType == OL_HeatNodeType.ROOT
+                        && SliderGCBuilder.SLIDER_HEAT_GRID_ID.equals(node.gridNodeID)
         );
         if (sliderHeatGrid == null) {
             throw new IllegalStateException(
@@ -424,9 +424,9 @@ public class HeatingSystemsUtil {
                 peakHeatDemand_kW += j_ea.getPeakConsumptionPower_kW();
             }
         }
-        if (gc.p_BuildingThermalAsset != null) {
+        if (gc.buildingThermalAsset != null) {
             double maximalTemperatureDifference_K = 30.0;
-            peakHeatDemand_kW += gc.p_BuildingThermalAsset.getLossFactor_WpK() * maximalTemperatureDifference_K / 1000;
+            peakHeatDemand_kW += gc.buildingThermalAsset.getLossFactor_WpK() * maximalTemperatureDifference_K / 1000;
         }
         return peakHeatDemand_kW;
     }

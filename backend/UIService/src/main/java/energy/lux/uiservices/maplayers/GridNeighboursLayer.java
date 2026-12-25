@@ -25,8 +25,8 @@ public final class GridNeighboursLayer {
         Set<GridNode> seen = new HashSet<>();
         GridNode node = gridNode;
         while (node != null && seen.add(node)) {
-            if (node.p_nodeType == OL_GridNodeType.SUBMV) {
-                return node.p_gridNodeID;
+            if (node.nodeType == OL_GridNodeType.SUBMV) {
+                return node.gridNodeID;
             }
             node = parentOf(energyModel, node);
         }
@@ -37,17 +37,17 @@ public final class GridNeighboursLayer {
      * The ring of a connection: the ring of the grid node it hangs from.
      */
     public static String loopIdOf(EnergyModel energyModel, GridConnection gridConnection) {
-        return gridConnection.p_parentNodeElectric == null
+        return gridConnection.parentNodeElectric == null
                 ? null
-                : loopIdOf(energyModel, gridConnection.p_parentNodeElectric);
+                : loopIdOf(energyModel, gridConnection.parentNodeElectric);
     }
 
     /**
      * The ring of a building: that of the first connection in it, switched on, that hangs under a ring.
      */
     public static String loopIdOf(EnergyModel energyModel, GISObject building) {
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (!gridConnection.v_isActive) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            if (!gridConnection.isActive) {
                 continue;
             }
             String loopId = loopIdOf(energyModel, gridConnection);
@@ -59,12 +59,12 @@ public final class GridNeighboursLayer {
     }
 
     private static GridNode parentOf(EnergyModel energyModel, GridNode gridNode) {
-        String parentId = gridNode.p_parentNodeID;
+        String parentId = gridNode.parentNodeID;
         if (parentId == null) {
             return null;
         }
-        for (GridNode candidate : energyModel.pop_gridNodes) {
-            if (parentId.equals(candidate.p_gridNodeID)) {
+        for (GridNode candidate : energyModel.gridNodes) {
+            if (parentId.equals(candidate.gridNodeID)) {
                 return candidate;
             }
         }

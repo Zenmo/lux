@@ -36,7 +36,7 @@ class ETMScenarioHouseholdBatteryTest {
     @Test
     void sliderUsesTheBatterySizeOfTheNeighbourhood() {
         GCNeighborhood nbh = new GCNeighborhood();
-        nbh.p_nbHouseholds = 1000;
+        nbh.numberOfHouseholds = 1000;
         nbh.batteryStoragePerHousehold_kWh = 20;
         nbh.batteryPowerPerHousehold_kW = 5;
 
@@ -50,7 +50,7 @@ class ETMScenarioHouseholdBatteryTest {
     @Test
     void neighbourhoodWithoutBatterySizeGivesAnError() {
         GCNeighborhood nbh = new GCNeighborhood();
-        nbh.p_nbHouseholds = 1000;
+        nbh.numberOfHouseholds = 1000;
         assertThrows(IllegalStateException.class, () -> RegionHouseholdBatteriesSlider.householdsWithBattery_pct(nbh, 6000));
     }
 }

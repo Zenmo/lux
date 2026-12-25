@@ -15,8 +15,8 @@ import energy.lux.engine.optionlists.*;
  * EAConversionAirConditioner
  */
 public class EAConversionAirConditioner extends EAConversion {
-    private double COP_r;
-    protected OL_AmbientTempType ambientTempType;
+    private double coefficientOfPerformance_r;
+    protected OL_AmbientTempType ambientTemperatureType;
     public double totalElectricityConsumed_kWh = 0;
     public EABuilding building;
 
@@ -44,7 +44,7 @@ public class EAConversionAirConditioner extends EAConversion {
         this.timeParameters = timeParameters;
         this.inputCapacity_kW = inputElectricCapacity_kW;
         this.building = building;
-        this.ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
+        this.ambientTemperatureType = OL_AmbientTempType.AMBIENT_AIR;
         // also updates COP
         this.updateAmbientTemperature(building.getAmbientTemperature_degC());
         // Heat is actually 'consumed', but this is the 'useful energy' of the AC; heat
@@ -61,14 +61,14 @@ public class EAConversionAirConditioner extends EAConversion {
 
     public void updateAmbientTemperature(double ambientTemperature_degC) {
         double buildingTemp_degC = building.getCurrentTemperature();
-        this.COP_r = calculateCoefficientOfPerformance(ambientTemperature_degC, buildingTemp_degC);
+        this.coefficientOfPerformance_r = calculateCoefficientOfPerformance(ambientTemperature_degC, buildingTemp_degC);
         // this represents the current maximum cooling power (heat extracted from
-        this.outputCapacity_kW = this.inputCapacity_kW * this.COP_r;
+        this.outputCapacity_kW = this.inputCapacity_kW * this.coefficientOfPerformance_r;
         // building!)
     }
 
     public double getCoefficientOfPerformance() {
-        return this.COP_r;
+        return this.coefficientOfPerformance_r;
     }
 
     @Override
@@ -76,7 +76,7 @@ public class EAConversionAirConditioner extends EAConversion {
         double electricityConsumption_kW = powerFraction_fr * this.inputCapacity_kW;
         this.totalElectricityConsumed_kWh += electricityConsumption_kW * this.timeParameters.getTimeStep_h();
 
-        double coldProduction_kW = electricityConsumption_kW * this.COP_r;
+        double coldProduction_kW = electricityConsumption_kW * this.coefficientOfPerformance_r;
 
         this.energyUse_kW = electricityConsumption_kW + coldProduction_kW;
         flowsMap.put(
@@ -93,7 +93,7 @@ public class EAConversionAirConditioner extends EAConversion {
     }
 
     public OL_AmbientTempType getAmbientTemperatureType() {
-        return this.ambientTempType;
+        return this.ambientTemperatureType;
     }
 
     @Override
@@ -118,7 +118,7 @@ public class EAConversionAirConditioner extends EAConversion {
     private double calculateCoefficientOfPerformance(double ambientTemperature_degC, double buildingTemperature_degC) {
         // This is the cooling COP, defined as the extracted heat
         // power divided by the input electric power.
-        // double COP_r = this.eta_r * ( 273.15 + this.outputTemperature_degC ) / (
+        // double coefficientOfPerformance_r = this.eta_r * ( 273.15 + this.outputTemperature_degC ) / (
         // this.outputTemperature_degC - this.baseTemperature_degC );
         double deltaT = max(
                 // Limit deltaT to 0-or-higher, meaning outside temp is

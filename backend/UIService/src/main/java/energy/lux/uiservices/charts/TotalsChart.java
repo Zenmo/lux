@@ -303,37 +303,37 @@ public final class TotalsChart {
         PeriodNumbers daytime = new PeriodNumbers();
         PeriodNumbers weekend = new PeriodNumbers();
 
-        integrals(data.am_assetFlowsAccumulators_kW, year.flows_MWh);
-        integrals(data.am_assetFlowsWinterWeek_kW, winter.flows_MWh);
-        integrals(data.am_assetFlowsSummerWeek_kW, summer.flows_MWh);
-        integrals(data.am_assetFlowsDaytime_kW, daytime.flows_MWh);
-        integrals(data.am_assetFlowsWeekend_kW, weekend.flows_MWh);
+        integrals(data.assetFlowsAccumulators_kW, year.flows_MWh);
+        integrals(data.assetFlowsWinterWeekAccumulators_kW, winter.flows_MWh);
+        integrals(data.assetFlowsSummerWeekAccumulators_kW, summer.flows_MWh);
+        integrals(data.assetFlowsDaytimeAccumulators_kW, daytime.flows_MWh);
+        integrals(data.assetFlowsWeekendAccumulators_kW, weekend.flows_MWh);
 
-        integrals(data.am_totalConsumptionForHeating_kW, year.consumptionForHeating_MWh);
-        integrals(data.am_winterWeekConsumptionForHeating_kW, winter.consumptionForHeating_MWh);
-        integrals(data.am_summerWeekConsumptionForHeating_kW, summer.consumptionForHeating_MWh);
-        integrals(data.am_daytimeConsumptionForHeating_kW, daytime.consumptionForHeating_MWh);
-        integrals(data.am_weekendConsumptionForHeating_kW, weekend.consumptionForHeating_MWh);
+        integrals(data.totalConsumptionForHeatingAccumulators_kW, year.consumptionForHeating_MWh);
+        integrals(data.winterWeekConsumptionForHeatingAccumulators_kW, winter.consumptionForHeating_MWh);
+        integrals(data.summerWeekConsumptionForHeatingAccumulators_kW, summer.consumptionForHeating_MWh);
+        integrals(data.daytimeConsumptionForHeatingAccumulators_kW, daytime.consumptionForHeating_MWh);
+        integrals(data.weekendConsumptionForHeatingAccumulators_kW, weekend.consumptionForHeating_MWh);
 
-        integrals(data.am_totalHeatFromEnergyCarrier_kW, year.heatFromCarrier_MWh);
-        integrals(data.am_winterWeekHeatFromEnergyCarrier_kW, winter.heatFromCarrier_MWh);
-        integrals(data.am_summerWeekHeatFromEnergyCarrier_kW, summer.heatFromCarrier_MWh);
-        integrals(data.am_daytimeHeatFromEnergyCarrier_kW, daytime.heatFromCarrier_MWh);
-        integrals(data.am_weekendHeatFromEnergyCarrier_kW, weekend.heatFromCarrier_MWh);
+        integrals(data.totalHeatFromEnergyCarrierAccumulators_kW, year.heatFromCarrier_MWh);
+        integrals(data.winterWeekHeatFromEnergyCarrierAccumulators_kW, winter.heatFromCarrier_MWh);
+        integrals(data.summerWeekHeatFromEnergyCarrierAccumulators_kW, summer.heatFromCarrier_MWh);
+        integrals(data.daytimeHeatFromEnergyCarrierAccumulators_kW, daytime.heatFromCarrier_MWh);
+        integrals(data.weekendHeatFromEnergyCarrierAccumulators_kW, weekend.heatFromCarrier_MWh);
 
-        balances(data.am_totalBalanceAccumulators_kW, year);
-        balances(data.am_winterWeekBalanceAccumulators_kW, winter);
-        balances(data.am_summerWeekBalanceAccumulators_kW, summer);
-        integrals(data.am_daytimeImports_kW, daytime.imports_MWh);
-        integrals(data.am_daytimeExports_kW, daytime.exports_MWh);
-        integrals(data.am_weekendImports_kW, weekend.imports_MWh);
-        integrals(data.am_weekendExports_kW, weekend.exports_MWh);
+        balances(data.totalBalanceAccumulators_kW, year);
+        balances(data.winterWeekBalanceAccumulators_kW, winter);
+        balances(data.summerWeekBalanceAccumulators_kW, summer);
+        integrals(data.daytimeImportsAccumulators_kW, daytime.imports_MWh);
+        integrals(data.daytimeExportsAccumulators_kW, daytime.exports_MWh);
+        integrals(data.weekendImportsAccumulators_kW, weekend.imports_MWh);
+        integrals(data.weekendExportsAccumulators_kW, weekend.exports_MWh);
 
-        year.ambientHeat_MWh = integral(data.acc_totalPrimaryEnergyProductionHeatpumps_kW);
-        winter.ambientHeat_MWh = integral(data.acc_winterWeekPrimaryEnergyProductionHeatpumps_kW);
-        summer.ambientHeat_MWh = integral(data.acc_summerWeekPrimaryEnergyProductionHeatpumps_kW);
-        daytime.ambientHeat_MWh = integral(data.acc_daytimePrimaryEnergyProductionHeatpumps_kW);
-        weekend.ambientHeat_MWh = integral(data.acc_weekendPrimaryEnergyProductionHeatpumps_kW);
+        year.ambientHeat_MWh = integral(data.totalPrimaryEnergyProductionHeatpumpsAccumulator_kW);
+        winter.ambientHeat_MWh = integral(data.winterWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW);
+        summer.ambientHeat_MWh = integral(data.summerWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW);
+        daytime.ambientHeat_MWh = integral(data.daytimePrimaryEnergyProductionHeatpumpsAccumulator_kW);
+        weekend.ambientHeat_MWh = integral(data.weekendPrimaryEnergyProductionHeatpumpsAccumulator_kW);
 
         if (data.activeEnergyCarriers.contains(OL_EnergyCarriers.ELECTRICITY)) {
             year.electricityConsumed_MWh = data.getTotalElectricityConsumed_MWh();
@@ -364,7 +364,7 @@ public final class TotalsChart {
             TimeParameters timeParameters,
             Map<TotalsPeriod, PeriodNumbers> periods
     ) {
-        Accumulator balance = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
+        Accumulator balance = data.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
         if (balance == null || !balance.hasTimeSeries) {
             return;
         }

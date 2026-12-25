@@ -29,89 +29,89 @@ public class RapidRunData {
     public AssetsMetaData assetsMetaData;
     public ConnectionMetaData connectionMetaData;
     //// Full simulation
-    public AccumulatorMap<OL_EnergyCarriers> am_totalBalanceAccumulators_kW =
+    public AccumulatorMap<OL_EnergyCarriers> totalBalanceAccumulators_kW =
             new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap<OL_EnergyCarriers> am_totalHeatFromEnergyCarrier_kW =
-            new AccumulatorMap(OL_EnergyCarriers.class);
-    // exclusief warmtepomp
-    public AccumulatorMap<OL_EnergyCarriers> am_totalConsumptionForHeating_kW =
+    public AccumulatorMap<OL_EnergyCarriers> totalHeatFromEnergyCarrierAccumulators_kW =
             new AccumulatorMap(OL_EnergyCarriers.class);
     // exclusief warmtepomp
-    public Accumulator acc_totalEnergyCurtailed_kW;
-    public Accumulator acc_totalPrimaryEnergyProductionHeatpumps_kW;
-    public AccumulatorMap<OL_EnergyCarriers> am_dailyAverageConsumptionAccumulators_kW =
+    public AccumulatorMap<OL_EnergyCarriers> totalConsumptionForHeatingAccumulators_kW =
             new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap<OL_EnergyCarriers> am_dailyAverageProductionAccumulators_kW =
+    // exclusief warmtepomp
+    public Accumulator totalEnergyCurtailedAccumulator_kW;
+    public Accumulator totalPrimaryEnergyProductionHeatpumpsAccumulator_kW;
+    public AccumulatorMap<OL_EnergyCarriers> dailyAverageConsumptionAccumulators_kW =
             new AccumulatorMap(OL_EnergyCarriers.class);
-    public Accumulator acc_dailyAverageFinalEnergyConsumption_kW;
-    public Accumulator acc_dailyAverageEnergyProduction_kW;
-    public AccumulatorMap<OL_AssetFlowCategories> am_assetFlowsAccumulators_kW =
+    public AccumulatorMap<OL_EnergyCarriers> dailyAverageProductionAccumulators_kW =
+            new AccumulatorMap(OL_EnergyCarriers.class);
+    public Accumulator dailyAverageFinalEnergyConsumptionAccumulator_kW;
+    public Accumulator dailyAverageEnergyProductionAccumulator_kW;
+    public AccumulatorMap<OL_AssetFlowCategories> assetFlowsAccumulators_kW =
             new AccumulatorMap(OL_AssetFlowCategories.class);
-    public TimeSeries ts_dailyAverageBatteriesStoredEnergy_MWh;
-    // public TimeSeries ts_dailyAverageBatteriesSOC_fr;
+    public TimeSeries dailyAverageBatteriesStoredEnergy_MWh;
+    // public TimeSeries dailyAverageBatteriesStateOfCharge_fr;
     //// Summer week
-    public AccumulatorMap am_summerWeekBalanceAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap<OL_EnergyCarriers> am_summerWeekHeatFromEnergyCarrier_kW =
+    public AccumulatorMap summerWeekBalanceAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
+    public AccumulatorMap<OL_EnergyCarriers> summerWeekHeatFromEnergyCarrierAccumulators_kW =
             new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap<OL_EnergyCarriers> am_summerWeekConsumptionForHeating_kW =
+    public AccumulatorMap<OL_EnergyCarriers> summerWeekConsumptionForHeatingAccumulators_kW =
             new AccumulatorMap(OL_EnergyCarriers.class);
-    public Accumulator acc_summerWeekDeliveryCapacity_kW;
-    public Accumulator acc_summerWeekFeedinCapacity_kW;
-    public Accumulator acc_summerWeekFinalEnergyConsumption_kW;
-    public Accumulator acc_summerWeekEnergyCurtailed_kW;
-    public Accumulator acc_summerWeekEnergyProduction_kW;
-    public Accumulator acc_summerWeekPrimaryEnergyProductionHeatpumps_kW;
-    public AccumulatorMap am_summerWeekConsumptionAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap am_summerWeekProductionAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap<OL_AssetFlowCategories> am_assetFlowsSummerWeek_kW =
+    public Accumulator summerWeekDeliveryCapacityAccumulator_kW;
+    public Accumulator summerWeekFeedinCapacityAccumulator_kW;
+    public Accumulator summerWeekFinalEnergyConsumptionAccumulator_kW;
+    public Accumulator summerWeekEnergyCurtailedAccumulator_kW;
+    public Accumulator summerWeekEnergyProductionAccumulator_kW;
+    public Accumulator summerWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW;
+    public AccumulatorMap summerWeekConsumptionAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
+    public AccumulatorMap summerWeekProductionAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
+    public AccumulatorMap<OL_AssetFlowCategories> assetFlowsSummerWeekAccumulators_kW =
             new AccumulatorMap(OL_AssetFlowCategories.class);
-    public TimeSeries ts_summerWeekBatteriesStoredEnergy_MWh;
-    public TimeSeries ts_summerWeekBatteriesSOC_fr;
+    public TimeSeries summerWeekBatteriesStoredEnergy_MWh;
+    public TimeSeries summerWeekBatteriesStateOfCharge_fr;
     //// Winter week
-    public AccumulatorMap am_winterWeekBalanceAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap<OL_EnergyCarriers> am_winterWeekHeatFromEnergyCarrier_kW =
+    public AccumulatorMap winterWeekBalanceAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
+    public AccumulatorMap<OL_EnergyCarriers> winterWeekHeatFromEnergyCarrierAccumulators_kW =
             new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap<OL_EnergyCarriers> am_winterWeekConsumptionForHeating_kW =
+    public AccumulatorMap<OL_EnergyCarriers> winterWeekConsumptionForHeatingAccumulators_kW =
             new AccumulatorMap(OL_EnergyCarriers.class);
-    public Accumulator acc_winterWeekDeliveryCapacity_kW;
-    public Accumulator acc_winterWeekFeedinCapacity_kW;
-    public Accumulator acc_winterWeekFinalEnergyConsumption_kW;
-    public Accumulator acc_winterWeekEnergyProduction_kW;
-    public Accumulator acc_winterWeekEnergyCurtailed_kW;
-    public Accumulator acc_winterWeekPrimaryEnergyProductionHeatpumps_kW;
-    public AccumulatorMap am_winterWeekConsumptionAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap am_winterWeekProductionAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap<OL_AssetFlowCategories> am_assetFlowsWinterWeek_kW =
+    public Accumulator winterWeekDeliveryCapacityAccumulator_kW;
+    public Accumulator winterWeekFeedinCapacityAccumulator_kW;
+    public Accumulator winterWeekFinalEnergyConsumptionAccumulator_kW;
+    public Accumulator winterWeekEnergyProductionAccumulator_kW;
+    public Accumulator winterWeekEnergyCurtailedAccumulator_kW;
+    public Accumulator winterWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW;
+    public AccumulatorMap winterWeekConsumptionAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
+    public AccumulatorMap winterWeekProductionAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
+    public AccumulatorMap<OL_AssetFlowCategories> assetFlowsWinterWeekAccumulators_kW =
             new AccumulatorMap(OL_AssetFlowCategories.class);
-    public TimeSeries ts_winterWeekBatteriesStoredEnergy_MWh;
-    public TimeSeries ts_winterWeekBatteriesSOC_fr;
+    public TimeSeries winterWeekBatteriesStoredEnergy_MWh;
+    public TimeSeries winterWeekBatteriesStateOfCharge_fr;
     //// Daytime / Nighttime
-    public AccumulatorMap am_daytimeExports_kW = new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap am_daytimeImports_kW = new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap<OL_EnergyCarriers> am_daytimeHeatFromEnergyCarrier_kW =
+    public AccumulatorMap daytimeExportsAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
+    public AccumulatorMap daytimeImportsAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
+    public AccumulatorMap<OL_EnergyCarriers> daytimeHeatFromEnergyCarrierAccumulators_kW =
             new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap<OL_EnergyCarriers> am_daytimeConsumptionForHeating_kW =
+    public AccumulatorMap<OL_EnergyCarriers> daytimeConsumptionForHeatingAccumulators_kW =
             new AccumulatorMap(OL_EnergyCarriers.class);
-    public Accumulator acc_daytimeFinalEnergyConsumption_kW;
-    public Accumulator acc_daytimeEnergyProduction_kW;
-    public Accumulator acc_daytimeElectricityConsumption_kW;
-    public Accumulator acc_daytimeElectricityProduction_kW;
-    public Accumulator acc_daytimePrimaryEnergyProductionHeatpumps_kW;
-    public AccumulatorMap<OL_AssetFlowCategories> am_assetFlowsDaytime_kW =
+    public Accumulator daytimeFinalEnergyConsumptionAccumulator_kW;
+    public Accumulator daytimeEnergyProductionAccumulator_kW;
+    public Accumulator daytimeElectricityConsumptionAccumulator_kW;
+    public Accumulator daytimeElectricityProductionAccumulator_kW;
+    public Accumulator daytimePrimaryEnergyProductionHeatpumpsAccumulator_kW;
+    public AccumulatorMap<OL_AssetFlowCategories> assetFlowsDaytimeAccumulators_kW =
             new AccumulatorMap(OL_AssetFlowCategories.class);
     // Weekend/day
-    public AccumulatorMap am_weekendExports_kW = new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap am_weekendImports_kW = new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap<OL_EnergyCarriers> am_weekendHeatFromEnergyCarrier_kW =
+    public AccumulatorMap weekendExportsAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
+    public AccumulatorMap weekendImportsAccumulators_kW = new AccumulatorMap(OL_EnergyCarriers.class);
+    public AccumulatorMap<OL_EnergyCarriers> weekendHeatFromEnergyCarrierAccumulators_kW =
             new AccumulatorMap(OL_EnergyCarriers.class);
-    public AccumulatorMap<OL_EnergyCarriers> am_weekendConsumptionForHeating_kW =
+    public AccumulatorMap<OL_EnergyCarriers> weekendConsumptionForHeatingAccumulators_kW =
             new AccumulatorMap(OL_EnergyCarriers.class);
-    public Accumulator acc_weekendElectricityConsumption_kW;
-    public Accumulator acc_weekendElectricityProduction_kW;
-    public Accumulator acc_weekendFinalEnergyConsumption_kW;
-    public Accumulator acc_weekendEnergyProduction_kW;
-    public Accumulator acc_weekendPrimaryEnergyProductionHeatpumps_kW;
-    public AccumulatorMap<OL_AssetFlowCategories> am_assetFlowsWeekend_kW =
+    public Accumulator weekendElectricityConsumptionAccumulator_kW;
+    public Accumulator weekendElectricityProductionAccumulator_kW;
+    public Accumulator weekendFinalEnergyConsumptionAccumulator_kW;
+    public Accumulator weekendEnergyProductionAccumulator_kW;
+    public Accumulator weekendPrimaryEnergyProductionHeatpumpsAccumulator_kW;
+    public AccumulatorMap<OL_AssetFlowCategories> assetFlowsWeekendAccumulators_kW =
             new AccumulatorMap(OL_AssetFlowCategories.class);
 
     /**
@@ -123,10 +123,10 @@ public class RapidRunData {
         this.timeParameters = timeParameters;
         /*
     if (parentAgent instanceof GridConnection) {
-    	if (((GridConnection)parentAgent).p_owner == null) {
+    	if (((GridConnection)parentAgent).owner == null) {
     		storeTotalAssetFlows = false;
     	} else {
-    		if (!((GridConnection)parentAgent).p_owner.p_detailedCompany && !((GridConnection)parentAgent).v_hasQuarterHourlyValues) {
+    		if (!((GridConnection)parentAgent).owner.detailedCompany && !((GridConnection)parentAgent).hasQuarterHourlyValues) {
     			storeTotalAssetFlows = false;
     		}
     	}
@@ -173,231 +173,231 @@ public class RapidRunData {
         this.activeProductionEnergyCarriers = EnumSet.copyOf(v_activeProductionEnergyCarriers);
         this.assetsMetaData.activeAssetFlows = EnumSet.copyOf(activeAssetFlows);
         // ========== TOTAL ACCUMULATORS ==========//
-        am_totalBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, 24.0, simDuration_h);
-        am_totalBalanceAccumulators_kW.put(
+        totalBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, 24.0, simDuration_h);
+        totalBalanceAccumulators_kW.put(
                 OL_EnergyCarriers.ELECTRICITY,
                 new Accumulator(true, timeStep_h, simDuration_h)
         );
-        am_totalHeatFromEnergyCarrier_kW.createEmptyAccumulators(
+        totalHeatFromEnergyCarrierAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
-        am_totalConsumptionForHeating_kW.createEmptyAccumulators(
+        totalConsumptionForHeatingAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
 
-        am_dailyAverageConsumptionAccumulators_kW.createEmptyAccumulators(
+        dailyAverageConsumptionAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 true,
                 24.0,
                 simDuration_h
         );
-        am_dailyAverageProductionAccumulators_kW.createEmptyAccumulators(
+        dailyAverageProductionAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 true,
                 24.0,
                 simDuration_h
         );
 
-        acc_dailyAverageEnergyProduction_kW = new Accumulator(true, 24.0, simDuration_h);
-        acc_dailyAverageFinalEnergyConsumption_kW = new Accumulator(true, 24.0, simDuration_h);
+        dailyAverageEnergyProductionAccumulator_kW = new Accumulator(true, 24.0, simDuration_h);
+        dailyAverageFinalEnergyConsumptionAccumulator_kW = new Accumulator(true, 24.0, simDuration_h);
 
-        acc_totalEnergyCurtailed_kW = new Accumulator(true, 24.0, simDuration_h);
-        acc_totalPrimaryEnergyProductionHeatpumps_kW = new Accumulator(true, 24.0, simDuration_h);
+        totalEnergyCurtailedAccumulator_kW = new Accumulator(true, 24.0, simDuration_h);
+        totalPrimaryEnergyProductionHeatpumpsAccumulator_kW = new Accumulator(true, 24.0, simDuration_h);
         // ========== ASSET FLOWS ==========//
         if (storeTotalAssetFlows) {
-            am_assetFlowsAccumulators_kW.createEmptyAccumulators(activeAssetFlows, true, timeStep_h, simDuration_h);
+            assetFlowsAccumulators_kW.createEmptyAccumulators(activeAssetFlows, true, timeStep_h, simDuration_h);
             if (this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-                ts_dailyAverageBatteriesStoredEnergy_MWh = new TimeSeries(timeStep_h, simDuration_h);
+                dailyAverageBatteriesStoredEnergy_MWh = new TimeSeries(timeStep_h, simDuration_h);
             }
             /*else {
-        	ts_dailyAverageBatteriesStoredEnergy_MWh = new TimeSeries(24, simDuration_h);
+        	dailyAverageBatteriesStoredEnergy_MWh = new TimeSeries(24, simDuration_h);
         }*/
         } else {
-            am_assetFlowsAccumulators_kW.createEmptyAccumulators(activeAssetFlows, true, 24.0, simDuration_h);
+            assetFlowsAccumulators_kW.createEmptyAccumulators(activeAssetFlows, true, 24.0, simDuration_h);
             if (this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-                ts_dailyAverageBatteriesStoredEnergy_MWh = new TimeSeries(24, simDuration_h);
+                dailyAverageBatteriesStoredEnergy_MWh = new TimeSeries(24, simDuration_h);
             }
             /*else {
-        	ts_dailyAverageBatteriesStoredEnergy_MWh = new TimeSeries(24, simDuration_h);
+        	dailyAverageBatteriesStoredEnergy_MWh = new TimeSeries(24, simDuration_h);
         }*/
         }
         // ========== SUMMER WEEK ACCUMULATORS ==========//
-        am_summerWeekBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, timeStep_h, 168.0);
-        am_summerWeekConsumptionAccumulators_kW.createEmptyAccumulators(
+        summerWeekBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, timeStep_h, 168.0);
+        summerWeekConsumptionAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 true,
                 timeStep_h,
                 168.0
         );
-        am_summerWeekProductionAccumulators_kW.createEmptyAccumulators(
+        summerWeekProductionAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 true,
                 timeStep_h,
                 168.0
         );
 
-        am_summerWeekHeatFromEnergyCarrier_kW.createEmptyAccumulators(
+        summerWeekHeatFromEnergyCarrierAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
-        am_summerWeekConsumptionForHeating_kW.createEmptyAccumulators(
+        summerWeekConsumptionForHeatingAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
 
-        acc_summerWeekEnergyProduction_kW = new Accumulator(true, timeStep_h, 168.0);
-        acc_summerWeekFinalEnergyConsumption_kW = new Accumulator(true, timeStep_h, 168.0);
+        summerWeekEnergyProductionAccumulator_kW = new Accumulator(true, timeStep_h, 168.0);
+        summerWeekFinalEnergyConsumptionAccumulator_kW = new Accumulator(true, timeStep_h, 168.0);
 
-        acc_summerWeekEnergyCurtailed_kW = new Accumulator(true, timeStep_h, 168.0);
-        acc_summerWeekPrimaryEnergyProductionHeatpumps_kW = new Accumulator(true, timeStep_h, 168.0);
+        summerWeekEnergyCurtailedAccumulator_kW = new Accumulator(true, timeStep_h, 168.0);
+        summerWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW = new Accumulator(true, timeStep_h, 168.0);
 
-        acc_summerWeekFeedinCapacity_kW = new Accumulator(true, timeStep_h, 168.0);
-        acc_summerWeekDeliveryCapacity_kW = new Accumulator(true, timeStep_h, 168.0);
+        summerWeekFeedinCapacityAccumulator_kW = new Accumulator(true, timeStep_h, 168.0);
+        summerWeekDeliveryCapacityAccumulator_kW = new Accumulator(true, timeStep_h, 168.0);
 
-        am_assetFlowsSummerWeek_kW.createEmptyAccumulators(
+        assetFlowsSummerWeekAccumulators_kW.createEmptyAccumulators(
                 this.assetsMetaData.activeAssetFlows,
                 true,
                 timeStep_h,
                 7 * 24
         );
-        ts_summerWeekBatteriesStoredEnergy_MWh = new TimeSeries(timeStep_h, 168.0);
-        ts_summerWeekBatteriesSOC_fr = new TimeSeries(timeStep_h, 168.0);
+        summerWeekBatteriesStoredEnergy_MWh = new TimeSeries(timeStep_h, 168.0);
+        summerWeekBatteriesStateOfCharge_fr = new TimeSeries(timeStep_h, 168.0);
         // ========== WINTER WEEK ACCUMULATORS ==========//
-        am_winterWeekBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, timeStep_h, 168.0);
-        am_winterWeekConsumptionAccumulators_kW.createEmptyAccumulators(
+        winterWeekBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, timeStep_h, 168.0);
+        winterWeekConsumptionAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 true,
                 timeStep_h,
                 168.0
         );
-        am_winterWeekProductionAccumulators_kW.createEmptyAccumulators(
+        winterWeekProductionAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 true,
                 timeStep_h,
                 168.0
         );
 
-        am_winterWeekHeatFromEnergyCarrier_kW.createEmptyAccumulators(
+        winterWeekHeatFromEnergyCarrierAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
-        am_winterWeekConsumptionForHeating_kW.createEmptyAccumulators(
+        winterWeekConsumptionForHeatingAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
 
-        acc_winterWeekEnergyProduction_kW = new Accumulator(true, timeStep_h, 168.0);
-        acc_winterWeekFinalEnergyConsumption_kW = new Accumulator(true, timeStep_h, 168.0);
+        winterWeekEnergyProductionAccumulator_kW = new Accumulator(true, timeStep_h, 168.0);
+        winterWeekFinalEnergyConsumptionAccumulator_kW = new Accumulator(true, timeStep_h, 168.0);
 
-        acc_winterWeekEnergyCurtailed_kW = new Accumulator(true, timeStep_h, 168.0);
-        acc_winterWeekPrimaryEnergyProductionHeatpumps_kW = new Accumulator(true, timeStep_h, 168.0);
+        winterWeekEnergyCurtailedAccumulator_kW = new Accumulator(true, timeStep_h, 168.0);
+        winterWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW = new Accumulator(true, timeStep_h, 168.0);
 
-        acc_winterWeekFeedinCapacity_kW = new Accumulator(true, timeStep_h, 168.0);
-        acc_winterWeekDeliveryCapacity_kW = new Accumulator(true, timeStep_h, 168.0);
+        winterWeekFeedinCapacityAccumulator_kW = new Accumulator(true, timeStep_h, 168.0);
+        winterWeekDeliveryCapacityAccumulator_kW = new Accumulator(true, timeStep_h, 168.0);
 
-        am_assetFlowsWinterWeek_kW.createEmptyAccumulators(
+        assetFlowsWinterWeekAccumulators_kW.createEmptyAccumulators(
                 this.assetsMetaData.activeAssetFlows,
                 true,
                 timeStep_h,
                 7 * 24
         );
-        ts_winterWeekBatteriesStoredEnergy_MWh = new TimeSeries(timeStep_h, 168.0);
-        ts_winterWeekBatteriesSOC_fr = new TimeSeries(timeStep_h, 168.0);
+        winterWeekBatteriesStoredEnergy_MWh = new TimeSeries(timeStep_h, 168.0);
+        winterWeekBatteriesStateOfCharge_fr = new TimeSeries(timeStep_h, 168.0);
         // ========== DAYTIME ACCUMULATORS ==========//
-        am_daytimeImports_kW.createEmptyAccumulators(
+        daytimeImportsAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 false,
                 timeStep_h,
                 0.5 * (simDuration_h)
         );
-        am_daytimeExports_kW.createEmptyAccumulators(
+        daytimeExportsAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 false,
                 timeStep_h,
                 0.5 * (simDuration_h)
         );
 
-        am_daytimeHeatFromEnergyCarrier_kW.createEmptyAccumulators(
+        daytimeHeatFromEnergyCarrierAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
-        am_daytimeConsumptionForHeating_kW.createEmptyAccumulators(
+        daytimeConsumptionForHeatingAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
 
-        acc_daytimeEnergyProduction_kW = new Accumulator(false, timeStep_h, 0.5 * (simDuration_h));
-        acc_daytimeFinalEnergyConsumption_kW = new Accumulator(false, timeStep_h, 0.5 * (simDuration_h));
-        // acc_daytimeEnergyCurtailed_kW = new Accumulator(false, timeStep_h, simDuration_h);
-        acc_daytimeElectricityProduction_kW = new Accumulator(false, timeStep_h, 0.5 * (simDuration_h));
-        acc_daytimeElectricityConsumption_kW = new Accumulator(false, timeStep_h, 0.5 * (simDuration_h));
+        daytimeEnergyProductionAccumulator_kW = new Accumulator(false, timeStep_h, 0.5 * (simDuration_h));
+        daytimeFinalEnergyConsumptionAccumulator_kW = new Accumulator(false, timeStep_h, 0.5 * (simDuration_h));
+        // daytimeEnergyCurtailedAccumulator_kW = new Accumulator(false, timeStep_h, simDuration_h);
+        daytimeElectricityProductionAccumulator_kW = new Accumulator(false, timeStep_h, 0.5 * (simDuration_h));
+        daytimeElectricityConsumptionAccumulator_kW = new Accumulator(false, timeStep_h, 0.5 * (simDuration_h));
 
-        acc_daytimePrimaryEnergyProductionHeatpumps_kW = new Accumulator(false, timeStep_h, 0.5 * (simDuration_h));
+        daytimePrimaryEnergyProductionHeatpumpsAccumulator_kW = new Accumulator(false, timeStep_h, 0.5 * (simDuration_h));
 
-        am_assetFlowsDaytime_kW.createEmptyAccumulators(
+        assetFlowsDaytimeAccumulators_kW.createEmptyAccumulators(
                 this.assetsMetaData.activeAssetFlows,
                 false,
                 timeStep_h,
                 0.5 * (simDuration_h)
         );
         // ========== WEEKEND ACCUMULATORS ==========//
-        am_weekendImports_kW.createEmptyAccumulators(
+        weekendImportsAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 false,
                 timeStep_h,
                 2.0 / 7 * (simDuration_h) + 48
         );
-        am_weekendExports_kW.createEmptyAccumulators(
+        weekendExportsAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 false,
                 timeStep_h,
                 2.0 / 7 * (simDuration_h) + 48
         );
 
-        am_weekendHeatFromEnergyCarrier_kW.createEmptyAccumulators(
+        weekendHeatFromEnergyCarrierAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
-        am_weekendConsumptionForHeating_kW.createEmptyAccumulators(
+        weekendConsumptionForHeatingAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
 
-        acc_weekendEnergyProduction_kW = new Accumulator(false, timeStep_h, 2.0 / 7 * (simDuration_h) + 48);
-        acc_weekendFinalEnergyConsumption_kW = new Accumulator(false, timeStep_h, 2.0 / 7 * (simDuration_h) + 48);
-        // acc_weekendEnergyCurtailed_kW = new Accumulator(false, timeStep_h, simDuration_h);
-        acc_weekendElectricityProduction_kW = new Accumulator(false, timeStep_h, 2.0 / 7 * (simDuration_h) + 48);
-        acc_weekendElectricityConsumption_kW = new Accumulator(false, timeStep_h, 2.0 / 7 * (simDuration_h) + 48);
+        weekendEnergyProductionAccumulator_kW = new Accumulator(false, timeStep_h, 2.0 / 7 * (simDuration_h) + 48);
+        weekendFinalEnergyConsumptionAccumulator_kW = new Accumulator(false, timeStep_h, 2.0 / 7 * (simDuration_h) + 48);
+        // weekendEnergyCurtailedAccumulator_kW = new Accumulator(false, timeStep_h, simDuration_h);
+        weekendElectricityProductionAccumulator_kW = new Accumulator(false, timeStep_h, 2.0 / 7 * (simDuration_h) + 48);
+        weekendElectricityConsumptionAccumulator_kW = new Accumulator(false, timeStep_h, 2.0 / 7 * (simDuration_h) + 48);
 
-        acc_weekendPrimaryEnergyProductionHeatpumps_kW = new Accumulator(
+        weekendPrimaryEnergyProductionHeatpumpsAccumulator_kW = new Accumulator(
                 false,
                 timeStep_h,
                 2.0 / 7 * (simDuration_h) + 48
         );
 
-        am_assetFlowsWeekend_kW.createEmptyAccumulators(
+        assetFlowsWeekendAccumulators_kW.createEmptyAccumulators(
                 this.assetsMetaData.activeAssetFlows,
                 false,
                 timeStep_h,
@@ -418,230 +418,230 @@ public class RapidRunData {
         this.activeConsumptionEnergyCarriers = EnumSet.copyOf(v_activeConsumptionEnergyCarriers);
         this.activeProductionEnergyCarriers = EnumSet.copyOf(v_activeProductionEnergyCarriers);
         // Total simulation
-        am_totalBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, 24.0, simDuration_h);
-        am_totalBalanceAccumulators_kW.put(
+        totalBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, 24.0, simDuration_h);
+        totalBalanceAccumulators_kW.put(
                 OL_EnergyCarriers.ELECTRICITY,
                 new Accumulator(true, timeStep_h, simDuration_h)
         );
-        am_dailyAverageConsumptionAccumulators_kW.createEmptyAccumulators(
+        dailyAverageConsumptionAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 true,
                 24.0,
                 simDuration_h
         );
-        am_dailyAverageProductionAccumulators_kW.createEmptyAccumulators(
+        dailyAverageProductionAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 true,
                 24.0,
                 simDuration_h
         );
 
-        am_totalHeatFromEnergyCarrier_kW.createEmptyAccumulators(
+        totalHeatFromEnergyCarrierAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
-        am_totalConsumptionForHeating_kW.createEmptyAccumulators(
+        totalConsumptionForHeatingAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
 
-        acc_dailyAverageEnergyProduction_kW.reset();
-        acc_dailyAverageFinalEnergyConsumption_kW.reset();
+        dailyAverageEnergyProductionAccumulator_kW.reset();
+        dailyAverageFinalEnergyConsumptionAccumulator_kW.reset();
 
-        acc_totalEnergyCurtailed_kW.reset();
-        acc_totalPrimaryEnergyProductionHeatpumps_kW.reset();
+        totalEnergyCurtailedAccumulator_kW.reset();
+        totalPrimaryEnergyProductionHeatpumpsAccumulator_kW.reset();
 
         if (storeTotalAssetFlows) {
-            am_assetFlowsAccumulators_kW.createEmptyAccumulators(
+            assetFlowsAccumulators_kW.createEmptyAccumulators(
                     this.assetsMetaData.activeAssetFlows,
                     true,
                     timeStep_h,
                     simDuration_h
             );
             if (this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-                ts_dailyAverageBatteriesStoredEnergy_MWh = new TimeSeries(timeStep_h, simDuration_h);
+                dailyAverageBatteriesStoredEnergy_MWh = new TimeSeries(timeStep_h, simDuration_h);
             }
         } else {
-            am_assetFlowsAccumulators_kW.createEmptyAccumulators(
+            assetFlowsAccumulators_kW.createEmptyAccumulators(
                     this.assetsMetaData.activeAssetFlows,
                     true,
                     24.0,
                     simDuration_h
             );
             if (this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-                ts_dailyAverageBatteriesStoredEnergy_MWh = new TimeSeries(24, simDuration_h);
+                dailyAverageBatteriesStoredEnergy_MWh = new TimeSeries(24, simDuration_h);
             }
         }
-        // ts_dailyAverageBatteriesStoredEnergy_MWh.reset();
+        // dailyAverageBatteriesStoredEnergy_MWh.reset();
         // Summerweek
-        am_summerWeekBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, timeStep_h, 24 * 7);
-        am_summerWeekConsumptionAccumulators_kW.createEmptyAccumulators(
+        summerWeekBalanceAccumulators_kW.createEmptyAccumulators(this.activeEnergyCarriers, true, timeStep_h, 24 * 7);
+        summerWeekConsumptionAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 true,
                 timeStep_h,
                 24 * 7
         );
-        am_summerWeekProductionAccumulators_kW.createEmptyAccumulators(
+        summerWeekProductionAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 true,
                 timeStep_h,
                 24 * 7
         );
 
-        am_summerWeekHeatFromEnergyCarrier_kW.createEmptyAccumulators(
+        summerWeekHeatFromEnergyCarrierAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
-        am_summerWeekConsumptionForHeating_kW.createEmptyAccumulators(
+        summerWeekConsumptionForHeatingAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
 
-        acc_summerWeekEnergyProduction_kW.reset();
-        acc_summerWeekFinalEnergyConsumption_kW.reset();
+        summerWeekEnergyProductionAccumulator_kW.reset();
+        summerWeekFinalEnergyConsumptionAccumulator_kW.reset();
 
-        acc_summerWeekEnergyCurtailed_kW.reset();
-        acc_summerWeekPrimaryEnergyProductionHeatpumps_kW.reset();
+        summerWeekEnergyCurtailedAccumulator_kW.reset();
+        summerWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW.reset();
 
-        acc_summerWeekFeedinCapacity_kW.reset();
-        acc_summerWeekDeliveryCapacity_kW.reset();
+        summerWeekFeedinCapacityAccumulator_kW.reset();
+        summerWeekDeliveryCapacityAccumulator_kW.reset();
 
-        am_assetFlowsSummerWeek_kW.createEmptyAccumulators(
+        assetFlowsSummerWeekAccumulators_kW.createEmptyAccumulators(
                 this.assetsMetaData.activeAssetFlows,
                 true,
                 timeStep_h,
                 24 * 7
         );
-        ts_summerWeekBatteriesStoredEnergy_MWh.reset();
-        ts_summerWeekBatteriesSOC_fr.reset();
+        summerWeekBatteriesStoredEnergy_MWh.reset();
+        summerWeekBatteriesStateOfCharge_fr.reset();
         // Winterweek
-        am_winterWeekBalanceAccumulators_kW.createEmptyAccumulators(v_activeEnergyCarriers, true, timeStep_h, 24 * 7);
-        am_winterWeekConsumptionAccumulators_kW.createEmptyAccumulators(
+        winterWeekBalanceAccumulators_kW.createEmptyAccumulators(v_activeEnergyCarriers, true, timeStep_h, 24 * 7);
+        winterWeekConsumptionAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 true,
                 timeStep_h,
                 24 * 7
         );
-        am_winterWeekProductionAccumulators_kW.createEmptyAccumulators(
+        winterWeekProductionAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 true,
                 timeStep_h,
                 24 * 7
         );
 
-        am_winterWeekHeatFromEnergyCarrier_kW.createEmptyAccumulators(
+        winterWeekHeatFromEnergyCarrierAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
-        am_winterWeekConsumptionForHeating_kW.createEmptyAccumulators(
+        winterWeekConsumptionForHeatingAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
 
-        acc_winterWeekEnergyProduction_kW.reset();
-        acc_winterWeekFinalEnergyConsumption_kW.reset();
+        winterWeekEnergyProductionAccumulator_kW.reset();
+        winterWeekFinalEnergyConsumptionAccumulator_kW.reset();
 
-        acc_winterWeekEnergyCurtailed_kW.reset();
-        acc_winterWeekPrimaryEnergyProductionHeatpumps_kW.reset();
+        winterWeekEnergyCurtailedAccumulator_kW.reset();
+        winterWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW.reset();
 
-        acc_winterWeekFeedinCapacity_kW.reset();
-        acc_winterWeekDeliveryCapacity_kW.reset();
-        am_assetFlowsWinterWeek_kW.createEmptyAccumulators(
+        winterWeekFeedinCapacityAccumulator_kW.reset();
+        winterWeekDeliveryCapacityAccumulator_kW.reset();
+        assetFlowsWinterWeekAccumulators_kW.createEmptyAccumulators(
                 this.assetsMetaData.activeAssetFlows,
                 true,
                 timeStep_h,
                 24 * 7
         );
 
-        ts_winterWeekBatteriesStoredEnergy_MWh.reset();
-        ts_winterWeekBatteriesSOC_fr.reset();
+        winterWeekBatteriesStoredEnergy_MWh.reset();
+        winterWeekBatteriesStateOfCharge_fr.reset();
         // Daytime
-        am_daytimeImports_kW.createEmptyAccumulators(
+        daytimeImportsAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 false,
                 timeStep_h,
                 0.5 * (simDuration_h)
         );
-        am_daytimeExports_kW.createEmptyAccumulators(
+        daytimeExportsAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 false,
                 timeStep_h,
                 0.5 * (simDuration_h)
         );
 
-        am_daytimeHeatFromEnergyCarrier_kW.createEmptyAccumulators(
+        daytimeHeatFromEnergyCarrierAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
-        am_daytimeConsumptionForHeating_kW.createEmptyAccumulators(
+        daytimeConsumptionForHeatingAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
 
-        acc_daytimeElectricityProduction_kW.reset();
-        acc_daytimeElectricityConsumption_kW.reset();
-        acc_daytimeEnergyProduction_kW.reset();
-        acc_daytimeFinalEnergyConsumption_kW.reset();
+        daytimeElectricityProductionAccumulator_kW.reset();
+        daytimeElectricityConsumptionAccumulator_kW.reset();
+        daytimeEnergyProductionAccumulator_kW.reset();
+        daytimeFinalEnergyConsumptionAccumulator_kW.reset();
 
-        acc_daytimePrimaryEnergyProductionHeatpumps_kW.reset();
+        daytimePrimaryEnergyProductionHeatpumpsAccumulator_kW.reset();
 
-        am_assetFlowsDaytime_kW.createEmptyAccumulators(
+        assetFlowsDaytimeAccumulators_kW.createEmptyAccumulators(
                 this.assetsMetaData.activeAssetFlows,
                 false,
                 timeStep_h,
                 0.5 * (simDuration_h)
         );
         // Weekend
-        am_weekendImports_kW.createEmptyAccumulators(
+        weekendImportsAccumulators_kW.createEmptyAccumulators(
                 this.activeConsumptionEnergyCarriers,
                 false,
                 timeStep_h,
                 2.0 / 7 * (simDuration_h) + 48
         );
-        am_weekendExports_kW.createEmptyAccumulators(
+        weekendExportsAccumulators_kW.createEmptyAccumulators(
                 this.activeProductionEnergyCarriers,
                 false,
                 timeStep_h,
                 2.0 / 7 * (simDuration_h) + 48
         );
 
-        am_weekendHeatFromEnergyCarrier_kW.createEmptyAccumulators(
+        weekendHeatFromEnergyCarrierAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
-        am_weekendConsumptionForHeating_kW.createEmptyAccumulators(
+        weekendConsumptionForHeatingAccumulators_kW.createEmptyAccumulators(
                 this.activeEnergyCarriers,
                 false,
                 timeStep_h,
                 simDuration_h
         );
 
-        acc_weekendElectricityProduction_kW.reset();
-        acc_weekendElectricityConsumption_kW.reset();
-        acc_weekendEnergyProduction_kW.reset();
-        acc_weekendFinalEnergyConsumption_kW.reset();
+        weekendElectricityProductionAccumulator_kW.reset();
+        weekendElectricityConsumptionAccumulator_kW.reset();
+        weekendEnergyProductionAccumulator_kW.reset();
+        weekendFinalEnergyConsumptionAccumulator_kW.reset();
 
-        acc_weekendPrimaryEnergyProductionHeatpumps_kW.reset();
+        weekendPrimaryEnergyProductionHeatpumpsAccumulator_kW.reset();
 
-        am_assetFlowsWeekend_kW.createEmptyAccumulators(
+        assetFlowsWeekendAccumulators_kW.createEmptyAccumulators(
                 this.assetsMetaData.activeAssetFlows,
                 false,
                 timeStep_h,
@@ -656,75 +656,75 @@ public class RapidRunData {
         clone.activeConsumptionEnergyCarriers = this.activeConsumptionEnergyCarriers.clone();
         clone.activeProductionEnergyCarriers = this.activeProductionEnergyCarriers.clone();
         //// Full simulation
-        clone.am_totalBalanceAccumulators_kW = this.am_totalBalanceAccumulators_kW.getClone();
-        clone.am_totalHeatFromEnergyCarrier_kW = this.am_totalHeatFromEnergyCarrier_kW.getClone();
-        clone.am_totalConsumptionForHeating_kW = this.am_totalConsumptionForHeating_kW.getClone();
-        clone.acc_totalEnergyCurtailed_kW = this.acc_totalEnergyCurtailed_kW.getClone();
-        clone.acc_totalPrimaryEnergyProductionHeatpumps_kW = this.acc_totalPrimaryEnergyProductionHeatpumps_kW.getClone();
-        clone.am_dailyAverageConsumptionAccumulators_kW = this.am_dailyAverageConsumptionAccumulators_kW.getClone();
-        clone.am_dailyAverageProductionAccumulators_kW = this.am_dailyAverageProductionAccumulators_kW.getClone();
-        clone.acc_dailyAverageFinalEnergyConsumption_kW = this.acc_dailyAverageFinalEnergyConsumption_kW.getClone();
-        clone.acc_dailyAverageEnergyProduction_kW = this.acc_dailyAverageEnergyProduction_kW.getClone();
+        clone.totalBalanceAccumulators_kW = this.totalBalanceAccumulators_kW.getClone();
+        clone.totalHeatFromEnergyCarrierAccumulators_kW = this.totalHeatFromEnergyCarrierAccumulators_kW.getClone();
+        clone.totalConsumptionForHeatingAccumulators_kW = this.totalConsumptionForHeatingAccumulators_kW.getClone();
+        clone.totalEnergyCurtailedAccumulator_kW = this.totalEnergyCurtailedAccumulator_kW.getClone();
+        clone.totalPrimaryEnergyProductionHeatpumpsAccumulator_kW = this.totalPrimaryEnergyProductionHeatpumpsAccumulator_kW.getClone();
+        clone.dailyAverageConsumptionAccumulators_kW = this.dailyAverageConsumptionAccumulators_kW.getClone();
+        clone.dailyAverageProductionAccumulators_kW = this.dailyAverageProductionAccumulators_kW.getClone();
+        clone.dailyAverageFinalEnergyConsumptionAccumulator_kW = this.dailyAverageFinalEnergyConsumptionAccumulator_kW.getClone();
+        clone.dailyAverageEnergyProductionAccumulator_kW = this.dailyAverageEnergyProductionAccumulator_kW.getClone();
 
-        clone.am_assetFlowsAccumulators_kW = this.am_assetFlowsAccumulators_kW.getClone();
+        clone.assetFlowsAccumulators_kW = this.assetFlowsAccumulators_kW.getClone();
         if (this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-            clone.ts_dailyAverageBatteriesStoredEnergy_MWh = this.ts_dailyAverageBatteriesStoredEnergy_MWh.getClone();
+            clone.dailyAverageBatteriesStoredEnergy_MWh = this.dailyAverageBatteriesStoredEnergy_MWh.getClone();
         }
-        // clone.ts_dailyAverageBatteriesSOC_fr=this.ts_dailyAverageBatteriesSOC_fr.getClone();
+        // clone.dailyAverageBatteriesStateOfCharge_fr=this.dailyAverageBatteriesStateOfCharge_fr.getClone();
         //// Summer week
-        clone.am_summerWeekBalanceAccumulators_kW = this.am_summerWeekBalanceAccumulators_kW.getClone();
-        clone.am_summerWeekHeatFromEnergyCarrier_kW = this.am_summerWeekHeatFromEnergyCarrier_kW.getClone();
-        clone.am_summerWeekConsumptionForHeating_kW = this.am_summerWeekConsumptionForHeating_kW.getClone();
-        clone.acc_summerWeekDeliveryCapacity_kW = this.acc_summerWeekDeliveryCapacity_kW.getClone();
-        clone.acc_summerWeekFeedinCapacity_kW = this.acc_summerWeekFeedinCapacity_kW.getClone();
-        clone.acc_summerWeekFinalEnergyConsumption_kW = this.acc_summerWeekFinalEnergyConsumption_kW.getClone();
-        clone.acc_summerWeekEnergyCurtailed_kW = this.acc_summerWeekEnergyCurtailed_kW.getClone();
-        clone.acc_summerWeekEnergyProduction_kW = this.acc_summerWeekEnergyProduction_kW.getClone();
-        clone.am_summerWeekConsumptionAccumulators_kW = this.am_summerWeekConsumptionAccumulators_kW.getClone();
-        clone.am_summerWeekProductionAccumulators_kW = this.am_summerWeekProductionAccumulators_kW.getClone();
+        clone.summerWeekBalanceAccumulators_kW = this.summerWeekBalanceAccumulators_kW.getClone();
+        clone.summerWeekHeatFromEnergyCarrierAccumulators_kW = this.summerWeekHeatFromEnergyCarrierAccumulators_kW.getClone();
+        clone.summerWeekConsumptionForHeatingAccumulators_kW = this.summerWeekConsumptionForHeatingAccumulators_kW.getClone();
+        clone.summerWeekDeliveryCapacityAccumulator_kW = this.summerWeekDeliveryCapacityAccumulator_kW.getClone();
+        clone.summerWeekFeedinCapacityAccumulator_kW = this.summerWeekFeedinCapacityAccumulator_kW.getClone();
+        clone.summerWeekFinalEnergyConsumptionAccumulator_kW = this.summerWeekFinalEnergyConsumptionAccumulator_kW.getClone();
+        clone.summerWeekEnergyCurtailedAccumulator_kW = this.summerWeekEnergyCurtailedAccumulator_kW.getClone();
+        clone.summerWeekEnergyProductionAccumulator_kW = this.summerWeekEnergyProductionAccumulator_kW.getClone();
+        clone.summerWeekConsumptionAccumulators_kW = this.summerWeekConsumptionAccumulators_kW.getClone();
+        clone.summerWeekProductionAccumulators_kW = this.summerWeekProductionAccumulators_kW.getClone();
 
-        clone.am_assetFlowsSummerWeek_kW = this.am_assetFlowsSummerWeek_kW.getClone();
-        clone.acc_summerWeekPrimaryEnergyProductionHeatpumps_kW = this.acc_summerWeekPrimaryEnergyProductionHeatpumps_kW.getClone();
-        clone.ts_summerWeekBatteriesStoredEnergy_MWh = this.ts_summerWeekBatteriesStoredEnergy_MWh.getClone();
-        clone.ts_summerWeekBatteriesSOC_fr = this.ts_summerWeekBatteriesSOC_fr.getClone();
+        clone.assetFlowsSummerWeekAccumulators_kW = this.assetFlowsSummerWeekAccumulators_kW.getClone();
+        clone.summerWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW = this.summerWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW.getClone();
+        clone.summerWeekBatteriesStoredEnergy_MWh = this.summerWeekBatteriesStoredEnergy_MWh.getClone();
+        clone.summerWeekBatteriesStateOfCharge_fr = this.summerWeekBatteriesStateOfCharge_fr.getClone();
         //// Winter week
-        clone.am_winterWeekBalanceAccumulators_kW = this.am_winterWeekBalanceAccumulators_kW.getClone();
-        clone.am_winterWeekHeatFromEnergyCarrier_kW = this.am_winterWeekHeatFromEnergyCarrier_kW.getClone();
-        clone.am_winterWeekConsumptionForHeating_kW = this.am_winterWeekConsumptionForHeating_kW.getClone();
-        clone.acc_winterWeekDeliveryCapacity_kW = this.acc_winterWeekDeliveryCapacity_kW.getClone();
-        clone.acc_winterWeekFeedinCapacity_kW = this.acc_winterWeekFeedinCapacity_kW.getClone();
-        clone.acc_winterWeekFinalEnergyConsumption_kW = this.acc_winterWeekFinalEnergyConsumption_kW.getClone();
-        clone.acc_winterWeekEnergyProduction_kW = this.acc_winterWeekEnergyProduction_kW.getClone();
-        clone.acc_winterWeekEnergyCurtailed_kW = this.acc_winterWeekEnergyCurtailed_kW.getClone();
-        clone.am_winterWeekConsumptionAccumulators_kW = this.am_winterWeekConsumptionAccumulators_kW.getClone();
-        clone.am_winterWeekProductionAccumulators_kW = this.am_winterWeekProductionAccumulators_kW.getClone();
+        clone.winterWeekBalanceAccumulators_kW = this.winterWeekBalanceAccumulators_kW.getClone();
+        clone.winterWeekHeatFromEnergyCarrierAccumulators_kW = this.winterWeekHeatFromEnergyCarrierAccumulators_kW.getClone();
+        clone.winterWeekConsumptionForHeatingAccumulators_kW = this.winterWeekConsumptionForHeatingAccumulators_kW.getClone();
+        clone.winterWeekDeliveryCapacityAccumulator_kW = this.winterWeekDeliveryCapacityAccumulator_kW.getClone();
+        clone.winterWeekFeedinCapacityAccumulator_kW = this.winterWeekFeedinCapacityAccumulator_kW.getClone();
+        clone.winterWeekFinalEnergyConsumptionAccumulator_kW = this.winterWeekFinalEnergyConsumptionAccumulator_kW.getClone();
+        clone.winterWeekEnergyProductionAccumulator_kW = this.winterWeekEnergyProductionAccumulator_kW.getClone();
+        clone.winterWeekEnergyCurtailedAccumulator_kW = this.winterWeekEnergyCurtailedAccumulator_kW.getClone();
+        clone.winterWeekConsumptionAccumulators_kW = this.winterWeekConsumptionAccumulators_kW.getClone();
+        clone.winterWeekProductionAccumulators_kW = this.winterWeekProductionAccumulators_kW.getClone();
 
-        clone.am_assetFlowsWinterWeek_kW = this.am_assetFlowsWinterWeek_kW.getClone();
-        clone.acc_winterWeekPrimaryEnergyProductionHeatpumps_kW = this.acc_winterWeekPrimaryEnergyProductionHeatpumps_kW.getClone();
-        clone.ts_winterWeekBatteriesStoredEnergy_MWh = this.ts_winterWeekBatteriesStoredEnergy_MWh.getClone();
-        clone.ts_winterWeekBatteriesSOC_fr = this.ts_winterWeekBatteriesSOC_fr.getClone();
+        clone.assetFlowsWinterWeekAccumulators_kW = this.assetFlowsWinterWeekAccumulators_kW.getClone();
+        clone.winterWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW = this.winterWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW.getClone();
+        clone.winterWeekBatteriesStoredEnergy_MWh = this.winterWeekBatteriesStoredEnergy_MWh.getClone();
+        clone.winterWeekBatteriesStateOfCharge_fr = this.winterWeekBatteriesStateOfCharge_fr.getClone();
         //// Daytime / Nighttime
-        clone.am_daytimeExports_kW = am_daytimeExports_kW.getClone();
-        clone.am_daytimeImports_kW = am_daytimeImports_kW.getClone();
-        clone.am_daytimeHeatFromEnergyCarrier_kW = this.am_daytimeHeatFromEnergyCarrier_kW.getClone();
-        clone.am_daytimeConsumptionForHeating_kW = this.am_daytimeConsumptionForHeating_kW.getClone();
-        clone.acc_daytimeFinalEnergyConsumption_kW = acc_daytimeFinalEnergyConsumption_kW.getClone();
-        clone.acc_daytimeEnergyProduction_kW = acc_daytimeEnergyProduction_kW.getClone();
-        clone.acc_daytimeElectricityConsumption_kW = acc_daytimeElectricityConsumption_kW.getClone();
-        clone.acc_daytimeElectricityProduction_kW = acc_daytimeElectricityProduction_kW.getClone();
-        clone.acc_daytimePrimaryEnergyProductionHeatpumps_kW = acc_daytimePrimaryEnergyProductionHeatpumps_kW.getClone();
-        clone.am_assetFlowsDaytime_kW = am_assetFlowsDaytime_kW.getClone();
+        clone.daytimeExportsAccumulators_kW = daytimeExportsAccumulators_kW.getClone();
+        clone.daytimeImportsAccumulators_kW = daytimeImportsAccumulators_kW.getClone();
+        clone.daytimeHeatFromEnergyCarrierAccumulators_kW = this.daytimeHeatFromEnergyCarrierAccumulators_kW.getClone();
+        clone.daytimeConsumptionForHeatingAccumulators_kW = this.daytimeConsumptionForHeatingAccumulators_kW.getClone();
+        clone.daytimeFinalEnergyConsumptionAccumulator_kW = daytimeFinalEnergyConsumptionAccumulator_kW.getClone();
+        clone.daytimeEnergyProductionAccumulator_kW = daytimeEnergyProductionAccumulator_kW.getClone();
+        clone.daytimeElectricityConsumptionAccumulator_kW = daytimeElectricityConsumptionAccumulator_kW.getClone();
+        clone.daytimeElectricityProductionAccumulator_kW = daytimeElectricityProductionAccumulator_kW.getClone();
+        clone.daytimePrimaryEnergyProductionHeatpumpsAccumulator_kW = daytimePrimaryEnergyProductionHeatpumpsAccumulator_kW.getClone();
+        clone.assetFlowsDaytimeAccumulators_kW = assetFlowsDaytimeAccumulators_kW.getClone();
         // Weekend/day
-        clone.am_weekendHeatFromEnergyCarrier_kW = this.am_weekendHeatFromEnergyCarrier_kW.getClone();
-        clone.am_weekendConsumptionForHeating_kW = this.am_weekendConsumptionForHeating_kW.getClone();
-        clone.acc_weekendElectricityConsumption_kW = this.acc_weekendElectricityConsumption_kW.getClone();
-        clone.acc_weekendElectricityProduction_kW = this.acc_weekendElectricityProduction_kW.getClone();
-        clone.acc_weekendFinalEnergyConsumption_kW = this.acc_weekendFinalEnergyConsumption_kW.getClone();
-        clone.acc_weekendEnergyProduction_kW = this.acc_weekendEnergyProduction_kW.getClone();
-        clone.am_weekendExports_kW = this.am_weekendExports_kW.getClone();
-        clone.am_weekendImports_kW = this.am_weekendImports_kW.getClone();
-        clone.acc_weekendPrimaryEnergyProductionHeatpumps_kW = acc_weekendPrimaryEnergyProductionHeatpumps_kW.getClone();
-        clone.am_assetFlowsWeekend_kW = am_assetFlowsWeekend_kW.getClone();
+        clone.weekendHeatFromEnergyCarrierAccumulators_kW = this.weekendHeatFromEnergyCarrierAccumulators_kW.getClone();
+        clone.weekendConsumptionForHeatingAccumulators_kW = this.weekendConsumptionForHeatingAccumulators_kW.getClone();
+        clone.weekendElectricityConsumptionAccumulator_kW = this.weekendElectricityConsumptionAccumulator_kW.getClone();
+        clone.weekendElectricityProductionAccumulator_kW = this.weekendElectricityProductionAccumulator_kW.getClone();
+        clone.weekendFinalEnergyConsumptionAccumulator_kW = this.weekendFinalEnergyConsumptionAccumulator_kW.getClone();
+        clone.weekendEnergyProductionAccumulator_kW = this.weekendEnergyProductionAccumulator_kW.getClone();
+        clone.weekendExportsAccumulators_kW = this.weekendExportsAccumulators_kW.getClone();
+        clone.weekendImportsAccumulators_kW = this.weekendImportsAccumulators_kW.getClone();
+        clone.weekendPrimaryEnergyProductionHeatpumpsAccumulator_kW = weekendPrimaryEnergyProductionHeatpumpsAccumulator_kW.getClone();
+        clone.assetFlowsWeekendAccumulators_kW = assetFlowsWeekendAccumulators_kW.getClone();
 
         clone.assetsMetaData = this.assetsMetaData.getClone();
         clone.connectionMetaData = this.connectionMetaData.getClone();
@@ -747,38 +747,38 @@ public class RapidRunData {
     ) {
         // EnergyCarrier import/exports
         for (OL_EnergyCarriers EC : activeEnergyCarriers) {
-            this.am_totalBalanceAccumulators_kW.get(EC).addStep(fm_currentBalanceFlows_kW.get(EC));
-            this.am_totalHeatFromEnergyCarrier_kW.get(EC).addStep(fm_heatFromEnergyCarrier_kW.get(EC));
-            this.am_totalConsumptionForHeating_kW.get(EC).addStep(fm_consumptionForHeating_kW.get(EC));
+            this.totalBalanceAccumulators_kW.get(EC).addStep(fm_currentBalanceFlows_kW.get(EC));
+            this.totalHeatFromEnergyCarrierAccumulators_kW.get(EC).addStep(fm_heatFromEnergyCarrier_kW.get(EC));
+            this.totalConsumptionForHeatingAccumulators_kW.get(EC).addStep(fm_consumptionForHeating_kW.get(EC));
         }
         // AssetFlows
         for (OL_AssetFlowCategories AC : assetsMetaData.activeAssetFlows) {
-            this.am_assetFlowsAccumulators_kW.get(AC).addStep(fm_currentAssetFlows_kW.get(AC));
+            this.assetFlowsAccumulators_kW.get(AC).addStep(fm_currentAssetFlows_kW.get(AC));
         }
         // Daytime totals. Use overal-total minus daytime total to get nighttime totals.
         if (timeVariables.isDaytime()) {
             for (OL_EnergyCarriers EC : activeEnergyCarriers) {
                 double currentBalance_kW = fm_currentBalanceFlows_kW.get(EC);
                 if (activeConsumptionEnergyCarriers.contains(EC)) {
-                    am_daytimeImports_kW.get(EC).addStep(max(0, currentBalance_kW));
+                    daytimeImportsAccumulators_kW.get(EC).addStep(max(0, currentBalance_kW));
                 }
                 if (activeProductionEnergyCarriers.contains(EC)) {
-                    am_daytimeExports_kW.get(EC).addStep(max(0, -currentBalance_kW));
+                    daytimeExportsAccumulators_kW.get(EC).addStep(max(0, -currentBalance_kW));
                 }
-                this.am_daytimeHeatFromEnergyCarrier_kW.get(EC).addStep(fm_heatFromEnergyCarrier_kW.get(EC));
-                this.am_daytimeConsumptionForHeating_kW.get(EC).addStep(fm_consumptionForHeating_kW.get(EC));
+                this.daytimeHeatFromEnergyCarrierAccumulators_kW.get(EC).addStep(fm_heatFromEnergyCarrier_kW.get(EC));
+                this.daytimeConsumptionForHeatingAccumulators_kW.get(EC).addStep(fm_consumptionForHeating_kW.get(EC));
             }
 
-            acc_daytimeElectricityProduction_kW.addStep(fm_currentProductionFlows_kW.get(OL_EnergyCarriers.ELECTRICITY));
-            acc_daytimeElectricityConsumption_kW.addStep(fm_currentConsumptionFlows_kW.get(
+            daytimeElectricityProductionAccumulator_kW.addStep(fm_currentProductionFlows_kW.get(OL_EnergyCarriers.ELECTRICITY));
+            daytimeElectricityConsumptionAccumulator_kW.addStep(fm_currentConsumptionFlows_kW.get(
                     OL_EnergyCarriers.ELECTRICITY
             ));
-            acc_daytimeEnergyProduction_kW.addStep(v_currentPrimaryEnergyProduction_kW);
-            acc_daytimeFinalEnergyConsumption_kW.addStep(v_currentFinalEnergyConsumption_kW);
-            acc_daytimePrimaryEnergyProductionHeatpumps_kW.addStep(v_currentPrimaryEnergyProductionHeatpumps_kW);
+            daytimeEnergyProductionAccumulator_kW.addStep(v_currentPrimaryEnergyProduction_kW);
+            daytimeFinalEnergyConsumptionAccumulator_kW.addStep(v_currentFinalEnergyConsumption_kW);
+            daytimePrimaryEnergyProductionHeatpumpsAccumulator_kW.addStep(v_currentPrimaryEnergyProductionHeatpumps_kW);
 
             for (OL_AssetFlowCategories AC : assetsMetaData.activeAssetFlows) {
-                this.am_assetFlowsDaytime_kW.get(AC).addStep(fm_currentAssetFlows_kW.get(AC));
+                this.assetFlowsDaytimeAccumulators_kW.get(AC).addStep(fm_currentAssetFlows_kW.get(AC));
             }
         }
         // Weekend totals. Use overal-totals minus weekend totals to get weekday totals.
@@ -787,120 +787,120 @@ public class RapidRunData {
             for (OL_EnergyCarriers EC : activeEnergyCarriers) {
                 double currentBalance_kW = fm_currentBalanceFlows_kW.get(EC);
                 if (activeConsumptionEnergyCarriers.contains(EC)) {
-                    am_weekendImports_kW.get(EC).addStep(max(0, currentBalance_kW));
+                    weekendImportsAccumulators_kW.get(EC).addStep(max(0, currentBalance_kW));
                 }
                 if (activeProductionEnergyCarriers.contains(EC)) {
-                    am_weekendExports_kW.get(EC).addStep(max(0, -currentBalance_kW));
+                    weekendExportsAccumulators_kW.get(EC).addStep(max(0, -currentBalance_kW));
                 }
-                this.am_weekendHeatFromEnergyCarrier_kW.get(EC).addStep(fm_heatFromEnergyCarrier_kW.get(EC));
-                this.am_weekendConsumptionForHeating_kW.get(EC).addStep(fm_consumptionForHeating_kW.get(EC));
+                this.weekendHeatFromEnergyCarrierAccumulators_kW.get(EC).addStep(fm_heatFromEnergyCarrier_kW.get(EC));
+                this.weekendConsumptionForHeatingAccumulators_kW.get(EC).addStep(fm_consumptionForHeating_kW.get(EC));
             }
 
-            acc_weekendElectricityProduction_kW.addStep(fm_currentProductionFlows_kW.get(OL_EnergyCarriers.ELECTRICITY));
-            acc_weekendElectricityConsumption_kW.addStep(fm_currentConsumptionFlows_kW.get(
+            weekendElectricityProductionAccumulator_kW.addStep(fm_currentProductionFlows_kW.get(OL_EnergyCarriers.ELECTRICITY));
+            weekendElectricityConsumptionAccumulator_kW.addStep(fm_currentConsumptionFlows_kW.get(
                     OL_EnergyCarriers.ELECTRICITY
             ));
-            acc_weekendEnergyProduction_kW.addStep(v_currentPrimaryEnergyProduction_kW);
-            acc_weekendFinalEnergyConsumption_kW.addStep(v_currentFinalEnergyConsumption_kW);
-            acc_weekendPrimaryEnergyProductionHeatpumps_kW.addStep(v_currentPrimaryEnergyProductionHeatpumps_kW);
+            weekendEnergyProductionAccumulator_kW.addStep(v_currentPrimaryEnergyProduction_kW);
+            weekendFinalEnergyConsumptionAccumulator_kW.addStep(v_currentFinalEnergyConsumption_kW);
+            weekendPrimaryEnergyProductionHeatpumpsAccumulator_kW.addStep(v_currentPrimaryEnergyProductionHeatpumps_kW);
 
             for (OL_AssetFlowCategories AC : assetsMetaData.activeAssetFlows) {
-                this.am_assetFlowsWeekend_kW.get(AC).addStep(fm_currentAssetFlows_kW.get(AC));
+                this.assetFlowsWeekendAccumulators_kW.get(AC).addStep(fm_currentAssetFlows_kW.get(AC));
             }
         }
         // ========== SUMMER WEEK ==========//
         if (timeVariables.isSummerWeek()) {
             for (OL_EnergyCarriers EC : activeEnergyCarriers) {
-                am_summerWeekBalanceAccumulators_kW.get(EC).addStep(fm_currentBalanceFlows_kW.get(EC));
+                summerWeekBalanceAccumulators_kW.get(EC).addStep(fm_currentBalanceFlows_kW.get(EC));
             }
             for (OL_EnergyCarriers EC : activeConsumptionEnergyCarriers) {
-                am_summerWeekConsumptionAccumulators_kW.get(EC).addStep(fm_currentConsumptionFlows_kW.get(EC));
-                this.am_summerWeekHeatFromEnergyCarrier_kW.get(EC).addStep(fm_heatFromEnergyCarrier_kW.get(EC));
-                this.am_summerWeekConsumptionForHeating_kW.get(EC).addStep(fm_consumptionForHeating_kW.get(EC));
+                summerWeekConsumptionAccumulators_kW.get(EC).addStep(fm_currentConsumptionFlows_kW.get(EC));
+                this.summerWeekHeatFromEnergyCarrierAccumulators_kW.get(EC).addStep(fm_heatFromEnergyCarrier_kW.get(EC));
+                this.summerWeekConsumptionForHeatingAccumulators_kW.get(EC).addStep(fm_consumptionForHeating_kW.get(EC));
             }
             for (OL_EnergyCarriers EC : activeProductionEnergyCarriers) {
-                am_summerWeekProductionAccumulators_kW.get(EC).addStep(fm_currentProductionFlows_kW.get(EC));
+                summerWeekProductionAccumulators_kW.get(EC).addStep(fm_currentProductionFlows_kW.get(EC));
             }
 
-            acc_summerWeekEnergyProduction_kW.addStep(v_currentPrimaryEnergyProduction_kW);
-            acc_summerWeekFinalEnergyConsumption_kW.addStep(v_currentFinalEnergyConsumption_kW);
+            summerWeekEnergyProductionAccumulator_kW.addStep(v_currentPrimaryEnergyProduction_kW);
+            summerWeekFinalEnergyConsumptionAccumulator_kW.addStep(v_currentFinalEnergyConsumption_kW);
 
-            acc_summerWeekEnergyCurtailed_kW.addStep(v_currentEnergyCurtailed_kW);
-            acc_summerWeekPrimaryEnergyProductionHeatpumps_kW.addStep(v_currentPrimaryEnergyProductionHeatpumps_kW);
+            summerWeekEnergyCurtailedAccumulator_kW.addStep(v_currentEnergyCurtailed_kW);
+            summerWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW.addStep(v_currentPrimaryEnergyProductionHeatpumps_kW);
 
-            acc_summerWeekDeliveryCapacity_kW.addStep(connectionMetaData.getContractedDeliveryCapacity_kW());
-            acc_summerWeekFeedinCapacity_kW.addStep(-connectionMetaData.getContractedFeedinCapacity_kW());
+            summerWeekDeliveryCapacityAccumulator_kW.addStep(connectionMetaData.getContractedDeliveryCapacity_kW());
+            summerWeekFeedinCapacityAccumulator_kW.addStep(-connectionMetaData.getContractedFeedinCapacity_kW());
             // AssetFlows
             for (OL_AssetFlowCategories AC : assetsMetaData.activeAssetFlows) {
-                this.am_assetFlowsSummerWeek_kW.get(AC).addStep(fm_currentAssetFlows_kW.get(AC));
+                this.assetFlowsSummerWeekAccumulators_kW.get(AC).addStep(fm_currentAssetFlows_kW.get(AC));
             }
 
-            ts_summerWeekBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_kWh / 1000);
-            if (NullUtil.zeroIfNull(assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC)) > 0) {
-                ts_summerWeekBatteriesSOC_fr.addStep(
-                        currentStoredEnergyBatteries_kWh / assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC)
+            summerWeekBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_kWh / 1000);
+            if (NullUtil.zeroIfNull(assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC)) > 0) {
+                summerWeekBatteriesStateOfCharge_fr.addStep(
+                        currentStoredEnergyBatteries_kWh / assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC)
                 );
             } else {
-                ts_summerWeekBatteriesSOC_fr.addStep(0);
+                summerWeekBatteriesStateOfCharge_fr.addStep(0);
             }
         }
         // ========== WINTER WEEK ==========//
         if (timeVariables.isWinterWeek()) {
             for (OL_EnergyCarriers EC : activeEnergyCarriers) {
-                am_winterWeekBalanceAccumulators_kW.get(EC).addStep(fm_currentBalanceFlows_kW.get(EC));
+                winterWeekBalanceAccumulators_kW.get(EC).addStep(fm_currentBalanceFlows_kW.get(EC));
             }
             for (OL_EnergyCarriers EC : activeConsumptionEnergyCarriers) {
-                am_winterWeekConsumptionAccumulators_kW.get(EC).addStep(fm_currentConsumptionFlows_kW.get(EC));
-                this.am_winterWeekHeatFromEnergyCarrier_kW.get(EC).addStep(fm_heatFromEnergyCarrier_kW.get(EC));
-                this.am_winterWeekConsumptionForHeating_kW.get(EC).addStep(fm_consumptionForHeating_kW.get(EC));
+                winterWeekConsumptionAccumulators_kW.get(EC).addStep(fm_currentConsumptionFlows_kW.get(EC));
+                this.winterWeekHeatFromEnergyCarrierAccumulators_kW.get(EC).addStep(fm_heatFromEnergyCarrier_kW.get(EC));
+                this.winterWeekConsumptionForHeatingAccumulators_kW.get(EC).addStep(fm_consumptionForHeating_kW.get(EC));
             }
             for (OL_EnergyCarriers EC : activeProductionEnergyCarriers) {
-                am_winterWeekProductionAccumulators_kW.get(EC).addStep(fm_currentProductionFlows_kW.get(EC));
+                winterWeekProductionAccumulators_kW.get(EC).addStep(fm_currentProductionFlows_kW.get(EC));
             }
 
-            acc_winterWeekEnergyProduction_kW.addStep(v_currentPrimaryEnergyProduction_kW);
-            acc_winterWeekFinalEnergyConsumption_kW.addStep(v_currentFinalEnergyConsumption_kW);
+            winterWeekEnergyProductionAccumulator_kW.addStep(v_currentPrimaryEnergyProduction_kW);
+            winterWeekFinalEnergyConsumptionAccumulator_kW.addStep(v_currentFinalEnergyConsumption_kW);
 
-            acc_winterWeekEnergyCurtailed_kW.addStep(v_currentEnergyCurtailed_kW);
-            acc_winterWeekPrimaryEnergyProductionHeatpumps_kW.addStep(v_currentPrimaryEnergyProductionHeatpumps_kW);
+            winterWeekEnergyCurtailedAccumulator_kW.addStep(v_currentEnergyCurtailed_kW);
+            winterWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW.addStep(v_currentPrimaryEnergyProductionHeatpumps_kW);
 
-            acc_winterWeekDeliveryCapacity_kW.addStep(connectionMetaData.getContractedDeliveryCapacity_kW());
-            acc_winterWeekFeedinCapacity_kW.addStep(-connectionMetaData.getContractedFeedinCapacity_kW());
+            winterWeekDeliveryCapacityAccumulator_kW.addStep(connectionMetaData.getContractedDeliveryCapacity_kW());
+            winterWeekFeedinCapacityAccumulator_kW.addStep(-connectionMetaData.getContractedFeedinCapacity_kW());
             // AssetFlows
             for (OL_AssetFlowCategories AC : assetsMetaData.activeAssetFlows) {
-                this.am_assetFlowsWinterWeek_kW.get(AC).addStep(fm_currentAssetFlows_kW.get(AC));
+                this.assetFlowsWinterWeekAccumulators_kW.get(AC).addStep(fm_currentAssetFlows_kW.get(AC));
             }
 
-            ts_winterWeekBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_kWh / 1000);
+            winterWeekBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_kWh / 1000);
 
-            if (NullUtil.zeroIfNull(assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC)) > 0) {
-                ts_winterWeekBatteriesSOC_fr.addStep(
-                        currentStoredEnergyBatteries_kWh / assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC)
+            if (NullUtil.zeroIfNull(assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC)) > 0) {
+                winterWeekBatteriesStateOfCharge_fr.addStep(
+                        currentStoredEnergyBatteries_kWh / assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC)
                 );
             } else {
-                ts_winterWeekBatteriesSOC_fr.addStep(0);
+                winterWeekBatteriesStateOfCharge_fr.addStep(0);
             }
         }
         // ========== TOTALS / DAILY AVERAGES ==========//
         for (OL_EnergyCarriers EC : activeConsumptionEnergyCarriers) {
-            am_dailyAverageConsumptionAccumulators_kW.get(EC).addStep(fm_currentConsumptionFlows_kW.get(EC));
+            dailyAverageConsumptionAccumulators_kW.get(EC).addStep(fm_currentConsumptionFlows_kW.get(EC));
         }
         for (OL_EnergyCarriers EC : activeProductionEnergyCarriers) {
-            am_dailyAverageProductionAccumulators_kW.get(EC).addStep(fm_currentProductionFlows_kW.get(EC));
+            dailyAverageProductionAccumulators_kW.get(EC).addStep(fm_currentProductionFlows_kW.get(EC));
         }
-        acc_dailyAverageEnergyProduction_kW.addStep(v_currentPrimaryEnergyProduction_kW);
-        acc_dailyAverageFinalEnergyConsumption_kW.addStep(v_currentFinalEnergyConsumption_kW);
-        acc_totalEnergyCurtailed_kW.addStep(v_currentEnergyCurtailed_kW);
-        acc_totalPrimaryEnergyProductionHeatpumps_kW.addStep(v_currentPrimaryEnergyProductionHeatpumps_kW);
+        dailyAverageEnergyProductionAccumulator_kW.addStep(v_currentPrimaryEnergyProduction_kW);
+        dailyAverageFinalEnergyConsumptionAccumulator_kW.addStep(v_currentFinalEnergyConsumption_kW);
+        totalEnergyCurtailedAccumulator_kW.addStep(v_currentEnergyCurtailed_kW);
+        totalPrimaryEnergyProductionHeatpumpsAccumulator_kW.addStep(v_currentPrimaryEnergyProductionHeatpumps_kW);
 
         if (this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.batteriesChargingPower_kW)) {
-            ts_dailyAverageBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_kWh / 1000);
+            dailyAverageBatteriesStoredEnergy_MWh.addStep(currentStoredEnergyBatteries_kWh / 1000);
         }
     }
 
     public LoadDurationCurves getLoadDurationCurves() {
         return new LoadDurationCurves(
-                this.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW(),
+                this.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW(),
                 this.timeParameters
         );
     }
@@ -908,9 +908,9 @@ public class RapidRunData {
     public double getTotalOverloadDurationDelivery_hr() {
         double totalOverloadDurationDelivery_hr = 0.0;
         double signalResolution_h =
-                am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getSignalResolution_h();
+                totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getSignalResolution_h();
         for (double electricityBalance_kW :
-                am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW()) {
+                totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW()) {
             if (electricityBalance_kW > connectionMetaData.getContractedDeliveryCapacity_kW()) {
                 totalOverloadDurationDelivery_hr += signalResolution_h;
             }
@@ -921,9 +921,9 @@ public class RapidRunData {
     public double getTotalOverloadDurationFeedin_hr() {
         double totalOverloadDurationFeedin_hr = 0.0;
         double signalResolution_h =
-                am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getSignalResolution_h();
+                totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getSignalResolution_h();
         for (double electricityBalance_kW :
-                am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW()) {
+                totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW()) {
             if (electricityBalance_kW < -connectionMetaData.getContractedFeedinCapacity_kW()) {
                 totalOverloadDurationFeedin_hr += signalResolution_h;
             }
@@ -940,20 +940,20 @@ public class RapidRunData {
     }
 
     public double getHighestBalance_kW(OL_EnergyCarriers EC) {
-        return max(this.am_totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW());
+        return max(this.totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW());
     }
 
     public double getLowestBalance_kW(OL_EnergyCarriers EC) {
-        return min(this.am_totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW());
+        return min(this.totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW());
     }
 
     public Double getHighestBalanceTime_h(OL_EnergyCarriers EC) {
-        double[] ECBalance_kW = am_totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW();
+        double[] ECBalance_kW = totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW();
         return LUXMath.indexOfMaximum(ECBalance_kW) * this.timeParameters.getTimeStep_h();
     }
 
     public Double getLowestBalanceTime_h(OL_EnergyCarriers EC) {
-        double[] ECBalance_kW = am_totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW();
+        double[] ECBalance_kW = totalBalanceAccumulators_kW.get(EC).getTimeSeries_kW();
         return LUXMath.indexOfMinimum(ECBalance_kW) * this.timeParameters.getTimeStep_h();
     }
 
@@ -986,20 +986,20 @@ public class RapidRunData {
 
     private double getRunDuration_h() {
         // Take random balance accumulator for sim duration
-        return am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration();
+        return totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration();
     }
 
     public TimeSeries getBatteriesStateOfChargeTimeSeries_fr() {
-        double[] array = this.ts_dailyAverageBatteriesStoredEnergy_MWh.getTimeSeries();
+        double[] array = this.dailyAverageBatteriesStoredEnergy_MWh.getTimeSeries();
         double totalInstalledBatteryStorageCapacity_MWh = 0;
-        if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
-                assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
-            totalInstalledBatteryStorageCapacity_MWh = assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) / 1000.0;
+        if (assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
+                assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
+            totalInstalledBatteryStorageCapacity_MWh = assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) / 1000.0;
         }
         double factor_fr = 1 / totalInstalledBatteryStorageCapacity_MWh;
         TimeSeries ts = new TimeSeries(
-                ts_dailyAverageBatteriesStoredEnergy_MWh.getSignalResolution_h(),
-                ts_dailyAverageBatteriesStoredEnergy_MWh.getDuration()
+                dailyAverageBatteriesStoredEnergy_MWh.getSignalResolution_h(),
+                dailyAverageBatteriesStoredEnergy_MWh.getDuration()
         );
         for (int i = 0; i < array.length; i++) {
             ts.addStep(array[i] * factor_fr);
@@ -1014,9 +1014,9 @@ public class RapidRunData {
         if (connectionMetaData.getContractedDeliveryCapacityKnown()) {
             // Find day with max capacity utilisation
             Accumulator acc_dailyAvgElectricityConsumption_kW =
-                    am_dailyAverageConsumptionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
+                    dailyAverageConsumptionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
             Accumulator acc_dailyAvgElectricityProduction_kW =
-                    am_dailyAverageProductionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
+                    dailyAverageProductionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY);
             Accumulator acc_dailyAvgNettElectricityDelivery_kW =
                     acc_dailyAvgElectricityConsumption_kW.getClone().subtract(acc_dailyAvgElectricityProduction_kW);
             double[] dailyAvgs_kW = acc_dailyAvgNettElectricityDelivery_kW.getTimeSeries_kW();
@@ -1035,7 +1035,7 @@ public class RapidRunData {
             } else {
                 // traceln("possibleGrowth: %s ", possibleGrowthFactor_fr);
                 double[] dayProfile_kW = Arrays.copyOfRange(
-                        am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW(),
+                        totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW(),
                         roundToInt(24.0 / this.timeParameters.getTimeStep_h() * maxDay),
                         roundToInt(24.0 / this.timeParameters.getTimeStep_h() * (maxDay + 1))
                 );
@@ -1063,7 +1063,7 @@ public class RapidRunData {
 
     public double getTotalConsumption_kWh(OL_EnergyCarriers EC) {
         if (this.activeConsumptionEnergyCarriers.contains(EC)) {
-            return am_dailyAverageConsumptionAccumulators_kW.get(EC).getIntegral_kWh();
+            return dailyAverageConsumptionAccumulators_kW.get(EC).getIntegral_kWh();
         } else {
             return 0;
         }
@@ -1071,7 +1071,7 @@ public class RapidRunData {
 
     public double getTotalProduction_kWh(OL_EnergyCarriers EC) {
         if (this.activeProductionEnergyCarriers.contains(EC)) {
-            return am_dailyAverageProductionAccumulators_kW.get(EC).getIntegral_kWh();
+            return dailyAverageProductionAccumulators_kW.get(EC).getIntegral_kWh();
         } else {
             return 0;
         }
@@ -1086,11 +1086,11 @@ public class RapidRunData {
     }
 
     public double getTotalElectricityConsumed_MWh() {
-        return am_dailyAverageConsumptionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
+        return dailyAverageConsumptionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
     }
 
     public double getTotalElectricityProduced_MWh() {
-        return am_dailyAverageProductionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
+        return dailyAverageProductionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
     }
 
     public double getTotalElectricitySelfConsumed_MWh() {
@@ -1098,28 +1098,28 @@ public class RapidRunData {
     }
 
     public double getTotalEnergyConsumed_MWh() {
-        return acc_dailyAverageFinalEnergyConsumption_kW.getIntegral_MWh();
+        return dailyAverageFinalEnergyConsumptionAccumulator_kW.getIntegral_MWh();
     }
 
     public double getTotalEnergyProduced_MWh() {
-        return acc_dailyAverageEnergyProduction_kW.getIntegral_MWh();
+        return dailyAverageEnergyProductionAccumulator_kW.getIntegral_MWh();
     }
 
     public double getTotalEnergyCurtailed_MWh() {
-        return acc_totalEnergyCurtailed_kW.getIntegral_MWh();
+        return totalEnergyCurtailedAccumulator_kW.getIntegral_MWh();
     }
 
     public double getTotalEnergyImport_MWh() {
-        return this.am_totalBalanceAccumulators_kW.totalIntegralPositive_MWh();
+        return this.totalBalanceAccumulators_kW.totalIntegralPositive_MWh();
     }
 
     public double getTotalEnergyExport_MWh() {
-        return -this.am_totalBalanceAccumulators_kW.totalIntegralNegative_MWh();
+        return -this.totalBalanceAccumulators_kW.totalIntegralNegative_MWh();
     }
 
     public double getTotalExport_kWh(OL_EnergyCarriers EC) {
         if (this.activeEnergyCarriers.contains(EC)) {
-            return -this.am_totalBalanceAccumulators_kW.get(EC).getIntegralNegative_kWh();
+            return -this.totalBalanceAccumulators_kW.get(EC).getIntegralNegative_kWh();
         } else {
             return 0;
         }
@@ -1127,7 +1127,7 @@ public class RapidRunData {
 
     public double getTotalImport_kWh(OL_EnergyCarriers EC) {
         if (this.activeEnergyCarriers.contains(EC)) {
-            return this.am_totalBalanceAccumulators_kW.get(EC).getIntegralPositive_kWh();
+            return this.totalBalanceAccumulators_kW.get(EC).getIntegralPositive_kWh();
         } else {
             return 0;
         }
@@ -1146,12 +1146,12 @@ public class RapidRunData {
     }
 
     public double getTotalPrimaryEnergyProductionHeatpumps_MWh() {
-        return acc_totalPrimaryEnergyProductionHeatpumps_kW.getIntegral_MWh();
+        return totalPrimaryEnergyProductionHeatpumpsAccumulator_kW.getIntegral_MWh();
     }
 
     public double getTotalDistrictHeatingConsumption_MWh() {
         if (assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.districtHeatDelivery_kW)) {
-            return am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.districtHeatDelivery_kW).getIntegral_MWh();
+            return assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.districtHeatDelivery_kW).getIntegral_MWh();
         } else {
             return 0.0;
         }
@@ -1159,7 +1159,7 @@ public class RapidRunData {
 
     public double getAccumulatedAssetFlow_kWh(OL_AssetFlowCategories AFC) {
         if (assetsMetaData.activeAssetFlows.contains(AFC)) {
-            return am_assetFlowsAccumulators_kW.get(AFC).getIntegral_kWh();
+            return assetFlowsAccumulators_kW.get(AFC).getIntegral_kWh();
         } else {
             return 0;
         }
@@ -1170,18 +1170,18 @@ public class RapidRunData {
     }
 
     public double getTotalBatteryCycles() {
-        if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null
-            && assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
-            return am_assetFlowsAccumulators_kW
+        if (assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null
+            && assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
+            return assetFlowsAccumulators_kW
                 .get(OL_AssetFlowCategories.batteriesChargingPower_kW)
-                .getIntegral_kWh() / assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC);
+                .getIntegral_kWh() / assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC);
         } else {
             return 0.0;
         }
     }
 
     public double getSummerWeekElectricityProduced_MWh() {
-        return am_summerWeekProductionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
+        return summerWeekProductionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
     }
 
     public double getSummerWeekElectricitySelfConsumed_MWh() {
@@ -1189,37 +1189,37 @@ public class RapidRunData {
     }
 
     public double getSummerWeekEnergyConsumed_MWh() {
-        return acc_summerWeekFinalEnergyConsumption_kW.getIntegral_MWh();
+        return summerWeekFinalEnergyConsumptionAccumulator_kW.getIntegral_MWh();
     }
 
     public double getSummerWeekEnergyProduced_MWh() {
-        return acc_summerWeekEnergyProduction_kW.getIntegral_MWh();
+        return summerWeekEnergyProductionAccumulator_kW.getIntegral_MWh();
     }
 
     public double getSummerWeekEnergyCurtailed_MWh() {
-        return acc_summerWeekEnergyCurtailed_kW.getIntegral_MWh();
+        return summerWeekEnergyCurtailedAccumulator_kW.getIntegral_MWh();
     }
 
     public double getSummerWeekEnergyImport_MWh() {
-        return this.am_summerWeekBalanceAccumulators_kW.totalIntegralPositive_MWh();
+        return this.summerWeekBalanceAccumulators_kW.totalIntegralPositive_MWh();
     }
 
     public double getSummerWeekEnergyExport_MWh() {
-        return -this.am_summerWeekBalanceAccumulators_kW.totalIntegralNegative_MWh();
+        return -this.summerWeekBalanceAccumulators_kW.totalIntegralNegative_MWh();
     }
 
     public double getSummerWeekExport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return -this.am_summerWeekBalanceAccumulators_kW.get(EC).getIntegralNegative_MWh();
+        return -this.summerWeekBalanceAccumulators_kW.get(EC).getIntegralNegative_MWh();
     }
 
     public double getSummerWeekImport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return this.am_summerWeekBalanceAccumulators_kW.get(EC).getIntegralPositive_MWh();
+        return this.summerWeekBalanceAccumulators_kW.get(EC).getIntegralPositive_MWh();
     }
 
     public double getSummerWeekEnergySelfConsumed_MWh() {
@@ -1227,21 +1227,21 @@ public class RapidRunData {
     }
 
     public double getSummerWeekPrimaryEnergyProductionHeatpumps_MWh() {
-        return acc_summerWeekPrimaryEnergyProductionHeatpumps_kW.getIntegral_MWh();
+        return summerWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW.getIntegral_MWh();
     }
 
     public double getSummerWeekBatteryCycles() {
-        if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
-                assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
-            return am_assetFlowsSummerWeek_kW.get(OL_AssetFlowCategories.batteriesChargingPower_kW)
-                    .getIntegral_kWh() / assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC);
+        if (assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
+                assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
+            return assetFlowsSummerWeekAccumulators_kW.get(OL_AssetFlowCategories.batteriesChargingPower_kW)
+                    .getIntegral_kWh() / assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC);
         } else {
             return 0.0;
         }
     }
 
     public double getWinterWeekElectricityProduced_MWh() {
-        return am_winterWeekProductionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
+        return winterWeekProductionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
     }
 
     public double getWinterWeekElectricitySelfConsumed_MWh() {
@@ -1249,37 +1249,37 @@ public class RapidRunData {
     }
 
     public double getWinterWeekEnergyConsumed_MWh() {
-        return acc_winterWeekFinalEnergyConsumption_kW.getIntegral_MWh();
+        return winterWeekFinalEnergyConsumptionAccumulator_kW.getIntegral_MWh();
     }
 
     public double getWinterWeekEnergyProduced_MWh() {
-        return acc_winterWeekEnergyProduction_kW.getIntegral_MWh();
+        return winterWeekEnergyProductionAccumulator_kW.getIntegral_MWh();
     }
 
     public double getWinterWeekEnergyCurtailed_MWh() {
-        return acc_winterWeekEnergyCurtailed_kW.getIntegral_MWh();
+        return winterWeekEnergyCurtailedAccumulator_kW.getIntegral_MWh();
     }
 
     public double getWinterWeekEnergyImport_MWh() {
-        return this.am_winterWeekBalanceAccumulators_kW.totalIntegralPositive_MWh();
+        return this.winterWeekBalanceAccumulators_kW.totalIntegralPositive_MWh();
     }
 
     public double getWinterWeekEnergyExport_MWh() {
-        return -this.am_winterWeekBalanceAccumulators_kW.totalIntegralNegative_MWh();
+        return -this.winterWeekBalanceAccumulators_kW.totalIntegralNegative_MWh();
     }
 
     public double getWinterWeekExport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return -this.am_winterWeekBalanceAccumulators_kW.get(EC).getIntegralNegative_MWh();
+        return -this.winterWeekBalanceAccumulators_kW.get(EC).getIntegralNegative_MWh();
     }
 
     public double getWinterWeekImport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return this.am_winterWeekBalanceAccumulators_kW.get(EC).getIntegralPositive_MWh();
+        return this.winterWeekBalanceAccumulators_kW.get(EC).getIntegralPositive_MWh();
     }
 
     public double getWinterWeekEnergySelfConsumed_MWh() {
@@ -1287,21 +1287,21 @@ public class RapidRunData {
     }
 
     public double getWinterWeekPrimaryEnergyProductionHeatpumps_MWh() {
-        return acc_winterWeekPrimaryEnergyProductionHeatpumps_kW.getIntegral_MWh();
+        return winterWeekPrimaryEnergyProductionHeatpumpsAccumulator_kW.getIntegral_MWh();
     }
 
     public double getWinterWeekBatteryCycles() {
-        if (assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
-                assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
-            return am_assetFlowsWinterWeek_kW.get(OL_AssetFlowCategories.batteriesChargingPower_kW)
-                    .getIntegral_kWh() / assetsMetaData.map_activeAssetsStorageCapacity_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC);
+        if (assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) != null &&
+                assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC) > 0) {
+            return assetFlowsWinterWeekAccumulators_kW.get(OL_AssetFlowCategories.batteriesChargingPower_kW)
+                    .getIntegral_kWh() / assetsMetaData.activeAssetsStorageCapacityMap_kWh.get(OL_EnergyAssetType.STORAGE_ELECTRIC);
         } else {
             return 0.0;
         }
     }
 
     public double getDaytimeElectricityProduced_MWh() {
-        return acc_daytimeElectricityProduction_kW.getIntegral_MWh();
+        return daytimeElectricityProductionAccumulator_kW.getIntegral_MWh();
     }
 
     public double getDaytimeElectricitySelfConsumed_MWh() {
@@ -1309,19 +1309,19 @@ public class RapidRunData {
     }
 
     public double getDaytimeEnergyConsumed_MWh() {
-        return acc_daytimeFinalEnergyConsumption_kW.getIntegral_MWh();
+        return daytimeFinalEnergyConsumptionAccumulator_kW.getIntegral_MWh();
     }
 
     public double getDaytimeEnergyProduced_MWh() {
-        return acc_daytimeEnergyProduction_kW.getIntegral_MWh();
+        return daytimeEnergyProductionAccumulator_kW.getIntegral_MWh();
     }
 
     public double getDaytimeEnergyExport_MWh() {
-        return am_daytimeExports_kW.totalIntegral_MWh();
+        return daytimeExportsAccumulators_kW.totalIntegral_MWh();
     }
 
     public double getDaytimeEnergyImport_MWh() {
-        return am_daytimeImports_kW.totalIntegral_MWh();
+        return daytimeImportsAccumulators_kW.totalIntegral_MWh();
     }
 
     public double getDaytimeEnergySelfConsumed_MWh() {
@@ -1332,18 +1332,18 @@ public class RapidRunData {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return this.am_daytimeExports_kW.get(EC).getIntegral_MWh();
+        return this.daytimeExportsAccumulators_kW.get(EC).getIntegral_MWh();
     }
 
     public double getDaytimeImport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return this.am_daytimeImports_kW.get(EC).getIntegral_MWh();
+        return this.daytimeImportsAccumulators_kW.get(EC).getIntegral_MWh();
     }
 
     public double getDaytimePrimaryEnergyProductionHeatpumps_MWh() {
-        return this.acc_daytimePrimaryEnergyProductionHeatpumps_kW.getIntegral_MWh();
+        return this.daytimePrimaryEnergyProductionHeatpumpsAccumulator_kW.getIntegral_MWh();
     }
 
     public double getNighttimeElectricityProduced_MWh() {
@@ -1378,14 +1378,14 @@ public class RapidRunData {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return -this.am_totalBalanceAccumulators_kW.get(EC).getIntegralNegative_MWh() - this.getDaytimeExport_MWh(EC);
+        return -this.totalBalanceAccumulators_kW.get(EC).getIntegralNegative_MWh() - this.getDaytimeExport_MWh(EC);
     }
 
     public double getNighttimeImport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return this.am_totalBalanceAccumulators_kW.get(EC).getIntegralPositive_MWh() - this.getDaytimeImport_MWh(EC);
+        return this.totalBalanceAccumulators_kW.get(EC).getIntegralPositive_MWh() - this.getDaytimeImport_MWh(EC);
     }
 
     public double getNighttimePrimaryEnergyProductionHeatpumps_MWh() {
@@ -1424,14 +1424,14 @@ public class RapidRunData {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return -this.am_totalBalanceAccumulators_kW.get(EC).getIntegralNegative_MWh() - this.getWeekendExport_MWh(EC);
+        return -this.totalBalanceAccumulators_kW.get(EC).getIntegralNegative_MWh() - this.getWeekendExport_MWh(EC);
     }
 
     public double getWeekdayImport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return this.am_totalBalanceAccumulators_kW.get(EC).getIntegralPositive_MWh() - this.getWeekendImport_MWh(EC);
+        return this.totalBalanceAccumulators_kW.get(EC).getIntegralPositive_MWh() - this.getWeekendImport_MWh(EC);
     }
 
     public double getWeekdayPrimaryEnergyProductionHeatpumps_MWh() {
@@ -1439,7 +1439,7 @@ public class RapidRunData {
     }
 
     public double getWeekendElectricityProduced_MWh() {
-        return acc_weekendElectricityProduction_kW.getIntegral_MWh();
+        return weekendElectricityProductionAccumulator_kW.getIntegral_MWh();
     }
 
     public double getWeekendElectricitySelfConsumed_MWh() {
@@ -1447,19 +1447,19 @@ public class RapidRunData {
     }
 
     public double getWeekendEnergyConsumed_MWh() {
-        return acc_weekendFinalEnergyConsumption_kW.getIntegral_MWh();
+        return weekendFinalEnergyConsumptionAccumulator_kW.getIntegral_MWh();
     }
 
     public double getWeekendEnergyProduced_MWh() {
-        return acc_weekendEnergyProduction_kW.getIntegral_MWh();
+        return weekendEnergyProductionAccumulator_kW.getIntegral_MWh();
     }
 
     public double getWeekendEnergyExport_MWh() {
-        return am_weekendExports_kW.totalIntegral_MWh();
+        return weekendExportsAccumulators_kW.totalIntegral_MWh();
     }
 
     public double getWeekendEnergyImport_MWh() {
-        return am_weekendImports_kW.totalIntegral_MWh();
+        return weekendImportsAccumulators_kW.totalIntegral_MWh();
     }
 
     public double getWeekendEnergySelfConsumed_MWh() {
@@ -1470,18 +1470,18 @@ public class RapidRunData {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return this.am_weekendExports_kW.get(EC).getIntegral_MWh();
+        return this.weekendExportsAccumulators_kW.get(EC).getIntegral_MWh();
     }
 
     public double getWeekendImport_MWh(OL_EnergyCarriers EC) {
         if (!this.activeEnergyCarriers.contains(EC)) {
             throw new RuntimeException("RapidRunData class does not contain energycarrier: " + EC);
         }
-        return this.am_weekendImports_kW.get(EC).getIntegral_MWh();
+        return this.weekendImportsAccumulators_kW.get(EC).getIntegral_MWh();
     }
 
     public double getWeekendPrimaryEnergyProductionHeatpumps_MWh() {
-        return this.acc_weekendPrimaryEnergyProductionHeatpumps_kW.getIntegral_MWh();
+        return this.weekendPrimaryEnergyProductionHeatpumpsAccumulator_kW.getIntegral_MWh();
     }
 
     public String toString() {
@@ -1504,17 +1504,17 @@ public class RapidRunData {
 
     // Summerweek Getters
     public double getSummerWeekElectricityConsumed_MWh() {
-        return am_summerWeekConsumptionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
+        return summerWeekConsumptionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
     }
 
     // Winterweek Getters
     public double getWinterWeekElectricityConsumed_MWh() {
-        return am_winterWeekConsumptionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
+        return winterWeekConsumptionAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getIntegral_MWh();
     }
 
     // Daytime getters
     public double getDaytimeElectricityConsumed_MWh() {
-        return acc_daytimeElectricityConsumption_kW.getIntegral_MWh();
+        return daytimeElectricityConsumptionAccumulator_kW.getIntegral_MWh();
     }
 
     // Nighttime Getters
@@ -1529,6 +1529,6 @@ public class RapidRunData {
 
     // Weekend Getters
     public double getWeekendElectricityConsumed_MWh() {
-        return acc_weekendElectricityConsumption_kW.getIntegral_MWh();
+        return weekendElectricityConsumptionAccumulator_kW.getIntegral_MWh();
     }
 }

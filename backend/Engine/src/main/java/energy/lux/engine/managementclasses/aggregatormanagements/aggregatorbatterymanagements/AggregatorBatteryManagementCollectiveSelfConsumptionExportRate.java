@@ -33,7 +33,7 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRate
 
     public void manageExternalBatterySetpoints(TimeVariables timeVariables) {
         // Get all members that have a battery that is put on the external setpoint mode
-        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.getMemberGridConnectionsCollectionPointer(), GC -> GC.p_batteryAsset != null
+        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.getMemberGridConnectionsCollectionPointer(), GC -> GC.batteryAsset != null
                 && GC.getBatteryManagement() != null
                 && GC.getBatteryManagement() instanceof BatteryManagementExternalSetpoint);
         // Determine prefered charge setpoint of the battery, for maximum (collective) selfconsumption
@@ -42,24 +42,24 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRate
         for (GridConnection GC : energyCoop.getMemberGridConnectionsCollectionPointer()) {
             double currentBatteryPowerElectric = 0;
             if (memberedGCWithSetpointBatteries.contains(GC)) {
-                currentBatteryPowerElectric = GC.fm_currentAssetFlows_kW.get(
+                currentBatteryPowerElectric = GC.currentAssetFlowsMap_kW.get(
                         OL_AssetFlowCategories.batteriesChargingPower_kW
-                ) - GC.fm_currentAssetFlows_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
+                ) - GC.currentAssetFlowsMap_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
             }
 
-            collectiveChargeSetpoint_kW -= (GC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric);
+            collectiveChargeSetpoint_kW -= (GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric);
         }
         // Initialize iterable gc list
         List<GridConnection> memberedGCWithSetpointBatteries_withFreeCapacity = new ArrayList<GridConnection>();
         // Only add the gc that have the same direction as net coop charge flow to the gc that will use
         // their battery
         for (GridConnection GC : memberedGCWithSetpointBatteries) {
-            double currentBatteryPowerElectric = GC.fm_currentAssetFlows_kW.get(
+            double currentBatteryPowerElectric = GC.currentAssetFlowsMap_kW.get(
                     OL_AssetFlowCategories.batteriesChargingPower_kW
-            ) - GC.fm_currentAssetFlows_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
+            ) - GC.currentAssetFlowsMap_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
 
             double gc_balanceFlow =
-                    GC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric;
+                    GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric;
             if ((collectiveChargeSetpoint_kW < 0 && -gc_balanceFlow < 0)
                     || (collectiveChargeSetpoint_kW > 0 && -gc_balanceFlow > 0)) {
                 memberedGCWithSetpointBatteries_withFreeCapacity.add(GC);
@@ -80,10 +80,10 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRate
             // Calculate the new combined balance flow, to use for distributing the remaining
             // chargeSetpoint
             for (GridConnection GC : memberedGCWithSetpointBatteries_withFreeCapacity) {
-                double currentBatteryPowerElectric = GC.fm_currentAssetFlows_kW.get(
+                double currentBatteryPowerElectric = GC.currentAssetFlowsMap_kW.get(
                         OL_AssetFlowCategories.batteriesChargingPower_kW
-                ) - GC.fm_currentAssetFlows_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
-                totalBalanceFlowRemainingGC_kW += (GC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric);
+                ) - GC.currentAssetFlowsMap_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
+                totalBalanceFlowRemainingGC_kW += (GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric);
             }
             if (Math.abs(totalBalanceFlowRemainingGC_kW) < 0.0001) {
                 traceln(
@@ -96,11 +96,11 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRate
             for (GridConnection GC : memberedGCWithSetpointBatteries_withFreeCapacity) {
                 BatteryManagementExternalSetpoint gridConnectionBatteryAlgorithm =
                         (BatteryManagementExternalSetpoint) GC.getBatteryManagement();
-                double currentBatteryPowerElectric = GC.fm_currentAssetFlows_kW.get(
+                double currentBatteryPowerElectric = GC.currentAssetFlowsMap_kW.get(
                         OL_AssetFlowCategories.batteriesChargingPower_kW
-                ) - GC.fm_currentAssetFlows_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
+                ) - GC.currentAssetFlowsMap_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
 
-                gc_balanceFlowElectricity_kW = GC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric;
+                gc_balanceFlowElectricity_kW = GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric;
                 gc_calculatedChargeSetpoint_kW = gridConnectionBatteryAlgorithm.getChargeSetpoint_kW()
                         + remainingSumOfChargeSetpoints_kW * (gc_balanceFlowElectricity_kW / totalBalanceFlowRemainingGC_kW);
                 // First remove setpoint from previous iteration again

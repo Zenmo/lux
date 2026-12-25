@@ -178,20 +178,20 @@ public class DistrictHeatingStationStorageTest {
         new DistrictHeatingStationBuilder().f_createDistrictHeatingStations(
                 List.of(defaultedContract, explicitContract), new GISBuilder(), avgcData(), em);
 
-        GCDistrictHeating first = em.DistrictHeatingSystems.get(0);
-        assertEquals(4000.0, first.v_liveConnectionMetaData.getPhysicalCapacity_kW(), TOL);
-        assertEquals(4000.0, first.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), TOL);
-        assertEquals(4000.0, first.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(), TOL);
-        assertTrue(first.v_liveConnectionMetaData.getPhysicalCapacityKnown());
-        assertFalse(first.v_liveConnectionMetaData.getContractedDeliveryCapacityKnown());
-        assertFalse(first.v_liveConnectionMetaData.getContractedFeedinCapacityKnown());
+        GCDistrictHeating first = em.districtHeatingSystems.get(0);
+        assertEquals(4000.0, first.liveConnectionMetaData.getPhysicalCapacity_kW(), TOL);
+        assertEquals(4000.0, first.liveConnectionMetaData.getContractedDeliveryCapacity_kW(), TOL);
+        assertEquals(4000.0, first.liveConnectionMetaData.getContractedFeedinCapacity_kW(), TOL);
+        assertTrue(first.liveConnectionMetaData.getPhysicalCapacityKnown());
+        assertFalse(first.liveConnectionMetaData.getContractedDeliveryCapacityKnown());
+        assertFalse(first.liveConnectionMetaData.getContractedFeedinCapacityKnown());
 
-        GCDistrictHeating second = em.DistrictHeatingSystems.get(1);
-        assertEquals(4000.0, second.v_liveConnectionMetaData.getPhysicalCapacity_kW(), TOL);
-        assertEquals(2500.0, second.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), TOL);
-        assertEquals(0.0, second.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(), TOL);
-        assertTrue(second.v_liveConnectionMetaData.getContractedDeliveryCapacityKnown());
-        assertTrue(second.v_liveConnectionMetaData.getContractedFeedinCapacityKnown());
+        GCDistrictHeating second = em.districtHeatingSystems.get(1);
+        assertEquals(4000.0, second.liveConnectionMetaData.getPhysicalCapacity_kW(), TOL);
+        assertEquals(2500.0, second.liveConnectionMetaData.getContractedDeliveryCapacity_kW(), TOL);
+        assertEquals(0.0, second.liveConnectionMetaData.getContractedFeedinCapacity_kW(), TOL);
+        assertTrue(second.liveConnectionMetaData.getContractedDeliveryCapacityKnown());
+        assertTrue(second.liveConnectionMetaData.getContractedFeedinCapacityKnown());
     }
 
     @Test
@@ -232,14 +232,14 @@ public class DistrictHeatingStationStorageTest {
         Set<String> inScope = builder.f_createGridNodes(dr, settings, new EnergyAssetCreator(), new GISBuilder(), em);
 
         assertEquals(Set.of("E1", "H0", "H1"), inScope);
-        assertEquals(1, em.pop_gridOperators.get(0).c_electricityGridNodes.size());
-        assertEquals(2, em.pop_gridOperators.get(0).c_heatGridNodes.size());
+        assertEquals(1, em.gridOperators.get(0).electricityGridNodes.size());
+        assertEquals(2, em.gridOperators.get(0).heatGridNodes.size());
 
-        GridNode h0 = em.pop_gridNodes.stream().filter(n -> "H0".equals(n.p_gridNodeID)).findFirst().orElseThrow();
-        assertSame(OL_EnergyCarriers.HEAT, h0.p_energyCarrier);
-        assertSame(OL_HeatNodeType.ROOT, h0.p_heatNodeType);
-        assertFalse(h0.p_realCapacityAvailable);
-        assertEquals(50000.0, h0.p_capacity_kW, TOL);
+        GridNode h0 = em.gridNodes.stream().filter(n -> "H0".equals(n.gridNodeID)).findFirst().orElseThrow();
+        assertSame(OL_EnergyCarriers.HEAT, h0.energyCarrier);
+        assertSame(OL_HeatNodeType.ROOT, h0.heatNodeType);
+        assertFalse(h0.realCapacityAvailable);
+        assertEquals(50000.0, h0.capacity_kW, TOL);
     }
 
     @Test
@@ -279,8 +279,8 @@ public class DistrictHeatingStationStorageTest {
         GridNodeBuilder legacyBuilder = new GridNodeBuilder();
         legacyBuilder.createGridOperator(legacySettings, legacyModel);
         legacyBuilder.f_createGridNodes(legacy, legacySettings, new EnergyAssetCreator(), new GISBuilder(), legacyModel);
-        assertTrue(legacyModel.pop_gridNodes.get(0).gisObject.p_showOnMap);
-        assertTrue(legacyModel.pop_gridNodes.get(1).gisObject.p_showOnMap);
+        assertTrue(legacyModel.gridNodes.get(0).gisObject.showOnMap);
+        assertTrue(legacyModel.gridNodes.get(1).gisObject.showOnMap);
 
         // Missing coordinates on top-level nodes must be rejected.
         Files.writeString(tempDir.resolve("GridNodes_MissingCoords.csv"),
@@ -296,22 +296,22 @@ public class DistrictHeatingStationStorageTest {
         builder.createGridOperator(settings, em);
         builder.f_createGridNodes(dr, settings, new EnergyAssetCreator(), new GISBuilder(), em);
 
-        GridNode t0 = em.pop_gridNodes.stream().filter(n -> "T0".equals(n.p_gridNodeID)).findFirst().orElseThrow();
-        GridNode t1 = em.pop_gridNodes.stream().filter(n -> "T1".equals(n.p_gridNodeID)).findFirst().orElseThrow();
-        GridNode h0 = em.pop_gridNodes.stream().filter(n -> "H0".equals(n.p_gridNodeID)).findFirst().orElseThrow();
-        GridNode h1 = em.pop_gridNodes.stream().filter(n -> "H1".equals(n.p_gridNodeID)).findFirst().orElseThrow();
+        GridNode t0 = em.gridNodes.stream().filter(n -> "T0".equals(n.gridNodeID)).findFirst().orElseThrow();
+        GridNode t1 = em.gridNodes.stream().filter(n -> "T1".equals(n.gridNodeID)).findFirst().orElseThrow();
+        GridNode h0 = em.gridNodes.stream().filter(n -> "H0".equals(n.gridNodeID)).findFirst().orElseThrow();
+        GridNode h1 = em.gridNodes.stream().filter(n -> "H1".equals(n.gridNodeID)).findFirst().orElseThrow();
 
-        assertEquals(52.26, t0.p_latitude, TOL);
-        assertEquals(6.13, t0.p_longitude, TOL);
+        assertEquals(52.26, t0.latitude, TOL);
+        assertEquals(6.13, t0.longitude, TOL);
         assertNotNull(t0.gisObject);
-        assertFalse(t0.gisObject.p_showOnMap);
-        assertTrue(t1.gisObject.p_showOnMap);
+        assertFalse(t0.gisObject.showOnMap);
+        assertTrue(t1.gisObject.showOnMap);
 
-        assertEquals(52.264, h0.p_latitude, TOL);
-        assertEquals(6.133, h0.p_longitude, TOL);
+        assertEquals(52.264, h0.latitude, TOL);
+        assertEquals(6.133, h0.longitude, TOL);
         assertNotNull(h0.gisObject);
-        assertFalse(h0.gisObject.p_showOnMap);
-        assertTrue(h1.gisObject.p_showOnMap);
+        assertFalse(h0.gisObject.showOnMap);
+        assertTrue(h1.gisObject.showOnMap);
     }
 
     @Test
@@ -334,8 +334,8 @@ public class DistrictHeatingStationStorageTest {
         GCDistrictHeating gc = createStation(em);
         new TestStationBuilder().addAssetAndManagement(
                 gc, baseStation(OL_GridConnectionHeatingType.GAS_BURNER, null, null), avgcData(), em);
-        assertNull(gc.p_heatBuffer);
-        assertEquals(1, gc.c_heatingAssets.size());
+        assertNull(gc.heatBuffer);
+        assertEquals(1, gc.heatingAssets.size());
     }
 
     @Test
@@ -346,13 +346,13 @@ public class DistrictHeatingStationStorageTest {
         new TestStationBuilder().addAssetAndManagement(
                 gc, baseStation(OL_GridConnectionHeatingType.IRON_POWDER_BURNER, null, null), avgcData(), em);
 
-        assertEquals(1, gc.c_heatingAssets.size());
+        assertEquals(1, gc.heatingAssets.size());
         EAConversionIronPowderBurner burner =
-                assertInstanceOf(EAConversionIronPowderBurner.class, gc.c_heatingAssets.get(0));
+                assertInstanceOf(EAConversionIronPowderBurner.class, gc.heatingAssets.get(0));
         assertEquals(5000.0, burner.getOutputCapacity_kW(), TOL);
         assertEquals(0.9, burner.getEta_r(), TOL);
         assertInstanceOf(HeatingManagementDistrictHeating.class, gc.getHeatingManagement());
-        assertNull(gc.p_heatBuffer);
+        assertNull(gc.heatBuffer);
     }
 
     @Test
@@ -363,11 +363,11 @@ public class DistrictHeatingStationStorageTest {
         new TestStationBuilder().addAssetAndManagement(
                 gc, baseStation(OL_GridConnectionHeatingType.ATES, 750.0, 3.0e6), avgcData(), em);
 
-        EAStorageHeatATES ates = assertInstanceOf(EAStorageHeatATES.class, gc.p_heatBuffer);
+        EAStorageHeatATES ates = assertInstanceOf(EAStorageHeatATES.class, gc.heatBuffer);
         assertEquals(750.0, ates.getCapacityHeat_kW(), TOL);
         assertEquals(3.0e6, ates.getStorageCapacity_kWh(), 1e-3);
         assertEquals(1.0, ates.getCurrentStateOfCharge_fr(), TOL);
-        assertTrue(gc.c_heatingAssets.isEmpty(), "The ATES is the plant's only heat source");
+        assertTrue(gc.heatingAssets.isEmpty(), "The ATES is the plant's only heat source");
         assertInstanceOf(HeatingManagementDistrictHeatingATES.class, gc.getHeatingManagement());
         assertEquals(OL_GridConnectionHeatingType.ATES, gc.getCurrentHeatingType());
 
@@ -413,7 +413,7 @@ public class DistrictHeatingStationStorageTest {
                 gc, baseStation(OL_GridConnectionHeatingType.CUSTOM, 750.0, 3000.0), avgcData(), em);
 
         assertNotNull(buffer);
-        assertSame(buffer, gc.p_heatBuffer);
+        assertSame(buffer, gc.heatBuffer);
         assertEquals(750.0, buffer.getCapacityHeat_kW(), TOL);
         assertEquals(3000.0, buffer.getStorageCapacity_kWh(), TOL);
         assertEquals(0.0, buffer.getLossFactor_WpK(), TOL);
@@ -427,7 +427,7 @@ public class DistrictHeatingStationStorageTest {
         GCDistrictHeating emptyGc = createStation(em);
         assertNull(builder.addCustomHeatStorage(
                 emptyGc, baseStation(OL_GridConnectionHeatingType.CUSTOM, null, null), avgcData(), em));
-        assertNull(emptyGc.p_heatBuffer);
+        assertNull(emptyGc.heatBuffer);
     }
 
     private static Path resolveDemoDataDir(String project) {
@@ -440,8 +440,8 @@ public class DistrictHeatingStationStorageTest {
 
     private static EnergyModel createModel() {
         EnergyModel em = new EnergyModel();
-        em.p_timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
-        em.p_timeVariables = new TimeVariables(0, em.p_timeParameters);
+        em.timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
+        em.timeVariables = new TimeVariables(0, em.timeParameters);
         return em;
     }
 
@@ -472,17 +472,17 @@ public class DistrictHeatingStationStorageTest {
 
     private static AverageGCData avgcData() {
         return AverageGCData.builder()
-                .avgEfficiencyGasBurner_fr(0.95)
-                .avgOutputTemperatureGasBurner_degC(80.0)
-                .avgEfficiencyHeatpump_fr(0.5)
-                .avgOutputTemperatureElectricHeatpump_degC(70.0)
-                .avgEfficiencyHydrogenBurner_fr(0.95)
-                .avgOutputTemperatureHydrogenBurner_degC(80.0)
-                .avgEfficiencyIronPowderBurner_fr(0.9)
-                .avgOutputTemperatureIronPowderBurner_degC(90.0)
+                .averageEfficiencyGasBurner_fr(0.95)
+                .averageOutputTemperatureGasBurner_degC(80.0)
+                .averageEfficiencyHeatpump_fr(0.5)
+                .averageOutputTemperatureElectricHeatpump_degC(70.0)
+                .averageEfficiencyHydrogenBurner_fr(0.95)
+                .averageOutputTemperatureHydrogenBurner_degC(80.0)
+                .averageEfficiencyIronPowderBurner_fr(0.9)
+                .averageOutputTemperatureIronPowderBurner_degC(90.0)
                 .defaultATESTemperature_degC(15.0)
-                .avgMinHeatBufferTemperature_degC(40.0)
-                .avgMaxHeatBufferTemperature_degC(80.0)
+                .averageMinimumHeatBufferTemperature_degC(40.0)
+                .averageMaximumHeatBufferTemperature_degC(80.0)
                 .build();
     }
 

@@ -43,7 +43,7 @@ public class MicroModelTest {
     void microModelEngineRuns() {
         double dt = 0.25; // 15-min steps
         TimeParameters tp = new TimeParameters(dt, 2023, 0, 8760, 26, 2);
-        TimeVariables tv = new TimeVariables();
+        TimeVariables timeVariables = new TimeVariables();
         Owner gc = new Owner();
 
         // Two real energy assets on the connection: a flat base load + a daytime office load.
@@ -61,11 +61,11 @@ public class MicroModelTest {
             double t_h = step * dt;
             FlowsMap gcFlows = new FlowsMap();
             gcFlows.put(OL_EnergyCarriers.ELECTRICITY, 0.0);
-            tv.updateTimeVariables(step, tp);
+            timeVariables.updateTimeVariables(step, tp);
             for (EA ea : gc.assets) {                 // aggregate each asset's flows (GridConnection pattern)
                 EAProfile p = (EAProfile) ea;
                 p.getProfilePointer().updateValue(t_h);
-                FlowPacket fp = p.updateAllFlows(tv);
+                FlowPacket fp = p.updateAllFlows(timeVariables);
                 gcFlows.put(OL_EnergyCarriers.ELECTRICITY,
                         gcFlows.get(OL_EnergyCarriers.ELECTRICITY) + fp.flowsMap.get(OL_EnergyCarriers.ELECTRICITY));
             }

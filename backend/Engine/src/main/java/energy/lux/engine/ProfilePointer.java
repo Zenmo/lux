@@ -16,7 +16,7 @@ public class ProfilePointer {
     private double currentValue = 0;
     private OL_ProfileUnits profileUnits;
     // Using internal array instead of tableFunction
-    private double[] a_profile;
+    private double[] profile;
     private double dataTimeStep_h;
     // relative to 00:00h on jan 1st of simulation year
     private double dataStartTime_h;
@@ -39,7 +39,7 @@ public class ProfilePointer {
             throw new RuntimeException("Attempting to create ProfilePointer with null profileUnits!");
         }
         this.name = name;
-        this.a_profile = profile;
+        this.profile = profile;
         this.dataTimeStep_h = dataTimeStep_h;
         this.dataStartTime_h = dataStartTime_h;
         this.profileUnits = profileUnits;
@@ -55,9 +55,9 @@ public class ProfilePointer {
 
     public double getValue(double time_h) {
         int index_n = (int) ((time_h - dataStartTime_h) / dataTimeStep_h);
-        if (enableProfileLooping && index_n >= a_profile.length) {
-            index_n = index_n % a_profile.length;
-        } else if (index_n >= a_profile.length) {
+        if (enableProfileLooping && index_n >= profile.length) {
+            index_n = index_n % profile.length;
+        } else if (index_n >= profile.length) {
             traceln("Time out of upper bound for evaluating EAProfile power in profile %s!", this.name);
             throw new RuntimeException(String.format(
                     "Time out of upper bound for evaluating EAProfile power! Time is: %s",
@@ -71,12 +71,12 @@ public class ProfilePointer {
                     time_h
             ));
         }
-        double currentValue_kW = this.a_profile[index_n];
+        double currentValue_kW = this.profile[index_n];
         return currentValue_kW;
     }
 
     public double[] getAllValues() {
-        return this.a_profile.clone();
+        return this.profile.clone();
     }
 
     /**
@@ -84,10 +84,10 @@ public class ProfilePointer {
      * (forecasters, management classes) then sees the new values, e.g. a scenario's electricity price.
      */
     public void copyValuesFrom(ProfilePointer other) {
-        if (other.a_profile.length != this.a_profile.length || other.dataTimeStep_h != this.dataTimeStep_h || other.dataStartTime_h != this.dataStartTime_h) {
+        if (other.profile.length != this.profile.length || other.dataTimeStep_h != this.dataTimeStep_h || other.dataStartTime_h != this.dataStartTime_h) {
             throw new IllegalArgumentException("Profile " + other.name + " does not have the same resolution as " + this.name);
         }
-        this.a_profile = other.a_profile.clone();
+        this.profile = other.profile.clone();
     }
 
     public double getDataTimeStep_h() {
@@ -99,14 +99,14 @@ public class ProfilePointer {
     }
 
     public double[] getAllShiftedValues() {
-        double[] shiftedValues = new double[a_profile.length];
-        for (int i = 0; i < a_profile.length; i++) {
+        double[] shiftedValues = new double[profile.length];
+        for (int i = 0; i < profile.length; i++) {
             int index_n = (int) ((i * dataTimeStep_h - dataStartTime_h) / dataTimeStep_h);
-            index_n = index_n % a_profile.length;
+            index_n = index_n % profile.length;
             if (index_n < 0) {
-                index_n += a_profile.length;
+                index_n += profile.length;
             }
-            shiftedValues[i] = a_profile[index_n];
+            shiftedValues[i] = profile[index_n];
         }
         return shiftedValues;
     }

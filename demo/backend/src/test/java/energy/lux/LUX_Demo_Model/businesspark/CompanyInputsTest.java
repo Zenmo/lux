@@ -81,15 +81,15 @@ public class CompanyInputsTest {
         em = Loader.builder().project(ProjectSettingsBuilder.getProjectSettings()).user(User.builder().build()).db(new DataReaderBusinesspark()).zormCompanyBuilder(new ZormCompanyBuilderBusinesspark()).build().loadAndBuild();
         em.runRapidSimulation();
         // A real, active company connection with roof surface — the screen's subject.
-        for (GCUtility gc : em.UtilityConnections) {
-            if (gc.v_isActive && gc.p_roofSurfaceArea_m2 > 0) {
+        for (GCUtility gc : em.utilityConnections) {
+            if (gc.isActive && gc.roofSurfaceArea_m2 > 0) {
                 company = gc;
                 break;
             }
         }
         assertNotNull(company, "businesspark must contain at least one active company connection with a roof");
-        System.out.println("[G4-4] subject connection = " + company.p_gridConnectionID
-                + "  owner=" + company.p_ownerID + "  roof=" + company.p_roofSurfaceArea_m2 + " m2");
+        System.out.println("[G4-4] subject connection = " + company.gridConnectionID
+                + "  owner=" + company.ownerID + "  roof=" + company.roofSurfaceArea_m2 + " m2");
     }
 
     @Test
@@ -154,27 +154,27 @@ public class CompanyInputsTest {
     void aVehicleSliderTargetOutsideItsOwnRangeIsRefusedBeforeAnythingMoves() {
         // G5-B4. The bound is the source's own slider range; a request past it is refused rather than allowed to
         // drive the replacement loops into territory the counters cannot support.
-        int before = company.c_vehicleAssets.size();
+        int before = company.vehicleAssets.size();
         assertThrows(IllegalArgumentException.class,
                 () -> INPUTS.applyValue(em, "sl_electricCarsCompany", 100000.0, company));
-        assertEquals(before, company.c_vehicleAssets.size(), "a refused vehicle target must change nothing");
+        assertEquals(before, company.vehicleAssets.size(), "a refused vehicle target must change nothing");
     }
 
     @Test
     void capacitySetterTouchesOnlyTheSideItNames() {
-        double delivery0 = company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
-        double feedin0 = company.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
-        double physical0 = company.v_liveConnectionMetaData.getPhysicalCapacity_kW();
+        double delivery0 = company.liveConnectionMetaData.getContractedDeliveryCapacity_kW();
+        double feedin0 = company.liveConnectionMetaData.getContractedFeedinCapacity_kW();
+        double physical0 = company.liveConnectionMetaData.getPhysicalCapacity_kW();
 
         CapacityUtil.setGCCapacity_kW(company, delivery0 - 17, CapacityUtil.DELIVERY);
-        assertEquals(delivery0 - 17, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
-        assertEquals(feedin0, company.v_liveConnectionMetaData.getContractedFeedinCapacity_kW(), 1e-9,
+        assertEquals(delivery0 - 17, company.liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
+        assertEquals(feedin0, company.liveConnectionMetaData.getContractedFeedinCapacity_kW(), 1e-9,
                 "FEEDIN must not move when DELIVERY is set");
-        assertEquals(physical0, company.v_liveConnectionMetaData.getPhysicalCapacity_kW(), 1e-9,
+        assertEquals(physical0, company.liveConnectionMetaData.getPhysicalCapacity_kW(), 1e-9,
                 "PHYSICAL must not move when DELIVERY is set");
 
         CapacityUtil.setGCCapacity_kW(company, delivery0, CapacityUtil.DELIVERY); // restore
-        assertEquals(delivery0, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
+        assertEquals(delivery0, company.liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
     }
 
     @Test
@@ -182,8 +182,8 @@ public class CompanyInputsTest {
         // Not our rule — ConnectionMetaData.setCapacities_kW throws. This is WHY the two capacity sliders' max
         // is the physical capacity (f_setGCCapacitySliderPresets does the same): a UI that allowed more would
         // hand the user a RuntimeException. Pinned so the range can never silently widen.
-        double physical = company.v_liveConnectionMetaData.getPhysicalCapacity_kW();
-        double delivery0 = company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
+        double physical = company.liveConnectionMetaData.getPhysicalCapacity_kW();
+        double delivery0 = company.liveConnectionMetaData.getContractedDeliveryCapacity_kW();
 
         RuntimeException boom = assertThrows(RuntimeException.class,
                 () -> CapacityUtil.setGCCapacity_kW(company, physical + 1, CapacityUtil.DELIVERY));
@@ -192,10 +192,10 @@ public class CompanyInputsTest {
         // ENGINE WART, pinned rather than fixed: the setter writes its fields BEFORE it validates them, so the
         // rejected value is still sitting on the connection (and the parent-coop propagation was skipped).
         // Verbatim-ported code stays verbatim; the catalogue layer is what makes sure this is never reached.
-        assertEquals(physical + 1, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9,
+        assertEquals(physical + 1, company.liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9,
                 "documents the write-then-check order of ConnectionMetaData.setCapacities_kW");
         CapacityUtil.setGCCapacity_kW(company, delivery0, CapacityUtil.DELIVERY); // restore
-        assertEquals(delivery0, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
+        assertEquals(delivery0, company.liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
 
         for (CompanyControl c : flatten(document())) {
             if ("sl_GCCapacityCompany".equals(c.getId()) || "sl_GCCapacityCompany_Feedin".equals(c.getId())) {
@@ -208,13 +208,13 @@ public class CompanyInputsTest {
     @Test
     void anImpossibleCapacityIsRefusedBeforeTheModelIsTouchedAtAll() {
         // Refused before the engine setter runs, because that setter writes the value before it checks it.
-        double physical_kW = company.v_liveConnectionMetaData.getPhysicalCapacity_kW();
-        double deliveryBefore_kW = company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
+        double physical_kW = company.liveConnectionMetaData.getPhysicalCapacity_kW();
+        double deliveryBefore_kW = company.liveConnectionMetaData.getContractedDeliveryCapacity_kW();
 
         assertThrows(IllegalArgumentException.class,
                 () -> INPUTS.applyValue(em, "sl_GCCapacityCompany", physical_kW + 1, company));
 
-        assertEquals(deliveryBefore_kW, company.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
+        assertEquals(deliveryBefore_kW, company.liveConnectionMetaData.getContractedDeliveryCapacity_kW(), 1e-9);
     }
 
     @Test
@@ -271,7 +271,7 @@ public class CompanyInputsTest {
         // Two survey companies of the business park have no heating and no gas. Their screen opens without the
         // heating choice and the heat saving slider, and a heating type sent anyway is refused.
         GridConnection unheated = null;
-        for (GCUtility gc : em.UtilityConnections) {
+        for (GCUtility gc : em.utilityConnections) {
             if (gc.getCurrentHeatingType() == OL_GridConnectionHeatingType.NONE) {
                 unheated = gc;
                 break;
@@ -279,8 +279,8 @@ public class CompanyInputsTest {
         }
         assertNotNull(unheated, "businesspark must hold a company without heating");
         GridConnection subject = unheated;
-        System.out.println("[G4-4] company without heating = " + subject.p_gridConnectionID
-                + "  owner=" + subject.p_ownerID);
+        System.out.println("[G4-4] company without heating = " + subject.gridConnectionID
+                + "  owner=" + subject.ownerID);
 
         CompanyResponse doc = CompanyMapper.INSTANCE.toResponse(INPUTS, em, subject);
         CompanyControlGroup heat = doc.getGroups().stream()
@@ -297,7 +297,7 @@ public class CompanyInputsTest {
         }
         assertEquals(OL_GridConnectionHeatingType.NONE, subject.getCurrentHeatingType(),
                 "a refused choice must change nothing");
-        assertTrue(subject.c_heatingAssets.isEmpty(), "a refused choice must not build a heating installation");
+        assertTrue(subject.heatingAssets.isEmpty(), "a refused choice must not build a heating installation");
     }
 
     @Test
@@ -306,7 +306,7 @@ public class CompanyInputsTest {
         // heat demand of their own. Their screen still shows the heating choice, but another heating type is
         // refused: a new heating system would be sized on a heat demand they do not have.
         GridConnection noDemand = null;
-        for (GCUtility gc : em.UtilityConnections) {
+        for (GCUtility gc : em.utilityConnections) {
             if (gc.getCurrentHeatingType() != OL_GridConnectionHeatingType.NONE
                     && !HeatReductionIncreaseUtil.hasHeatDemand(gc)) {
                 noDemand = gc;
@@ -315,8 +315,8 @@ public class CompanyInputsTest {
         }
         assertNotNull(noDemand, "businesspark must hold a company with heating but no heat demand");
         GridConnection subject = noDemand;
-        System.out.println("[G4-4] company without heat demand = " + subject.p_gridConnectionID
-                + "  owner=" + subject.p_ownerID + "  heating=" + subject.getCurrentHeatingType());
+        System.out.println("[G4-4] company without heat demand = " + subject.gridConnectionID
+                + "  owner=" + subject.ownerID + "  heating=" + subject.getCurrentHeatingType());
 
         List<CompanyControl> controls = flatten(CompanyMapper.INSTANCE.toResponse(INPUTS, em, subject));
         CompanyControl radio = controls.stream()
@@ -325,7 +325,7 @@ public class CompanyInputsTest {
                 "without heat demand there is nothing for the heat saving slider to change");
 
         var heatingBefore = subject.getCurrentHeatingType();
-        int heatingAssetsBefore = subject.c_heatingAssets.size();
+        int heatingAssetsBefore = subject.heatingAssets.size();
         int current = (int) Math.round(radio.getValue());
         for (int option = 0; option < 4; option++) {
             if (option == current) {
@@ -337,7 +337,7 @@ public class CompanyInputsTest {
             assertTrue(refused.getMessage().contains("warmtevraag"), refused.getMessage());
         }
         assertEquals(heatingBefore, subject.getCurrentHeatingType(), "a refused choice must change nothing");
-        assertEquals(heatingAssetsBefore, subject.c_heatingAssets.size(),
+        assertEquals(heatingAssetsBefore, subject.heatingAssets.size(),
                 "a refused choice must not build a heating installation");
     }
 
@@ -348,7 +348,7 @@ public class CompanyInputsTest {
         // reason, and every other option is refused. A hydrogen burner is shown as "Custom", and unlike a
         // loaded custom system it can be built here, so it stands in for one.
         GridConnection gasHeated = null;
-        for (GCUtility gc : em.UtilityConnections) {
+        for (GCUtility gc : em.utilityConnections) {
             if (gc != company && gc.getCurrentHeatingType() == OL_GridConnectionHeatingType.GAS_BURNER
                     && HeatReductionIncreaseUtil.hasHeatDemand(gc)) {
                 gasHeated = gc;
@@ -409,16 +409,16 @@ public class CompanyInputsTest {
         // What replaced the fixed apply order: changes land in the order they are made. The future plan
         // overwrites a PV change made before it, and a PV change made after it stands.
         GridConnection tracked = null;
-        for (GCUtility gc : em.UtilityConnections) {
-            var future = em.c_scenarioMap_Future.get(gc.p_uid);
-            if (gc != company && gc.v_isActive && future != null && future.getIsActiveInFuture()
+        for (GCUtility gc : em.utilityConnections) {
+            var future = em.scenarioMapFuture.get(gc.uid);
+            if (gc != company && gc.isActive && future != null && future.getIsActiveInFuture()
                     && future.getPlannedPV_kW() != null) {
                 tracked = gc;
                 break;
             }
         }
         assertNotNull(tracked, "businesspark must hold an active company with a future plan");
-        double planned_kWp = em.c_scenarioMap_Future.get(tracked.p_uid).getPlannedPV_kW();
+        double planned_kWp = em.scenarioMapFuture.get(tracked.uid).getPlannedPV_kW();
 
         INPUTS.applyValue(em, "sl_rooftopPVCompany", planned_kWp + 50, tracked);
         INPUTS.applyValue(em, CompanyInputs.SCENARIO_RADIO_ID, 1.0, tracked);

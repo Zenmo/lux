@@ -28,9 +28,9 @@ class WeekendAccumulatorDurationTest {
     }
 
     private void assertWeekendDurations(RapidRunData rapidRunData) {
-        assertEquals(weekendDuration_h, rapidRunData.acc_weekendElectricityConsumption_kW.getDuration(), 1e-9);
-        assertEquals(weekendDuration_h, rapidRunData.acc_weekendEnergyProduction_kW.getDuration(), 1e-9);
-        assertEquals(weekendDuration_h, rapidRunData.am_weekendImports_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration(), 1e-9);
-        assertEquals(weekendDuration_h, rapidRunData.am_weekendExports_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration(), 1e-9);
+        assertEquals(weekendDuration_h, rapidRunData.weekendElectricityConsumptionAccumulator_kW.getDuration(), 1e-9);
+        assertEquals(weekendDuration_h, rapidRunData.weekendEnergyProductionAccumulator_kW.getDuration(), 1e-9);
+        assertEquals(weekendDuration_h, rapidRunData.weekendImportsAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration(), 1e-9);
+        assertEquals(weekendDuration_h, rapidRunData.weekendExportsAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getDuration(), 1e-9);
     }
 }

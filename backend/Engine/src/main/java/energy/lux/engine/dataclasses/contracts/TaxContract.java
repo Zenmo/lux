@@ -20,7 +20,7 @@ public class TaxContract extends Contract implements Serializable {
     public double deliveryTax_eurpkWh;
     public double feedinTax_eurpkWh;
     public double proportionalTax_pct;
-    public double idx;
+    public double index;
 
     // public OL_EnergyCarriers energyCarrier;
     public TaxContract() {

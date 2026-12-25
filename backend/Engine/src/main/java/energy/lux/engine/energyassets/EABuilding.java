@@ -57,7 +57,7 @@ public class EABuilding extends EAStorageHeat {
         this.initialTemperature_degC = initialTemperature_degC;
         this.temperature_degC = initialTemperature_degC;
         this.heatCapacity_JpK = heatCapacity_JpK;
-        this.ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
+        this.ambientTemperatureType = OL_AmbientTempType.AMBIENT_AIR;
         this.solarAbsorptionFactor_m2 = solarAbsorptionFactor_m2;
         this.energyAssetType = OL_EnergyAssetType.BUILDINGTHERMALS;
         if (lossFactor_WpK < 0) {

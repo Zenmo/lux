@@ -55,17 +55,17 @@ public class CustomBatteryAddButton implements I_InputDefDrawOnMapImplementation
                 GCGridBattery.class,
                 id,
                 OWNER,
-                gn.p_gridNodeID,
+                gn.gridNodeID,
                 null
         );
 
-        double storageCapacity_kWh = energyModel.avgc_data.avgRatioBatteryCapacity_v_Power() * DEFAULT_CAPACITY_KW;
-        battery.v_liveConnectionMetaData.setCapacities_kW(DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW);
-        battery.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
+        double storageCapacity_kWh = energyModel.averageGCData.averageRatioBatteryCapacityVersusPower() * DEFAULT_CAPACITY_KW;
+        battery.liveConnectionMetaData.setCapacities_kW(DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW);
+        battery.liveConnectionMetaData.setCapacitiesKnown(true, true, true);
 
-        new EAStorageElectric(battery, DEFAULT_CAPACITY_KW, storageCapacity_kWh, energyModel.avgc_data.avgRoundTripEfficiencyBattery_fr(), 0.5, energyModel.p_timeParameters);
+        new EAStorageElectric(battery, DEFAULT_CAPACITY_KW, storageCapacity_kWh, energyModel.averageGCData.averageRoundTripEfficiencyBattery_fr(), 0.5, energyModel.timeParameters);
         battery.setBatteryManagement(
-                new BatteryManagementSelfConsumptionGridNode(battery, energyModel.p_timeParameters)
+                new BatteryManagementSelfConsumptionGridNode(battery, energyModel.timeParameters)
         );
 
         GISObject area = CustomGcUtil.createAndLinkGisObject(

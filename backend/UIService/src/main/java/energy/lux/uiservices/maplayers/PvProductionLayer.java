@@ -17,8 +17,8 @@ public final class PvProductionLayer {
      */
     public static double installedOf(GISObject building) {
         double installed_kW = 0.0;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (gridConnection.v_isActive) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            if (gridConnection.isActive) {
                 installed_kW += installedOf(gridConnection);
             }
         }
@@ -28,7 +28,7 @@ public final class PvProductionLayer {
     private static double installedOf(GridConnection gridConnection) {
         double installed_kW = gridConnection.getInstalledPVPower_kW();
         if (gridConnection instanceof GCNeighborhood neighbourhood) {
-            int houseAndCompanyCount = neighbourhood.p_nbHouseholds + neighbourhood.p_nbCompaniesTotal;
+            int houseAndCompanyCount = neighbourhood.numberOfHouseholds + neighbourhood.numberOfCompaniesTotal;
             if (houseAndCompanyCount > 0) {
                 return installed_kW / houseAndCompanyCount;
             }

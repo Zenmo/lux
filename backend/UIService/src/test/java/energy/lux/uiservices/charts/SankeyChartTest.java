@@ -39,7 +39,7 @@ public class SankeyChartTest {
         addDay(electricity, -50);
         addDay(balanceOf(yearResults, OL_EnergyCarriers.METHANE), 10);
         // The scope uses 4.8 MWh, so 2.16 MWh of it is its own generation.
-        addDay(yearResults.acc_dailyAverageFinalEnergyConsumption_kW, 200);
+        addDay(yearResults.dailyAverageFinalEnergyConsumptionAccumulator_kW, 200);
 
         SankeyTotals chart = chartOf(yearResults);
 
@@ -76,8 +76,8 @@ public class SankeyChartTest {
         addDay(balanceOf(yearResults, OL_EnergyCarriers.ELECTRICITY), 100);
         // Half a kilowatt hour of gas in the whole run.
         addHour(balanceOf(yearResults, OL_EnergyCarriers.METHANE), 0.5);
-        addDay(yearResults.acc_dailyAverageFinalEnergyConsumption_kW, 100);
-        addHour(yearResults.acc_dailyAverageFinalEnergyConsumption_kW, 0.5);
+        addDay(yearResults.dailyAverageFinalEnergyConsumptionAccumulator_kW, 100);
+        addHour(yearResults.dailyAverageFinalEnergyConsumptionAccumulator_kW, 0.5);
 
         SankeyTotals chart = chartOf(yearResults);
 
@@ -101,7 +101,7 @@ public class SankeyChartTest {
         Accumulator hydrogen = balanceOf(yearResults, OL_EnergyCarriers.HYDROGEN);
         addDay(hydrogen, 5);
         addDay(hydrogen, -30);
-        addDay(yearResults.acc_dailyAverageFinalEnergyConsumption_kW, 100);
+        addDay(yearResults.dailyAverageFinalEnergyConsumptionAccumulator_kW, 100);
 
         SankeyTotals chart = chartOf(yearResults);
 
@@ -135,7 +135,7 @@ public class SankeyChartTest {
         );
         addDay(balanceOf(yearResults, OL_EnergyCarriers.ELECTRICITY), 100);
         addDay(balanceOf(yearResults, OL_EnergyCarriers.IRON_POWDER), 50);
-        addDay(yearResults.acc_dailyAverageFinalEnergyConsumption_kW, 150);
+        addDay(yearResults.dailyAverageFinalEnergyConsumptionAccumulator_kW, 150);
 
         SankeyTotals chart = chartOf(yearResults);
 
@@ -168,7 +168,7 @@ public class SankeyChartTest {
     }
 
     private static Accumulator balanceOf(RapidRunData yearResults, OL_EnergyCarriers carrier) {
-        return yearResults.am_totalBalanceAccumulators_kW.get(carrier);
+        return yearResults.totalBalanceAccumulators_kW.get(carrier);
     }
 
     private static void addDay(Accumulator accumulator, double power_kW) {

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
  * The iron powder burner burns iron powder for heat, as much as it is asked for.
  */
 public class EAConversionIronPowderBurnerTest {
-    private static final double TOL = 1e-6;
+    private static final double TOLERANCE = 1e-6;
     private final TimeParameters timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
     private final TimeVariables timeVariables = new TimeVariables(0, timeParameters);
 
@@ -34,44 +34,44 @@ public class EAConversionIronPowderBurnerTest {
 
         assertEquals(OL_EnergyAssetType.IRON_POWDER_BURNER, burner.getEAType());
         assertEquals(OL_EnergyCarriers.HEAT, burner.getEnergyCarrierProduced());
-        assertEquals(1500.0 / 0.9, burner.getInputCapacity_kW(), TOL);
+        assertEquals(1500.0 / 0.9, burner.getInputCapacity_kW(), TOLERANCE);
     }
 
     @Test
     void deliversWhatIsAskedForAtItsEfficiency() {
         FlowPacket flows = burner().updateAllFlows(0.5, timeVariables);
 
-        assertEquals(-750.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOL);
-        assertEquals(750.0 / 0.9, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOL);
-        assertEquals(750.0 / 0.9 - 750.0, flows.energyUse_kW, TOL);
+        assertEquals(-750.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOLERANCE);
+        assertEquals(750.0 / 0.9, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOLERANCE);
+        assertEquals(750.0 / 0.9 - 750.0, flows.energyUse_kW, TOLERANCE);
     }
 
     @Test
     void askedForLittleItBurnsOnlyForThat() {
         FlowPacket flows = burner().updateAllFlows(0.05, timeVariables);
         // 75 kW of heat: no minimum power keeps it burning for more.
-        assertEquals(-75.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOL);
-        assertEquals(75.0 / 0.9, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOL);
-        assertEquals(75.0 / 0.9 - 75.0, flows.energyUse_kW, TOL);
+        assertEquals(-75.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOLERANCE);
+        assertEquals(75.0 / 0.9, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOLERANCE);
+        assertEquals(75.0 / 0.9 - 75.0, flows.energyUse_kW, TOLERANCE);
     }
 
     @Test
     void offItBurnsNothing() {
         FlowPacket flows = burner().updateAllFlows(0.0, timeVariables);
 
-        assertEquals(0.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOL);
-        assertEquals(0.0, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOL);
-        assertEquals(0.0, flows.energyUse_kW, TOL);
+        assertEquals(0.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOLERANCE);
+        assertEquals(0.0, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOLERANCE);
+        assertEquals(0.0, flows.energyUse_kW, TOLERANCE);
     }
 
     @Test
     void hasNoLowestShareUnlessItIsGivenOne() {
-        assertEquals(0.0, burner().getMinimumPowerIronPowderBurner_fr(), TOL);
+        assertEquals(0.0, burner().getMinimumPowerIronPowderBurner_fr(), TOLERANCE);
     }
 
     @Test
     void keepsTheLowestShareItIsGiven() {
-        assertEquals(200.0 / 1500.0, burnerWithALowestShare().getMinimumPowerIronPowderBurner_fr(), TOL);
+        assertEquals(200.0 / 1500.0, burnerWithALowestShare().getMinimumPowerIronPowderBurner_fr(), TOLERANCE);
     }
 
     @Test
@@ -79,15 +79,15 @@ public class EAConversionIronPowderBurnerTest {
         EAConversionIronPowderBurner burner = burner();
         burner.setMinimumPowerIronPowderBurner_fr(200.0 / 1500.0);
 
-        assertEquals(200.0 / 1500.0, burner.getMinimumPowerIronPowderBurner_fr(), TOL);
+        assertEquals(200.0 / 1500.0, burner.getMinimumPowerIronPowderBurner_fr(), TOLERANCE);
     }
 
     @Test
     void givenALowestShareItStillBurnsOnlyWhatIsAskedFor() {
         FlowPacket flows = burnerWithALowestShare().updateAllFlows(0.05, timeVariables);
         // 75 kW of heat, below its lowest share: keeping to that share is up to its management.
-        assertEquals(-75.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOL);
-        assertEquals(75.0 / 0.9, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOL);
+        assertEquals(-75.0, flows.flowsMap.get(OL_EnergyCarriers.HEAT), TOLERANCE);
+        assertEquals(75.0 / 0.9, flows.flowsMap.get(OL_EnergyCarriers.IRON_POWDER), TOLERANCE);
     }
 
     @Test

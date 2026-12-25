@@ -92,7 +92,7 @@ public class EAPetroleumFuelTractor extends EAProfile {
             return;
         }
 
-        double currentPower_kW = currentPower_kW(timeVariables.getT_h());
+        double currentPower_kW = currentPower_kW(timeVariables.getTime_h());
 
         this.flowsMap.put(OL_EnergyCarriers.PETROLEUM_FUEL, currentPower_kW);
         this.energyUse_kW = currentPower_kW;
@@ -112,7 +112,7 @@ public class EAPetroleumFuelTractor extends EAProfile {
     }
 
     private boolean shouldWork(TimeVariables timeVariables) {
-        return isWorkTime(timeVariables.getT_h()) && !timeVariables.isWeekday();
+        return isWorkTime(timeVariables.getTime_h()) && !timeVariables.isWeekday();
     }
 
     private boolean isWorkTime(double currentStep_h) {

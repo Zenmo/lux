@@ -89,25 +89,25 @@ public class SankeyChartTest {
     @Test
     void everyFlowIsTheYearTotalTheModelKeeps() {
         assertFlowsAreYearTotals("area", energyModel.getRapidRunData());
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+        for (GridConnection gridConnection : energyModel.gridConnections) {
             if (gridConnection.getRapidRunData() == null) continue;
-            assertFlowsAreYearTotals(gridConnection.p_gridConnectionID, gridConnection.getRapidRunData());
+            assertFlowsAreYearTotals(gridConnection.gridConnectionID, gridConnection.getRapidRunData());
         }
     }
 
     @Test
     void everyBarIsTheSumOfItsFlows() {
         assertBarsAddUp("area", chartOf(energyModel.getRapidRunData()));
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+        for (GridConnection gridConnection : energyModel.gridConnections) {
             if (gridConnection.getRapidRunData() == null) continue;
-            assertBarsAddUp(gridConnection.p_gridConnectionID, chartOf(gridConnection.getRapidRunData()));
+            assertBarsAddUp(gridConnection.gridConnectionID, chartOf(gridConnection.getRapidRunData()));
         }
     }
 
     @Test
     void aConnectionThatOnlyTakesFromTheGridHasNoOwnGenerationBar() {
         GridConnection onlyTakes = null;
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+        for (GridConnection gridConnection : energyModel.gridConnections) {
             RapidRunData yearResults = gridConnection.getRapidRunData();
             if (yearResults != null
                     && yearResults.getTotalEnergyProduced_MWh() == 0
@@ -119,15 +119,15 @@ public class SankeyChartTest {
         assertNotNull(onlyTakes, "the demo needs a connection that generates nothing itself");
 
         List<SankeyNodeId> bars = barsOf(chartOf(onlyTakes.getRapidRunData()));
-        assertFalse(bars.contains(SankeyNodeId.OWN_GENERATION), onlyTakes.p_gridConnectionID + " has the bars " + bars);
-        assertTrue(bars.contains(SankeyNodeId.CONSUMPTION), onlyTakes.p_gridConnectionID + " has the bars " + bars);
+        assertFalse(bars.contains(SankeyNodeId.OWN_GENERATION), onlyTakes.gridConnectionID + " has the bars " + bars);
+        assertTrue(bars.contains(SankeyNodeId.CONSUMPTION), onlyTakes.gridConnectionID + " has the bars " + bars);
     }
 
     @Test
     void theResultsOfTheAreaOfAConnectionAndOfAGroupCarryTheChart() {
         List<GridConnection> companies = new ArrayList<>();
-        for (GCUtility company : energyModel.UtilityConnections) {
-            if (company.v_isActive && companies.size() < 3) {
+        for (GCUtility company : energyModel.utilityConnections) {
+            if (company.isActive && companies.size() < 3) {
                 companies.add(company);
             }
         }
@@ -139,21 +139,21 @@ public class SankeyChartTest {
         );
         assertCarries(
                 chartOf(companies.get(0).getRapidRunData()),
-                session.getResultsData(new ResultsScopeRequest.Connection(companies.get(0).p_gridConnectionID))
+                session.getResultsData(new ResultsScopeRequest.Connection(companies.get(0).gridConnectionID))
         );
-        String coopId = session.configureCustomCoop(companies.stream().map(company -> company.p_gridConnectionID).toList());
+        String coopId = session.configureCustomCoop(companies.stream().map(company -> company.gridConnectionID).toList());
         ResultsData ofGroup;
         try {
             ofGroup = session.getResultsData(new ResultsScopeRequest.Coop(coopId));
         } finally {
             session.removeCustomCoop();
         }
-        EnergyCoop group = energyModel.addEnergyCoop(new ArrayList<>(companies), energyModel.p_timeParameters, "test group");
+        EnergyCoop group = energyModel.addEnergyCoop(new ArrayList<>(companies), energyModel.timeParameters, "test group");
         try {
-            assertCarries(chartOf(group.v_rapidRunData), ofGroup);
+            assertCarries(chartOf(group.rapidRunData), ofGroup);
         } finally {
-            energyModel.removeEnergyCoop(group, energyModel.p_timeParameters, energyModel.p_timeVariables);
-            energyModel.c_actors.remove(group);
+            energyModel.removeEnergyCoop(group, energyModel.timeParameters, energyModel.timeVariables);
+            energyModel.actors.remove(group);
         }
     }
 

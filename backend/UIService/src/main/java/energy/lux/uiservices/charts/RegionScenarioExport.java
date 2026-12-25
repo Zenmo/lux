@@ -271,7 +271,7 @@ public class RegionScenarioExport {
         double totalLargeScalePV_kW = 0;
         double totalWind_kW = 0;
         for (GridConnection GC : gcList) {
-            for (EAProduction productionAsset : GC.c_productionAssets) {
+            for (EAProduction productionAsset : GC.productionAssets) {
                 if (productionAsset.getName().equals(RegionHouseholdRooftopPVSlider.HOUSEHOLD_PV_NAME)) {
                     totalHouseholdPV_kW += productionAsset.getCapacityElectric_kW();
                 } else if (productionAsset.getName().equals(RegionCompanyRooftopPVSlider.COMPANY_PV_NAME)) {
@@ -313,12 +313,12 @@ public class RegionScenarioExport {
         double totalGridBatteryCapacity_kWh = 0;
 
         for (GridConnection GC : gcList) {
-            if (GC instanceof GCNeighborhood NBH && NBH.p_batteryAsset != null && NBH.p_batteryAsset.getStorageCapacity_kWh() > 0) {
-                double storageCapacity_kWh = NBH.p_batteryAsset.getStorageCapacity_kWh();
+            if (GC instanceof GCNeighborhood NBH && NBH.batteryAsset != null && NBH.batteryAsset.getStorageCapacity_kWh() > 0) {
+                double storageCapacity_kWh = NBH.batteryAsset.getStorageCapacity_kWh();
                 double gridBatteryCapacity_kWh = RegionGridBatteriesSlider.gridBatteryCapacity_kWh(NBH);
                 double homeBatteryCapacity_kWh = storageCapacity_kWh - gridBatteryCapacity_kWh;
                 double homeBatteryPower_kW = RegionHouseholdBatteriesSlider.householdBatteryPower_kW(NBH);
-                double batteryPower_kW = NBH.p_batteryAsset.getChargeCapacity_kW();
+                double batteryPower_kW = NBH.batteryAsset.getChargeCapacity_kW();
 
                 totalGridBatteryCapacity_kWh += gridBatteryCapacity_kWh;
                 totalGridBatteryPower_kW += Math.max(0.0, batteryPower_kW - homeBatteryPower_kW);
@@ -394,7 +394,7 @@ public class RegionScenarioExport {
                 totalSavedElec_services_kWh += base_kWh * (1 - elecServices.getProfileScaling_fr());
             }
 
-            I_Vehicle car = findFirst(GC.c_vehicleAssets, vehicle -> vehicle.getVehicleType() == OL_VehicleType.CAR);
+            I_Vehicle car = findFirst(GC.vehicleAssets, vehicle -> vehicle.getVehicleType() == OL_VehicleType.CAR);
             if (car != null) {
                 totalDistanceScaling_households_fr += car.getTripTracker().getDistanceScaling_fr();
                 nbGCsWithCars++;
@@ -409,7 +409,7 @@ public class RegionScenarioExport {
         scenarioExport.mobility_kilometers_savings_households = nbGCsWithCars > 0 ? 1 - (totalDistanceScaling_households_fr / nbGCsWithCars) : 0;
 
         double hybridCOP = totalBaseHeat_households_kWh > 0 ? totalHybridCOPThreshold_weighted / totalBaseHeat_households_kWh : 3.5;
-        double heatpumpOutput_degC = energyModel.avgc_data.avgOutputTemperatureElectricHeatpump_degC();
+        double heatpumpOutput_degC = energyModel.averageGCData.averageOutputTemperatureElectricHeatpump_degC();
         double discriminant = 0.19 * 0.19 - 4 * 0.00126 * (8.74 - hybridCOP);
         scenarioExport.hybrid_heat_pump_cop_threshold = hybridCOP;
         scenarioExport.hybrid_heat_pump_gas_below_degC = discriminant >= 0 ? Double.valueOf(heatpumpOutput_degC - (0.19 - Math.sqrt(discriminant)) / (2 * 0.00126)) : null;
@@ -430,18 +430,18 @@ public class RegionScenarioExport {
         for (GridConnection GC : gcList) {
             if (GC instanceof GCNeighborhood NBH && NBH.getHeatingManagement() instanceof HeatingManagementNeighborhood heatingManagement) {
                 for (OL_GridConnectionHeatingType heatingType : List.of(OL_GridConnectionHeatingType.GAS_BURNER, OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, OL_GridConnectionHeatingType.HYBRID_HEATPUMP, OL_GridConnectionHeatingType.DISTRICTHEAT, OL_GridConnectionHeatingType.LT_DISTRICTHEAT)) {
-                    households.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.HOUSEHOLDS, heatingType) * NBH.p_nbHouseholds, Double::sum);
-                    services.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.SERVICES, heatingType) * NBH.p_nbServices, Double::sum);
+                    households.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.HOUSEHOLDS, heatingType) * NBH.numberOfHouseholds, Double::sum);
+                    services.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.SERVICES, heatingType) * NBH.numberOfServices, Double::sum);
                     if (heatingType != OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
-                        industry.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.INDUSTRY, heatingType) * NBH.p_nbIndustry, Double::sum);
-                        agriculture.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.AGRICULTURE, heatingType) * NBH.p_nbAgriculture, Double::sum);
+                        industry.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.INDUSTRY, heatingType) * NBH.numberOfIndustry, Double::sum);
+                        agriculture.merge(heatingType, heatingManagement.getHeatingMethodShare_fr(OL_Sectors.AGRICULTURE, heatingType) * NBH.numberOfAgriculture, Double::sum);
                     }
                 }
-                totalIndustry_HydrogenUsedForHeating += heatingManagement.getHeatingMethodShare_fr(OL_Sectors.INDUSTRY, OL_GridConnectionHeatingType.HYDROGENBURNER) * NBH.p_nbIndustry;
-                totalHouses += NBH.p_nbHouseholds;
-                totalServices += NBH.p_nbServices;
-                totalIndustries += NBH.p_nbIndustry;
-                totalAgricultures += NBH.p_nbAgriculture;
+                totalIndustry_HydrogenUsedForHeating += heatingManagement.getHeatingMethodShare_fr(OL_Sectors.INDUSTRY, OL_GridConnectionHeatingType.HYDROGENBURNER) * NBH.numberOfIndustry;
+                totalHouses += NBH.numberOfHouseholds;
+                totalServices += NBH.numberOfServices;
+                totalIndustries += NBH.numberOfIndustry;
+                totalAgricultures += NBH.numberOfAgriculture;
             }
         }
 
@@ -533,7 +533,7 @@ public class RegionScenarioExport {
     }
 
     private static EAConsumption f_findConsumptionAsset(GridConnection GC, String assetName) {
-        return findFirst(GC.c_consumptionAssets, EA -> EA.getAssetName().equals(assetName));
+        return findFirst(GC.consumptionAssets, EA -> EA.getAssetName().equals(assetName));
     }
 
     private static double f_totalConsumption_kWh(GridConnection GC, String assetName) {

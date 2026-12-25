@@ -19,7 +19,7 @@ public class ChargingManagementGridBalancing implements I_ChargingManagement {
     private TimeParameters timeParameters;
     private double timeStep_h;
     private OL_ChargingAttitude activeChargingType = OL_ChargingAttitude.BALANCE_GRID;
-    private boolean V2GActive = false;
+    private boolean v2gActive = false;
 
     /**
      * Default constructor
@@ -38,17 +38,17 @@ public class ChargingManagementGridBalancing implements I_ChargingManagement {
     }
 
     public void setV2GActive(boolean activateV2G) {
-        this.V2GActive = activateV2G;
-        this.gc.c_electricVehicles.forEach(
+        this.v2gActive = activateV2G;
+        this.gc.electricVehicles.forEach(
                 // NEEDED TO HAVE EV ASSET IN CORRECT assetFlowCatagory
         ev -> ev.setV2GActive(activateV2G));
-        this.gc.c_chargingSessions.forEach(
+        this.gc.chargingSessions.forEach(
                 // NEEDED TO HAVE CS ASSET IN CORRECT assetFlowCatagory
         cs -> cs.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {
-        return this.V2GActive;
+        return this.v2gActive;
     }
 
     public boolean supportsV2G() {
@@ -66,7 +66,7 @@ public class ChargingManagementGridBalancing implements I_ChargingManagement {
      * One of the simplest charging algorithms.
      */
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-        double t_h = timeVariables.getT_h();
+        double t_h = timeVariables.getTime_h();
 
         for (I_ChargingRequest chargeRequest : chargePoint.getCurrentActiveChargingRequests()) {
             double chargeSetpoint_kW = 0;
@@ -75,10 +75,10 @@ public class ChargingManagementGridBalancing implements I_ChargingManagement {
                 // Can be negative if recharging is not needed for
                 .getRemainingChargeDemand_kWh();
             // next trip!
-            GridNode parentNode = gc.p_parentNodeElectric;
+            GridNode parentNode = gc.parentNodeElectric;
             double currentBalanceOnGridNodeWithoutEV_kW =
-                    parentNode.v_currentLoad_kW - parentNode.getCurrentChargingPowerBalancingThisGridNode_kW();
-            double gridNodeLowPassedLoad_kW = parentNode.v_lowPassedLoadFilter_kW;
+                    parentNode.currentLoad_kW - parentNode.getCurrentChargingPowerBalancingThisGridNode_kW();
+            double gridNodeLowPassedLoad_kW = parentNode.lowPassedLoadFilter_kW;
 
             double nextTripStartTime_h = chargeRequest.getLeaveTime_h();
             // Margin to be ready with charging before start of next trip
@@ -96,7 +96,7 @@ public class ChargingManagementGridBalancing implements I_ChargingManagement {
             } else {
                 double flexGain_r_manual = 0.8;
                 double flexGain_r =
-                        // how strongly to 'follow' currentBalanceBeforeEV_kW ->
+                        // how strongly to 'follow' currentBalanceBeforeElectricVehicle_kW ->
                 1 / max(1, (double) parentNode.getCurrentNumberOfChargeRequestsBalancingThisGridNode()) * flexGain_r_manual;
                 // influenced by the amount of charging chargers at this
                 // momment
@@ -105,7 +105,7 @@ public class ChargingManagementGridBalancing implements I_ChargingManagement {
                                 chargeRequest.getRemainingAverageChargingDemand_kW(t_h)
                         + (gridNodeLowPassedLoad_kW - currentBalanceOnGridNodeWithoutEV_kW) * (min(1, flexGain_r))
                 );
-                if (this.V2GActive
+                if (this.v2gActive
                         && chargePoint.getV2GCapable()
                         && chargeRequest.getV2GCapable()
                         && remainingFlexTime_h > 1

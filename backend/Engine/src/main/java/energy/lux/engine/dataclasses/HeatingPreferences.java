@@ -22,8 +22,8 @@ public class HeatingPreferences {
     private double dayTimeSetPoint_degC = 20;
     private double nightTimeSetPoint_degC = 18;
     private double windowOpenSetpoint_degC = 25;
-    private double maxComfortTemperature_degC = dayTimeSetPoint_degC + 3;
-    private double minComfortTemperature_degC = dayTimeSetPoint_degC - 2;
+    private double maximumComfortTemperature_degC = dayTimeSetPoint_degC + 3;
+    private double minimumComfortTemperature_degC = dayTimeSetPoint_degC - 2;
 
     public HeatingPreferences() {
     }
@@ -41,8 +41,8 @@ public class HeatingPreferences {
         this.startOfNightTime_h = startOfNightTime_h;
         this.dayTimeSetPoint_degC = dayTimeSetPoint_degC;
         this.nightTimeSetPoint_degC = nightTimeSetPoint_degC;
-        this.maxComfortTemperature_degC = maxComfortTemperature_degC;
-        this.minComfortTemperature_degC = minComfortTemperature_degC;
+        this.maximumComfortTemperature_degC = maxComfortTemperature_degC;
+        this.minimumComfortTemperature_degC = minComfortTemperature_degC;
         this.windowOpenSetpoint_degC = windowOpenSetpoint_degC;
     }
 
@@ -59,11 +59,11 @@ public class HeatingPreferences {
     }
 
     public void setMaximumComfortTemperature_degC(double maxComfortTemperature_degC) {
-        this.maxComfortTemperature_degC = maxComfortTemperature_degC;
+        this.maximumComfortTemperature_degC = maxComfortTemperature_degC;
     }
 
     public void setMinimumComfortTemperature_degC(double minComfortTemperature_degC) {
-        this.minComfortTemperature_degC = minComfortTemperature_degC;
+        this.minimumComfortTemperature_degC = minComfortTemperature_degC;
     }
 
     public double getStartOfNightTime_h() {
@@ -79,11 +79,11 @@ public class HeatingPreferences {
     }
 
     public double getMaximumComfortTemperature_degC() {
-        return this.maxComfortTemperature_degC;
+        return this.maximumComfortTemperature_degC;
     }
 
     public double getMinimumComfortTemperature_degC() {
-        return this.minComfortTemperature_degC;
+        return this.minimumComfortTemperature_degC;
     }
 
     public double getWindowOpenSetpoint_degc() {
@@ -109,9 +109,9 @@ public class HeatingPreferences {
                 + ", NightTimeSetPoint_degC = "
                 + this.nightTimeSetPoint_degC
                 + ", MaxComfortTemperature_degC = "
-                + this.maxComfortTemperature_degC
+                + this.maximumComfortTemperature_degC
                 + ", MinComfortTemperature_degC = "
-                + this.minComfortTemperature_degC
+                + this.minimumComfortTemperature_degC
                 + ", WindowOpenSetpoint_degC = "
                 + this.windowOpenSetpoint_degC;
     }

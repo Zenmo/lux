@@ -113,7 +113,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
             return;
         }
 
-        // Disconnect from heat grid if connected; v_scenarioMetaData.heatNodeID remains preserved.
+        // Disconnect from heat grid if connected; scenarioMetaData.heatNodeID remains preserved.
         gc.disconnectFromHeatGridNode();
 
         // Remove existing heating asset(s)
@@ -136,7 +136,7 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
         List<I_ProfileAsset> heatDemandAssets = findAll(gc.getAllProfileAssets(), j_ea -> j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT);
 
         if (heatDemandAssets.isEmpty()) {
-            Utilities.traceln("No heating demand asset found for gc:" + gc.p_gridConnectionID);
+            Utilities.traceln("No heating demand asset found for gc:" + gc.gridConnectionID);
         }
 
         // We add each individual peak, not taking simultaneousness into account
@@ -149,12 +149,12 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
 
     private static void addHeatAsset(EnergyModel em, GridConnection gc, OL_GridConnectionHeatingType heatingType, double maxHeatOutputPower_kW) {
         // General parameters
-        TimeParameters timeParameters = em.p_timeParameters;
+        TimeParameters timeParameters = em.timeParameters;
         double efficiency;
         double outputTemperature_degC;
 
         // Heatpump specific parameters
-        double baseTemperature_degC = em.pp_ambientTemperature_degC.getCurrentValue();
+        double baseTemperature_degC = em.ambientTemperatureProfilePointer_degC.getCurrentValue();
         double capacityElectric_kW;
         OL_AmbientTempType ambientTempType;
         double sourceAssetHeatPower_kW = 0;
@@ -162,50 +162,50 @@ public class CompanyHeatingSystemsRadioButton implements I_InputDefImplementatio
 
         switch (heatingType) {
             case GAS_BURNER:
-                efficiency = em.avgc_data.avgEfficiencyGasBurner_fr();
-                outputTemperature_degC = em.avgc_data.avgOutputTemperatureGasBurner_degC();
+                efficiency = em.averageGCData.averageEfficiencyGasBurner_fr();
+                outputTemperature_degC = em.averageGCData.averageOutputTemperatureGasBurner_degC();
                 new EAConversionGasBurner(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 break;
 
             case HYBRID_HEATPUMP:
                 // Add primary heating asset (heatpump)
                 capacityElectric_kW = maxHeatOutputPower_kW / 3; // Contains a 'choice' for sizing.
-                efficiency = em.avgc_data.avgEfficiencyHeatpump_fr();
-                outputTemperature_degC = em.avgc_data.avgOutputTemperatureHybridHeatpump_degC();
+                efficiency = em.averageGCData.averageEfficiencyHeatpump_fr();
+                outputTemperature_degC = em.averageGCData.averageOutputTemperatureHybridHeatpump_degC();
                 ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
                 new EAConversionHeatPump(gc, capacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
 
                 // Add secondary heating asset (gasburner)
-                efficiency = em.avgc_data.avgEfficiencyGasBurner_fr();
-                outputTemperature_degC = em.avgc_data.avgOutputTemperatureGasBurner_degC();
+                efficiency = em.averageGCData.averageEfficiencyGasBurner_fr();
+                outputTemperature_degC = em.averageGCData.averageOutputTemperatureGasBurner_degC();
                 new EAConversionGasBurner(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 break;
 
             case ELECTRIC_HEATPUMP:
                 capacityElectric_kW = maxHeatOutputPower_kW;
-                efficiency = em.avgc_data.avgEfficiencyHeatpump_fr();
-                outputTemperature_degC = em.avgc_data.avgOutputTemperatureElectricHeatpump_degC();
+                efficiency = em.averageGCData.averageEfficiencyHeatpump_fr();
+                outputTemperature_degC = em.averageGCData.averageOutputTemperatureElectricHeatpump_degC();
                 ambientTempType = OL_AmbientTempType.AMBIENT_AIR;
                 new EAConversionHeatPump(gc, capacityElectric_kW, efficiency, timeParameters, outputTemperature_degC, baseTemperature_degC, sourceAssetHeatPower_kW, belowZeroHeatpumpEtaReductionFactor, ambientTempType);
                 break;
 
             case HYDROGENBURNER:
-                efficiency = em.avgc_data.avgEfficiencyHydrogenBurner_fr();
-                outputTemperature_degC = em.avgc_data.avgOutputTemperatureHydrogenBurner_degC();
+                efficiency = em.averageGCData.averageEfficiencyHydrogenBurner_fr();
+                outputTemperature_degC = em.averageGCData.averageOutputTemperatureHydrogenBurner_degC();
                 new EAConversionHydrogenBurner(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 break;
 
             case DISTRICTHEAT:
-                efficiency = em.avgc_data.avgEfficiencyDistrictHeatingDeliverySet_fr();
-                outputTemperature_degC = em.avgc_data.avgOutputTemperatureDistrictHeatingDeliverySet_degC();
+                efficiency = em.averageGCData.averageEfficiencyDistrictHeatingDeliverySet_fr();
+                outputTemperature_degC = em.averageGCData.averageOutputTemperatureDistrictHeatingDeliverySet_degC();
                 new EAConversionHeatDeliverySet(gc, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 HeatingSystemsUtil.connectToSliderHeatGrid(em, gc);
                 break;
 
             case GAS_CHP:
-                efficiency = em.avgc_data.avgEfficiencyCHP_thermal_fr() + em.avgc_data.avgEfficiencyCHP_electric_fr();
-                outputTemperature_degC = em.avgc_data.avgOutputTemperatureCHP_degC();
-                double outputCapacityElectric_kW = (maxHeatOutputPower_kW / em.avgc_data.avgEfficiencyCHP_thermal_fr()) * em.avgc_data.avgEfficiencyCHP_electric_fr();
+                efficiency = em.averageGCData.averageEfficiencyCHPThermal_fr() + em.averageGCData.averageEfficiencyCHPElectric_fr();
+                outputTemperature_degC = em.averageGCData.averageOutputTemperatureCHP_degC();
+                double outputCapacityElectric_kW = (maxHeatOutputPower_kW / em.averageGCData.averageEfficiencyCHPThermal_fr()) * em.averageGCData.averageEfficiencyCHPElectric_fr();
                 new EAConversionGasCHP(gc, outputCapacityElectric_kW, maxHeatOutputPower_kW, efficiency, timeParameters, outputTemperature_degC);
                 break;
         }

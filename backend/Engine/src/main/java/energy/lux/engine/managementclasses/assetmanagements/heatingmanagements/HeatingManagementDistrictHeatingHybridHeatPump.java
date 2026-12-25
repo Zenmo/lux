@@ -87,12 +87,12 @@ public class HeatingManagementDistrictHeatingHybridHeatPump implements I_Heating
         if (!(gc instanceof GCDistrictHeating)) {
             throw new RuntimeException(this.getClass() + " can only be used on GCDistrictHeating connections.");
         }
-        if (gc.c_heatingAssets.size() != 2) {
+        if (gc.heatingAssets.size() != 2) {
             throw new RuntimeException(this.getClass() + " requires a heat pump and a gas burner.");
         }
         this.heatPumpAsset = null;
         this.gasBurnerAsset = null;
-        for (EAConversion asset : gc.c_heatingAssets) {
+        for (EAConversion asset : gc.heatingAssets) {
             if (asset instanceof EAConversionHeatPump hp) {
                 this.heatPumpAsset = hp;
             } else if (asset instanceof EAConversionGasBurner gb) {

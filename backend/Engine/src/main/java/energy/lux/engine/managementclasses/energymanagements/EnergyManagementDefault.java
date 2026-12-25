@@ -55,7 +55,7 @@ public class EnergyManagementDefault implements I_EnergyManagement {
 
     public void manageFlexAssets(TimeVariables timeVariables) {
         if (!isChecked) {
-            this.checkConfiguration(GC.c_flexAssets);
+            this.checkConfiguration(GC.flexAssets);
         }
         // 1. Flex profile management (only default)
         if (this.getExternalAssetManagement(I_FlexProfileManagement.class) != null) {

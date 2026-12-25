@@ -21,7 +21,7 @@ public class RegionCompanyVehiclesUtil {
         double nbCompanyVehiclesOfFuelType = 0;
         double totalNbOfCompanyVehicles = 0;
         for (GCNeighborhood NBH : neighborhoods) {
-            for (I_Vehicle vehicle : NBH.c_vehicleAssets) {
+            for (I_Vehicle vehicle : NBH.vehicleAssets) {
                 if (vehicle.getVehicleType() == OL_VehicleType.VAN || vehicle.getVehicleType() == OL_VehicleType.TRUCK) {
                     totalNbOfCompanyVehicles += vehicle.getVehicleScaling_fr();
                     if (vehicle.getFuelType() == fuelType) {
@@ -57,9 +57,9 @@ public class RegionCompanyVehiclesUtil {
     }
 
     private static void setVehicleScalings(GCNeighborhood GC_NBH, OL_EnergyAssetType electricType, OL_EnergyAssetType hydrogenType, OL_EnergyAssetType fossilFuelType, double[] pctArray) {
-        List<I_Vehicle> all_EVs = findAll(GC_NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == electricType);
-        List<I_Vehicle> all_Hydrogen = findAll(GC_NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == hydrogenType);
-        List<I_Vehicle> all_Diesel = findAll(GC_NBH.c_vehicleAssets, vehicle -> vehicle.getEAType() == fossilFuelType);
+        List<I_Vehicle> all_EVs = findAll(GC_NBH.vehicleAssets, vehicle -> vehicle.getEAType() == electricType);
+        List<I_Vehicle> all_Hydrogen = findAll(GC_NBH.vehicleAssets, vehicle -> vehicle.getEAType() == hydrogenType);
+        List<I_Vehicle> all_Diesel = findAll(GC_NBH.vehicleAssets, vehicle -> vehicle.getEAType() == fossilFuelType);
 
         double totalNbVehicles = 0;
         for (I_Vehicle vehicle : all_EVs) totalNbVehicles += vehicle.getVehicleScaling_fr();

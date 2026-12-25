@@ -25,8 +25,8 @@ class BatteryManagementLocalBalancingTest {
 
     @Test
     void aBatteryBelowHalfFullChargesTowardsIt() {
-        energyModel.p_timeParameters = timeParameters;
-        energyModel.p_timeVariables = new TimeVariables(0, timeParameters);
+        energyModel.timeParameters = timeParameters;
+        energyModel.timeVariables = new TimeVariables(0, timeParameters);
 
         double chargingAtHalfFull_kW = chargingPowerAt(0.5);
         double chargingAtFifthFull_kW = chargingPowerAt(0.2);
@@ -39,17 +39,17 @@ class BatteryManagementLocalBalancingTest {
     private double chargingPowerAt(double stateOfCharge_fr) {
         GCUtility connection = new GCUtility();
         connection.energyModel = energyModel;
-        connection.p_gridConnectionID = "battery at " + stateOfCharge_fr;
+        connection.gridConnectionID = "battery at " + stateOfCharge_fr;
         connection.onCreate();
-        connection.v_liveConnectionMetaData.setCapacities_kW(1000.0, 1000.0, 1000.0);
+        connection.liveConnectionMetaData.setCapacities_kW(1000.0, 1000.0, 1000.0);
         new EAStorageElectric(connection, chargeCapacity_kW, storageCapacity_kWh, 0.9, stateOfCharge_fr, timeParameters);
 
-        new BatteryManagementLocalBalancing(connection, timeParameters).manageBattery(energyModel.p_timeVariables);
+        new BatteryManagementLocalBalancing(connection, timeParameters).manageBattery(energyModel.timeVariables);
 
         return batteryFlow_kW(connection);
     }
 
     private static double batteryFlow_kW(GridConnection connection) {
-        return connection.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
+        return connection.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
     }
 }

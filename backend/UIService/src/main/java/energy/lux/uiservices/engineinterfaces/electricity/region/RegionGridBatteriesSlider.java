@@ -58,7 +58,7 @@ public class RegionGridBatteriesSlider implements I_InputDefImplementation {
     }
 
     public static double gridBatteryCapacity_kWh(GCNeighborhood NBH) {
-        EAStorageElectric GridBattery = (EAStorageElectric) findFirst(NBH.c_storageAssets, EA -> EA instanceof EAStorageElectric);
+        EAStorageElectric GridBattery = (EAStorageElectric) findFirst(NBH.storageAssets, EA -> EA instanceof EAStorageElectric);
         if (GridBattery == null) {
             return 0.0;
         }

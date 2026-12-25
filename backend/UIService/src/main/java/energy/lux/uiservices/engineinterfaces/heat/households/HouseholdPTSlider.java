@@ -69,7 +69,7 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
         }
         long withPT = houses
             .stream()
-            .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW))
+            .filter(x -> x.liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW))
             .count();
         return 100.0 * withPT / nb;
     }
@@ -86,31 +86,31 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
         int nbHouses = houses.size();
         int nbHousesWithPT = (int) houses
             .stream()
-            .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW))
+            .filter(x -> x.liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.ptProductionHeat_kW))
             .count();
         int nbHousesWithPTGoal = roundToInt(PT_pct / 100.0 * nbHouses);
         while (nbHousesWithPTGoal < nbHousesWithPT) {
             // remove excess PT systems
-            GCHouse house = findFirst(houses, x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
+            GCHouse house = findFirst(houses, x -> x.liveAssetsMetaData.activeAssetFlows.contains(
                     OL_AssetFlowCategories.ptProductionHeat_kW
             ));
-            EA ptAsset = findFirst(house.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOTHERMAL);
+            EA ptAsset = findFirst(house.productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOTHERMAL);
             if (ptAsset != null) {
                 ptAsset.removeEnergyAsset();
                 houses.remove(house);
                 orderedPTSystemsHouses.remove(house);
                 orderedPTSystemsHouses.add(0, house);
 
-                if (house.p_heatBuffer != null) {
-                    house.p_heatBuffer.removeEnergyAsset();
+                if (house.heatBuffer != null) {
+                    house.heatBuffer.removeEnergyAsset();
                 }
-                if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
+                if (house.liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
                     EAProduction pvAsset =
-                            findFirst(house.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
+                            findFirst(house.productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
                     if (pvAsset != null) {
                         double newInstalledPVCapacity = min(
-                                house.v_scenarioMetaData.PVPotential_kW,
-                                pvAsset.getCapacityElectric_kW() + em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()
+                                house.scenarioMetaData.pvPotential_kW,
+                                pvAsset.getCapacityElectric_kW() + em.averageGCData.averagePTPanelSize_m2() * em.averageGCData.averagePVPower_kWpm2()
                         );
                         pvAsset.setCapacityElectric_kW(newInstalledPVCapacity);
                     }
@@ -120,7 +120,7 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
             // (stripped traceln: cant find PV asset in house that should have PV asset)
         }
         while (nbHousesWithPTGoal > nbHousesWithPT) {
-            GCHouse house = findFirst(houses, x -> !x.v_liveAssetsMetaData.activeAssetFlows.contains(
+            GCHouse house = findFirst(houses, x -> !x.liveAssetsMetaData.activeAssetFlows.contains(
                     OL_AssetFlowCategories.ptProductionHeat_kW
             ));
             if (house == null) {
@@ -128,15 +128,15 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
                 break;
             } else {
                 String assetName = "Rooftop PT";
-                double installedPTCapacity_kW = em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPTPower_kWpm2();
+                double installedPTCapacity_kW = em.averageGCData.averagePTPanelSize_m2() * em.averageGCData.averagePTPower_kWpm2();
                 // Compensate for pt if it is present (PT verdringt 1 PV-paneel-equivalent)
-                if (house.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
+                if (house.liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW)) {
                     EAProduction pvAsset =
-                            findFirst(house.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
+                            findFirst(house.productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
                     if (pvAsset != null) {
                         double newInstalledPVCapacity = max(
                                 0,
-                                pvAsset.getCapacityElectric_kW() - em.avgc_data.avgPTPanelSize_m2() * em.avgc_data.avgPVPower_kWpm2()
+                                pvAsset.getCapacityElectric_kW() - em.averageGCData.averagePTPanelSize_m2() * em.averageGCData.averagePVPower_kWpm2()
                         );
                         pvAsset.setCapacityElectric_kW(newInstalledPVCapacity);
                     }
@@ -147,26 +147,26 @@ public class HouseholdPTSlider implements I_InputDefImplementation {
                         assetName,
                         OL_EnergyCarriers.HEAT,
                         installedPTCapacity_kW,
-                        em.p_timeParameters,
-                        em.pp_PVProduction35DegSouth_fr
+                        em.timeParameters,
+                        em.pvProduction35DegreesSouthProfilePointer_fr
                 );
                 // Warmtebuffer-parameters
                 // For now no loss factor
                 double lossFactor_WpK = 0;
-                double minTemperature_degC = em.avgc_data.avgMinHeatBufferTemperature_degC();
-                double maxTemperature_degC = em.avgc_data.avgMaxHeatBufferTemperature_degC();
+                double minTemperature_degC = em.averageGCData.averageMinimumHeatBufferTemperature_degC();
+                double maxTemperature_degC = em.averageGCData.averageMaximumHeatBufferTemperature_degC();
                 double initialTemperature_degC = (minTemperature_degC + maxTemperature_degC) / 2;
                 double setTemperature_degC = initialTemperature_degC;
-                double heatBufferStorageCapacity_m3 = em.avgc_data.avgHeatBufferWaterVolumePerPTSurface_m3pm2() * installedPTCapacity_kW / em.avgc_data.avgPTPower_kWpm2();
+                double heatBufferStorageCapacity_m3 = em.averageGCData.averageHeatBufferWaterVolumePerPTSurface_m3pm2() * installedPTCapacity_kW / em.averageGCData.averagePTPower_kWpm2();
                 double heatCapacity_JpK =
-                        em.avgc_data.waterHeatCapacity_JpkgK() * (heatBufferStorageCapacity_m3 * em.avgc_data.waterDensity_kgpm3());
+                        em.averageGCData.waterHeatCapacity_JpkgK() * (heatBufferStorageCapacity_m3 * em.averageGCData.waterDensity_kgpm3());
 
                 new EAStorageHeat(
                         house,
                         OL_EnergyAssetType.STORAGE_HEAT,
                         installedPTCapacity_kW,
                         lossFactor_WpK,
-                        em.p_timeParameters,
+                        em.timeParameters,
                         initialTemperature_degC,
                         minTemperature_degC,
                         maxTemperature_degC,

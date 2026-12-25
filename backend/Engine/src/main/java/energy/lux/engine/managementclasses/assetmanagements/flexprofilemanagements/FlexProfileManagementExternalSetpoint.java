@@ -60,7 +60,7 @@ public class FlexProfileManagementExternalSetpoint implements I_FlexProfileManag
     }
 
     public void manageFlexProfiles(TimeVariables timeVariables) {
-        for (EAFlexProfile flexProfile : gc.c_flexProfileAssets) {
+        for (EAFlexProfile flexProfile : gc.flexProfileAssets) {
             gc.updateFlexAssetFlows(flexProfile, getFlexProfileSetpoint_fr(flexProfile.getEnergyCarrier()), timeVariables);
         }
         // Reset the setpoints again.

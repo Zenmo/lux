@@ -72,10 +72,10 @@ public class RegionHeatingTypeUtil {
 
     private static int nbConnections(GCNeighborhood NBH, OL_Sectors sector) {
         return switch (sector) {
-            case HOUSEHOLDS -> NBH.p_nbHouseholds;
-            case SERVICES -> NBH.p_nbServices;
-            case INDUSTRY -> NBH.p_nbIndustry;
-            case AGRICULTURE -> NBH.p_nbAgriculture;
+            case HOUSEHOLDS -> NBH.numberOfHouseholds;
+            case SERVICES -> NBH.numberOfServices;
+            case INDUSTRY -> NBH.numberOfIndustry;
+            case AGRICULTURE -> NBH.numberOfAgriculture;
             default -> throw new IllegalArgumentException("No number of connections for sector: " + sector);
         };
     }

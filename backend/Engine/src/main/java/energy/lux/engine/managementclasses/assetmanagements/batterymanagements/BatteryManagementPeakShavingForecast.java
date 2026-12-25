@@ -27,7 +27,7 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
     private GridConnection parentGC;
     private Agent target = parentGC;
     private OL_ResultScope targetType = OL_ResultScope.GRIDCONNECTION;
-    List<GridConnection> c_targetGridConnections = new ArrayList<GridConnection>();
+    List<GridConnection> targetGridConnections = new ArrayList<GridConnection>();
     Map<String, I_HeatingAsset> heatingAssets = new HashMap<>();
     // Maps GridConnectionID to heatingAsset
     private TimeParameters timeParameters;
@@ -52,18 +52,18 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
         // This management is not able to forecast other flex assets. The only exception is a heating
         // asset that follows a profile.
         heatingAssets.clear();
-        for (GridConnection gc : c_targetGridConnections) {
+        for (GridConnection gc : targetGridConnections) {
             EAFlex heatingAsset = null;
-            for (EAFlex flexAsset : gc.c_flexAssets) {
-                if (flexAsset == parentGC.p_batteryAsset) {
+            for (EAFlex flexAsset : gc.flexAssets) {
+                if (flexAsset == parentGC.batteryAsset) {
                     continue;
                 } else if (flexAsset instanceof I_HeatingAsset && heatingAsset == null) {
                     heatingAsset = flexAsset;
-                    heatingAssets.put(gc.p_gridConnectionID, (I_HeatingAsset) heatingAsset);
+                    heatingAssets.put(gc.gridConnectionID, (I_HeatingAsset) heatingAsset);
                 } else {
                     throw new RuntimeException(
                             "BatteryManagementPeakShavingForecast does not support other flex assets, multiple flex assets found in GC: "
-                            + gc.p_gridConnectionID
+                            + gc.gridConnectionID
                     );
                 }
             }
@@ -71,9 +71,9 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
     }
 
     public void manageBattery(TimeVariables timeVariables) {
-        if (parentGC.p_batteryAsset != null && parentGC.p_batteryAsset.getStorageCapacity_kWh() > 0) {
+        if (parentGC.batteryAsset != null && parentGC.batteryAsset.getStorageCapacity_kWh() > 0) {
             if (this.target == null) {
-                parentGC.updateFlexAssetFlows(parentGC.p_batteryAsset, 0.0, timeVariables);
+                parentGC.updateFlexAssetFlows(parentGC.batteryAsset, 0.0, timeVariables);
                 return;
             }
             int index = roundToInt(timeVariables.getTimeOfDay_h() / timeParameters.getTimeStep_h());
@@ -81,8 +81,8 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
                 this.batteryChargingSchedule_kW = this.calculateBatteryChargingSchedule(timeVariables);
             }
             parentGC.updateFlexAssetFlows(
-                    parentGC.p_batteryAsset,
-                    this.batteryChargingSchedule_kW[index] / parentGC.p_batteryAsset.getCapacityElectric_kW(),
+                    parentGC.batteryAsset,
+                    this.batteryChargingSchedule_kW[index] / parentGC.batteryAsset.getCapacityElectric_kW(),
                     timeVariables
             );
         }
@@ -95,18 +95,18 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
         } else if (agent == this.parentGC) {
             target = agent;
             this.targetType = OL_ResultScope.GRIDCONNECTION;
-            c_targetGridConnections = new ArrayList<GridConnection>();
-            c_targetGridConnections.add((GridConnection) target);
+            targetGridConnections = new ArrayList<GridConnection>();
+            targetGridConnections.add((GridConnection) target);
         } else if (agent instanceof GridNode) {
             target = agent;
             this.targetType = OL_ResultScope.GRIDNODE;
-            c_targetGridConnections = new ArrayList<GridConnection>(((GridNode) target)
+            targetGridConnections = new ArrayList<GridConnection>(((GridNode) target)
                 .getAllLowerLevelConnectedGridConnections()
             );
         } else if (agent instanceof EnergyCoop) {
             target = agent;
             this.targetType = OL_ResultScope.ENERGYCOOP;
-            c_targetGridConnections = new ArrayList<GridConnection>(((EnergyCoop) target)
+            targetGridConnections = new ArrayList<GridConnection>(((EnergyCoop) target)
                 .getAllChildMemberGridConnections()
             );
         } else {
@@ -125,8 +125,8 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
                 + parentGC
                 + ", target: "
                 + target
-                + ", c_targetGridConnections: "
-                + c_targetGridConnections;
+                + ", targetGridConnections: "
+                + targetGridConnections;
     }
 
     // Get parentagent
@@ -145,7 +145,7 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
    */
     private double[] getNettoBalanceForecast_kW(TimeVariables timeVariables) {
         double[] nettoBalanceTotal_kW = new double[roundToInt(24 / timeParameters.getTimeStep_h())];
-        double timeAtStartForecast_h = timeVariables.getT_h();
+        double timeAtStartForecast_h = timeVariables.getTime_h();
         int indexAtStartForecast = roundToInt(timeAtStartForecast_h / timeParameters.getTimeStep_h());
 
         List<EAProfile> electricityProfiles = new ArrayList<>();
@@ -153,13 +153,13 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
         Map<String, List<EAProfile>> // Key = GC ID. Because the heating asset is relevant this is stored
         heatProfiles = new HashMap<>();
         // seperately for each GC
-        for (GridConnection gc : c_targetGridConnections) {
+        for (GridConnection gc : targetGridConnections) {
             electricityProfiles.addAll(
-                    findAll(gc.c_profileAssets, j_ea -> j_ea.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)
+                    findAll(gc.profileAssets, j_ea -> j_ea.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)
             );
             List<EAProfile> heatDemandProfiles = new ArrayList<>();
-            heatDemandProfiles.addAll(findAll(gc.c_profileAssets, j_ea -> j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT));
-            heatProfiles.put(gc.p_gridConnectionID, heatDemandProfiles);
+            heatDemandProfiles.addAll(findAll(gc.profileAssets, j_ea -> j_ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT));
+            heatProfiles.put(gc.gridConnectionID, heatDemandProfiles);
         }
 
         for (EAProfile profile : electricityProfiles) {
@@ -174,20 +174,20 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
             }
         }
 
-        ProfilePointer ambientTemperatures = this.parentGC.energyModel.pp_ambientTemperature_degC;
+        ProfilePointer ambientTemperatures = this.parentGC.energyModel.ambientTemperatureProfilePointer_degC;
 
-        for (GridConnection gc : c_targetGridConnections) {
-            I_HeatingAsset heatingAsset = this.heatingAssets.get(gc.p_gridConnectionID);
+        for (GridConnection gc : targetGridConnections) {
+            I_HeatingAsset heatingAsset = this.heatingAssets.get(gc.gridConnectionID);
             if (heatingAsset != null
                     && ((EA) heatingAsset).getActiveConsumptionEnergyCarriers().contains(OL_EnergyCarriers.ELECTRICITY)) {
-                for (EAProfile profile : heatProfiles.get(gc.p_gridConnectionID)) {
+                for (EAProfile profile : heatProfiles.get(gc.gridConnectionID)) {
                     for (int i = 0; i < nettoBalanceTotal_kW.length; i++) {
                         double t = timeAtStartForecast_h + i * timeParameters.getTimeStep_h();
                         double efficiency = 1.0;
                         if (heatingAsset instanceof EAConversionElectricHeater electricHeater) {
                             efficiency = electricHeater.getEta_r();
                         } else if (heatingAsset instanceof EAConversionHeatPump heatPump) {
-                            // TODO: Fix this for other ambientTempTypes
+                            // TODO: Fix this for other ambientTemperatureTypes
                             efficiency = heatPump.calculateCoefficientOfPerformance(
                                     heatPump.getOutputTemperature_degC(),
                                     ambientTemperatures.getValue(t)
@@ -195,7 +195,7 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
                         } else {
                             throw new RuntimeException(
                                     "Unknown heating asset type in BatteryManagementPeakShavingForecast, GC with ID: "
-                                    + gc.p_gridConnectionID
+                                    + gc.gridConnectionID
                                     + " has a heating asset of type: "
                                     + heatingAsset.getClass()
                             );
@@ -219,7 +219,7 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
         double totalExport_kWh = 0;
         for (int i = 0; i < nettoBalanceTotal_kW.length; i++) {
             if (nettoBalanceTotal_kW[i] < 0) {
-                totalExport_kWh += min(parentGC.p_batteryAsset.getCapacityElectric_kW(), -nettoBalanceTotal_kW[i]) * timeParameters.getTimeStep_h();
+                totalExport_kWh += min(parentGC.batteryAsset.getCapacityElectric_kW(), -nettoBalanceTotal_kW[i]) * timeParameters.getTimeStep_h();
             }
         }
         // Flatten the morning net balance while charging
@@ -232,7 +232,7 @@ public class BatteryManagementPeakShavingForecast implements I_BatteryManagement
 
         double batteryEnergyNeeded_kWh = max(
                 0,
-                (parentGC.p_batteryAsset.getStorageCapacity_kWh() * (1 - parentGC.p_batteryAsset.getCurrentStateOfCharge_fr())) / parentGC.p_batteryAsset.getChargingEfficiency_r() - totalExport_kWh
+                (parentGC.batteryAsset.getStorageCapacity_kWh() * (1 - parentGC.batteryAsset.getCurrentStateOfCharge_fr())) / parentGC.batteryAsset.getChargingEfficiency_r() - totalExport_kWh
         );
         double averageDailyConsumption_kW = (totalDailyImport_kWh + batteryEnergyNeeded_kWh) / amountOfHoursInADay;
         // If 24 hours

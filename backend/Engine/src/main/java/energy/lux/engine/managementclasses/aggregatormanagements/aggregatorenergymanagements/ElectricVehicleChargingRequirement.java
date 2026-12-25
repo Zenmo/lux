@@ -13,7 +13,7 @@ import java.util.List;
  */
 public class ElectricVehicleChargingRequirement {
     private final TimeParameters timeParameters;
-    private final double[] requiredSOC_kWh;
+    private final double[] requiredStateOfCharge_kWh;
 
     public ElectricVehicleChargingRequirement(
             List<ElectricVehicleTrip> trips,
@@ -34,7 +34,7 @@ public class ElectricVehicleChargingRequirement {
                 timeStep_h,
                 timeStepsInRun
         );
-        this.requiredSOC_kWh = workOutBackwards(run, vehicle, timeStep_h);
+        this.requiredStateOfCharge_kWh = workOutBackwards(run, vehicle, timeStep_h);
     }
 
     /**
@@ -52,8 +52,8 @@ public class ElectricVehicleChargingRequirement {
             ));
         }
         double[] required_kWh = new double[timeSteps];
-        for (int i = 0; i < timeSteps && firstTimeStep + i < requiredSOC_kWh.length; i++) {
-            required_kWh[i] = requiredSOC_kWh[firstTimeStep + i];
+        for (int i = 0; i < timeSteps && firstTimeStep + i < requiredStateOfCharge_kWh.length; i++) {
+            required_kWh[i] = requiredStateOfCharge_kWh[firstTimeStep + i];
         }
         return required_kWh;
     }
@@ -73,7 +73,7 @@ public class ElectricVehicleChargingRequirement {
         int last = required_kWh.length - 1;
         required_kWh[last] = limitToBattery(departureTarget_kWh[last], vehicle);
         for (int i = last - 1; i >= 0; i--) {
-            double chargeable_kWh = chargeable[i + 1] ? vehicle.maxPower_kW() * timeStep_h : 0;
+            double chargeable_kWh = chargeable[i + 1] ? vehicle.maximumPower_kW() * timeStep_h : 0;
             double carried_kWh = required_kWh[i + 1] - chargeable_kWh + tripEnergy_kWh[i + 1];
             required_kWh[i] = limitToBattery(Math.max(departureTarget_kWh[i], carried_kWh), vehicle);
         }

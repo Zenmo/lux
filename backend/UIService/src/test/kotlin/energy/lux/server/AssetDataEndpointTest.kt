@@ -39,28 +39,28 @@ class AssetDataEndpointTest {
 
     private fun GridConnection.placePV(capacity_kW: Double) {
         val profile = ProfilePointer(null, null, 0.25, 0.0, OL_ProfileUnits.NORMALIZEDPOWER)
-        c_productionAssets.add(
+        productionAssets.add(
             EAProduction(noOwner, OL_EnergyAssetType.PHOTOVOLTAIC, null, OL_EnergyCarriers.ELECTRICITY, capacity_kW, null, profile)
         )
     }
 
     private fun EnergyModel.addConnection(id: String, installedPV_kW: Double, active: Boolean = true): GridConnection =
         addGridConnection().also {
-            it.p_gridConnectionID = id
-            it.v_isActive = active
+            it.gridConnectionID = id
+            it.isActive = active
             if (installedPV_kW > 0) it.placePV(installedPV_kW)
-            if (active) c_gridConnections.add(it)
+            if (active) gridConnections.add(it)
         }
 
     private fun EnergyModel.underGridNode(connection: GridConnection, profileType: OL_GridNodeProfileLoaderType) {
-        connection.p_parentNodeElectric = addGridNode().also { it.p_profileType = profileType }
+        connection.parentNodeElectric = addGridNode().also { it.profileType = profileType }
     }
 
     private fun EnergyModel.addBuilding(id: String, vararg connections: GridConnection) {
         val building = addGISBuilding()
-        building.p_id = id
-        building.p_GISObjectType = OL_GISObjectType.BUILDING
-        connections.forEach { building.c_containedGridConnections.add(it) }
+        building.id = id
+        building.gisObjectType = OL_GISObjectType.BUILDING
+        connections.forEach { building.containedGridConnections.add(it) }
     }
 
     private fun get(em: EnergyModel): AssetDataResponse {
@@ -124,10 +124,10 @@ class AssetDataEndpointTest {
         // PV on the connection. The map still has to show that the roof has panels.
         val em = EnergyModel()
         val netLoad = em.addConnection("GC-1", 0.0)
-        netLoad.v_scenarioMetaData.initialPV_kW = 4.0
+        netLoad.scenarioMetaData.initialPV_kW = 4.0
         em.underGridNode(netLoad, OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC)
         val includePv = em.addConnection("GC-2", 0.0)
-        includePv.v_scenarioMetaData.initialPV_kW = 2.5
+        includePv.scenarioMetaData.initialPV_kW = 2.5
         em.underGridNode(includePv, OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC)
         em.addBuilding("PAND-1", netLoad, includePv)
 
@@ -142,7 +142,7 @@ class AssetDataEndpointTest {
         // PV placed later, by a slider for instance, is not in the measured load.
         val em = EnergyModel()
         val connection = em.addConnection("GC-1", 3.0)
-        connection.v_scenarioMetaData.initialPV_kW = 4.0
+        connection.scenarioMetaData.initialPV_kW = 4.0
         em.underGridNode(connection, OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC)
         em.addBuilding("PAND-1", connection)
 
@@ -160,7 +160,7 @@ class AssetDataEndpointTest {
         val excludePv = em.addConnection("GC-2", 0.0)
         em.underGridNode(excludePv, OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS)
         val withoutGridNode = em.addConnection("GC-3", 0.0)
-        listOf(noProfile, excludePv, withoutGridNode).forEach { it.v_scenarioMetaData.initialPV_kW = 4.0 }
+        listOf(noProfile, excludePv, withoutGridNode).forEach { it.scenarioMetaData.initialPV_kW = 4.0 }
         em.addBuilding("PAND-1", noProfile, excludePv, withoutGridNode)
 
         val body = get(em)

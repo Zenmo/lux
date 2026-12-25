@@ -9,22 +9,22 @@ import java.util.List;
 public class GCNeighborhood extends GridConnection {
 
     //Additional Info
-    public String p_municipalityCode;
+    public String municipalityCode;
     public double surfaceAreaLand_ha;
 
-    public int p_nbHouseholds;
-    public int p_nbCompaniesTotal;
-    public int p_nbServices;
-    public int p_nbIndustry;
-    public int p_nbAgriculture;
+    public int numberOfHouseholds;
+    public int numberOfCompaniesTotal;
+    public int numberOfServices;
+    public int numberOfIndustry;
+    public int numberOfAgriculture;
 
     //Assets
-    public EAConversionGasCHP p_chpAsset;
+    public EAConversionGasCHP chpAsset;
 
     //Slider starting points
     public List<EAProduction> existingSolarfarms = new ArrayList<>();
     public List<EAProduction> existingWindfarms = new ArrayList<>();
-    public int v_nbCurrentHouseholdsWithBattery;
+    public int numberOfCurrentHouseholdsWithBattery;
     public double householdsWithBattery_pct;
     //Size of one home battery (the neighbourhood battery holds all of them)
     public double batteryStoragePerHousehold_kWh;

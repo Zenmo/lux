@@ -36,7 +36,7 @@ public class CustomGcRemoveAllButton implements I_InputDefImplementation {
 
     public static void removeAll(EnergyModel energyModel, List<GridConnection> drawnAssets) {
         for (GridConnection gc : drawnAssets) {
-            CustomGcRemoveButton.remove(energyModel, gc.p_gridConnectionID);
+            CustomGcRemoveButton.remove(energyModel, gc.gridConnectionID);
         }
     }
 }

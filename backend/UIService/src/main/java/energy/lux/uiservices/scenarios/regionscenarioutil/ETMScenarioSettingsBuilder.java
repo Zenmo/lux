@@ -28,7 +28,7 @@ public final class ETMScenarioSettingsBuilder {
 	public static Map<String, GCNBHScenarioSettings> build(ETMScenarioData etm, Collection<GCNeighborhood> neighborhoods, AverageGCData avgc_data) {
 		Map<String, GCNBHScenarioSettings> settings = new LinkedHashMap<>();
 		for (GCNeighborhood nbh : neighborhoods) {
-			settings.put(nbh.p_gridConnectionID, build(nbh, neighborhoods, etm, avgc_data));
+			settings.put(nbh.gridConnectionID, build(nbh, neighborhoods, etm, avgc_data));
 		}
 		return settings;
 	}
@@ -233,10 +233,10 @@ public final class ETMScenarioSettingsBuilder {
 		} else if (etm.transport_car_using_electricity_custom_profile_charging_share() > 0) {
 			chargingAttitude = OL_ChargingAttitude.BALANCE_LOCAL;
 		}
-		double householdBatteries = nbh.p_nbHouseholds * dwellingFactor * etm.households_flexibility_p2p_electricity_market_penetration() / 100;
+		double householdBatteries = nbh.numberOfHouseholds * dwellingFactor * etm.households_flexibility_p2p_electricity_market_penetration() / 100;
 		double totalHouseholdBatteryCapacity_kWh = householdBatteries * etm.getHouseholdBatteryStorage_kWh();
 		//MV and flow batteries of the ETM, divided over the neighbourhoods by share of households (as in the AnyLogic model).
-		double households_share = shareOf(nbh, scope, x -> x.p_nbHouseholds);
+		double households_share = shareOf(nbh, scope, x -> x.numberOfHouseholds);
 		double gridBatteryCapacity_kWh = households_share * etm.getMVBatteryStorage_kWh();
 		double gridBatteryPower_kW = households_share * etm.getMVBatteryPower_kW();
 		double gridBatteryRoundTripEfficiency_fr = etm.getMVBatteryRoundTripEfficiency_fr();
@@ -274,7 +274,7 @@ public final class ETMScenarioSettingsBuilder {
 	static double baseLoad_kW(GCNeighborhood nbh, double dwellingFactor) {
 		double avgCompanyBaseLoad_kW = 1;
 		double avgHouseholdBaseLoad_kW = 0.5;
-		return nbh.p_nbHouseholds * dwellingFactor * avgHouseholdBaseLoad_kW + nbh.p_nbCompaniesTotal * avgCompanyBaseLoad_kW;
+		return nbh.numberOfHouseholds * dwellingFactor * avgHouseholdBaseLoad_kW + nbh.numberOfCompaniesTotal * avgCompanyBaseLoad_kW;
 	}
 
 	/** The feed-in capacity for this production: the larger of the wind and 34% of the solar, minus the base load, at least 100 kW. */
@@ -346,7 +346,7 @@ public final class ETMScenarioSettingsBuilder {
 	private static double vehicleCount(GCNeighborhood nbh, OL_EnergyAssetType... vehicleTypes) {
 		List<OL_EnergyAssetType> types = Arrays.asList(vehicleTypes);
 		double count = 0;
-		for (I_Vehicle vehicle : nbh.c_vehicleAssets) {
+		for (I_Vehicle vehicle : nbh.vehicleAssets) {
 			if (types.contains(vehicle.getEAType())) {
 				count += vehicle.getVehicleScaling_fr();
 			}
@@ -433,7 +433,7 @@ public final class ETMScenarioSettingsBuilder {
 
 	private static double clampSavings(double savings_fr, String fieldName, GCNeighborhood nbh) {
 		if (savings_fr < 0 || savings_fr > 1) {
-			traceln("ERROR- " + fieldName + " for " + nbh.p_gridConnectionID + " out of [0,1] range: " + savings_fr + " -- clamping");
+			traceln("ERROR- " + fieldName + " for " + nbh.gridConnectionID + " out of [0,1] range: " + savings_fr + " -- clamping");
 			return Math.max(0, Math.min(1, savings_fr));
 		}
 		return savings_fr;

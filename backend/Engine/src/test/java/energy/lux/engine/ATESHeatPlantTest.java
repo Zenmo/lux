@@ -29,75 +29,75 @@ import org.junit.jupiter.api.Test;
  * flow categories, and stops the run when it cannot follow the network.
  */
 public class ATESHeatPlantTest {
-    private static final TimeParameters TIME_PARAMS = new TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
-    private static final double TOL = 1e-6;
+    private static final TimeParameters TIME_PARAMETERS = new TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
+    private static final double TOLERANCE = 1e-6;
 
     /** A plant with an ATES on a heat network with one house, whose heat demand the tests set directly. */
-    private record Network(EnergyModel em, TimeVariables tv, GCHouse house, GCDistrictHeating plant) {
+    private record Network(EnergyModel energyModel, TimeVariables timeVariables, GCHouse house, GCDistrictHeating plant) {
         void houseAsks(double heat_kW) {
-            house.fm_currentBalanceFlows_kW.put(OL_EnergyCarriers.HEAT, heat_kW);
-            plant.fm_currentAssetFlows_kW.clear();
+            house.currentBalanceFlowsMap_kW.put(OL_EnergyCarriers.HEAT, heat_kW);
+            plant.currentAssetFlowsMap_kW.clear();
         }
     }
 
     @Test
     void theAtesGivesWhatTheNetworkAsksAndBooksItAsHeatOutOfTheAtes() {
         Network net = network();
-        EAStorageHeatATES ates = new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
+        EAStorageHeatATES ates = new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMETERS);
         var management = management(net.plant());
 
         net.houseAsks(500.0);
-        management.manageHeating(net.tv());
-        assertEquals(-500.0, ates.getLastFlows().get(OL_EnergyCarriers.HEAT), TOL);
-        assertEquals(500.0, net.plant().fm_currentAssetFlows_kW.get(OL_AssetFlowCategories.heatOutOfATES_kW), TOL);
-        assertEquals(0.0, net.plant().fm_currentAssetFlows_kW.get(OL_AssetFlowCategories.heatIntoATES_kW), TOL);
+        management.manageHeating(net.timeVariables());
+        assertEquals(-500.0, ates.getLastFlows().get(OL_EnergyCarriers.HEAT), TOLERANCE);
+        assertEquals(500.0, net.plant().currentAssetFlowsMap_kW.get(OL_AssetFlowCategories.heatOutOfATES_kW), TOLERANCE);
+        assertEquals(0.0, net.plant().currentAssetFlowsMap_kW.get(OL_AssetFlowCategories.heatIntoATES_kW), TOLERANCE);
         // A quarter of an hour at 500 kW.
-        assertEquals(10_000.0 - 125.0, ates.getRemainingHeatStorageHeat_kWh(), TOL);
+        assertEquals(10_000.0 - 125.0, ates.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
 
         // Without demand it does nothing.
         net.houseAsks(0.0);
-        management.manageHeating(net.tv());
-        assertEquals(0.0, ates.getLastFlows().get(OL_EnergyCarriers.HEAT), TOL);
-        assertEquals(10_000.0 - 125.0, ates.getRemainingHeatStorageHeat_kWh(), TOL);
+        management.manageHeating(net.timeVariables());
+        assertEquals(0.0, ates.getLastFlows().get(OL_EnergyCarriers.HEAT), TOLERANCE);
+        assertEquals(10_000.0 - 125.0, ates.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
     }
 
     @Test
     void theAtesTakesInWhatTheNetworkHasToSpare() {
         Network net = network();
-        EAStorageHeatATES ates = new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 0.5, TIME_PARAMS);
+        EAStorageHeatATES ates = new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 0.5, TIME_PARAMETERS);
         var management = management(net.plant());
 
         net.houseAsks(-200.0);
-        management.manageHeating(net.tv());
-        assertEquals(200.0, ates.getLastFlows().get(OL_EnergyCarriers.HEAT), TOL);
-        assertEquals(200.0, net.plant().fm_currentAssetFlows_kW.get(OL_AssetFlowCategories.heatIntoATES_kW), TOL);
-        assertEquals(0.0, net.plant().fm_currentAssetFlows_kW.get(OL_AssetFlowCategories.heatOutOfATES_kW), TOL);
-        assertEquals(5_000.0 + 50.0, ates.getRemainingHeatStorageHeat_kWh(), TOL);
+        management.manageHeating(net.timeVariables());
+        assertEquals(200.0, ates.getLastFlows().get(OL_EnergyCarriers.HEAT), TOLERANCE);
+        assertEquals(200.0, net.plant().currentAssetFlowsMap_kW.get(OL_AssetFlowCategories.heatIntoATES_kW), TOLERANCE);
+        assertEquals(0.0, net.plant().currentAssetFlowsMap_kW.get(OL_AssetFlowCategories.heatOutOfATES_kW), TOLERANCE);
+        assertEquals(5_000.0 + 50.0, ates.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
     }
 
     @Test
     void theRunStopsWhenTheAtesCannotFollowTheNetwork() {
         // More power than the ATES has.
         Network tooMuch = network();
-        new EAStorageHeatATES(tooMuch.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
+        new EAStorageHeatATES(tooMuch.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMETERS);
         var tooMuchManagement = management(tooMuch.plant());
         tooMuch.houseAsks(1200.0);
-        assertThrows(RuntimeException.class, () -> tooMuchManagement.manageHeating(tooMuch.tv()));
+        assertThrows(RuntimeException.class, () -> tooMuchManagement.manageHeating(tooMuch.timeVariables()));
 
         // Run empty: 500 kW for a quarter of an hour is 125 kWh, the ATES holds 100.
         Network empty = network();
-        new EAStorageHeatATES(empty.plant(), 1000.0, 100.0, 15.0, 1.0, TIME_PARAMS);
+        new EAStorageHeatATES(empty.plant(), 1000.0, 100.0, 15.0, 1.0, TIME_PARAMETERS);
         var emptyManagement = management(empty.plant());
         empty.houseAsks(500.0);
-        RuntimeException ranEmpty = assertThrows(RuntimeException.class, () -> emptyManagement.manageHeating(empty.tv()));
+        RuntimeException ranEmpty = assertThrows(RuntimeException.class, () -> emptyManagement.manageHeating(empty.timeVariables()));
         assertTrue(ranEmpty.getMessage().contains("empty"), ranEmpty.getMessage());
 
         // Full, while the network has heat to spare.
         Network full = network();
-        new EAStorageHeatATES(full.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
+        new EAStorageHeatATES(full.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMETERS);
         var fullManagement = management(full.plant());
         full.houseAsks(-200.0);
-        RuntimeException ranFull = assertThrows(RuntimeException.class, () -> fullManagement.manageHeating(full.tv()));
+        RuntimeException ranFull = assertThrows(RuntimeException.class, () -> fullManagement.manageHeating(full.timeVariables()));
         assertTrue(ranFull.getMessage().contains("full"), ranFull.getMessage());
     }
 
@@ -106,27 +106,27 @@ public class ATESHeatPlantTest {
         Network noAtes = network();
         var noAtesManagement = management(noAtes.plant());
         noAtes.houseAsks(100.0);
-        assertThrows(RuntimeException.class, () -> noAtesManagement.manageHeating(noAtes.tv()));
+        assertThrows(RuntimeException.class, () -> noAtesManagement.manageHeating(noAtes.timeVariables()));
 
         Network withBurner = network();
-        new EAStorageHeatATES(withBurner.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
-        new EAConversionGasBurner(withBurner.plant(), 500.0, 0.9, TIME_PARAMS, 70.0);
+        new EAStorageHeatATES(withBurner.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMETERS);
+        new EAConversionGasBurner(withBurner.plant(), 500.0, 0.9, TIME_PARAMETERS, 70.0);
         var withBurnerManagement = management(withBurner.plant());
         withBurner.houseAsks(100.0);
-        assertThrows(RuntimeException.class, () -> withBurnerManagement.manageHeating(withBurner.tv()));
+        assertThrows(RuntimeException.class, () -> withBurnerManagement.manageHeating(withBurner.timeVariables()));
 
         assertThrows(RuntimeException.class, () -> new HeatingManagementDistrictHeatingATES(
-                withBurner.plant(), TIME_PARAMS, OL_GridConnectionHeatingType.GAS_BURNER));
+                withBurner.plant(), TIME_PARAMETERS, OL_GridConnectionHeatingType.GAS_BURNER));
     }
 
     @Test
     void bothCategoriesAreActiveAndTheAtesHasItsOwnAssetType() {
         Network net = network();
-        new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
+        new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMETERS);
 
         // Like the batteries: the asset names one category, the other comes along.
-        assertTrue(net.plant().v_liveData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.heatIntoATES_kW));
-        assertTrue(net.plant().v_liveData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.heatOutOfATES_kW));
+        assertTrue(net.plant().liveData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.heatIntoATES_kW));
+        assertTrue(net.plant().liveData.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.heatOutOfATES_kW));
         AssetsMetaData updated = new AssetsMetaData();
         updated.updateActiveAssetData(new ArrayList<GridConnection>(List.of(net.plant())));
         assertTrue(updated.activeAssetFlows.contains(OL_AssetFlowCategories.heatIntoATES_kW));
@@ -136,44 +136,44 @@ public class ATESHeatPlantTest {
         AssetsMetaData saved = new AssetsMetaData();
         saved.saveActiveAssetAndCapacities(new ArrayList<GridConnection>(List.of(net.plant())));
         assertFalse(saved.getActiveAssets().contains(OL_EnergyAssetType.STORAGE_HEAT));
-        assertEquals(1000.0, saved.getActiveAssetCapacity_kW(OL_EnergyAssetType.STORAGE_HEAT_ATES), TOL);
+        assertEquals(1000.0, saved.getActiveAssetCapacity_kW(OL_EnergyAssetType.STORAGE_HEAT_ATES), TOLERANCE);
         assertEquals(10_000.0, saved.getActiveAssetStorageCapacity_kWh(OL_EnergyAssetType.STORAGE_HEAT_ATES), 1e-6);
     }
 
     @Test
     void theAtesStartsAgainFromItsInitialStateOfChargeAfterAReset() {
         Network net = network();
-        EAStorageHeatATES ates = new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMS);
+        EAStorageHeatATES ates = new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.0, TIME_PARAMETERS);
         var management = management(net.plant());
         net.houseAsks(800.0);
-        management.manageHeating(net.tv());
-        assertEquals(10_000.0 - 200.0, ates.getRemainingHeatStorageHeat_kWh(), TOL);
+        management.manageHeating(net.timeVariables());
+        assertEquals(10_000.0 - 200.0, ates.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
 
         ates.storeStatesAndReset();
-        assertEquals(1.0, ates.getCurrentStateOfCharge_fr(), TOL);
+        assertEquals(1.0, ates.getCurrentStateOfCharge_fr(), TOLERANCE);
         ates.restoreStates();
-        assertEquals(10_000.0 - 200.0, ates.getRemainingHeatStorageHeat_kWh(), TOL);
+        assertEquals(10_000.0 - 200.0, ates.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
     }
 
     @Test
     void theConstructorRejectsImpossibleSizes() {
         Network net = network();
-        assertThrows(IllegalArgumentException.class, () -> new EAStorageHeatATES(net.plant(), 0.0, 10_000.0, 15.0, 1.0, TIME_PARAMS));
-        assertThrows(IllegalArgumentException.class, () -> new EAStorageHeatATES(net.plant(), 1000.0, 0.0, 15.0, 1.0, TIME_PARAMS));
-        assertThrows(IllegalArgumentException.class, () -> new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.5, TIME_PARAMS));
-        assertThrows(IllegalArgumentException.class, () -> new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, Double.NaN, TIME_PARAMS));
+        assertThrows(IllegalArgumentException.class, () -> new EAStorageHeatATES(net.plant(), 0.0, 10_000.0, 15.0, 1.0, TIME_PARAMETERS));
+        assertThrows(IllegalArgumentException.class, () -> new EAStorageHeatATES(net.plant(), 1000.0, 0.0, 15.0, 1.0, TIME_PARAMETERS));
+        assertThrows(IllegalArgumentException.class, () -> new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, 1.5, TIME_PARAMETERS));
+        assertThrows(IllegalArgumentException.class, () -> new EAStorageHeatATES(net.plant(), 1000.0, 10_000.0, 15.0, Double.NaN, TIME_PARAMETERS));
     }
 
     private static HeatingManagementDistrictHeatingATES management(GCDistrictHeating plant) {
-        return new HeatingManagementDistrictHeatingATES(plant, TIME_PARAMS, OL_GridConnectionHeatingType.ATES);
+        return new HeatingManagementDistrictHeatingATES(plant, TIME_PARAMETERS, OL_GridConnectionHeatingType.ATES);
     }
 
     private static Network network() {
         EnergyModel em = new EnergyModel();
-        em.p_timeParameters = TIME_PARAMS;
-        TimeVariables tv = new TimeVariables(0, TIME_PARAMS);
-        em.p_timeVariables = tv;
-        em.b_isInitialized = true;
+        em.timeParameters = TIME_PARAMETERS;
+        TimeVariables timeVariables = new TimeVariables(0, TIME_PARAMETERS);
+        em.timeVariables = timeVariables;
+        em.isInitialized = true;
 
         GridNode root = heatNode(em, "H0", OL_HeatNodeType.ROOT, null);
         GridNode street = heatNode(em, "H1", OL_HeatNodeType.DISTRIBUTION, root);
@@ -181,31 +181,31 @@ public class ATESHeatPlantTest {
         GCHouse house = em.addHouse();
         house.energyModel = em;
         house.onCreate();
-        house.v_isActive = true;
-        house.p_parentNodeHeatID = "H1";
-        house.p_parentNodeHeat = street;
+        house.isActive = true;
+        house.parentNodeHeatID = "H1";
+        house.parentNodeHeat = street;
         street.connectToChild(house);
 
         GCDistrictHeating plant = em.addDistrictHeatingSystem();
         plant.energyModel = em;
         plant.onCreate();
-        plant.p_gridConnectionID = "ATES_PLANT";
-        plant.p_parentNodeHeatID = "H0";
-        plant.p_parentNodeHeat = root;
-        plant.v_isActive = true;
+        plant.gridConnectionID = "ATES_PLANT";
+        plant.parentNodeHeatID = "H0";
+        plant.parentNodeHeat = root;
+        plant.isActive = true;
         root.connectToChild(plant);
-        return new Network(em, tv, house, plant);
+        return new Network(em, timeVariables, house, plant);
     }
 
     private static GridNode heatNode(EnergyModel em, String id, OL_HeatNodeType heatNodeType, GridNode parent) {
         GridNode gn = em.addGridNode();
         gn.energyModel = em;
         gn.onCreate();
-        gn.p_gridNodeID = id;
-        gn.p_energyCarrier = OL_EnergyCarriers.HEAT;
-        gn.p_heatNodeType = heatNodeType;
+        gn.gridNodeID = id;
+        gn.energyCarrier = OL_EnergyCarriers.HEAT;
+        gn.heatNodeType = heatNodeType;
         if (parent != null) {
-            gn.p_parentNodeID = parent.p_gridNodeID;
+            gn.parentNodeID = parent.gridNodeID;
             parent.connectToChild(gn);
         }
         return gn;

@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.ObjectIdGenerators;
  * One roof plane of a building, as measurements rather than shape.
  *
  * CARRIES NO GEOMETRY, deliberately — unlike CityJSON's surface of the same name, which is an outline
- * with semantics attached. The outline lives in GISBuilding.GISRegion_coords_3D these two
+ * with semantics attached. The outline lives in GISBuilding.gisRegionCoordinates3D these two
  * describe the same roof from different angles, and nothing joins them by position. The name follows
  * 3DBAG's own vocabulary so a row here can be traced back to the source it came from.
  *

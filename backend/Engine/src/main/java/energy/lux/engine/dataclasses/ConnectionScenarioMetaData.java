@@ -16,8 +16,8 @@ public class ConnectionScenarioMetaData {
     public Double initialBatteryStorageCapacity_MWh = 0.0;
     public OL_GridConnectionHeatingType initialHeatingType = OL_GridConnectionHeatingType.NONE;
     public String heatNodeID;
-    public Double PVPotential_kW;
-    public OL_PVOrientation PVOrientation;
+    public Double pvPotential_kW;
+    public OL_PVOrientation pvOrientation;
     public Double windPotential_kW;
 
     /**
@@ -38,8 +38,8 @@ public class ConnectionScenarioMetaData {
                 : null;
         clone.initialHeatingType = this.initialHeatingType;
         clone.heatNodeID = this.heatNodeID;
-        clone.PVPotential_kW = this.PVPotential_kW != null ? this.PVPotential_kW.doubleValue() : null;
-        clone.PVOrientation = this.PVOrientation;
+        clone.pvPotential_kW = this.pvPotential_kW != null ? this.pvPotential_kW.doubleValue() : null;
+        clone.pvOrientation = this.pvOrientation;
         clone.windPotential_kW = this.windPotential_kW != null ? this.windPotential_kW.doubleValue() : null;
         return clone;
     }

@@ -38,20 +38,20 @@ class Buildings3dEndpointTest {
         val em = EnergyModel()
         for ((id, wkt) in buildings) {
             val b: GISBuilding = em.addGISBuilding()
-            b.p_id = id
-            b.p_GISObjectType = OL_GISObjectType.BUILDING
-            b.GISRegion_coords_3D = wkt
+            b.id = id
+            b.gisObjectType = OL_GISObjectType.BUILDING
+            b.gisRegionCoordinates3D = wkt
             // A building is drawn only while one of its connections is active, so every fixture needs one.
             val gc = em.addGridConnection()
-            gc.v_isActive = active
-            b.c_containedGridConnections.add(gc)
+            gc.isActive = active
+            b.containedGridConnections.add(gc)
         }
         if (regionAt != null) {
             val r: GISObject = em.addGISObject()
-            r.p_id = "BU-TEST"
-            r.p_GISObjectType = OL_GISObjectType.REGION
-            r.p_latitude = regionAt.first
-            r.p_longitude = regionAt.second
+            r.id = "BU-TEST"
+            r.gisObjectType = OL_GISObjectType.REGION
+            r.latitude = regionAt.first
+            r.longitude = regionAt.second
         }
         return em
     }
@@ -119,13 +119,13 @@ class Buildings3dEndpointTest {
         // REMAINING_BUILDING entries carry geometry but no connections. Nothing ties them to the model.
         val em = EnergyModel()
         val b = em.addGISBuilding()
-        b.p_id = "PAND-1"
-        b.p_GISObjectType = OL_GISObjectType.REMAINING_BUILDING
-        b.GISRegion_coords_3D = twoSurfaces
+        b.id = "PAND-1"
+        b.gisObjectType = OL_GISObjectType.REMAINING_BUILDING
+        b.gisRegionCoordinates3D = twoSurfaces
         val r = em.addGISObject()
-        r.p_GISObjectType = OL_GISObjectType.REGION
-        r.p_latitude = 51.7
-        r.p_longitude = 4.6
+        r.gisObjectType = OL_GISObjectType.REGION
+        r.latitude = 51.7
+        r.longitude = 4.6
 
         assertTrue(get(em).buildings.isEmpty())
     }
@@ -135,8 +135,8 @@ class Buildings3dEndpointTest {
         // Buildings with several addresses are the norm; only one of them needs to still be switched on.
         val em = modelWith("PAND-1" to twoSurfaces, regionAt = 51.7 to 4.6, active = false)
         val extra = em.addGridConnection()
-        extra.v_isActive = true
-        em.pop_GIS_Buildings[0].c_containedGridConnections.add(extra)
+        extra.isActive = true
+        em.gisBuildings[0].containedGridConnections.add(extra)
 
         assertEquals(1, get(em).buildings.size)
     }
@@ -153,8 +153,8 @@ class Buildings3dEndpointTest {
     fun anchorFallsBackToTheGeometryWhenNoRegionIsLoaded() {
         // A project with no REGION row still has to render somewhere other than null island.
         val em = modelWith("PAND-1" to twoSurfaces)
-        em.pop_GIS_Buildings[0].p_latitude = 51.5
-        em.pop_GIS_Buildings[0].p_longitude = 4.5
+        em.gisBuildings[0].latitude = 51.5
+        em.gisBuildings[0].longitude = 4.5
 
         val body = get(em)
 
@@ -183,7 +183,7 @@ class Buildings3dEndpointTest {
 
     @Test
     fun aPandHeldTwiceIsServedOnce() {
-        // pop_GIS_Buildings really does hold the same pand twice when its addresses straddle the project's
+        // gisBuildings really does hold the same pand twice when its addresses straddle the project's
         // company/remaining split — measured on businesspark: 151 entries, 149 distinct panden. Both copies
         // carry the same shell, so serving both draws it twice and the copies z-fight.
         val body = get(modelWith("PAND-1" to twoSurfaces, "PAND-1" to twoSurfaces, regionAt = 51.7 to 4.6))

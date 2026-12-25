@@ -24,9 +24,9 @@ public class ValueFiltersTest {
             double export_MWh
     ) {
         GridConnection gridConnection = energyModel.addGridConnection();
-        gridConnection.p_gridConnectionID = id;
-        gridConnection.v_isActive = true;
-        gridConnection.v_rapidRunData = new RapidRunData(new TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), false) {
+        gridConnection.gridConnectionID = id;
+        gridConnection.isActive = true;
+        gridConnection.rapidRunData = new RapidRunData(new TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2), false) {
             @Override
             public double getTotalElectricityConsumed_MWh() {
                 return consumed_MWh;
@@ -47,7 +47,7 @@ public class ValueFiltersTest {
                 return export_MWh;
             }
         };
-        energyModel.c_gridConnections.add(gridConnection);
+        energyModel.gridConnections.add(gridConnection);
     }
 
     private static EnergyModel area() {

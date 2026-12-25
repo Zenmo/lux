@@ -64,8 +64,8 @@ public class CapexMaintenanceChartTest {
                 .loadAndBuild();
         energyModel.runRapidSimulation();
 
-        for (GCUtility company : energyModel.UtilityConnections) {
-            if (company.v_isActive && company.p_owner != null && company.p_owner.p_detailedCompany && company.p_roofSurfaceArea_m2 > 0) {
+        for (GCUtility company : energyModel.utilityConnections) {
+            if (company.isActive && company.owner != null && company.owner.detailedCompany && company.roofSurfaceArea_m2 > 0) {
                 changedCompany = company;
                 break;
             }
@@ -80,7 +80,7 @@ public class CapexMaintenanceChartTest {
     @Test
     void everyAssetTypeOfTheAreaGivesWhatItCostsToBuyAndToKeepRunning() {
         RapidRunData area = energyModel.getRapidRunData();
-        AverageGCEconomicData economicData = energyModel.avgc_data.economicAVGC();
+        AverageGCEconomicData economicData = energyModel.averageGCData.economicAverageGC();
         CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, area, null);
 
         assertTrue(chart.getAssets().length >= 2, "the area has solar panels and more");
@@ -162,7 +162,7 @@ public class CapexMaintenanceChartTest {
     @Test
     void theCompanyWithMoreSolarPanelsEarnsItsAddedInvestmentBack() {
         RapidRunData scenario = changedCompany.getRapidRunData();
-        RapidRunData currentSituation = changedCompany.v_originalRapidRunData;
+        RapidRunData currentSituation = changedCompany.originalRapidRunData;
         assertNotNull(currentSituation, "the company delivered own data, so there is a current situation");
         assertFalse(scenario == currentSituation, "the second run made new results");
         double savingOnEnergyAndConnection_eurpyr = 50_000.0;
@@ -200,7 +200,7 @@ public class CapexMaintenanceChartTest {
     /** A saving that is too small never earns the investment back. The return then shows the loss. */
     @Test
     void aSavingThatIsTooSmallNeverEarnsTheInvestmentBack() {
-        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, changedCompany.getRapidRunData(), changedCompany.v_originalRapidRunData);
+        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, changedCompany.getRapidRunData(), changedCompany.originalRapidRunData);
         CapexMaintenancePayback payback = paybackOf(chart, 0.0);
 
         assertTrue(payback.getSavingPerYear_eurpyr() < 0, "the extra running costs are all that is left");
@@ -212,7 +212,7 @@ public class CapexMaintenanceChartTest {
     /** Seen the other way round the scenario has fewer solar panels. That gives no money back. */
     @Test
     void anAssetTypeTheScenarioHasLessOfGivesNoMoneyBack() {
-        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, changedCompany.v_originalRapidRunData, changedCompany.getRapidRunData());
+        CapexMaintenance chart = CapexMaintenanceChart.of(energyModel, changedCompany.originalRapidRunData, changedCompany.getRapidRunData());
         CapexMaintenancePayback payback = paybackOf(chart, 1_000.0);
 
         assertTrue(chart.tickedAssets(ALL_ASSETS).getInvestment().getChange_eur() < 0, "fewer solar panels");
@@ -232,7 +232,7 @@ public class CapexMaintenanceChartTest {
         ModelCostsDto costs = new ResultsBuilder().gcCostsDto(
                 energyModel,
                 changedCompany.getRapidRunData(),
-                new Pair<>(CurrentSituation.COMPARED, changedCompany.v_originalRapidRunData)
+                new Pair<>(CurrentSituation.COMPARED, changedCompany.originalRapidRunData)
         );
         double energyChange_eurpyr = costs.getEnergy().variant(EnergyCostVat.EXCLUDING_VAT).getAllCarriers().getNetCosts().getChange_eur();
         double connectionChange_eurpyr = costs.getConnection().getTotal().getChange_eur();

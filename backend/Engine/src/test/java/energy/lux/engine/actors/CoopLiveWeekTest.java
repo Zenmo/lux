@@ -35,7 +35,7 @@ class CoopLiveWeekTest {
      */
     @BeforeEach
     void fiveQuarterHours() {
-        energyModel.p_timeParameters = timeParameters;
+        energyModel.timeParameters = timeParameters;
         moveClockTo(0);
         bakery = connection("bakery");
         battery = connection("battery");
@@ -67,11 +67,11 @@ class CoopLiveWeekTest {
         List<Double> times = List.of(0.0, 0.25, 0.5, 0.75, 1.0);
         List<Double> sums = List.of(10.0, 11.0, 12.0, 18.0, 20.0);
         List<Double> nothing = List.of(0.0, 0.0, 0.0, 0.0, 0.0);
-        assertPoints(times, sums, coop.v_liveData.data_totalDemand_kW);
-        assertPoints(times, nothing, coop.v_liveData.data_totalSupply_kW);
-        assertPoints(times, sums, coop.v_liveData.dsm_liveDemand_kW.get(OL_EnergyCarriers.ELECTRICITY));
-        assertPoints(times, sums, coop.v_liveData.data_liveElectricityBalance_kW);
-        assertPoints(times, nothing, coop.v_liveData.data_batterySOC_fr);
+        assertPoints(times, sums, coop.liveData.totalDemand_kW);
+        assertPoints(times, nothing, coop.liveData.totalSupply_kW);
+        assertPoints(times, sums, coop.liveData.liveDemandDataSetMap_kW.get(OL_EnergyCarriers.ELECTRICITY));
+        assertPoints(times, sums, coop.liveData.liveElectricityBalance_kW);
+        assertPoints(times, nothing, coop.liveData.batteryStateOfCharge_fr);
     }
 
     @Test
@@ -85,29 +85,29 @@ class CoopLiveWeekTest {
     @Test
     void aGroupMadeRightAfterAYearRunEndsItsWeekAtTheSameMoment() {
         // A year run leaves the time variables at the next step; the step counter stays where it was.
-        energyModel.p_timeVariables = new TimeVariables(energyModel.v_timeStepsElapsed, timeParameters);
+        energyModel.timeVariables = new TimeVariables(energyModel.timeStepsElapsed, timeParameters);
 
         EnergyCoop coop = energyModel.addEnergyCoop(
                 new ArrayList<>(List.of(bakery, battery, garage)), timeParameters, "group");
 
         List<Double> times = List.of(0.0, 0.25, 0.5, 0.75, 1.0);
         List<Double> sums = List.of(10.0, 11.0, 12.0, 18.0, 20.0);
-        assertPoints(times, sums, coop.v_liveData.data_totalDemand_kW);
+        assertPoints(times, sums, coop.liveData.totalDemand_kW);
     }
 
     /** The clock as a step leaves it: the time variables describe that step, the step counter points at the next. */
     private void moveClockTo(int step) {
-        energyModel.p_timeVariables = new TimeVariables(step, timeParameters);
-        energyModel.v_timeStepsElapsed = step + 1;
+        energyModel.timeVariables = new TimeVariables(step, timeParameters);
+        energyModel.timeStepsElapsed = step + 1;
     }
 
     /** A connection made at the current moment, the way the engine makes one, with its week filled up to now. */
     private GridConnection connection(String id) {
         GCUtility connection = new GCUtility();
         connection.energyModel = energyModel;
-        connection.p_gridConnectionID = id;
+        connection.gridConnectionID = id;
         connection.onCreate();
-        connection.v_liveData.createNewLiveDataSets(timeParameters, energyModel.p_timeVariables);
+        connection.liveData.createNewLiveDataSets(timeParameters, energyModel.timeVariables);
         return connection;
     }
 
@@ -115,8 +115,8 @@ class CoopLiveWeekTest {
     private void log(GridConnection connection, double demand_kW) {
         FlowsMap demand = new FlowsMap();
         demand.addFlow(OL_EnergyCarriers.ELECTRICITY, demand_kW);
-        connection.v_liveData.addTimeStep(
-                energyModel.p_timeVariables.getAnyLogicTime_h(),
+        connection.liveData.addTimeStep(
+                energyModel.timeVariables.getSimulationTime_h(),
                 demand,
                 demand,
                 new FlowsMap(),
@@ -131,9 +131,9 @@ class CoopLiveWeekTest {
     }
 
     private void switchOff(GridConnection connection) {
-        connection.v_isActive = false;
-        energyModel.c_gridConnections.remove(connection);
-        energyModel.c_pausedGridConnections.add(connection);
+        connection.isActive = false;
+        energyModel.gridConnections.remove(connection);
+        energyModel.pausedGridConnections.add(connection);
     }
 
     private static void assertPoints(List<Double> times, List<Double> values, DataSet dataSet) {

@@ -25,18 +25,18 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
     private OL_GridConnectionHeatingType currentHeatingType;
     private EABuilding building;
     private EAConversion heatingAsset;
-    private EAConversionAirConditioner AC;
+    private EAConversionAirConditioner airConditioner;
     private HeatingPreferences heatingPreferences;
     private EAStorageHeat hotWaterBuffer;
     private List<EAProduction> ptAssets;
     private boolean hasPT = false;
     private boolean hasHotWaterBuffer = false;
     // PI control gains
-    private double P_gain_kWpDegC = 1 * 1;
-    private double I_gain_kWphDegC = 0.1 * 2;
-    private double I_state_hDegC = 0;
-    private double I_state_AC_hDegC = 0;
-    private boolean AC_active = false;
+    private double proportionalGain_kWpDegC = 1 * 1;
+    private double integralGain_kWphDegC = 0.1 * 2;
+    private double integralState_hDegC = 0;
+    private double integralStateAirConditioner_hDegC = 0;
+    private boolean airConditionerActive = false;
     // Temperature setpoint low pass filter
     private double filteredCurrentSetpoint_degC;
     private double setpointFilterTimeScale_h = 2.0;
@@ -54,14 +54,14 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
     // Hour of the day -> CAN NOT BE THE SAME AS THE START TIME
     private double reducedHeatingIntervalLength_hr =
             (endTimeOfReducedHeatingInterval_hr - startTimeOfReducedHeatingInterval_hr + 24) % 24;
-    private double avgTemp24h_degC = 10;
+    private double averageTemperature24h_degC = 10;
     // 10 degrees is a 'safe' starting point, will not trigger no-heating-day.
     // Stored
-    private double storedI_state_hDegC;
-    private double storedI_state_AC_hDegC;
+    private double storedIntegralState_hDegC;
+    private double storedIntegralStateAirConditioner_hDegC;
     private double storedFilteredCurrentSetpoint_degC;
-    private double storedrequiredTemperatureAtStartOfReducedHeatingInterval_degC;
-    private boolean AC_active_stored = false;
+    private double storedRequiredTemperatureAtStartOfReducedHeatingInterval_degC;
+    private boolean airConditionerActiveStored = false;
 
     /**
      * Default constructor
@@ -84,18 +84,18 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
             this.initializeAssets();
             calculatePreHeatParameters(timeVariables);
         }
-        double t_h = timeVariables.getT_h();
+        double t_h = timeVariables.getTime_h();
         double timeOfDay_h = timeVariables.getTimeOfDay_h();
         // Calculate preheat paramters for the next reduced heating interval
         if (timeOfDay_h == endTimeOfReducedHeatingInterval_hr) {
             calculatePreHeatParameters(timeVariables);
         }
 
-        double hotWaterDemand_kW = gc.p_DHWAsset != null ? gc.p_DHWAsset.getLastFlows().get(OL_EnergyCarriers.HEAT) : 0;
+        double hotWaterDemand_kW = gc.domesticHotWaterAsset != null ? gc.domesticHotWaterAsset.getLastFlows().get(OL_EnergyCarriers.HEAT) : 0;
         double ptAssetPower_kW =
                 ptAssets != null ? sum(ptAssets, pt -> pt.getLastFlows().get(OL_EnergyCarriers.HEAT)) : 0;
         double additionalHeatDemand_kW =
-                (gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.HEAT) - hotWaterDemand_kW + (-ptAssetPower_kW));
+                (gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.HEAT) - hotWaterDemand_kW + (-ptAssetPower_kW));
 
         double currentHeatDemand_kW = additionalHeatDemand_kW;
         double availableAssetPowerForHotWater_kWth = heatingAsset.getOutputCapacity_kW() - additionalHeatDemand_kW;
@@ -129,18 +129,18 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
         HeatingFunctionLibrary.setWindowVentilation_fr(this.building, heatingPreferences.getWindowOpenSetpoint_degc());
         // Stookdagen approximation > boven 18 graden is niet verwarmen
         if (timeVariables.getTimeOfDay_h() == 0.0) {
-            this.avgTemp24h_degC = gc.energyModel.pf_ambientTemperature_degC.getForecast();
+            this.averageTemperature24h_degC = gc.energyModel.ambientTemperatureProfileForecaster_degC.getForecast();
         }
         double currentSetpoint_degC;
-        if (this.avgTemp24h_degC > HeatingFunctionLibrary.heatingDaysAvgTempTreshold_degC) {
+        if (this.averageTemperature24h_degC > HeatingFunctionLibrary.heatingDaysAverageTemperatureThreshold_degC) {
             // If avg temperature is high enough, keep setpoint
             // at nighttime setpoint.
             currentSetpoint_degC = heatingPreferences.getNightTimeSetPoint_degC();
             double buildingTemp_degC = building.getCurrentTemperature();
-            if (this.AC != null
+            if (this.airConditioner != null
                     && buildingTemp_degC > heatingPreferences.getMaximumComfortTemperature_degC()
-                    && !AC_active) {
-                AC_active = true;
+                    && !airConditionerActive) {
+                airConditionerActive = true;
             }
         } else {
             // Determine if time is in reduced Heating interval
@@ -164,7 +164,7 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
                 // min comfort is breached
                 if (startTimeOfReducedHeatingInterval_hr == timeOfDay_h) {
                     // Reset I state at the start of no heating interval to reset the controller, so no
-                    I_state_hDegC = 0;
+                    integralState_hDegC = 0;
                     // heating power at all.
                     this.filteredCurrentSetpoint_degC = heatingPreferences.getMinimumComfortTemperature_degC();
                 }
@@ -172,9 +172,9 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
                     || timeOfDay_h >= heatingPreferences.getStartOfNightTime_h()) {
                 currentSetpoint_degC = heatingPreferences.getNightTimeSetPoint_degC();
             }
-            if (AC_active) {
-                AC_active = false;
-                I_state_AC_hDegC = 0;
+            if (airConditionerActive) {
+                airConditionerActive = false;
+                integralStateAirConditioner_hDegC = 0;
             }
         }
         // Smooth the setpoint signal
@@ -184,11 +184,11 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
             // Positive deltaT when heating is needed
             .getCurrentTemperature();
         // PI control
-        I_state_hDegC = max(0, I_state_hDegC + deltaT_degC * timeParameters
+        integralState_hDegC = max(0, integralState_hDegC + deltaT_degC * timeParameters
             // max(0,...) to prevent buildup of negative integrator
             .getTimeStep_h());
         // during warm periods.
-        double buildingHeatingDemand_kW = max(0, deltaT_degC * P_gain_kWpDegC + I_state_hDegC * I_gain_kWphDegC);
+        double buildingHeatingDemand_kW = max(0, deltaT_degC * proportionalGain_kWpDegC + integralState_hDegC * integralGain_kWphDegC);
         // Set asset power
         double heatingAssetPower_kW = min(
                 heatingAsset.getOutputCapacity_kW(),
@@ -205,31 +205,31 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
         );
 
         double coolingPower_kW = 0;
-        if (AC_active) {
+        if (airConditionerActive) {
             double deltaT_cooling_degC =
                     (building.getCurrentTemperature() - heatingPreferences.getMaximumComfortTemperature_degC());
             if (deltaT_cooling_degC < -1) {
-                this.AC_active = false;
+                this.airConditionerActive = false;
                 // traceln("Building temp more than 1 degree below maxcomfort, turning off AC!");
             } else {
-                I_state_AC_hDegC = max(0, I_state_AC_hDegC + deltaT_cooling_degC * timeParameters
+                integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + deltaT_cooling_degC * timeParameters
                     // max(0,...) to prevent buildup of negative
                     .getTimeStep_h());
                 // integrator during warm periods.
                 coolingPower_kW = min(
-                        AC.getOutputCapacity_kW(),
-                        max(0, (deltaT_cooling_degC * P_gain_kWpDegC * 2
+                        airConditioner.getOutputCapacity_kW(),
+                        max(0, (deltaT_cooling_degC * proportionalGain_kWpDegC * 2
                         // max(0,...), so only cooling allowed, no
-                        + I_state_AC_hDegC * I_gain_kWphDegC))
+                        + integralStateAirConditioner_hDegC * integralGain_kWphDegC))
                 );
                 // heating.
                 /*if (coolingPower_kW > 0) {
         	traceln("Airconditioner active! Cooling power: %s kW", coolingPower_kW);
         	traceln("Current building temperature: %s deg C", building.getCurrentTemperature());
-        	//traceln("MaxComfortTemp: %s", heatingPreferences.getMaximumComfortTemperature_degC());
+        	//traceln("MaximumComfortTemperature: %s", heatingPreferences.getMaximumComfortTemperature_degC());
         }*/
             }
-            gc.updateFlexAssetFlows(AC, coolingPower_kW / AC.getOutputCapacity_kW(), timeVariables);
+            gc.updateFlexAssetFlows(airConditioner, coolingPower_kW / airConditioner.getOutputCapacity_kW(), timeVariables);
         }
         // Set building power (other heat demand gets bias if asset does not have enough capacity)
         double heatIntoBuilding_kW = max(0, heatingAssetPower_kW - currentHeatDemand_kW);
@@ -275,9 +275,9 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
             throw new RuntimeException(this.getClass() + " does not support heating type: " + this.currentHeatingType);
         }
         List<EAProduction> ptAssets =
-                findAll(gc.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOTHERMAL);
+                findAll(gc.productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOTHERMAL);
         if (ptAssets.size() > 0) {
-            if (gc.p_DHWAsset == null) {
+            if (gc.domesticHotWaterAsset == null) {
                 throw new RuntimeException(
                         this.getClass() + " requires a hot water demand to make sense to use this heating management with PT."
                 );
@@ -285,41 +285,41 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
             this.ptAssets = ptAssets;
             this.hasPT = true;
         }
-        if (gc.p_heatBuffer != null) {
-            if (gc.p_DHWAsset == null) {
+        if (gc.heatBuffer != null) {
+            if (gc.domesticHotWaterAsset == null) {
                 throw new RuntimeException(
                         this.getClass() + " requires a hot water demand to make sense to use this heating management with a heatbuffer."
                 );
             }
-            this.hotWaterBuffer = gc.p_heatBuffer;
+            this.hotWaterBuffer = gc.heatBuffer;
             this.hasHotWaterBuffer = true;
         }
-        if (gc.p_BuildingThermalAsset != null) {
-            this.building = gc.p_BuildingThermalAsset;
+        if (gc.buildingThermalAsset != null) {
+            this.building = gc.buildingThermalAsset;
         } else {
             throw new RuntimeException(
                     this.getClass() + " can only be used for temperature control of a building thermal asset."
             );
         }
-        if (gc.c_heatingAssets.size() == 0) {
+        if (gc.heatingAssets.size() == 0) {
             throw new RuntimeException(this.getClass() + " requires at least one heating asset.");
         }
-        if (gc.c_heatingAssets.size() > 1) {
+        if (gc.heatingAssets.size() > 1) {
             throw new RuntimeException(this.getClass() + " does not support more than one heating asset.");
         }
-        this.heatingAsset = gc.c_heatingAssets.get(0);
+        this.heatingAsset = gc.heatingAssets.get(0);
         if (heatingAsset instanceof EAConversionHeatPump) {
             this.currentHeatingType = OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP;
         } else {
             throw new RuntimeException(this.getClass() + " Unsupported heating asset!");
         }
         if (gc instanceof GCHouse house) {
-            if (house.p_airco != null) {
-                this.AC = house.p_airco;
+            if (house.airConditioner != null) {
+                this.airConditioner = house.airConditioner;
             } else {
-                this.AC = null;
-                this.AC_active = false;
-                this.I_state_AC_hDegC = 0;
+                this.airConditioner = null;
+                this.airConditionerActive = false;
+                this.integralStateAirConditioner_hDegC = 0;
             }
         }
 
@@ -351,11 +351,11 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
     }
 
     public void restoreStates() {
-        this.I_state_hDegC = this.storedI_state_hDegC;
-        this.I_state_AC_hDegC = this.storedI_state_AC_hDegC;
-        this.AC_active = this.AC_active_stored;
+        this.integralState_hDegC = this.storedIntegralState_hDegC;
+        this.integralStateAirConditioner_hDegC = this.storedIntegralStateAirConditioner_hDegC;
+        this.airConditionerActive = this.airConditionerActiveStored;
         this.filteredCurrentSetpoint_degC = this.storedFilteredCurrentSetpoint_degC;
-        this.requiredTemperatureAtStartOfReducedHeatingInterval_degC = storedrequiredTemperatureAtStartOfReducedHeatingInterval_degC;
+        this.requiredTemperatureAtStartOfReducedHeatingInterval_degC = storedRequiredTemperatureAtStartOfReducedHeatingInterval_degC;
         this.isInitialized = true;
     }
 
@@ -371,22 +371,22 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
 
     // Store and reset states
     public void storeStatesAndReset() {
-        this.storedI_state_hDegC = this.I_state_hDegC;
-        this.storedI_state_AC_hDegC = this.I_state_AC_hDegC;
-        this.I_state_hDegC = 0;
-        this.I_state_AC_hDegC = 0;
-        this.AC_active_stored = this.AC_active;
+        this.storedIntegralState_hDegC = this.integralState_hDegC;
+        this.storedIntegralStateAirConditioner_hDegC = this.integralStateAirConditioner_hDegC;
+        this.integralState_hDegC = 0;
+        this.integralStateAirConditioner_hDegC = 0;
+        this.airConditionerActiveStored = this.airConditionerActive;
         this.storedFilteredCurrentSetpoint_degC = this.filteredCurrentSetpoint_degC;
-        this.storedrequiredTemperatureAtStartOfReducedHeatingInterval_degC = this.requiredTemperatureAtStartOfReducedHeatingInterval_degC;
+        this.storedRequiredTemperatureAtStartOfReducedHeatingInterval_degC = this.requiredTemperatureAtStartOfReducedHeatingInterval_degC;
         this.filteredCurrentSetpoint_degC = heatingPreferences.getMinimumComfortTemperature_degC();
         this.requiredTemperatureAtStartOfReducedHeatingInterval_degC = 20;
         this.isInitialized = false;
     }
 
     private void calculatePreHeatParameters(TimeVariables timeVariables) {
-        double energyModel_time_h = timeVariables.getT_h();
+        double energyModel_time_h = timeVariables.getTime_h();
         double p_timestep_h = timeParameters.getTimeStep_h();
-        ProfilePointer ambientTemperatureProfilePointer = gc.energyModel.pp_ambientTemperature_degC;
+        ProfilePointer ambientTemperatureProfilePointer = gc.energyModel.ambientTemperatureProfilePointer_degC;
 
         int intervalLength_timeSteps = roundToInt(this.reducedHeatingIntervalLength_hr / p_timestep_h)
                 + 1 // + 1 to account for time step delay in losses
@@ -415,7 +415,7 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
         // -> For now, just taken the min comfort temperature.
         double indoorTemperature_degC = this.heatingPreferences.getMinimumComfortTemperature_degC();
         // Loop over temperature in reverse order and find the required building temperature at start of
-        // each timestep, so at the end of interval the minComfortTemperature is reached
+        // each timestep, so at the end of interval the minimumComfortTemperature is reached
         for (int i = intervalLength_timeSteps - 1; i >= 0; i--) {
             // Calculate how much the temperature will drop in this timestep (What about sun? -> neglect
             // for now)

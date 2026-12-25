@@ -56,7 +56,7 @@ public class CustomWindfarmCapacitySlider implements I_InputDefImplementation {
 
     // Range Reader
     public static double[] range_MW(EnergyModel em) {
-        return new double[] {MIN_CAPACITY_MW, em.avgc_data.largestWindTurbine_land_MW()};
+        return new double[] {MIN_CAPACITY_MW, em.averageGCData.largestWindTurbineLand_MW()};
     }
 
     // Effect
@@ -67,6 +67,6 @@ public class CustomWindfarmCapacitySlider implements I_InputDefImplementation {
         }
         double capacity_kW = capacity_MW * 1000.0;
         turbine.setCapacityElectric_kW(capacity_kW);
-        gc.v_liveConnectionMetaData.setCapacities_kW(0, capacity_kW, capacity_kW);
+        gc.liveConnectionMetaData.setCapacities_kW(0, capacity_kW, capacity_kW);
     }
 }

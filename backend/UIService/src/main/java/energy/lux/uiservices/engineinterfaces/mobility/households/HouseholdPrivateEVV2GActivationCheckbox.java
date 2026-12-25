@@ -46,7 +46,7 @@ public class HouseholdPrivateEVV2GActivationCheckbox implements I_InputDefImplem
     static List<GCHouse> privatelyParkedEVHouses(List<GCHouse> houses) {
         List<GCHouse> out = new ArrayList<>();
         for (GCHouse h : houses) {
-            if (h.v_isActive && h.p_eigenOprit && !h.c_electricVehicles.isEmpty()) {
+            if (h.isActive && h.eigenOprit && !h.electricVehicles.isEmpty()) {
                 out.add(h);
             }
         }
@@ -60,9 +60,9 @@ public class HouseholdPrivateEVV2GActivationCheckbox implements I_InputDefImplem
     public static double v2gActivePrivateParking(List<GCHouse> houses) {
         boolean anyEv = false;
         for (GCHouse h : houses) {
-            if (h.v_isActive && h.p_eigenOprit) {
+            if (h.isActive && h.eigenOprit) {
                 boolean hasEv = false;
-                for (I_Vehicle v : h.c_vehicleAssets) {
+                for (I_Vehicle v : h.vehicleAssets) {
                     if (v instanceof EAElectricVehicle) {
                         hasEv = true;
                         break;

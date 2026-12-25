@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 public class ElectricVehicleTimelineTest {
     static final double timeStep_h = 0.25;
     static final int timeSteps = 96;
-    static final double currentSOC_kWh = 30;
+    static final double currentStateOfCharge_kWh = 30;
     static final ElectricVehicleTimeline.Vehicle vehicle = new ElectricVehicleTimeline.Vehicle(60, 11, 0.2);
     static final ElectricVehicleTimeline.Settings settings = new ElectricVehicleTimeline.Settings(0, 1, 1, 1);
     // An EMS whose setpoint is carried out as soon as the EV is home, but that still decides at the end of the
@@ -50,7 +50,7 @@ public class ElectricVehicleTimelineTest {
 
     @Test
     void theTripsEnergyIsGoneFromTheTimestepAfterTheDeparture() {
-        double[] stateOfCharge_kWh = commuterDay().getStateOfChargeWithoutCharging_kWh(0, currentSOC_kWh);
+        double[] stateOfCharge_kWh = commuterDay().getStateOfChargeWithoutCharging_kWh(0, currentStateOfCharge_kWh);
 
         assertEquals(30.0, stateOfCharge_kWh[31]);
         assertEquals(10.0, stateOfCharge_kWh[32]);
@@ -112,7 +112,7 @@ public class ElectricVehicleTimelineTest {
         assertFalse(pluggedIn[0]);
         assertFalse(pluggedIn[4], "the timestep it comes home in");
         assertTrue(pluggedIn[5]);
-        assertEquals(20.0, day.getStateOfChargeWithoutCharging_kWh(24, currentSOC_kWh)[5]);
+        assertEquals(20.0, day.getStateOfChargeWithoutCharging_kWh(24, currentStateOfCharge_kWh)[5]);
         assertTrue(day.getDepartureTargets().isEmpty(), "it left before the timeline");
     }
 
@@ -122,7 +122,7 @@ public class ElectricVehicleTimelineTest {
     void aTripEndingAsTheTimelineStartsIsNotInTheStateOfChargeReadBeforeIt() {
         ElectricVehicleTimeline day = tripEndingAtMidnight(settings);
 
-        assertEquals(10.0, day.getStateOfChargeWithoutCharging_kWh(24, currentSOC_kWh)[0]);
+        assertEquals(10.0, day.getStateOfChargeWithoutCharging_kWh(24, currentStateOfCharge_kWh)[0]);
         assertFalse(day.getPluggedIn()[0], "the timestep it comes home in");
         assertTrue(day.getPluggedIn()[1]);
     }
@@ -131,7 +131,7 @@ public class ElectricVehicleTimelineTest {
     void withoutDelaysATripEndingAsTheTimelineStartsIsInTheStateOfChargeAlready() {
         ElectricVehicleTimeline day = tripEndingAtMidnight(new ElectricVehicleTimeline.Settings(0, 1, 0, 0));
 
-        assertEquals(30.0, day.getStateOfChargeWithoutCharging_kWh(24, currentSOC_kWh)[0]);
+        assertEquals(30.0, day.getStateOfChargeWithoutCharging_kWh(24, currentStateOfCharge_kWh)[0]);
         assertTrue(day.getPluggedIn()[0], "the EMS steers the timestep it comes home in");
     }
 
@@ -141,7 +141,7 @@ public class ElectricVehicleTimelineTest {
     void steeredOnArrivalATripEndingAsTheTimelineStartsIsStillToBeTakenFromTheStateOfChargeRead() {
         ElectricVehicleTimeline day = tripEndingAtMidnight(steeredOnArrival);
 
-        assertEquals(10.0, day.getStateOfChargeWithoutCharging_kWh(24, currentSOC_kWh)[0]);
+        assertEquals(10.0, day.getStateOfChargeWithoutCharging_kWh(24, currentStateOfCharge_kWh)[0]);
         assertTrue(day.getPluggedIn()[0], "the timestep it comes home in");
     }
 

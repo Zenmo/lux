@@ -57,16 +57,16 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
 
     // The (for now hardcoded) values of the national energy system. The market feedback parameters are based on these.
     private final double NATIONAL_PRICE_ELASTICITY_EURPMWHPGW = 5.0;
-    private final double NATIONAL_COMMUTER_EV_POWER_GW = 33.0;
-    private final double NATIONAL_NON_COMMUTER_EV_POWER_GW = 22.0;
+    private final double NATIONAL_COMMUTER_ELECTRIC_VEHICLE_POWER_GW = 33.0;
+    private final double NATIONAL_NON_COMMUTER_ELECTRIC_VEHICLE_POWER_GW = 22.0;
     private final double NATIONAL_HEATPUMP_POWER_GW = 8.0;
     private final double NATIONAL_BATTERY_POWER_GW = 20.0;
 
-    private final int POWERSTEPS_NR = 20;
+    private final int NUMBER_OF_POWER_STEPS = 20;
 
     // What a house pays on top of the price for what it takes from the grid, and does not get back on what it
     // feeds in. Zero by default, which schedules as before these existed.
-    private double VAT_FR = 0.0;
+    private double VALUE_ADDED_TAX_FR = 0.0;
     private double ENERGY_TAX_EURPMWH = 0.0;
     private double CONGESTIONFACTOR_EURPMWHPKW = 1000.0;
     private double CONGESTIONDEADZONE_FR = 0.9;
@@ -77,17 +77,17 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
     // Every EV, V1G and V2G. Placeholders until the project settles them.
     // The target an EV leaves with is its trip need, the tracker's 10 kWh buffer included, or this share of its
     // battery when that is more.
-    private final double EV_MINIMUM_DEPARTURE_SOC_FR = 0.0;
+    private final double ELECTRIC_VEHICLE_MINIMUM_DEPARTURE_STATE_OF_CHARGE_FR = 0.0;
     // How many timesteps before a departure its target must be met already. None needed while ElectricVehicleTimeline plans
     // exactly the timesteps the setpoints are carried out in.
-    private final int EV_DEPARTURE_MARGIN_TIMESTEPS = 0;
+    private final int ELECTRIC_VEHICLE_DEPARTURE_MARGIN_TIMESTEPS = 0;
     // The setpoints of a timestep are set at the end of the timestep before, see operateAggregatorEnergyManagement,
     // also for an EV that is still away, so it is steered from the timestep it comes home in.
-    private final int EV_PLUGGED_IN_DELAY_TIMESTEPS = 0;
-    private final int EV_STATE_OF_CHARGE_READ_DELAY_TIMESTEPS = 1;
+    private final int ELECTRIC_VEHICLE_PLUGGED_IN_DELAY_TIMESTEPS = 0;
+    private final int ELECTRIC_VEHICLE_STATE_OF_CHARGE_READ_DELAY_TIMESTEPS = 1;
 
     // V2G, for the EVs whose charging management has it active. Placeholders until the project settles them.
-    private final double V2G_MINIMUM_SOC_FR = 0.2;
+    private final double V2G_MINIMUM_STATE_OF_CHARGE_FR = 0.2;
     private final double NATIONAL_V2G_POWER_GW = 10.0;
     // Wear of the EV battery: a spread below this is not worth a cycle.
     private final double V2G_PRICE_SPREAD_THRESHOLD_EURPMWH = 50.0;
@@ -95,7 +95,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
     private final double STATE_OF_CHARGE_TOLERANCE_KWH = 0.001;
 
     // GridConnection ID to the (24 hour) EV charging profile. Supports only one EV per GC.
-    private Map<String, double[]> evProfilesMap = new HashMap<String, double[]>();
+    private Map<String, double[]> electricVehicleProfilesMap = new HashMap<String, double[]>();
     // GridConnection ID to the (24 hour) battery profile. Supports only one battery per GC.
     private Map<String, double[]> batteryProfilesMap = new HashMap<String, double[]>();
     // GridConnection ID to the floor the plan keeps its V2G EV above.
@@ -127,7 +127,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
 
     // Stored States
     private Random scheduleRandomStored;
-    private Map<String, double[]> evProfilesMapStored;
+    private Map<String, double[]> electricVehicleProfilesMapStored;
     private Map<String, double[]> batteryProfilesMapStored;
     private Map<String, double[]> v2gFloorsMapStored;
     private Map<String, Deque<DepartureCheck>> departureChecksMapStored;
@@ -150,10 +150,10 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
         EnergyModel energyModel = energyCoop.energyModel;
         this.timeParameters = timeParameters;
         if (energyCoop.getAllChildMemberGridConnections().size() > 0) {
-            String parentNodeId = energyCoop.getAllChildMemberGridConnections().get(0).p_parentNodeElectricID;
-            GridNode gn = findFirst(energyModel.pop_gridNodes, x -> x.p_gridNodeID.equals(parentNodeId));
+            String parentNodeId = energyCoop.getAllChildMemberGridConnections().get(0).parentNodeElectricID;
+            GridNode gn = findFirst(energyModel.gridNodes, x -> x.gridNodeID.equals(parentNodeId));
             if (gn != null) {
-                this.congestionDeadzone_kW = this.CONGESTIONDEADZONE_FR * gn.p_capacity_kW;
+                this.congestionDeadzone_kW = this.CONGESTIONDEADZONE_FR * gn.capacity_kW;
             }
         }
     }
@@ -170,17 +170,17 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
     ) {}
 
     /**
-     * A planned departure of an EV: the timestep it leaves in, counted from hour 0 as t_h is, and the state of
+     * A planned departure of an EV: the timestep it leaves in, counted from hour 0 as time_h is, and the state of
      * charge it should leave with. That is its target, or less when the plan itself could not reach it.
      */
-    private record DepartureCheck(int departureTimeStep, double requiredSOC_kWh) {}
+    private record DepartureCheck(int departureTimeStep, double requiredStateOfCharge_kWh) {}
 
     public void setCongestionFactor(double CongestionFactor_eurpMWhpkW) {
         this.CONGESTIONFACTOR_EURPMWHPKW = CongestionFactor_eurpMWhpkW;
     }
 
     public void setImportTaxes(double VAT_fr, double energyTax_eurpMWh) {
-        this.VAT_FR = VAT_fr;
+        this.VALUE_ADDED_TAX_FR = VAT_fr;
         this.ENERGY_TAX_EURPMWH = energyTax_eurpMWh;
     }
 
@@ -194,12 +194,12 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
         this.checkFloors(timeVariables);
 
         double timeAtStartForecast_h;
-        if (timeVariables.getT_h() == 0.0) {
+        if (timeVariables.getTime_h() == 0.0) {
             timeAtStartForecast_h = 0.0;
             this.clearElectricVehicleSchedules();
             this.createFlexAssetSchedules(timeAtStartForecast_h);
         } else if (DoubleCompare.equals(timeVariables.getTimeOfDay_h(), 24.0 - this.timeParameters.getTimeStep_h())) {
-            timeAtStartForecast_h = timeVariables.getT_h() + this.timeParameters.getTimeStep_h();
+            timeAtStartForecast_h = timeVariables.getTime_h() + this.timeParameters.getTimeStep_h();
             this.clearElectricVehicleSchedules();
             this.createFlexAssetSchedules(timeAtStartForecast_h);
         }
@@ -208,13 +208,13 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
                 % this.TIMESTEPS_IN_FORECAST;
         for (GridConnection gc : this.energyCoop.getAllChildMemberGridConnections()) {
             // EVs
-            if (gc.c_electricVehicles.size() > 0) {
+            if (gc.electricVehicles.size() > 0) {
                 if (gc.getChargingManagement() instanceof ChargingManagementExternalSetpoint chargingManagement) {
                     // Keyed by the EV, which is its own charging request, and set also while it is away: an EV that
                     // comes home in the next timestep registers at its charge point before its charging is managed,
                     // and an EV that is away then has its setpoint ignored.
-                    EAElectricVehicle ev = gc.c_electricVehicles.get(0);
-                    double[] evProfile_kW = evProfilesMap.get(gc.p_gridConnectionID);
+                    EAElectricVehicle ev = gc.electricVehicles.get(0);
+                    double[] evProfile_kW = electricVehicleProfilesMap.get(gc.gridConnectionID);
                     Map<I_ChargingRequest, Double> chargingSetpoints = new HashMap<I_ChargingRequest, Double>();
                     chargingSetpoints.put(ev, evProfile_kW[timeStepOfToday]);
                     chargingManagement.setChargingSetpoints(chargingSetpoints);
@@ -222,9 +222,9 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             }
 
             // Batteries
-            if (gc.p_batteryAsset != null) {
+            if (gc.batteryAsset != null) {
                 if (gc.getBatteryManagement() instanceof BatteryManagementExternalSetpoint batteryManagement) {
-                    double[] batteryProfile_kW = batteryProfilesMap.get(gc.p_gridConnectionID);
+                    double[] batteryProfile_kW = batteryProfilesMap.get(gc.gridConnectionID);
                     batteryManagement.setChargeSetpoint_kW(batteryProfile_kW[timeStepOfToday]);
                 }
             }
@@ -232,7 +232,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
     }
 
     private void clearElectricVehicleSchedules() {
-        this.evProfilesMap.clear();
+        this.electricVehicleProfilesMap.clear();
         this.v2gFloorsMap.clear();
     }
 
@@ -244,9 +244,9 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
      * its check is dropped rather than made at the next departure, after that trip's energy is gone.
      */
     private void checkDepartures(TimeVariables timeVariables) {
-        int timeStepJustRun = roundToInt(timeVariables.getT_h() / this.timeParameters.getTimeStep_h());
+        int timeStepJustRun = roundToInt(timeVariables.getTime_h() / this.timeParameters.getTimeStep_h());
         for (GridConnection gc : this.energyCoop.getAllChildMemberGridConnections()) {
-            Deque<DepartureCheck> departureChecks = this.departureChecksMap.get(gc.p_gridConnectionID);
+            Deque<DepartureCheck> departureChecks = this.departureChecksMap.get(gc.gridConnectionID);
             if (departureChecks == null) {
                 continue;
             }
@@ -254,23 +254,23 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             while (!departureChecks.isEmpty() && departureChecks.peekFirst().departureTimeStep() <= timeStepJustRun) {
                 latestDeparture = departureChecks.pollFirst();
             }
-            EAElectricVehicle ev = gc.c_electricVehicles.get(0);
+            EAElectricVehicle ev = gc.electricVehicles.get(0);
             if (latestDeparture != null && !ev.getAvailability()) {
-                this.checkDeparture(gc, ev, latestDeparture, timeVariables.getT_h());
+                this.checkDeparture(gc, ev, latestDeparture, timeVariables.getTime_h());
             }
         }
     }
 
     private void checkDeparture(GridConnection gc, EAElectricVehicle ev, DepartureCheck departureCheck, double time_h) {
         this.departuresChecked++;
-        if (ev.getCurrentStateOfCharge_kWh() < departureCheck.requiredSOC_kWh() - STATE_OF_CHARGE_TOLERANCE_KWH) {
+        if (ev.getCurrentStateOfCharge_kWh() < departureCheck.requiredStateOfCharge_kWh() - STATE_OF_CHARGE_TOLERANCE_KWH) {
             this.departuresBelowTarget++;
             traceln(
                     "EV of grid connection %s left by hour %s with %s kWh, below the %s kWh it should have",
-                    gc.p_gridConnectionID,
+                    gc.gridConnectionID,
                     time_h,
                     roundToDecimal(ev.getCurrentStateOfCharge_kWh(), 2),
-                    roundToDecimal(departureCheck.requiredSOC_kWh(), 2)
+                    roundToDecimal(departureCheck.requiredStateOfCharge_kWh(), 2)
             );
         }
     }
@@ -284,13 +284,13 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
     private void checkFloors(TimeVariables timeVariables) {
         int timeStepOfTodayJustRun = roundToInt(timeVariables.getTimeOfDay_h() / this.timeParameters.getTimeStep_h());
         for (GridConnection gc : this.energyCoop.getAllChildMemberGridConnections()) {
-            double[] floor_kWh = this.v2gFloorsMap.get(gc.p_gridConnectionID);
+            double[] floor_kWh = this.v2gFloorsMap.get(gc.gridConnectionID);
             if (floor_kWh == null) {
                 continue;
             }
-            EAElectricVehicle ev = gc.c_electricVehicles.get(0);
+            EAElectricVehicle ev = gc.electricVehicles.get(0);
             if (ev.getAvailability()) {
-                this.checkFloor(gc, ev, floor_kWh[timeStepOfTodayJustRun], timeVariables.getT_h());
+                this.checkFloor(gc, ev, floor_kWh[timeStepOfTodayJustRun], timeVariables.getTime_h());
             }
         }
     }
@@ -301,7 +301,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             this.timeStepsBelowFloor++;
             traceln(
                     "EV of grid connection %s ended the timestep at hour %s with %s kWh, below its V2G floor of %s kWh",
-                    gc.p_gridConnectionID,
+                    gc.gridConnectionID,
                     time_h,
                     roundToDecimal(ev.getCurrentStateOfCharge_kWh(), 2),
                     roundToDecimal(floor_kWh, 2)
@@ -321,7 +321,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
         // Shuffle a copy of the GCs, so that it is random which GCs get 'the most' flexibility. Sorted first, so the
         // shuffle does not depend on the order the coop happens to hold its members in.
         List<GridConnection> gcList = new ArrayList<>(this.energyCoop.getAllChildMemberGridConnections());
-        gcList.sort(Comparator.comparing(gc -> gc.p_gridConnectionID));
+        gcList.sort(Comparator.comparing(gc -> gc.gridConnectionID));
         Collections.shuffle(gcList, this.scheduleRandom);
 
         EnergyPosition energyPosition = new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, gridConnectionLoads_kW);
@@ -336,7 +336,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             EnergyPosition energyPosition
     ) {
         for (GridConnection gc : gcList) {
-            if (gc.c_electricVehicles.size() > 0
+            if (gc.electricVehicles.size() > 0
                     && gc.getChargingManagement() instanceof ChargingManagementExternalSetpoint) {
                 energyPosition = createGridConnectionElectricVehicleSchedule(timeAtStartForecast_h, gc, energyPosition);
             }
@@ -354,9 +354,9 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             EnergyPosition energyPosition
     ) {
         // Assumes one EV per GC
-        EAElectricVehicle ev = gc.c_electricVehicles.get(0);
+        EAElectricVehicle ev = gc.electricVehicles.get(0);
         ElectricVehicleTimeline timeline = this.createElectricVehicleTimeline(timeAtStartForecast_h, ev, this.createElectricVehicleSettings(ev));
-        double[] requiredSOC_kWh = this.getChargingRequirement(gc, ev)
+        double[] requiredStateOfCharge_kWh = this.getChargingRequirement(gc, ev)
                 .getRequiredStateOfCharge_kWh(timeAtStartForecast_h, this.TIMESTEPS_IN_FORECAST);
         double[] stateOfChargeWithoutCharging_kWh =
                 timeline.getStateOfChargeWithoutCharging_kWh(timeAtStartForecast_h, ev.getCurrentStateOfCharge_kWh());
@@ -364,7 +364,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
 
         Pair<EnergyPosition, double[]> obligation = this.scheduleChargingObligations(
                 timeline,
-                requiredSOC_kWh,
+                requiredStateOfCharge_kWh,
                 stateOfChargeWithoutCharging_kWh,
                 ev,
                 energyPosition,
@@ -374,7 +374,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
         double[] obligationProfile_kW = obligation.getRight();
 
         if (!isV2GActive(gc, ev)) {
-            this.evProfilesMap.put(gc.p_gridConnectionID, obligationProfile_kW);
+            this.electricVehicleProfilesMap.put(gc.gridConnectionID, obligationProfile_kW);
             return energyPosition;
         }
         return this.scheduleV2GOpportunities(
@@ -382,7 +382,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
                 gc,
                 ev,
                 timeline,
-                requiredSOC_kWh,
+                requiredStateOfCharge_kWh,
                 stateOfChargeWithoutCharging_kWh,
                 obligationProfile_kW,
                 energyPosition,
@@ -411,17 +411,17 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
      */
     private Pair<EnergyPosition, double[]> scheduleChargingObligations(
             ElectricVehicleTimeline timeline,
-            double[] requiredSOC_kWh,
+            double[] requiredStateOfCharge_kWh,
             double[] stateOfChargeWithoutCharging_kWh,
             EAElectricVehicle ev,
             EnergyPosition energyPosition,
             double[] gridConnectionLoad_kW
     ) {
         double timeStep_h = this.timeParameters.getTimeStep_h();
-        double maxPower_kW = ev.getVehicleChargingCapacity_kW();
+        double maximumPower_kW = ev.getVehicleChargingCapacity_kW();
         double marketFeedback_eurpMWhpkW = this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW
-                * (this.NATIONAL_COMMUTER_EV_POWER_GW + this.NATIONAL_NON_COMMUTER_EV_POWER_GW)
-                / maxPower_kW;
+                * (this.NATIONAL_COMMUTER_ELECTRIC_VEHICLE_POWER_GW + this.NATIONAL_NON_COMMUTER_ELECTRIC_VEHICLE_POWER_GW)
+                / maximumPower_kW;
         double[] totalLoad_kW = energyPosition.load_kW();
         double[] dailyPriceCurve_eurpMWh = energyPosition.marketPriceCurve_eurpMWh();
         double[] obligationProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
@@ -432,15 +432,15 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             boolean[] allowedOperatingTimes = allowedDuring(pluggedIn, stay);
             double stateOfChargeAfterEarlierStays_kWh =
                     this.addCharging(stateOfChargeWithoutCharging_kWh, obligationProfile_kW)[requiredTimeStep];
-            double maxWork_kWh = countTrue(allowedOperatingTimes) * maxPower_kW * timeStep_h;
-            double work_kWh = min(max(0, requiredSOC_kWh[requiredTimeStep] - stateOfChargeAfterEarlierStays_kWh), maxWork_kWh);
+            double maxWork_kWh = countTrue(allowedOperatingTimes) * maximumPower_kW * timeStep_h;
+            double work_kWh = min(max(0, requiredStateOfCharge_kWh[requiredTimeStep] - stateOfChargeAfterEarlierStays_kWh), maxWork_kWh);
             if (work_kWh == 0) {
                 continue;
             }
 
             VirtualFlexAsset stayEV = new VirtualFlexAsset(
-                    maxPower_kW,
-                    this.POWERSTEPS_NR,
+                    maximumPower_kW,
+                    this.NUMBER_OF_POWER_STEPS,
                     timeStep_h,
                     this.FORECAST_TIME_H,
                     allowedOperatingTimes
@@ -473,7 +473,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             GridConnection gc,
             EAElectricVehicle ev,
             ElectricVehicleTimeline timeline,
-            double[] requiredSOC_kWh,
+            double[] requiredStateOfCharge_kWh,
             double[] stateOfChargeWithoutCharging_kWh,
             double[] obligationProfile_kW,
             EnergyPosition energyPosition,
@@ -483,7 +483,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
                 this.addCharging(stateOfChargeWithoutCharging_kWh, obligationProfile_kW);
         VirtualBattery virtualEV = this.createVirtualElectricVehicle(
                 timeline,
-                requiredSOC_kWh,
+                requiredStateOfCharge_kWh,
                 ev,
                 obligationProfile_kW,
                 stateOfChargeAfterObligation_kWh
@@ -509,9 +509,9 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
         addProfile(totalLoad_kW, opportunityProfile_kW);
         addProfile(gridConnectionLoad_kW, opportunityProfile_kW);
 
-        this.evProfilesMap.put(gc.p_gridConnectionID, evProfile_kW);
-        this.v2gFloorsMap.put(gc.p_gridConnectionID, virtualEV.minimumSOC_kWh.clone());
-        this.addDepartureChecks(gc, timeAtStartForecast_h, timeline, virtualEV.SOC_kWh);
+        this.electricVehicleProfilesMap.put(gc.gridConnectionID, evProfile_kW);
+        this.v2gFloorsMap.put(gc.gridConnectionID, virtualEV.minimumStateOfCharge_kWh.clone());
+        this.addDepartureChecks(gc, timeAtStartForecast_h, timeline, virtualEV.stateOfCharge_kWh);
 
         double[] dailyPriceCurve_eurpMWh = market.getMarketFeedbackDailyPriceCurve_eurpMWh(opportunityProfile_kW);
         return new EnergyPosition(totalLoad_kW, dailyPriceCurve_eurpMWh, energyPosition.gridConnectionLoads_kW());
@@ -535,7 +535,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
      */
     private ElectricVehicleChargingRequirement getChargingRequirement(GridConnection gc, EAElectricVehicle ev) {
         return this.chargingRequirementsMap.computeIfAbsent(
-                gc.p_gridConnectionID,
+                gc.gridConnectionID,
                 gridConnectionID -> new ElectricVehicleChargingRequirement(
                         getElectricVehicleTripsFrom(
                                 ev,
@@ -566,10 +566,10 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
 
     private ElectricVehicleTimeline.Settings createElectricVehicleSettings(EAElectricVehicle ev) {
         return new ElectricVehicleTimeline.Settings(
-                this.EV_MINIMUM_DEPARTURE_SOC_FR * ev.getStorageCapacity_kWh(),
-                this.EV_DEPARTURE_MARGIN_TIMESTEPS,
-                this.EV_PLUGGED_IN_DELAY_TIMESTEPS,
-                this.EV_STATE_OF_CHARGE_READ_DELAY_TIMESTEPS
+                this.ELECTRIC_VEHICLE_MINIMUM_DEPARTURE_STATE_OF_CHARGE_FR * ev.getStorageCapacity_kWh(),
+                this.ELECTRIC_VEHICLE_DEPARTURE_MARGIN_TIMESTEPS,
+                this.ELECTRIC_VEHICLE_PLUGGED_IN_DELAY_TIMESTEPS,
+                this.ELECTRIC_VEHICLE_STATE_OF_CHARGE_READ_DELAY_TIMESTEPS
         );
     }
 
@@ -590,18 +590,18 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
      */
     private VirtualBattery createVirtualElectricVehicle(
             ElectricVehicleTimeline timeline,
-            double[] requiredSOC_kWh,
+            double[] requiredStateOfCharge_kWh,
             EAElectricVehicle ev,
             double[] obligationProfile_kW,
             double[] stateOfChargeAfterObligation_kWh
     ) {
-        double maxPower_kW = ev.getVehicleChargingCapacity_kW();
+        double maximumPower_kW = ev.getVehicleChargingCapacity_kW();
         double storageCapacity_kWh = ev.getStorageCapacity_kWh();
         boolean[] pluggedIn = timeline.getPluggedIn();
         VirtualBattery virtualEV = new VirtualBattery(
-                maxPower_kW,
-                maxPower_kW,
-                maxPower_kW / this.POWERSTEPS_NR,
+                maximumPower_kW,
+                maximumPower_kW,
+                maximumPower_kW / this.NUMBER_OF_POWER_STEPS,
                 storageCapacity_kWh,
                 ev.getCurrentStateOfCharge_kWh() / storageCapacity_kWh,
                 1.0,
@@ -610,14 +610,14 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
                 this.FORECAST_TIME_H,
                 pluggedIn
         );
-        virtualEV.SOC_kWh = stateOfChargeAfterObligation_kWh.clone();
+        virtualEV.stateOfCharge_kWh = stateOfChargeAfterObligation_kWh.clone();
         virtualEV.profile_kW = obligationProfile_kW.clone();
         double[] ceiling_kWh = new double[this.TIMESTEPS_IN_FORECAST];
         Arrays.fill(ceiling_kWh, storageCapacity_kWh);
         double[] floor_kWh = V2GFloor.afterObligation(
                 pluggedIn,
-                requiredSOC_kWh,
-                this.V2G_MINIMUM_SOC_FR * storageCapacity_kWh,
+                requiredStateOfCharge_kWh,
+                this.V2G_MINIMUM_STATE_OF_CHARGE_FR * storageCapacity_kWh,
                 stateOfChargeAfterObligation_kWh
         );
         virtualEV.setStateOfChargeBounds(floor_kWh, ceiling_kWh);
@@ -632,7 +632,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             double[] plannedSOC_kWh
     ) {
         Deque<DepartureCheck> departureChecks =
-                this.departureChecksMap.computeIfAbsent(gc.p_gridConnectionID, gridConnectionID -> new ArrayDeque<>());
+                this.departureChecksMap.computeIfAbsent(gc.gridConnectionID, gridConnectionID -> new ArrayDeque<>());
         int timeStepAtStartForecast = roundToInt(timeAtStartForecast_h / this.timeParameters.getTimeStep_h());
         for (ElectricVehicleTimeline.DepartureTarget departure : timeline.getDepartureTargets()) {
             double plannedAtDeparture_kWh = plannedSOC_kWh[departure.lastTimeStep()];
@@ -675,7 +675,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             EnergyPosition energyPosition
     ) {
         for (GridConnection gc : gcList) {
-            if (gc.p_batteryAsset != null
+            if (gc.batteryAsset != null
                     && gc.getBatteryManagement() instanceof BatteryManagementExternalSetpoint) {
                 energyPosition = createGridConnectionBatterySchedule(timeAtStartForecast_h, gc, energyPosition);
             }
@@ -688,13 +688,13 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             GridConnection gc,
             EnergyPosition energyPosition
     ) {
-        EAStorageElectric battery = gc.p_batteryAsset;
+        EAStorageElectric battery = gc.batteryAsset;
         double[] totalLoad_kW = energyPosition.load_kW();
         double[] dailyPriceCurve_eurpMWh = energyPosition.marketPriceCurve_eurpMWh();
 
         // Are these values like current SOC off by one timestep? The schedule is made at 23:45, not 00:00?
-        double maxPower_kW = battery.getCapacityElectric_kW();
-        double batteryPowerStep_kW = maxPower_kW / this.POWERSTEPS_NR;
+        double maximumPower_kW = battery.getCapacityElectric_kW();
+        double batteryPowerStep_kW = maximumPower_kW / this.NUMBER_OF_POWER_STEPS;
         double storageCapacity_kWh = battery.getStorageCapacity_kWh();
         double initialSOC_fr = battery.getCurrentStateOfCharge_fr();
         double etaCharge_fr = battery.getChargingEfficiency_r();
@@ -704,7 +704,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
         Arrays.fill(allowedOperatingTimes, true);
 
         VirtualBattery virtualBattery = new VirtualBattery(
-                maxPower_kW,
+                maximumPower_kW,
                 batteryPowerStep_kW,
                 storageCapacity_kWh,
                 initialSOC_fr,
@@ -716,7 +716,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
         );
 
         double marketFeedback_eurpMWhpkW =
-                this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW * this.NATIONAL_BATTERY_POWER_GW / maxPower_kW;
+                this.NATIONAL_PRICE_ELASTICITY_EURPMWHPGW * this.NATIONAL_BATTERY_POWER_GW / maximumPower_kW;
         double[] gridConnectionLoad_kW = getGridConnectionLoad(energyPosition, gc);
         VirtualMarket market =
                 this.createMarket(dailyPriceCurve_eurpMWh, marketFeedback_eurpMWhpkW, gridConnectionLoad_kW);
@@ -734,7 +734,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
         }
         addProfile(gridConnectionLoad_kW, batteryProfile_kW);
 
-        batteryProfilesMap.put(gc.p_gridConnectionID, batteryProfile_kW);
+        batteryProfilesMap.put(gc.gridConnectionID, batteryProfile_kW);
 
         dailyPriceCurve_eurpMWh = market.getMarketFeedbackDailyPriceCurve_eurpMWh(batteryProfile_kW);
 
@@ -754,7 +754,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
                 this.congestionDeadzone_kW,
                 this.CONGESTIONFACTOR_EURPMWHPKW
         );
-        market.setImportTaxes(gridConnectionLoad_kW, this.VAT_FR, this.ENERGY_TAX_EURPMWH);
+        market.setImportTaxes(gridConnectionLoad_kW, this.VALUE_ADDED_TAX_FR, this.ENERGY_TAX_EURPMWH);
         return market;
     }
 
@@ -764,7 +764,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
      */
     private double[] getGridConnectionLoad(EnergyPosition energyPosition, GridConnection gc) {
         return energyPosition.gridConnectionLoads_kW().computeIfAbsent(
-                gc.p_gridConnectionID,
+                gc.gridConnectionID,
                 gridConnectionID -> new double[this.TIMESTEPS_IN_FORECAST]
         );
     }
@@ -777,7 +777,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
 
     private double[] getDailyPriceCurve(double timeAtStartForecast_h) {
         ProfilePointer pp_dayAheadElectricityPricing_eurpMWh =
-                this.energyCoop.energyModel.pp_dayAheadElectricityPricing_eurpMWh;
+                this.energyCoop.energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh;
 
         int priceProfileTimeStepsInForecast =
                 roundToInt(this.FORECAST_TIME_H / pp_dayAheadElectricityPricing_eurpMWh.getDataTimeStep_h());
@@ -828,10 +828,10 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
      */
     private void warnAboutAssetsOutsideTheForecast() {
         for (GridConnection gc : this.energyCoop.getAllChildMemberGridConnections()) {
-            if (gc.c_electricVehicles.size() > 0 && !isChargingInTheForecast(gc)) {
+            if (gc.electricVehicles.size() > 0 && !isChargingInTheForecast(gc)) {
                 this.warnOnceAboutAssetOutsideTheForecast("an EV", gc.getChargingManagement(), gc);
             }
-            if (gc.p_batteryAsset != null && !(gc.getBatteryManagement() instanceof BatteryManagementExternalSetpoint)) {
+            if (gc.batteryAsset != null && !(gc.getBatteryManagement() instanceof BatteryManagementExternalSetpoint)) {
                 this.warnOnceAboutAssetOutsideTheForecast("a battery", gc.getBatteryManagement(), gc);
             }
         }
@@ -849,7 +849,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
                     "Warning! The ISIE aggregator does not forecast %s with %s, such as the one of grid connection %s",
                     assetDescription,
                     managementName,
-                    gc.p_gridConnectionID
+                    gc.gridConnectionID
             );
         }
     }
@@ -875,7 +875,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
 
         List<EAProfile> electricityProfiles = new ArrayList<>();
         electricityProfiles.addAll(
-                findAll(gc.c_profileAssets, j_ea -> j_ea.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)
+                findAll(gc.profileAssets, j_ea -> j_ea.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)
         );
 
         for (EAProfile profile : electricityProfiles) {
@@ -919,11 +919,11 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             case HYBRID_HEATPUMP:
                 break;
             case CUSTOM:
-                for (EAConversion heatingAsset : gc.c_heatingAssets) {
+                for (EAConversion heatingAsset : gc.heatingAssets) {
                     if (heatingAsset.getActiveConsumptionEnergyCarriers().contains(OL_EnergyCarriers.ELECTRICITY)) {
                         throw new RuntimeException(String.format(
                                 "ISIEAggregatorEnergyManagement can not forecast the custom heating strategy in GridConnection: %s",
-                                gc.p_gridConnectionID
+                                gc.gridConnectionID
                         ));
                     }
                 }
@@ -933,11 +933,11 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
         }
 
         EAConversionHeatPump hp =
-                (EAConversionHeatPump) findFirst(gc.c_heatingAssets, ea -> ea instanceof EAConversionHeatPump);
-        ProfilePointer ambientTemperatures = this.energyCoop.energyModel.pp_ambientTemperature_degC;
+                (EAConversionHeatPump) findFirst(gc.heatingAssets, ea -> ea instanceof EAConversionHeatPump);
+        ProfilePointer ambientTemperatures = this.energyCoop.energyModel.ambientTemperatureProfilePointer_degC;
 
         List<EAProfile> heatProfiles = new ArrayList<>();
-        heatProfiles.addAll(findAll(gc.c_profileAssets, ea -> ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT));
+        heatProfiles.addAll(findAll(gc.profileAssets, ea -> ea.getEnergyCarrier() == OL_EnergyCarriers.HEAT));
 
         double[] buildingHeatDemandProfile_kW =
                 this.getBuildingHeatDemandProfile(timeAtStartForecast_h, gc, ambientTemperatures);
@@ -952,7 +952,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             double load_kW = heatDemand_kW / efficiency_fr;
             if (gc.getCurrentHeatingType() == OL_GridConnectionHeatingType.HYBRID_HEATPUMP) {
                 EAConversionGasBurner gasBurner = (EAConversionGasBurner) findFirst(
-                        gc.c_heatingAssets,
+                        gc.heatingAssets,
                         ea -> ea instanceof EAConversionGasBurner
                 );
                 double gasBurnerOutputCapacity_kW = gasBurner.getOutputCapacity_kW();
@@ -976,18 +976,18 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             ProfilePointer ambientTemperatures
     ) {
         double[] buildingHeatDemandProfile_kW = new double[this.TIMESTEPS_IN_FORECAST];
-        if (gc.p_BuildingThermalAsset == null) {
+        if (gc.buildingThermalAsset == null) {
             return buildingHeatDemandProfile_kW;
         }
 
-        EABuilding building = gc.p_BuildingThermalAsset;
+        EABuilding building = gc.buildingThermalAsset;
         HeatingPreferences heatingPreferences = gc.getHeatingPreferences();
 
         double dayStartTime_h = heatingPreferences.getStartOfDayTime_h();
         double nightStartTime_h = heatingPreferences.getStartOfNightTime_h();
         double daySetpoint_degC = heatingPreferences.getDayTimeSetPoint_degC();
         double nightSetpoint_degC = heatingPreferences.getNightTimeSetPoint_degC();
-        double avgTemp24h_degC = gc.energyModel.pf_ambientTemperature_degC.getForecast();
+        double avgTemp24h_degC = gc.energyModel.ambientTemperatureProfileForecaster_degC.getForecast();
 
         // Seed from the ACTUAL controller state at the moment the forecast is made,
         // not from equilibrium - the integrator and filtered setpoint carry real memory.
@@ -1017,7 +1017,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
         } else {
             traceln(
                     "Aggregator EMS cannot forecast building heat demand of grid connection %s: heating management %s has no PI control state.",
-                    gc.p_gridConnectionID,
+                    gc.gridConnectionID,
                     heatingManagement == null ? "none" : heatingManagement.getClass().getSimpleName()
             );
             return buildingHeatDemandProfile_kW;
@@ -1035,7 +1035,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
 
             // Same setpoint-selection logic as manageHeating, incl. the heating-season hysteresis
             double currentSetpoint_degC = daySetpoint_degC;
-            if (avgTemp24h_degC > HeatingFunctionLibrary.heatingDaysAvgTempTreshold_degC) {
+            if (avgTemp24h_degC > HeatingFunctionLibrary.heatingDaysAverageTemperatureThreshold_degC) {
                 currentSetpoint_degC = nightSetpoint_degC;
             } else if (timeOfDay_h < dayStartTime_h || timeOfDay_h >= nightStartTime_h) {
                 currentSetpoint_degC = nightSetpoint_degC;
@@ -1084,7 +1084,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
             double[] load_kW
     ) {
         double[] gridConnectionLoad_kW = gridConnectionLoads_kW.computeIfAbsent(
-                gc.p_gridConnectionID,
+                gc.gridConnectionID,
                 gridConnectionID -> new double[this.TIMESTEPS_IN_FORECAST]
         );
         addProfile(gridConnectionLoad_kW, load_kW);
@@ -1096,7 +1096,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
      * days and the stay after the last trip of the day are forecast too.
      */
     private double[] estimateSimpleChargingElectricVehicleLoad(double timeAtStartForecast_h, GridConnection gc) {
-        EAElectricVehicle ev = gc.c_electricVehicles.get(0);
+        EAElectricVehicle ev = gc.electricVehicles.get(0);
         ElectricVehicleTimeline timeline = this.createElectricVehicleTimeline(timeAtStartForecast_h, ev, this.createSimpleChargingSettings());
         boolean[] pluggedIn = timeline.getPluggedIn();
         double[] stateOfChargeWithoutCharging_kWh =
@@ -1125,7 +1125,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
      * so the state of charge is read a timestep early, as for the aggregator's own EVs. It has no departure targets.
      */
     private ElectricVehicleTimeline.Settings createSimpleChargingSettings() {
-        return new ElectricVehicleTimeline.Settings(0, 0, 0, this.EV_STATE_OF_CHARGE_READ_DELAY_TIMESTEPS);
+        return new ElectricVehicleTimeline.Settings(0, 0, 0, this.ELECTRIC_VEHICLE_STATE_OF_CHARGE_READ_DELAY_TIMESTEPS);
     }
 
     // Get inherent, supported and active Asset management classes
@@ -1144,7 +1144,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
     // Store and reset states
     public void storeStatesAndReset() {
         scheduleRandomStored = scheduleRandom;
-        evProfilesMapStored = evProfilesMap;
+        electricVehicleProfilesMapStored = electricVehicleProfilesMap;
         batteryProfilesMapStored = batteryProfilesMap;
         v2gFloorsMapStored = v2gFloorsMap;
         departureChecksMapStored = departureChecksMap;
@@ -1155,7 +1155,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
         // New objects rather than clear() or a reseed: the stored ones must keep the live state. Every rapid run
         // shuffles from the seed, so running it twice gives the same result.
         scheduleRandom = new Random(SCHEDULE_SEED);
-        evProfilesMap = new HashMap<>();
+        electricVehicleProfilesMap = new HashMap<>();
         batteryProfilesMap = new HashMap<>();
         v2gFloorsMap = new HashMap<>();
         departureChecksMap = new HashMap<>();
@@ -1169,7 +1169,7 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
 
     public void restoreStates() {
         scheduleRandom = scheduleRandomStored;
-        evProfilesMap = evProfilesMapStored;
+        electricVehicleProfilesMap = electricVehicleProfilesMapStored;
         batteryProfilesMap = batteryProfilesMapStored;
         v2gFloorsMap = v2gFloorsMapStored;
         departureChecksMap = departureChecksMapStored;

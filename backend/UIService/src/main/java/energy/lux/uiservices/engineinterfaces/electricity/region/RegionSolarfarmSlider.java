@@ -78,7 +78,7 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
         double existingLargeScalePV_ha = 0;
         for (GCNeighborhood NBH : neighborhoods) {
             for (EAProduction existingSolarfield : NBH.existingSolarfarms) {
-                existingLargeScalePV_ha += existingSolarfield.getCapacityElectric_kW() / em.avgc_data.avgSolarFieldPower_kWppha();
+                existingLargeScalePV_ha += existingSolarfield.getCapacityElectric_kW() / em.averageGCData.averageSolarFieldPower_kWppha();
             }
         }
         return existingLargeScalePV_ha;
@@ -87,7 +87,7 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
     public static double additionalSolarfields_ha(EnergyModel em, List<GCNeighborhood> neighborhoods) {
         double totalLargeScalePV_ha = 0;
         for (EAProduction PV_EA_largeScale : additionalSolarfields(neighborhoods)) {
-            totalLargeScalePV_ha += PV_EA_largeScale.getCapacityElectric_kW() / em.avgc_data.avgSolarFieldPower_kWppha();
+            totalLargeScalePV_ha += PV_EA_largeScale.getCapacityElectric_kW() / em.averageGCData.averageSolarFieldPower_kWppha();
         }
         return totalLargeScalePV_ha;
     }
@@ -96,8 +96,8 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
         List<EAProduction> c_additionalSolarFields = additionalSolarfields(neighborhoods);
         Collections.reverse(c_additionalSolarFields);
 
-        double deltaCapacity_kW = em.avgc_data.avgSolarFieldPower_kWppha() * (sliderValue_ha - additionalSolarfields_ha(em, neighborhoods));
-        double averageSolarFieldCapacity_kW = AVG_SOLARFIELD_SIZE_HA * em.avgc_data.avgSolarFieldPower_kWppha();
+        double deltaCapacity_kW = em.averageGCData.averageSolarFieldPower_kWppha() * (sliderValue_ha - additionalSolarfields_ha(em, neighborhoods));
+        double averageSolarFieldCapacity_kW = AVG_SOLARFIELD_SIZE_HA * em.averageGCData.averageSolarFieldPower_kWppha();
 
         if (c_additionalSolarFields.size() > 0) {
             EAProduction latestCreatedSolarField = c_additionalSolarFields.get(0);
@@ -123,14 +123,14 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
             }
         }
 
-        List<GCNeighborhood> neighborhoodsWithGIS = new ArrayList<>(neighborhoods.stream().filter(x -> x.c_connectedGISObjects.size() > 0).toList());
+        List<GCNeighborhood> neighborhoodsWithGIS = new ArrayList<>(neighborhoods.stream().filter(x -> x.connectedGISObjects.size() > 0).toList());
         while (DoubleCompare.greaterThanZero(deltaCapacity_kW)) {
             if (neighborhoodsWithGIS.isEmpty()) {
                 throw new IllegalStateException("No neighborhood with a GIS object to place an additional solar field in.");
             }
             GCNeighborhood GC_NBH = neighborhoodsWithGIS.get(rng.uniformDiscr(0, neighborhoodsWithGIS.size() - 1));
             double newSolarFieldCapacity_kW = min(averageSolarFieldCapacity_kW, deltaCapacity_kW);
-            EAProduction additionalSolarField = new EAProduction(GC_NBH, OL_EnergyAssetType.PHOTOVOLTAIC, ADDITIONAL_SOLARFIELD_NAME, OL_EnergyCarriers.ELECTRICITY, newSolarFieldCapacity_kW, em.p_timeParameters, em.pp_PVProduction35DegSouth_fr);
+            EAProduction additionalSolarField = new EAProduction(GC_NBH, OL_EnergyAssetType.PHOTOVOLTAIC, ADDITIONAL_SOLARFIELD_NAME, OL_EnergyCarriers.ELECTRICITY, newSolarFieldCapacity_kW, em.timeParameters, em.pvProduction35DegreesSouthProfilePointer_fr);
             c_additionalSolarFields.add(0, additionalSolarField);
             deltaCapacity_kW -= newSolarFieldCapacity_kW;
         }
@@ -153,7 +153,7 @@ public class RegionSolarfarmSlider implements I_InputDefImplementation {
     private static List<EAProduction> additionalSolarfields(List<GCNeighborhood> neighborhoods) {
         List<EAProduction> solarfields = new ArrayList<>();
         for (GCNeighborhood NBH : neighborhoods) {
-            for (EAProduction EA : NBH.c_productionAssets) {
+            for (EAProduction EA : NBH.productionAssets) {
                 if (EA.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC && EA.getName().equals(ADDITIONAL_SOLARFIELD_NAME)) {
                     solarfields.add(EA);
                 }

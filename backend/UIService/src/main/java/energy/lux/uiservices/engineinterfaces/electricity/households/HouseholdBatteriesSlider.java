@@ -57,7 +57,7 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
     public static double houseBattery_pct(List<GCHouse> houses) {
         int withPV = (int) houses
             .stream()
-            .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
+            .filter(x -> x.liveAssetsMetaData.activeAssetFlows.contains(
                     OL_AssetFlowCategories.pvProductionElectric_kW
             ))
             .count();
@@ -66,10 +66,10 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
         }
         int withBattery = (int) houses
             .stream()
-            .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
+            .filter(x -> x.liveAssetsMetaData.activeAssetFlows.contains(
                             OL_AssetFlowCategories.pvProductionElectric_kW
                     )
-                    && x.p_batteryAsset != null)
+                    && x.batteryAsset != null)
             .count();
         return 100.0 * withBattery / withPV;
     }
@@ -78,11 +78,11 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
     public static void setHouseholdBatteries(EnergyModel em, double homeBatteries_pct, List<GCHouse> gcListHouses) {
         double nbHouseBatteries = gcListHouses
             .stream()
-            .filter(h -> h.p_batteryAsset != null)
+            .filter(h -> h.batteryAsset != null)
             .count();
         double nbHousesWithPV = gcListHouses
             .stream()
-            .filter(x -> x.v_liveAssetsMetaData.activeAssetFlows.contains(
+            .filter(x -> x.liveAssetsMetaData.activeAssetFlows.contains(
                     OL_AssetFlowCategories.pvProductionElectric_kW
             ))
             .count();
@@ -90,30 +90,30 @@ public class HouseholdBatteriesSlider implements I_InputDefImplementation {
 
         if (nbHousesWithPV > 0) {
             while (nbHouseBatteries > nbHousesWithBatteryGoal) {
-                GCHouse house = findFirst(gcListHouses, p -> p.p_batteryAsset != null);
-                house.p_batteryAsset.removeEnergyAsset();
+                GCHouse house = findFirst(gcListHouses, p -> p.batteryAsset != null);
+                house.batteryAsset.removeEnergyAsset();
                 house.removeExternalAssetManagement(I_BatteryManagement.class);
                 nbHouseBatteries--;
             }
             while (nbHouseBatteries < nbHousesWithBatteryGoal) {
-                GCHouse house = findFirst(gcListHouses, p -> p.p_batteryAsset == null
-                        && p.v_liveAssetsMetaData.activeAssetFlows.contains(
+                GCHouse house = findFirst(gcListHouses, p -> p.batteryAsset == null
+                        && p.liveAssetsMetaData.activeAssetFlows.contains(
                                 OL_AssetFlowCategories.pvProductionElectric_kW
                         ));
 
-                double batteryStorageCapacity_kWh = em.avgc_data.avgRatioHouseBatteryStorageCapacity_v_PVPower() * house.getInstalledPVPower_kW();
-                double batteryCapacity_kW = batteryStorageCapacity_kWh / em.avgc_data.avgRatioBatteryCapacity_v_Power();
+                double batteryStorageCapacity_kWh = em.averageGCData.averageRatioHouseBatteryStorageCapacityVersusPVPower() * house.getInstalledPVPower_kW();
+                double batteryCapacity_kW = batteryStorageCapacity_kWh / em.averageGCData.averageRatioBatteryCapacityVersusPower();
                 double batteryStateOfCharge = 0.5;
 
                 new EAStorageElectric(
                         house,
                         batteryCapacity_kW,
                         batteryStorageCapacity_kWh,
-                        em.avgc_data.avgRoundTripEfficiencyBattery_fr(),
+                        em.averageGCData.averageRoundTripEfficiencyBattery_fr(),
                         batteryStateOfCharge,
-                        em.p_timeParameters
+                        em.timeParameters
                 );
-                house.setBatteryManagement(new BatteryManagementSelfConsumption(house, em.p_timeParameters));
+                house.setBatteryManagement(new BatteryManagementSelfConsumption(house, em.timeParameters));
                 nbHouseBatteries++;
             }
         }

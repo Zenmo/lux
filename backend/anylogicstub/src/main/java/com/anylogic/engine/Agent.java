@@ -124,6 +124,6 @@ public class Agent {
         return best;
     }
 
-    /** AnyLogic model clock; only appears in trace lines here (the calc uses TimeVariables.t_h). */
+    /** AnyLogic model clock; only appears in trace lines here (the calc uses TimeVariables.time_h). */
     public double time(int unit) { return 0.0; }
 }

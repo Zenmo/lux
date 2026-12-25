@@ -48,7 +48,7 @@ public class BagOfflineTest {
         try {
             SimulationSession session = registry.getSession(dataset);
 
-            assertFalse(session.em.UtilityConnections.isEmpty(), "the companies are still made");
+            assertFalse(session.em.utilityConnections.isEmpty(), "the companies are still made");
             CatalogResponse catalog = session.getCatalog();
             assertTrue(catalog.getLoadWarnings().contains(LoadWarnings.BAG_API_OFFLINE), catalog.getLoadWarnings().toString());
         } finally {

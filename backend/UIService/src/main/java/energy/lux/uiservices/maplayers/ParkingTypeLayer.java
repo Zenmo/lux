@@ -19,11 +19,11 @@ public final class ParkingTypeLayer {
      */
     public static ParkingSpaceType of(GISObject building) {
         boolean hasHouse = false;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (!gridConnection.v_isActive || !(gridConnection instanceof GCHouse house)) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            if (!gridConnection.isActive || !(gridConnection instanceof GCHouse house)) {
                 continue;
             }
-            if (!house.p_eigenOprit) {
+            if (!house.eigenOprit) {
                 return ParkingSpaceType.PUBLIC;
             }
             hasHouse = true;

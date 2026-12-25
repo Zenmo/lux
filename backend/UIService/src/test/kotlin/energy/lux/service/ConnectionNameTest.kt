@@ -16,8 +16,8 @@ class ConnectionNameTest {
     @Test
     fun theConnectionRowCarriesTheNameTheEngineGivesIt() {
         val company = GCUtility().apply {
-            p_gridConnectionID = "addressuid.0505010000050472"
-            p_address = Address("Rijksstraatweg", 52, null, null, "3316EH", "Dordrecht")
+            gridConnectionID = "addressuid.0505010000050472"
+            address = Address("Rijksstraatweg", 52, null, null, "3316EH", "Dordrecht")
         }
 
         val row = ResultsBuilder().gridConnectionSummary(company)
@@ -31,14 +31,14 @@ class ConnectionNameTest {
     fun theMapCarriesTheSameName() {
         val energyModel = EnergyModel()
         val company = GCUtility().apply {
-            p_gridConnectionID = "addressuid.0505010000050472"
-            p_address = Address("Rijksstraatweg", 52, null, null, "3316EH", "Dordrecht")
-            p_latitude = 51.7953
-            p_longitude = 4.6781
+            gridConnectionID = "addressuid.0505010000050472"
+            address = Address("Rijksstraatweg", 52, null, null, "3316EH", "Dordrecht")
+            latitude = 51.7953
+            longitude = 4.6781
         }
         // The map lists a connection through its map object, here its building.
-        company.c_connectedGISObjects.add(energyModel.addGISBuilding())
-        energyModel.c_gridConnections.add(company)
+        company.connectedGISObjects.add(energyModel.addGISBuilding())
+        energyModel.gridConnections.add(company)
 
         val onTheMap = testSession(energyModel).getGeo().connections.single()
 

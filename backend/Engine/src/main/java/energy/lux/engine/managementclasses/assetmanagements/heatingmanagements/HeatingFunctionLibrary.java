@@ -20,7 +20,7 @@ import java.util.*;
  * HeatingFunctionLibrary
  */
 public abstract class HeatingFunctionLibrary {
-    public static double heatingDaysAvgTempTreshold_degC = 18;
+    public static double heatingDaysAverageTemperatureThreshold_degC = 18;
     public static double heatLossByWindowVentilationMultiplier = 5;
 
     public static double manageHotWaterHeatBuffer(
@@ -132,27 +132,27 @@ public abstract class HeatingFunctionLibrary {
      * Calculates the total heat balance demand and losses across the heat grid connected to the given district heating connection.
      */
     public static double calculateCurrentHeatBalanceOnHeatGrid_kW(GCDistrictHeating gc) {
-        if (gc.p_parentNodeHeat == null) {
+        if (gc.parentNodeHeat == null) {
             return 0.0;
         }
         List<GridConnection> allLowerLVLConsumerGridConnections = findAll(
-                gc.p_parentNodeHeat.getAllLowerLevelConnectedGridConnections(),
+                gc.parentNodeHeat.getAllLowerLevelConnectedGridConnections(),
                 lowerLVLGC -> !(lowerLVLGC instanceof GCDistrictHeating)
         );
         // Heat consumption
         double currentHeatrequest_kW = sum(
                 allLowerLVLConsumerGridConnections,
-                lowerLVLGC -> lowerLVLGC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.HEAT)
+                lowerLVLGC -> lowerLVLGC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.HEAT)
         );
         // Heat distribution to consumer losses
         currentHeatrequest_kW += sum(
                 allLowerLVLConsumerGridConnections,
-                lowerLVLGC -> lowerLVLGC.p_parentNodeHeat.p_heatLossFactorDistribution_kW
+                lowerLVLGC -> lowerLVLGC.parentNodeHeat.heatLossFactorDistribution_kW
         );
         // Heat transport to heatnodes losses
         List<GridNode> transportNodes = findAll(
-                gc.p_parentNodeHeat.getLowerLevelConnectedGridNodes(),
-                lowerLVLGN -> lowerLVLGN.p_heatNodeType == OL_HeatNodeType.TRANSPORT
+                gc.parentNodeHeat.getLowerLevelConnectedGridNodes(),
+                lowerLVLGN -> lowerLVLGN.heatNodeType == OL_HeatNodeType.TRANSPORT
         );
         for (GridNode transportNode : transportNodes) {
             for (GridNode childHeatNode : transportNode.getConnectedGridNodes()) {
@@ -160,8 +160,8 @@ public abstract class HeatingFunctionLibrary {
                         || (!childHeatNode.getConnectedGridNodes().isEmpty()
                             && !childHeatNode.getAllLowerLevelConnectedGridConnections().isEmpty())) {
                     currentHeatrequest_kW += transportNode.calculateHeatNodeTransportLoss_kW(
-                            childHeatNode.p_latitude,
-                            childHeatNode.p_longitude
+                            childHeatNode.latitude,
+                            childHeatNode.longitude
                     );
                 }
             }

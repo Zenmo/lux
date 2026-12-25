@@ -71,9 +71,9 @@ public class PeakWindowTest {
             firstWeek_kW += load_kW[i];
             lastWeek_kW += load_kW[steps - week + i];
         }
-        assertEquals(week, curves.ds_loadDurationCurveWinter_kW.size());
-        assertEquals(firstWeek_kW, sumOf(curves.ds_loadDurationCurveWinter_kW), 1e-6);
-        assertEquals(lastWeek_kW, sumOf(curves.ds_loadDurationCurveSummer_kW), 1e-6);
+        assertEquals(week, curves.loadDurationCurveWinter_kW.size());
+        assertEquals(firstWeek_kW, sumOf(curves.loadDurationCurveWinter_kW), 1e-6);
+        assertEquals(lastWeek_kW, sumOf(curves.loadDurationCurveSummer_kW), 1e-6);
     }
 
     private static double sumOf(com.anylogic.engine.analysis.DataSet dataSet) {

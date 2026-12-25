@@ -96,7 +96,7 @@ public final class ParityHarness {
     /**
      * Build the headless run as a document in the EXACT schema {@code DumpGoldenMaster} emits, so the diff is
      * 1:1: {@code {config:{gridConnections[],gridNodes[]}, results:{model, gridConnections[]}}}. Iterates
-     * {@code em.c_gridConnections} (active GCs, creation order) — identical to the golden dump, so counts +
+     * {@code em.gridConnections} (active GCs, creation order) — identical to the golden dump, so counts +
      * order line up.
      */
     public ObjectNode buildHeadlessDoc(EnergyModel em) {
@@ -106,30 +106,30 @@ public final class ParityHarness {
         // ---- config parity: GC creation order + assets, grid-node tree ----
         ObjectNode config = root.putObject("config");
         ArrayNode gcCfg = config.putArray("gridConnections");
-        for (GridConnection gc : em.c_gridConnections) {
+        for (GridConnection gc : em.gridConnections) {
             ObjectNode c = gcCfg.addObject();
-            c.put("id", gc.p_gridConnectionID);
+            c.put("id", gc.gridConnectionID);
             c.put("class", gc.getClass().getSimpleName());
-            c.put("active", gc.v_isActive);
-            c.put("parentNodeElectricID", gc.p_parentNodeElectricID);
-            c.put("ownerID", gc.p_ownerID);
-            c.put("nAssets", gc.c_energyAssets.size());
+            c.put("active", gc.isActive);
+            c.put("parentNodeElectricID", gc.parentNodeElectricID);
+            c.put("ownerID", gc.ownerID);
+            c.put("nAssets", gc.energyAssets.size());
         }
         ArrayNode gnCfg = config.putArray("gridNodes");
-        for (GridNode gn : em.pop_gridNodes) {
+        for (GridNode gn : em.gridNodes) {
             ObjectNode c = gnCfg.addObject();
-            c.put("id", gn.p_gridNodeID);
-            c.put("type", String.valueOf(gn.p_nodeType));
-            c.put("parent", gn.p_parentNodeID);
-            putNum(c, "capacity_kW", gn.p_capacity_kW);
+            c.put("id", gn.gridNodeID);
+            c.put("type", String.valueOf(gn.nodeType));
+            c.put("parent", gn.parentNodeID);
+            putNum(c, "capacity_kW", gn.capacity_kW);
         }
 
         // ---- results: model scope + every GC (energyCoops are 0 for the demos; add here if needed) ----
         ObjectNode results = root.putObject("results");
         results.set("model", scopeNode("ENERGYMODEL", null, em.getRapidRunData()));
         ArrayNode gcRes = results.putArray("gridConnections");
-        for (GridConnection gc : em.c_gridConnections) {
-            gcRes.add(scopeNode("GRIDCONNECTION", gc.p_gridConnectionID, gc.getRapidRunData()));
+        for (GridConnection gc : em.gridConnections) {
+            gcRes.add(scopeNode("GRIDCONNECTION", gc.gridConnectionID, gc.getRapidRunData()));
         }
         return root;
     }
@@ -157,8 +157,8 @@ public final class ParityHarness {
         // = EnumSet -> deterministic ordinal order); the harness matches carriers by name so order is not load-
         // bearing. 1:1 with DumpGoldenMaster.appendScope.
         ObjectNode cb = s.putObject("carrierBalances");
-        for (OL_EnergyCarriers carrier : r.am_totalBalanceAccumulators_kW.keySet()) {
-            Accumulator bal = r.am_totalBalanceAccumulators_kW.get(carrier);
+        for (OL_EnergyCarriers carrier : r.totalBalanceAccumulators_kW.keySet()) {
+            Accumulator bal = r.totalBalanceAccumulators_kW.get(carrier);
             if (bal == null) continue;
             ObjectNode cbn = cb.putObject(carrier.name());
             putNum(cbn, "signalResolution_h", bal.getSignalResolution_h());
@@ -281,11 +281,11 @@ public final class ParityHarness {
      *  (export + consumed + total-delta-stored), where total-delta-stored = battery + thermal. The thermal term
      *  (heat held in EAStorageHeat assets, which EABuilding extends) is 0 for electricity-only runs but
      *  non-zero once houses have heat (end-of-year building thermal mass, ~11 MWh for Woonwijk). We assert the
-     *  engine's OWN {@code v_totalDeltaStoredEnergy_MWh} (exposed as a field) so the harness and the engine
+     *  engine's OWN {@code totalDeltaStoredEnergy_MWh} (exposed as a field) so the harness and the engine
      *  check the identical number. */
     public String checkBalanceIntegrity(EnergyModel em) {
-        double closure = em.v_totalEnergyImport_MWh + em.v_totalEnergyProduced_MWh
-                - (em.v_totalEnergyExport_MWh + em.v_totalEnergyConsumed_MWh + em.v_totalDeltaStoredEnergy_MWh);
+        double closure = em.totalEnergyImport_MWh + em.totalEnergyProduced_MWh
+                - (em.totalEnergyExport_MWh + em.totalEnergyConsumed_MWh + em.totalDeltaStoredEnergy_MWh);
         boolean ok = Math.abs(closure) <= BALANCE_TOLERANCE_MWh;
         return (ok ? "OK" : "FAIL") + String.format(" (closure=%.3e MWh, tol=%.0e)", closure, BALANCE_TOLERANCE_MWh);
     }
@@ -380,11 +380,11 @@ public final class ParityHarness {
         // the 2030 scenarios route through the shared InputCatalog below.
         if (isResidential && scenario.equals("Huidige situatie")) {
             LoaderRandom presetRng = new LoaderRandom.Seeded(20240701L);
-            List<GCHouse> houses = new ArrayList<>(em.Houses);
+            List<GCHouse> houses = new ArrayList<>(em.houses);
 
             // 1) dakzon 20% — geordende PV-huizen (zonder-PV eerst, dan met-PV), net als ElectricityInputs.buildOrderedPVHouses.
             List<GCHouse> housesWithoutPV = houses.stream()
-                    .filter(gc -> !gc.v_liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW))
+                    .filter(gc -> !gc.liveAssetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.pvProductionElectric_kW))
                     .collect(Collectors.toList());
             List<GCHouse> orderedPVHouses = new ArrayList<>(housesWithoutPV);
             List<GCHouse> housesWithPV = new ArrayList<>(houses);
@@ -522,13 +522,13 @@ public final class ParityHarness {
             System.out.println("=== ANCHORS ONLY (parity document NOT built) ===");
             System.out.println("project: " + project + "   scenario applied: " + scenario
                     + (goldenScenario != null ? " (from golden inputs.scenario)" : " (from CLI arg / default)"));
-            System.out.println("gridConnections = " + em.c_gridConnections.size()
-                    + "   energyAssets = " + em.c_energyAssets.size());
-            System.out.println("totalEnergyConsumed_MWh    = " + em.v_totalEnergyConsumed_MWh);
-            System.out.println("totalEnergyProduced_MWh    = " + em.v_totalEnergyProduced_MWh);
-            System.out.println("totalEnergyImport_MWh      = " + em.v_totalEnergyImport_MWh);
-            System.out.println("totalEnergyExport_MWh      = " + em.v_totalEnergyExport_MWh);
-            System.out.println("totalDeltaStoredEnergy_MWh = " + em.v_totalDeltaStoredEnergy_MWh);
+            System.out.println("gridConnections = " + em.gridConnections.size()
+                    + "   energyAssets = " + em.energyAssets.size());
+            System.out.println("totalEnergyConsumed_MWh    = " + em.totalEnergyConsumed_MWh);
+            System.out.println("totalEnergyProduced_MWh    = " + em.totalEnergyProduced_MWh);
+            System.out.println("totalEnergyImport_MWh      = " + em.totalEnergyImport_MWh);
+            System.out.println("totalEnergyExport_MWh      = " + em.totalEnergyExport_MWh);
+            System.out.println("totalDeltaStoredEnergy_MWh = " + em.totalDeltaStoredEnergy_MWh);
             String balance = harness.checkBalanceIntegrity(em);
             System.out.println("balance: " + balance);
             System.out.printf("heap in use at exit: %.2f GB (max %.2f GB)%n",

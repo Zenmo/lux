@@ -74,24 +74,24 @@ public class HeatingManagementDistrictHeating implements I_HeatingManagement {
         if (!validHeatingTypes.contains(this.currentHeatingType)) {
             throw new RuntimeException(this.getClass() + " does not support heating type: " + this.currentHeatingType);
         }
-        if (gc.p_parentNodeHeat == null) {
+        if (gc.parentNodeHeat == null) {
             throw new RuntimeException(
-                    this.getClass() + " requires the GC: " + gc.p_gridConnectionID + " to be connected to a GridNodeHeat"
+                    this.getClass() + " requires the GC: " + gc.gridConnectionID + " to be connected to a GridNodeHeat"
             );
         }
-        if (gc.p_heatBuffer != null) {
+        if (gc.heatBuffer != null) {
             throw new RuntimeException(this.getClass() + " does not support heat buffers.");
         }
-        if (gc.p_BuildingThermalAsset != null) {
+        if (gc.buildingThermalAsset != null) {
             throw new RuntimeException(this.getClass() + " does not support a building asset.");
         }
-        if (gc.c_heatingAssets.size() == 0) {
+        if (gc.heatingAssets.size() == 0) {
             throw new RuntimeException(this.getClass() + " requires at least one heating asset.");
         }
-        if (gc.c_heatingAssets.size() > 1) {
+        if (gc.heatingAssets.size() > 1) {
             throw new RuntimeException(this.getClass() + " does not support more than one heating asset.");
         }
-        this.heatingAsset = gc.c_heatingAssets.get(0);
+        this.heatingAsset = gc.heatingAssets.get(0);
         this.isInitialized = true;
     }
 

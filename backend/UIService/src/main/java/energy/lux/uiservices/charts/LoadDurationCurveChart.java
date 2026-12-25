@@ -62,7 +62,7 @@ public final class LoadDurationCurveChart {
         if (balance == null) {
             return null;
         }
-        Double capacity_kW = ChartUtil.finiteOrNull(gridNode.p_capacity_kW);
+        Double capacity_kW = ChartUtil.finiteOrNull(gridNode.capacity_kW);
         return netLoadOf(
                 new LoadDurationCurves(balance.getTimeSeries_kW(), timeParameters),
                 timeParameters.getTimeStep_h(),
@@ -70,8 +70,8 @@ public final class LoadDurationCurveChart {
                 capacity_kW,
                 true,
                 true,
-                ChartUtil.finiteOrNull(Math.max(0, balance.getMaxPower_kW())),
-                ChartUtil.finiteOrNull(Math.max(0, -balance.getMinPower_kW())),
+                ChartUtil.finiteOrNull(Math.max(0, balance.getMaximumPower_kW())),
+                ChartUtil.finiteOrNull(Math.max(0, -balance.getMinimumPower_kW())),
                 null,
                 null
         );
@@ -96,22 +96,22 @@ public final class LoadDurationCurveChart {
         List<LoadDurationCurveChartDto> charts = List.of(
                 chartOf(
                         LoadDurationCurvePeriodGrouped.YEAR, timeStep_h, deliveryLimit_kW, feedinLimit_kW,
-                        new SortedCurve(LoadDurationCurvePeriod.TOTAL, curves.loadDuractionCurveTotal_kW)
+                        new SortedCurve(LoadDurationCurvePeriod.TOTAL, curves.loadDurationCurveTotalArray_kW)
                 ),
                 chartOf(
                         LoadDurationCurvePeriodGrouped.SEASON, timeStep_h, deliveryLimit_kW, feedinLimit_kW,
-                        sortedCurveOf(LoadDurationCurvePeriod.SUMMER, curves.ds_loadDurationCurveSummer_kW),
-                        sortedCurveOf(LoadDurationCurvePeriod.WINTER, curves.ds_loadDurationCurveWinter_kW)
+                        sortedCurveOf(LoadDurationCurvePeriod.SUMMER, curves.loadDurationCurveSummer_kW),
+                        sortedCurveOf(LoadDurationCurvePeriod.WINTER, curves.loadDurationCurveWinter_kW)
                 ),
                 chartOf(
                         LoadDurationCurvePeriodGrouped.DAY_NIGHT, timeStep_h, deliveryLimit_kW, feedinLimit_kW,
-                        sortedCurveOf(LoadDurationCurvePeriod.DAYTIME, curves.ds_loadDurationCurveDaytime_kW),
-                        sortedCurveOf(LoadDurationCurvePeriod.NIGHTTIME, curves.ds_loadDurationCurveNighttime_kW)
+                        sortedCurveOf(LoadDurationCurvePeriod.DAYTIME, curves.loadDurationCurveDaytime_kW),
+                        sortedCurveOf(LoadDurationCurvePeriod.NIGHTTIME, curves.loadDurationCurveNighttime_kW)
                 ),
                 chartOf(
                         LoadDurationCurvePeriodGrouped.WEEK_WEEKEND, timeStep_h, deliveryLimit_kW, feedinLimit_kW,
-                        sortedCurveOf(LoadDurationCurvePeriod.WEEKDAY, curves.ds_loadDurationCurveWeekday_kW),
-                        sortedCurveOf(LoadDurationCurvePeriod.WEEKEND, curves.ds_loadDurationCurveWeekend_kW)
+                        sortedCurveOf(LoadDurationCurvePeriod.WEEKDAY, curves.loadDurationCurveWeekday_kW),
+                        sortedCurveOf(LoadDurationCurvePeriod.WEEKEND, curves.loadDurationCurveWeekend_kW)
                 )
         );
         return new NetLoadGrowthPotentialDto(
@@ -233,15 +233,15 @@ public final class LoadDurationCurveChart {
     }
 
     private static Accumulator balanceOf(GridNode gridNode) {
-        OL_EnergyCarriers carrier = gridNode.p_energyCarrier;
+        OL_EnergyCarriers carrier = gridNode.energyCarrier;
         if (carrier == OL_EnergyCarriers.ELECTRICITY) {
-            return gridNode.acc_annualElectricityBalance_kW;
+            return gridNode.annualElectricityBalanceAccumulator_kW;
         }
         if (carrier == OL_EnergyCarriers.HEAT) {
-            return gridNode.acc_annualHeatBalance_kW;
+            return gridNode.annualHeatBalanceAccumulator_kW;
         }
         throw new IllegalStateException(
-                "grid node " + gridNode.p_gridNodeID + " keeps no balance for carrier " + carrier
+                "grid node " + gridNode.gridNodeID + " keeps no balance for carrier " + carrier
         );
     }
 }

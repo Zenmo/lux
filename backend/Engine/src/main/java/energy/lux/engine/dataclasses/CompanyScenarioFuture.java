@@ -12,7 +12,7 @@ import com.fasterxml.jackson.annotation.ObjectIdGenerators;
  * null-guards on {@code getPlannedPV_kW}/{@code getPlannedBatteryPower_kW}/{@code
  * getPlannedBatteryCapacity_kWh}). The AnyLogic @Json* annotations are dropped (headless has no
  * serialization). Holds one company GC's FUTURE (Toekomstplannen) plan; keyed by {@code
- * GridConnection.p_uid} in {@link EnergyModel#c_scenarioMap_Future}. NB (verified repo-wide):
+ * GridConnection.uid} in {@link EnergyModel#scenarioMapFuture}. NB (verified repo-wide):
  * {@code plannedHeatSavings_pct}/{@code plannedElectricitySavings_pct}/ {@code
  * plannedTransportSavings_pct}/{@code plannedCurtailment}/{@code plannedHeatingType} are DEFINED
  * but NEVER set -> always 0/false/NONE (bug-compat: do NOT wire them). Part of the in-progress
@@ -33,16 +33,16 @@ public class CompanyScenarioFuture implements Serializable {
     private double plannedElectricitySavings_pct = 0;
     private boolean plannedCurtailment = false;
     private Integer plannedPV_kW = 0;
-    private Integer plannedPV_year;
-    private OL_PVOrientation plannedPV_orientation;
+    private Integer plannedPVYear;
+    private OL_PVOrientation plannedPVOrientation;
     private Float plannedWind_kW = 0f;
     private Float plannedBatteryPower_kW = 0f;
     private Float plannedBatteryCapacity_kWh = 0f;
     // Integer plannedWind_year;
     private double plannedTransportSavings_pct = 0;
-    private Integer plannedEVCars = 0;
-    private Integer plannedEVVans = 0;
-    private Integer plannedEVTrucks = 0;
+    private Integer plannedElectricCars = 0;
+    private Integer plannedElectricVans = 0;
+    private Integer plannedElectricTrucks = 0;
     private Integer plannedHydrogenCars = 0;
     private Integer plannedHydrogenVans = 0;
     private Integer plannedHydrogenTrucks = 0;
@@ -87,11 +87,11 @@ public class CompanyScenarioFuture implements Serializable {
     }
 
     public void setPlannedPVYear(Integer plannedPV_year) {
-        this.plannedPV_year = plannedPV_year;
+        this.plannedPVYear = plannedPV_year;
     }
 
     public void setPlannedPVOrientation(OL_PVOrientation plannedPV_orientation) {
-        this.plannedPV_orientation = plannedPV_orientation;
+        this.plannedPVOrientation = plannedPV_orientation;
     }
 
     public void setPlannedWind_kW(Float plannedWind_kW) {
@@ -111,15 +111,15 @@ public class CompanyScenarioFuture implements Serializable {
     }
 
     public void setPlannedElectricCars(Integer plannedEVCars) {
-        this.plannedEVCars = plannedEVCars;
+        this.plannedElectricCars = plannedEVCars;
     }
 
     public void setPlannedElectricVans(Integer plannedEVVans) {
-        this.plannedEVVans = plannedEVVans;
+        this.plannedElectricVans = plannedEVVans;
     }
 
     public void setPlannedElectricTrucks(Integer plannedEVTrucks) {
-        this.plannedEVTrucks = plannedEVTrucks;
+        this.plannedElectricTrucks = plannedEVTrucks;
     }
 
     public void setPlannedHydrogenCars(Integer plannedHydrogenCars) {
@@ -171,11 +171,11 @@ public class CompanyScenarioFuture implements Serializable {
     }
 
     public Integer getPlannedPVYear() {
-        return plannedPV_year;
+        return plannedPVYear;
     }
 
     public OL_PVOrientation getPlannedPVOrientation() {
-        return this.plannedPV_orientation;
+        return this.plannedPVOrientation;
     }
 
     public Float getPlannedWind_kW() {
@@ -195,15 +195,15 @@ public class CompanyScenarioFuture implements Serializable {
     }
 
     public Integer getPlannedElectricCars() {
-        return plannedEVCars;
+        return plannedElectricCars;
     }
 
     public Integer getPlannedElectricVans() {
-        return plannedEVVans;
+        return plannedElectricVans;
     }
 
     public Integer getPlannedElectricTrucks() {
-        return plannedEVTrucks;
+        return plannedElectricTrucks;
     }
 
     public Integer getPlannedHydrogenCars() {

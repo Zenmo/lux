@@ -49,10 +49,10 @@ public class ZormDriveSchedulesTest {
     private final RecordingAssetCreator creator = new RecordingAssetCreator();
     private final GridConnection companyGC = new GCUtility();
     private final AverageGCData avgc = AverageGCData.builder()
-            .minAnnualTravelDistanceSurveyVehicle_km(1_000)
-            .avgAnnualTravelDistancePrivateCar_km(13_000)
-            .avgAnnualTravelDistanceVan_km(18_000)
-            .avgAnnualTravelDistanceTruck_km(50_000)
+            .minimumAnnualTravelDistanceSurveyVehicle_km(1_000)
+            .averageAnnualTravelDistancePrivateCar_km(13_000)
+            .averageAnnualTravelDistanceVan_km(18_000)
+            .averageAnnualTravelDistanceTruck_km(50_000)
             .build();
     private final RemainingTotalsManager remainingTotals = new RemainingTotalsManager(avgc) {
         @Override
@@ -64,8 +64,8 @@ public class ZormDriveSchedulesTest {
     @BeforeEach
     void createModel() {
         em = new EnergyModel();
-        em.p_timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
-        em.p_timeVariables = new TimeVariables(0, em.p_timeParameters);
+        em.timeParameters = new TimeParameters(0.25, 2025, 0.0, 8760.0, 18, 49);
+        em.timeVariables = new TimeVariables(0, em.timeParameters);
     }
 
     @Test

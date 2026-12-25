@@ -34,7 +34,7 @@ public class ActivityTrackerTrips extends ActivityTracker {
     private final int numberOfTrips;
     // True: tripRecords is one week, repeated over the run. False: tripRecords are the trips of the entire run.
     private final boolean repeatsWeekly;
-    private final Integer CSVRowIndex;
+    private final Integer csvRowIndex;
     @Setter @Getter
     private ActivityTrackerTrips originalTripTracker;
     @Getter
@@ -54,11 +54,11 @@ public class ActivityTrackerTrips extends ActivityTracker {
             @JsonProperty("timeParameters") TimeParameters timeParameters,
             @JsonProperty("tripRecords") List<TripRecord> tripRecords,
             @JsonProperty("repeatsWeekly") boolean repeatsWeekly,
-            @JsonProperty("CSVRowIndex") Integer CSVRowIndex
+            @JsonProperty("csvRowIndex") Integer CSVRowIndex
     ) {
         this.timeParameters = timeParameters;
         this.repeatsWeekly = repeatsWeekly;
-        this.CSVRowIndex = CSVRowIndex;
+        this.csvRowIndex = CSVRowIndex;
         this.tripRecords.addAll(tripRecords);
         if (!repeatsWeekly) {
             this.tripRecords.sort(Comparator.comparingDouble(TripRecord::startTime_h));
@@ -100,7 +100,7 @@ public class ActivityTrackerTrips extends ActivityTracker {
         this(timeParameters, tripRecords, false, null);
     }
 
-    // The week of trips in row CSVRowIndex of the trip CSV, in hours since Monday 00:00.
+    // The week of trips in row csvRowIndex of the trip CSV, in hours since Monday 00:00.
     private static List<TripRecord> readWeekFromCsv(TextFile tripsCSV, int CSVRowIndex) {
         tripsCSV.close();
         tripsCSV.canReadMore();
@@ -162,7 +162,7 @@ public class ActivityTrackerTrips extends ActivityTracker {
     public String toString() {
         String outputString = "ActivityTrackerTrips: \n";
         outputString += "Based on "
-                + (CSVRowIndex != null ? "CSV data with row index: " + CSVRowIndex : "Custom input")
+                + (csvRowIndex != null ? "CSV data with row index: " + csvRowIndex : "Custom input")
                 + "\n";
         outputString += "Distance Scaling = " + this.distanceScaling_fr + " ";
         return outputString;
@@ -183,7 +183,7 @@ public class ActivityTrackerTrips extends ActivityTracker {
             return;
         }
 
-        double time_h = timeVariables.getT_h();
+        double time_h = timeVariables.getTime_h();
         double previousTime_h = time_h - timeParameters.getTimeStep_h();
 
         if (vehicle.getAvailability()) {
@@ -216,7 +216,7 @@ public class ActivityTrackerTrips extends ActivityTracker {
             I_ChargePointRegistration chargePointRegistration
     ) {
         // A trip that is already underway is skipped, it is not executed.
-        eventIndex = findFirstTripIndexStartingAtOrAfter(timeVariables.getT_h());
+        eventIndex = findFirstTripIndexStartingAtOrAfter(timeVariables.getTime_h());
         prepareNextActivity(vehicle, timeVariables, chargePointRegistration);
     }
 
@@ -248,7 +248,7 @@ public class ActivityTrackerTrips extends ActivityTracker {
             TimeVariables timeVariables,
             I_ChargePointRegistration chargePointRegistration
     ) {
-        prepareNextTrip(timeVariables.getT_h());
+        prepareNextTrip(timeVariables.getTime_h());
         if (vehicle instanceof EAElectricVehicle ev) {
             prepareCharging(ev, chargePointRegistration);
         }
@@ -258,8 +258,8 @@ public class ActivityTrackerTrips extends ActivityTracker {
      * Before any vehicle is driven: the trip to start with. A trip that is already underway is skipped.
      */
     private void setStartIndexBeforeAnyVehicle(TimeVariables timeVariables) {
-        eventIndex = findFirstTripIndexStartingAtOrAfter(timeVariables.getT_h());
-        prepareNextTrip(timeVariables.getT_h());
+        eventIndex = findFirstTripIndexStartingAtOrAfter(timeVariables.getTime_h());
+        prepareNextTrip(timeVariables.getTime_h());
     }
 
     private void prepareNextTrip(double time_h) {

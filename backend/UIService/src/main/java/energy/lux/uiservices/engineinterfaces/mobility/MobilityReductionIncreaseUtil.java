@@ -10,10 +10,10 @@ public class MobilityReductionIncreaseUtil {
         double sum = 0;
         int n = 0;
         for (GridConnection gc : gcs) {
-            if (!gc.v_isActive) {
+            if (!gc.isActive) {
                 continue;
             }
-            for (var tt : gc.c_tripTrackers) {
+            for (var tt : gc.tripTrackers) {
                 sum += (1 - tt.getDistanceScaling_fr()) * 100;
                 n++;
             }
@@ -29,7 +29,7 @@ public class MobilityReductionIncreaseUtil {
     ) {
         double scalingFactor = 1 - demandReduction_pct / 100;
         for (GridConnection gc : gcList) {
-            gc.c_tripTrackers.forEach(tt -> tt.setDistanceScaling_fr(scalingFactor));
+            gc.tripTrackers.forEach(tt -> tt.setDistanceScaling_fr(scalingFactor));
         }
     }
 }

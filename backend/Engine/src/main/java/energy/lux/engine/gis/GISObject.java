@@ -17,22 +17,22 @@ public class GISObject extends Agent {
     public EnergyModel energyModel;
     public ZLink connections = new ZLink();
     public GISRegion gisRegion;
-    public double p_longitude;
-    public double p_latitude;
-    public OL_GISObjectType p_GISObjectType;
-    public OL_ParkingSpaceType p_parkingSpaceType;
-    public String p_GISRegion_coords;
-    public String p_id;
-    public Color p_defaultLineColor;
-    public Color p_defaultFillColor;
-    public double p_defaultLineWidth;
-    public LineStyle p_defaultLineStyle;
-    public boolean p_showOnMap = true;
-    public String p_annotation;
-    public String p_defaultFillColorString;
-    public String p_defaultLineColorString;
-    public String p_defaultLineStyleString;
-    public ArrayList<GridConnection> c_containedGridConnections = new ArrayList<>();
+    public double longitude;
+    public double latitude;
+    public OL_GISObjectType gisObjectType;
+    public OL_ParkingSpaceType parkingSpaceType;
+    public String gisRegionCoordinates;
+    public String id;
+    public Color defaultLineColor;
+    public Color defaultFillColor;
+    public double defaultLineWidth;
+    public LineStyle defaultLineStyle;
+    public boolean showOnMap = true;
+    public String annotation;
+    public String defaultFillColorString;
+    public String defaultLineColorString;
+    public String defaultLineStyleString;
+    public ArrayList<GridConnection> containedGridConnections = new ArrayList<>();
     public List<GridNode> containedGridNodes = new ArrayList<>();
 
     // ---- AdditionalClassCode ----
@@ -53,50 +53,50 @@ public class GISObject extends Agent {
     // ---- Functions ----
     public void style(Color fillColor, Color lineColor, Double width, LineStyle lineStyle) {
         if (fillColor == null) {
-            fillColor = p_defaultFillColor;
+            fillColor = defaultFillColor;
         }
         gisRegion.setFillColor(fillColor);
         if (lineColor == null) {
-            lineColor = p_defaultLineColor;
+            lineColor = defaultLineColor;
         }
         gisRegion.setLineColor(lineColor);
         if (width == null) {
-            width = p_defaultLineWidth;
+            width = defaultLineWidth;
         }
         gisRegion.setLineWidth(width);
         if (lineStyle == null) {
-            lineStyle = p_defaultLineStyle;
+            lineStyle = defaultLineStyle;
         }
         gisRegion.setLineStyle(lineStyle);
     }
 
     public void writeStyleStrings() {
-        if (p_defaultFillColor != null) {
-            p_defaultFillColorString = p_defaultFillColor.getRed()
+        if (defaultFillColor != null) {
+            defaultFillColorString = defaultFillColor.getRed()
                     + ","
-                    + p_defaultFillColor.getGreen()
+                    + defaultFillColor.getGreen()
                     + ","
-                    + p_defaultFillColor.getBlue();
+                    + defaultFillColor.getBlue();
         }
-        if (p_defaultLineColor != null) {
-            p_defaultLineColorString = p_defaultLineColor.getRed()
+        if (defaultLineColor != null) {
+            defaultLineColorString = defaultLineColor.getRed()
                     + ","
-                    + p_defaultLineColor.getGreen()
+                    + defaultLineColor.getGreen()
                     + ","
-                    + p_defaultLineColor.getBlue();
+                    + defaultLineColor.getBlue();
         }
-        if (p_defaultLineStyle != null) {
-            p_defaultLineStyleString = p_defaultLineStyle.toString();
+        if (defaultLineStyle != null) {
+            defaultLineStyleString = defaultLineStyle.toString();
         }
     }
 
     public void resetStyle() {
         String[] rgb;
-        if (p_defaultFillColorString != null) {
-            rgb = p_defaultFillColorString.split(",");
+        if (defaultFillColorString != null) {
+            rgb = defaultFillColorString.split(",");
 
             if (rgb.length == 3) {
-                p_defaultFillColor = new Color(
+                defaultFillColor = new Color(
                         Integer.parseInt(rgb[0]),
                         Integer.parseInt(rgb[1]),
                         Integer.parseInt(rgb[2])
@@ -104,18 +104,18 @@ public class GISObject extends Agent {
             }
         }
 
-        if (p_defaultLineColorString != null) {
-            rgb = p_defaultLineColorString.split(",");
+        if (defaultLineColorString != null) {
+            rgb = defaultLineColorString.split(",");
             if (rgb.length == 3) {
-                p_defaultLineColor = new Color(
+                defaultLineColor = new Color(
                         Integer.parseInt(rgb[0]),
                         Integer.parseInt(rgb[1]),
                         Integer.parseInt(rgb[2])
                 );
             }
         }
-        if (p_defaultLineStyleString != null) {
-            p_defaultLineStyle = LineStyle.valueOf(LineStyle.class, p_defaultLineStyleString);
+        if (defaultLineStyleString != null) {
+            defaultLineStyle = LineStyle.valueOf(LineStyle.class, defaultLineStyleString);
         }
     }
 }

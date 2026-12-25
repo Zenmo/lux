@@ -23,10 +23,10 @@ public class IronPowderAveragesTest {
     void theAveragesHoldTheIronPowderBurner() {
         AverageGCData averages = averagesFor(2025);
 
-        assertEquals(0.95, averages.avgEfficiencyIronPowderBurner_fr(), TOL);
-        assertEquals(90.0, averages.avgOutputTemperatureIronPowderBurner_degC(), TOL);
+        assertEquals(0.95, averages.averageEfficiencyIronPowderBurner_fr(), TOL);
+        assertEquals(90.0, averages.averageOutputTemperatureIronPowderBurner_degC(), TOL);
         // 200 kW of a 1500 kW burner, kept for managements that hold a burner at its lowest power.
-        assertEquals(200.0 / 1500.0, averages.avgMinimumPowerIronPowderBurner_fr(), TOL);
+        assertEquals(200.0 / 1500.0, averages.averageMinimumPowerIronPowderBurner_fr(), TOL);
     }
 
     @Test
@@ -36,13 +36,13 @@ public class IronPowderAveragesTest {
         // Making the iron fuel with grey hydrogen, plus the gas pilot flame of the boiler.
         assertEquals(
                 0.29,
-                (double) averages.map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh().get(OL_EnergyCarriers.IRON_POWDER),
+                (double) averages.averageLifeCycleCO2EmissionOfEnergyCarrierMap_kgpkWh().get(OL_EnergyCarriers.IRON_POWDER),
                 TOL
         );
         // Only the gas pilot flame burns at the boiler itself.
         assertEquals(
                 0.01,
-                (double) averages.map_avgDirectCO2EmissionOfEnergyCarrier_kgpkWh().get(OL_EnergyCarriers.IRON_POWDER),
+                (double) averages.averageDirectCO2EmissionOfEnergyCarrierMap_kgpkWh().get(OL_EnergyCarriers.IRON_POWDER),
                 TOL
         );
     }
@@ -54,7 +54,7 @@ public class IronPowderAveragesTest {
 
             assertEquals(
                     0.069,
-                    averages.economicAVGC().getAverageCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.IRON_POWDER),
+                    averages.economicAverageGC().getAverageCostOfEnergyCarrier_eurpkWh(OL_EnergyCarriers.IRON_POWDER),
                     TOL
             );
         }
@@ -62,7 +62,7 @@ public class IronPowderAveragesTest {
 
     @Test
     void theIronPowderBurnerHasCosts() {
-        AverageGCEconomicData costs = averagesFor(2025).economicAVGC();
+        AverageGCEconomicData costs = averagesFor(2025).economicAverageGC();
         OL_EnergyAssetType burner = OL_EnergyAssetType.IRON_POWDER_BURNER;
 
         // Per kW of iron powder going in: 500 EUR per kW of heat at 95% efficiency, and 2.5% of that each year.

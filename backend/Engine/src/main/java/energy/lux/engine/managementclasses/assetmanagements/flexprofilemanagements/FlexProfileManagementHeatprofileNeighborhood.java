@@ -25,7 +25,7 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
     private int currentFlexProfileSetpointArrayIndex;
     private boolean hasSetpointPlan = false;
     private double forecastingDuration_h = 24;
-    private double maxFlexProfileShift_fr = 0.3;
+    private double maximumFlexProfileShift_fr = 0.3;
 
     //Stored states
     private double[] flexProfileSetpointArrayHouseholdsStored_fr;
@@ -48,7 +48,7 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
     }
 
     public void manageFlexProfiles(TimeVariables timeVariables) {
-        if (!hasSetpointPlan || timeVariables.getT_h() % forecastingDuration_h == 0) {
+        if (!hasSetpointPlan || timeVariables.getTime_h() % forecastingDuration_h == 0) {
             createNewFlexProfileSetpointArray(timeVariables);
         }
 
@@ -77,8 +77,8 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
         HeatingManagementNeighborhood heatingManagementNBH = (HeatingManagementNeighborhood) gc.getHeatingManagement();
 
         double[] nettoBalanceForecastElectricity_kW = gc.getFixedAssetForecast(
-                timeVariables.getT_h(),
-                timeVariables.getT_h() + forecastingDuration_h,
+                timeVariables.getTime_h(),
+                timeVariables.getTime_h() + forecastingDuration_h,
                 OL_EnergyCarriers.ELECTRICITY,
                 timeParameters
         );
@@ -90,27 +90,27 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
         EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(heatingManagementNBH, OL_Sectors.SERVICES);
 
         double[] originalFlexprofileNettoHeatBalanceHouseholds_kW = flexibleHeatProfileHouseholds.getForecast_kW(
-                timeVariables.getT_h(),
-                timeVariables.getT_h() + forecastingDuration_h
+                timeVariables.getTime_h(),
+                timeVariables.getTime_h() + forecastingDuration_h
         );
         double[] originalFlexprofileNettoHeatBalanceServices_kW = flexibleHeatProfileServices.getForecast_kW(
-                timeVariables.getT_h(),
-                timeVariables.getT_h() + forecastingDuration_h
+                timeVariables.getTime_h(),
+                timeVariables.getTime_h() + forecastingDuration_h
         );
 
         EAConversionHeatPump heatPump = (EAConversionHeatPump) findFirst(
-                gc.c_heatingAssets,
+                gc.heatingAssets,
                 asset -> asset instanceof EAConversionHeatPump
         );
         if (heatPump == null) {
-            throw new RuntimeException("FlexProfileManagementHeatprofileNeighborhood active at GC " + gc.p_gridConnectionID + " without a heatpump being present!");
+            throw new RuntimeException("FlexProfileManagementHeatprofileNeighborhood active at GC " + gc.gridConnectionID + " without a heatpump being present!");
         }
         double[] invCOP = new double[numberOfTimeSteps];
-        ProfilePointer ambientTemperatures = gc.energyModel.pp_ambientTemperature_degC;
+        ProfilePointer ambientTemperatures = gc.energyModel.ambientTemperatureProfilePointer_degC;
         for (int i = 0; i < numberOfTimeSteps; i++) {
             invCOP[i] = 1.0 / heatPump.calculateCoefficientOfPerformance(
                     heatPump.getOutputTemperature_degC(),
-                    ambientTemperatures.getValue(timeVariables.getT_h() + i * timeParameters.getTimeStep_h())
+                    ambientTemperatures.getValue(timeVariables.getTime_h() + i * timeParameters.getTimeStep_h())
             );
         }
 
@@ -186,14 +186,14 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
                 OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
         );
         if (!(heatDemandProfile instanceof EAFlexProfile flexibleHeatProfile)) {
-            throw new RuntimeException("FlexProfileManagementHeatprofileNeighborhood active at GC " + gc.p_gridConnectionID + " but the " + sector + " heatpump heat demand profile is not an EAFlexProfile!");
+            throw new RuntimeException("FlexProfileManagementHeatprofileNeighborhood active at GC " + gc.gridConnectionID + " but the " + sector + " heatpump heat demand profile is not an EAFlexProfile!");
         }
         return flexibleHeatProfile;
     }
 
     private double[] solveWaterFill(double[] base, double[] flexElec, double[] heat, int n) {
-        final double L = 1.0 - maxFlexProfileShift_fr;
-        final double U = 1.0 + maxFlexProfileShift_fr;
+        final double L = 1.0 - maximumFlexProfileShift_fr;
+        final double U = 1.0 + maximumFlexProfileShift_fr;
         double[] f = new double[n];
 
         double totalHeatTarget = 0.0;
@@ -251,7 +251,7 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
             throw new RuntimeException(
                     "Trying to set the max flex profile shift of FlexProfileManagementHeatprofileNeighborhood to a negative value, not allowed!");
         }
-        this.maxFlexProfileShift_fr = maxFlexProfileShift_fr;
+        this.maximumFlexProfileShift_fr = maxFlexProfileShift_fr;
     }
 
     public void storeStatesAndReset() {
@@ -271,7 +271,7 @@ public class FlexProfileManagementHeatprofileNeighborhood implements I_FlexProfi
 
     @Override
     public String toString() {
-        List<EAFlexProfile> flexProfiles = gc.c_flexProfileAssets;
+        List<EAFlexProfile> flexProfiles = gc.flexProfileAssets;
         StringBuilder flexProfilesString = new StringBuilder();
         for (EAFlexProfile flexProfile : flexProfiles) {
             flexProfilesString.append(System.lineSeparator());

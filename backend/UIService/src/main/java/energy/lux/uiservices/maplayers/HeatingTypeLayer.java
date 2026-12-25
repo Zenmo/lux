@@ -22,8 +22,8 @@ public final class HeatingTypeLayer {
     public static HeatingType of(GISObject building) {
         boolean hasNone = false;
         HeatingType heated = null;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (!gridConnection.v_isActive) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            if (!gridConnection.isActive) {
                 continue;
             }
             HeatingType type = of(gridConnection);

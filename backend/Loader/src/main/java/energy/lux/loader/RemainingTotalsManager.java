@@ -125,7 +125,7 @@ public class RemainingTotalsManager {
     		throw new RuntimeException("Adding NBH: " + dataNBH.neighbourhoodname() + " to RemainingTotalsManager after the RemainingTotals has been finalized, This will cause energy total mismatches and therefor is not allowed!");
     	}
 
-    	//Create remaining totals instance for the NBH and add to Map. Keyed by code: the p_id of its GIS region, see getNBHIdOfGC.
+    	//Create remaining totals instance for the NBH and add to Map. Keyed by code: the id of its GIS region, see getNBHIdOfGC.
     	remainingTotalsMap.put(dataNBH.neighbourhoodcode(), new RemainingTotals(dataNBH, this.avgc_data));
 
     	//Manage model totals and backup
@@ -397,17 +397,17 @@ public class RemainingTotalsManager {
 
     //Headless has no client-side gisRegion, so test the GC against the stored WKT polygon instead
     private static boolean f_GCIsInGISObject(GISObject gisObject, GridConnection GC) {
-    	if (gisObject.p_GISRegion_coords == null || gisObject.p_GISRegion_coords.isBlank()) { return false; }
-    	return GISUtil.isPointInPolygon(GISBuilder.f_createGISObjectTokens(gisObject.p_GISRegion_coords, gisObject.p_GISObjectType), GC.p_latitude, GC.p_longitude);
+    	if (gisObject.gisRegionCoordinates == null || gisObject.gisRegionCoordinates.isBlank()) { return false; }
+    	return GISUtil.isPointInPolygon(GISBuilder.f_createGISObjectTokens(gisObject.gisRegionCoordinates, gisObject.gisObjectType), GC.latitude, GC.longitude);
     }
 
     ////Get NBH id where GC is located in that has a 'RemainingTotals', if not: return backup.
     private String getNBHIdOfGC(GridConnection GC) {
     	String idNBH = this.remainingModelTotalName;
     	if(GC != null) {
-    		GISObject area = findFirst(GC.energyModel.pop_GIS_Objects, nbh -> nbh.p_GISObjectType == OL_GISObjectType.REGION && f_GCIsInGISObject(nbh, GC));
-        	if(area != null && remainingTotalsMap.containsKey(area.p_id)){
-        		idNBH = area.p_id;
+    		GISObject area = findFirst(GC.energyModel.gisObjects, nbh -> nbh.gisObjectType == OL_GISObjectType.REGION && f_GCIsInGISObject(nbh, GC));
+        	if(area != null && remainingTotalsMap.containsKey(area.id)){
+        		idNBH = area.id;
         	}
     	}
     	return idNBH;

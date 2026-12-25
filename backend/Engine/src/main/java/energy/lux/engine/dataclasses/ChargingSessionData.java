@@ -18,12 +18,12 @@ public class ChargingSessionData {
     private double timeStep_h;
     private double chargingDemand_kWh;
     private double batterySize_kWh;
-    private double initialSOC_kWh;
-    private double vehicleMaxChargingPower_kW;
-    private int socketNb;
-    private boolean V2GCapable = true;
-    private boolean V2GCapabilityIsOverriden = false;
-    private boolean V2GCapableOverride = true;
+    private double initialStateOfCharge_kWh;
+    private double vehicleMaximumChargingPower_kW;
+    private int socketNumber;
+    private boolean v2gCapable = true;
+    private boolean v2gCapabilityIsOverridden = false;
+    private boolean v2gCapableOverride = true;
 
     /**
      * Constructor for (de-)serialisation
@@ -48,11 +48,11 @@ public class ChargingSessionData {
         this.endTime_h = 0.25 * endTime_quarterhours;
         this.chargingDemand_kWh = chargingDemand_kWh;
         this.batterySize_kWh = batterySize_kWh;
-        this.vehicleMaxChargingPower_kW = chargingPower_kW;
+        this.vehicleMaximumChargingPower_kW = chargingPower_kW;
         // Required to be 0, to prevent jumps in energy in the model
-        this.initialSOC_kWh = 0;
-        this.socketNb = socketNb - 1;
-        this.V2GCapable = V2GCapable;
+        this.initialStateOfCharge_kWh = 0;
+        this.socketNumber = socketNb - 1;
+        this.v2gCapable = V2GCapable;
         this.timeStep_h = timeStep_h;
         if (this.startTime_h > this.endTime_h) {
             new RuntimeException("StartTime is later then the endtime for ChargingSession");
@@ -60,7 +60,7 @@ public class ChargingSessionData {
         // Override to get continious energy balance!
         if (true) {
             // Required to be 0, to prevent jumps in energy in the model
-            this.initialSOC_kWh = 0;
+            this.initialStateOfCharge_kWh = 0;
             // -> Equal to charging demand, as initial SOC starts
             this.batterySize_kWh = chargingDemand_kWh;
         }
@@ -75,7 +75,7 @@ public class ChargingSessionData {
     }
 
     public double getChargingCapacity_kW() {
-        return this.vehicleMaxChargingPower_kW;
+        return this.vehicleMaximumChargingPower_kW;
     }
 
     public double getStorageCapacity_kWh() {
@@ -83,11 +83,11 @@ public class ChargingSessionData {
     }
 
     public double getInitialStateOfCharge_kWh() {
-        return this.initialSOC_kWh;
+        return this.initialStateOfCharge_kWh;
     }
 
     public double getEnergyNeededForNextTrip_kWh() {
-        return this.chargingDemand_kWh + this.initialSOC_kWh;
+        return this.chargingDemand_kWh + this.initialStateOfCharge_kWh;
     }
 
     public ChargingSessionData getClone() {
@@ -96,9 +96,9 @@ public class ChargingSessionData {
                 (this.endTime_h * 4),
                 this.chargingDemand_kWh,
                 this.batterySize_kWh,
-                this.vehicleMaxChargingPower_kW,
-                this.socketNb,
-                this.V2GCapable,
+                this.vehicleMaximumChargingPower_kW,
+                this.socketNumber,
+                this.v2gCapable,
                 this.timeStep_h
         );
     }
@@ -108,15 +108,15 @@ public class ChargingSessionData {
     }
 
     public boolean getV2GCapable() {
-        if (this.V2GCapabilityIsOverriden) {
-            return this.V2GCapableOverride;
+        if (this.v2gCapabilityIsOverridden) {
+            return this.v2gCapableOverride;
         } else {
-            return this.V2GCapable;
+            return this.v2gCapable;
         }
     }
 
     public int getSocketNumber() {
-        return this.socketNb;
+        return this.socketNumber;
     }
 
     public boolean getAvailability(double t_h) {
@@ -124,9 +124,9 @@ public class ChargingSessionData {
     }
 
     public void overrideV2GCapability(boolean V2GCapabilityIsOverriden, boolean V2GCapableOverride) {
-        this.V2GCapabilityIsOverriden = V2GCapabilityIsOverriden;
-        if (this.V2GCapabilityIsOverriden) {
-            this.V2GCapableOverride = V2GCapableOverride;
+        this.v2gCapabilityIsOverridden = V2GCapabilityIsOverriden;
+        if (this.v2gCapabilityIsOverridden) {
+            this.v2gCapableOverride = V2GCapableOverride;
         }
     }
 
@@ -137,7 +137,7 @@ public class ChargingSessionData {
                 + ", endTime_h: "
                 + endTime_h
                 + ", Pmax: "
-                + vehicleMaxChargingPower_kW
+                + vehicleMaximumChargingPower_kW
                 + "kW, demand: "
                 + chargingDemand_kWh
                 + "kWh";

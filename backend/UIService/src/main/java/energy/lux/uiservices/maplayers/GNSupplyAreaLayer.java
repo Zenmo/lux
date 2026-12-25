@@ -17,8 +17,8 @@ public final class GNSupplyAreaLayer {
         Set<GridNode> seen = new HashSet<>();
         GridNode node = gridNode;
         while (node != null && seen.add(node)) {
-            if (node.p_nodeType == type) {
-                return node.p_gridNodeID;
+            if (node.nodeType == type) {
+                return node.gridNodeID;
             }
             node = parentOf(energyModel, node);
         }
@@ -26,15 +26,15 @@ public final class GNSupplyAreaLayer {
     }
 
     private static String nodeIdOf(EnergyModel energyModel, GridConnection gridConnection, OL_GridNodeType type) {
-        if (gridConnection.p_parentNodeElectric == null) {
+        if (gridConnection.parentNodeElectric == null) {
             return null;
         }
-        return nodeIdOf(energyModel, gridConnection.p_parentNodeElectric, type);
+        return nodeIdOf(energyModel, gridConnection.parentNodeElectric, type);
     }
 
     public static String nodeIdOf(EnergyModel energyModel, GISObject building, OL_GridNodeType type) {
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (!gridConnection.v_isActive) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            if (!gridConnection.isActive) {
                 continue;
             }
             String nodeId = nodeIdOf(energyModel, gridConnection, type);
@@ -46,12 +46,12 @@ public final class GNSupplyAreaLayer {
     }
 
     private static GridNode parentOf(EnergyModel energyModel, GridNode gridNode) {
-        String parentId = gridNode.p_parentNodeID;
+        String parentId = gridNode.parentNodeID;
         if (parentId == null) {
             return null;
         }
-        for (GridNode candidate : energyModel.pop_gridNodes) {
-            if (parentId.equals(candidate.p_gridNodeID)) {
+        for (GridNode candidate : energyModel.gridNodes) {
+            if (parentId.equals(candidate.gridNodeID)) {
                 return candidate;
             }
         }

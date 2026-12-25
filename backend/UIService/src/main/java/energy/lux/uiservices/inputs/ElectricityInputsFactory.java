@@ -39,8 +39,8 @@ public class ElectricityInputsFactory {
 
     public ElectricityInputs create(EnergyModel em) {
         // Created per call: the factory is reused across sessions, the RNGs must not be.
-        LoaderRandom cookingRng = em.Houses.isEmpty() ? null : new LoaderRandom.Seeded(COOKING_RNG_SEED);
-        LoaderRandom regionRng = em.Neighborhoods.isEmpty() ? null : new LoaderRandom.Seeded(REGION_RNG_SEED);
+        LoaderRandom cookingRng = em.houses.isEmpty() ? null : new LoaderRandom.Seeded(COOKING_RNG_SEED);
+        LoaderRandom regionRng = em.neighborhoods.isEmpty() ? null : new LoaderRandom.Seeded(REGION_RNG_SEED);
         List<GridConnection> all = em.getAllGridConnections();
 
         List<InputDefDefault> inputObjects = new ArrayList<>(createCollectiveInputObjects());

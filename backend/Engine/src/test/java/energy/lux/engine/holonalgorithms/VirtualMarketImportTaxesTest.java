@@ -14,10 +14,10 @@ import org.junit.jupiter.api.Test;
  * export.
  */
 public class VirtualMarketImportTaxesTest {
-    private static final double VAT_fr = 0.21;
+    private static final double valueAddedTax_fr = 0.21;
     private static final double energyTax_eurpMWh = 100.0;
     private static final double flatPrice_eurpMWh = 100.0;
-    private static final double importPrice_eurpMWh = (flatPrice_eurpMWh + energyTax_eurpMWh) * (1 + VAT_fr);
+    private static final double importPrice_eurpMWh = (flatPrice_eurpMWh + energyTax_eurpMWh) * (1 + valueAddedTax_fr);
     private static final double timeStep_h = 1.0;
     private static final double tolerance = 1e-9;
 
@@ -68,10 +68,10 @@ public class VirtualMarketImportTaxesTest {
     @Test
     void aBatteryDischargesToCoverTheHouseNotToExport() {
         double[] houseLoad_kW = {-3, -3, 2, 2, 2, 2, 2, 2};
-        double maxPower_kW = 5.0;
-        double powerStep_kW = maxPower_kW / 20;
+        double maximumPower_kW = 5.0;
+        double powerStep_kW = maximumPower_kW / 20;
         VirtualBattery battery = new VirtualBattery(
-                maxPower_kW,
+                maximumPower_kW,
                 powerStep_kW,
                 10.0,
                 0.5,
@@ -103,7 +103,7 @@ public class VirtualMarketImportTaxesTest {
         double[] flatPriceCurve_eurpMWh = new double[houseLoad_kW.length];
         Arrays.fill(flatPriceCurve_eurpMWh, flatPrice_eurpMWh);
         VirtualMarket market = new VirtualMarket(flatPriceCurve_eurpMWh, 0.0, Double.MAX_VALUE, 0.0);
-        market.setImportTaxes(houseLoad_kW, VAT_fr, energyTax_eurpMWh);
+        market.setImportTaxes(houseLoad_kW, valueAddedTax_fr, energyTax_eurpMWh);
         return market;
     }
 }

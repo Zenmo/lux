@@ -20,9 +20,9 @@ public class BatteryManagementPrice implements I_BatteryManagement {
     // Parameters used:
     private boolean stayWithinConnectionLimits = true;
     // When this flag is true the battery stays within the contracted capacity of the GC
-    private double chargeDischarge_offset_eurpkWh = 0.0;
+    private double chargeDischargeOffset_eurpkWh = 0.0;
     // This term determines the minimal price difference before the battery is used
-    private double WTPfeedbackGain_eurpSOC = 0.5;
+    private double willingnessToPayFeedbackGain_eurpSOC = 0.5;
     // This term determines the unwillingness to use the battery when it is almost full or
     // empty
     private double priceGain_kWhpeur = 2.0;
@@ -55,8 +55,8 @@ public class BatteryManagementPrice implements I_BatteryManagement {
         this.gc = gc;
         this.timeParameters = timeParameters;
         this.stayWithinConnectionLimits = stayWithinConnectionLimits;
-        this.chargeDischarge_offset_eurpkWh = chargeDischarge_offset_eurpkWh;
-        this.WTPfeedbackGain_eurpSOC = WTPfeedbackGain_eurpSOC;
+        this.chargeDischargeOffset_eurpkWh = chargeDischarge_offset_eurpkWh;
+        this.willingnessToPayFeedbackGain_eurpSOC = WTPfeedbackGain_eurpSOC;
         this.priceGain_kWhpeur = priceGain_kWhpeur;
         this.lowPassFactor_fr = timeParameters.getTimeStep_h() / priceTimescale_h;
     }
@@ -75,7 +75,7 @@ public class BatteryManagementPrice implements I_BatteryManagement {
      * a boolean flag wether or not to take the GC's connection capacity into account.
      */
     public void manageBattery(TimeVariables timeVariables) {
-        if (gc.p_batteryAsset != null && gc.p_batteryAsset.getStorageCapacity_kWh() > 0) {
+        if (gc.batteryAsset != null && gc.batteryAsset.getStorageCapacity_kWh() > 0) {
             // Get the national EPEX price
             double currentElectricityPriceCharge_eurpkWh =
                     gc.energyModel.nationalEnergyMarket.getNationalElectricityPrice_eurpMWh() / 1000;
@@ -83,32 +83,32 @@ public class BatteryManagementPrice implements I_BatteryManagement {
             electricityPriceLowPassed_eurpkWh += lowPassFactor_fr * (currentElectricityPriceCharge_eurpkWh - electricityPriceLowPassed_eurpkWh);
 
             double SOC_setpoint_fr = 0.5;
-            double SOC_deficit_fr = SOC_setpoint_fr - gc.p_batteryAsset
+            double SOC_deficit_fr = SOC_setpoint_fr - gc.batteryAsset
                 // How far away from desired SOC? SOC too LOW is a
                 .getCurrentStateOfCharge_fr();
             // POSITIVE deficit
             // Define WTP price for charging and discharging!
-            double WTP_charge_eurpkWh = electricityPriceLowPassed_eurpkWh - chargeDischarge_offset_eurpkWh
-                    + SOC_deficit_fr * WTPfeedbackGain_eurpSOC;
+            double WTP_charge_eurpkWh = electricityPriceLowPassed_eurpkWh - chargeDischargeOffset_eurpkWh
+                    + SOC_deficit_fr * willingnessToPayFeedbackGain_eurpSOC;
             double WTP_discharge_eurpkWh = electricityPriceLowPassed_eurpkWh
-                    + chargeDischarge_offset_eurpkWh
-                    + SOC_deficit_fr * WTPfeedbackGain_eurpSOC;
+                    + chargeDischargeOffset_eurpkWh
+                    + SOC_deficit_fr * willingnessToPayFeedbackGain_eurpSOC;
             // Choose charging power based on prices and desired SOC level
             double chargeSetpoint_kW = 0;
             if (WTP_charge_eurpkWh > currentElectricityPriceCharge_eurpkWh) {
-                chargeSetpoint_kW = gc.p_batteryAsset.getCapacityElectric_kW() * (WTP_charge_eurpkWh - currentElectricityPriceCharge_eurpkWh) * priceGain_kWhpeur;
+                chargeSetpoint_kW = gc.batteryAsset.getCapacityElectric_kW() * (WTP_charge_eurpkWh - currentElectricityPriceCharge_eurpkWh) * priceGain_kWhpeur;
             } else if (WTP_discharge_eurpkWh < currentElectricityPriceCharge_eurpkWh) {
-                chargeSetpoint_kW = -gc.p_batteryAsset.getCapacityElectric_kW() * (currentElectricityPriceCharge_eurpkWh - WTP_discharge_eurpkWh) * priceGain_kWhpeur;
+                chargeSetpoint_kW = -gc.batteryAsset.getCapacityElectric_kW() * (currentElectricityPriceCharge_eurpkWh - WTP_discharge_eurpkWh) * priceGain_kWhpeur;
             }
             // limit charging power to available connection capacity
             if (stayWithinConnectionLimits) {
-                double availableChargePower_kW = gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW() - gc.fm_currentBalanceFlows_kW.get(
+                double availableChargePower_kW = gc.liveConnectionMetaData.getContractedDeliveryCapacity_kW() - gc.currentBalanceFlowsMap_kW.get(
                         // Max battery charging power within grid capacity
                         OL_EnergyCarriers.ELECTRICITY
                 );
-                double availableDischargePower_kW = gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW()
+                double availableDischargePower_kW = gc.liveConnectionMetaData.getContractedFeedinCapacity_kW()
                         // Max discharging power within grid capacity
-                + gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
+                + gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
                 chargeSetpoint_kW = min(
                         max(chargeSetpoint_kW, -availableDischargePower_kW),
                         // Don't allow too much (dis)charging!
@@ -117,8 +117,8 @@ public class BatteryManagementPrice implements I_BatteryManagement {
             }
 
             gc.updateFlexAssetFlows(
-                    gc.p_batteryAsset,
-                    chargeSetpoint_kW / gc.p_batteryAsset.getCapacityElectric_kW(),
+                    gc.batteryAsset,
+                    chargeSetpoint_kW / gc.batteryAsset.getCapacityElectric_kW(),
                     timeVariables
             );
         }

@@ -11,7 +11,7 @@ import com.fasterxml.jackson.annotation.ObjectIdGenerators;
  * Class.CompanyScenarioCurrent.java — VERBATIM port (field-for-field + setters/getters incl. the
  * null-guard on {@code getCurrentPV_kW}). The AnyLogic @Json* annotations are dropped (headless has
  * no serialization). Holds one company GC's CURRENT (Huidige) plan; keyed by {@code
- * GridConnection.p_uid} in {@link EnergyModel#c_scenarioMap_Current}. Populated (PHASE 2) from
+ * GridConnection.uid} in {@link EnergyModel#scenarioMapCurrent}. Populated (PHASE 2) from
  * already-loaded state; read (PHASE 3+) by the per-company scenario apply. Part of the in-progress
  * BP-Future port — see docs/handoffs/BP_FUTURE_MACHINERY_BLUEPRINT.md. Dormant until the
  * apply/dispatch land.
@@ -25,7 +25,7 @@ public class CompanyScenarioCurrent implements Serializable {
     private Double currentContractFeedinCapacity_kW = 0.0;
     private Double currentPhysicalConnectionCapacity_kW = 0.0;
     private Integer currentPV_kW = 0;
-    private OL_PVOrientation currentPV_orientation;
+    private OL_PVOrientation currentPVOrientation;
     private Float currentWind_kW = 0f;
     private Float currentBatteryPower_kW = 0f;
     private Float currentBatteryCapacity_kWh = 0f;
@@ -36,12 +36,12 @@ public class CompanyScenarioCurrent implements Serializable {
     private Integer currentHydrogenCars = 0;
     private Integer currentHydrogenVans = 0;
     private Integer currentHydrogenTrucks = 0;
-    private Integer currentEVCars = 0;
-    private Integer currentEVVans = 0;
-    private Integer currentEVTrucks = 0;
-    private Double currentEVCarChargePower_kW = 0.0;
-    private Double currentEVVanChargePower_kW = 0.0;
-    private Double currentEVTruckChargePower_kW = 0.0;
+    private Integer currentElectricCars = 0;
+    private Integer currentElectricVans = 0;
+    private Integer currentElectricTrucks = 0;
+    private Double currentElectricCarChargePower_kW = 0.0;
+    private Double currentElectricVanChargePower_kW = 0.0;
+    private Double currentElectricTruckChargePower_kW = 0.0;
 
     public CompanyScenarioCurrent() {
     }
@@ -67,7 +67,7 @@ public class CompanyScenarioCurrent implements Serializable {
     }
 
     public void setCurrentPVOrientation(OL_PVOrientation currentPV_orientation) {
-        this.currentPV_orientation = currentPV_orientation;
+        this.currentPVOrientation = currentPV_orientation;
     }
 
     public void setCurrentWind_kW(Float currentWind_kW) {
@@ -111,27 +111,27 @@ public class CompanyScenarioCurrent implements Serializable {
     }
 
     public void setCurrentElectricCars(Integer currentEVCars) {
-        this.currentEVCars = currentEVCars;
+        this.currentElectricCars = currentEVCars;
     }
 
     public void setCurrentElectricVans(Integer currentEVVans) {
-        this.currentEVVans = currentEVVans;
+        this.currentElectricVans = currentEVVans;
     }
 
     public void setCurrentElectricTrucks(Integer currentEVTrucks) {
-        this.currentEVTrucks = currentEVTrucks;
+        this.currentElectricTrucks = currentEVTrucks;
     }
 
     public void setCurrentElectricCarChargePower_kW(Double currentEVCarChargePower_kW) {
-        this.currentEVCarChargePower_kW = currentEVCarChargePower_kW;
+        this.currentElectricCarChargePower_kW = currentEVCarChargePower_kW;
     }
 
     public void setCurrentElectricVanChargePower_kW(Double currentEVVanChargePower_kW) {
-        this.currentEVVanChargePower_kW = currentEVVanChargePower_kW;
+        this.currentElectricVanChargePower_kW = currentEVVanChargePower_kW;
     }
 
     public void setCurrentElectricTruckChargePower_kW(Double currentEVTruckChargePower_kW) {
-        this.currentEVTruckChargePower_kW = currentEVTruckChargePower_kW;
+        this.currentElectricTruckChargePower_kW = currentEVTruckChargePower_kW;
     }
 
     public boolean getIsCurrentlyActive() {
@@ -155,7 +155,7 @@ public class CompanyScenarioCurrent implements Serializable {
     }
 
     public OL_PVOrientation getCurrentPVOrientation() {
-        return this.currentPV_orientation;
+        return this.currentPVOrientation;
     }
 
     public Float getCurrentWind_kW() {
@@ -199,27 +199,27 @@ public class CompanyScenarioCurrent implements Serializable {
     }
 
     public Integer getCurrentElectricCars() {
-        return currentEVCars;
+        return currentElectricCars;
     }
 
     public Integer getCurrentElectricVans() {
-        return currentEVVans;
+        return currentElectricVans;
     }
 
     public Integer getCurrentElectricTrucks() {
-        return currentEVTrucks;
+        return currentElectricTrucks;
     }
 
     public Double getCurrentElectricCarChargePower_kW() {
-        return currentEVCarChargePower_kW;
+        return currentElectricCarChargePower_kW;
     }
 
     public Double getCurrentElectricVanChargePower_kW() {
-        return currentEVVanChargePower_kW;
+        return currentElectricVanChargePower_kW;
     }
 
     public Double getCurrentElectricTruckChargePower_kW() {
-        return currentEVTruckChargePower_kW;
+        return currentElectricTruckChargePower_kW;
     }
 
     @Override

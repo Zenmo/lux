@@ -15,7 +15,7 @@ public class VirtualMarket {
     private double congestionFactor_eurpMWhpkW;
     // The net load of the grid connection before the asset that is being scheduled; null when no taxes apply.
     private double[] gridConnectionLoad_kW;
-    private double VAT_fr;
+    private double valueAddedTax_fr;
     private double energyTax_eurpMWh;
 
     public VirtualMarket(
@@ -46,7 +46,7 @@ public class VirtualMarket {
             ));
         }
         this.gridConnectionLoad_kW = gridConnectionLoad_kW.clone();
-        this.VAT_fr = VAT_fr;
+        this.valueAddedTax_fr = VAT_fr;
         this.energyTax_eurpMWh = energyTax_eurpMWh;
     }
 
@@ -154,8 +154,8 @@ public class VirtualMarket {
         double[] importTaxTerm_eurpMWh = new double[importing.length];
         for (int i = 0; i < importing.length; i++) {
             if (importing[i]) {
-                importTaxTerm_eurpMWh[i] = VAT_fr * (dailyPriceCurve_eurpMWh[i] + marketFeedbackTerm_eurpMWh[i])
-                        + (1 + VAT_fr) * energyTax_eurpMWh;
+                importTaxTerm_eurpMWh[i] = valueAddedTax_fr * (dailyPriceCurve_eurpMWh[i] + marketFeedbackTerm_eurpMWh[i])
+                        + (1 + valueAddedTax_fr) * energyTax_eurpMWh;
             }
         }
         return importTaxTerm_eurpMWh;

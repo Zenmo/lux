@@ -19,11 +19,11 @@ public final class EnergyLabelLayer {
      */
     public static EnergyLabel worstOf(GISObject building) {
         EnergyLabel worst = null;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (!gridConnection.v_isActive) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            if (!gridConnection.isActive) {
                 continue;
             }
-            EnergyLabel label = labelOf(gridConnection.p_energyLabel);
+            EnergyLabel label = labelOf(gridConnection.energyLabel);
             if (label != null && (worst == null || label.ordinal() > worst.ordinal())) {
                 worst = label;
             }

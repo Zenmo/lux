@@ -34,7 +34,7 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH
 
     public void manageExternalBatterySetpoints(TimeVariables timeVariables) {
         // Get all members that have a battery that is put on the external setpoint mode
-        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.getMemberGridConnectionsCollectionPointer(), GC -> GC.p_batteryAsset != null
+        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.getMemberGridConnectionsCollectionPointer(), GC -> GC.batteryAsset != null
                 && GC.getBatteryManagement() != null
                 && GC.getBatteryManagement() instanceof BatteryManagementExternalSetpoint);
         // Determine prefered charge setpoint of the battery, for maximum (collective) selfconsumption
@@ -46,20 +46,20 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH
         for (GridConnection GC : energyCoop.getMemberGridConnectionsCollectionPointer()) {
             double currentBatteryPowerElectric = 0;
             if (memberedGCWithSetpointBatteries.contains(GC)) {
-                currentBatteryPowerElectric = GC.fm_currentAssetFlows_kW.get(
+                currentBatteryPowerElectric = GC.currentAssetFlowsMap_kW.get(
                         OL_AssetFlowCategories.batteriesChargingPower_kW
-                ) - GC.fm_currentAssetFlows_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
+                ) - GC.currentAssetFlowsMap_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
                 // Get total active usable battery capacity
-                sumOfBatteryCapacities_kWh += GC.p_batteryAsset.getStorageCapacity_kWh();
+                sumOfBatteryCapacities_kWh += GC.batteryAsset.getStorageCapacity_kWh();
             }
-            collectiveChargeSetpoint_kW -= GC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric;
+            collectiveChargeSetpoint_kW -= GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric;
             totalCurrentFeedin_kW += max(
                     0,
-                    -(GC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric)
+                    -(GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric)
             );
             totalCurrentDelivery_kW += max(
                     0,
-                    (GC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric)
+                    (GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric)
             );
         }
         // For all qualifying GCs, make balanceflow zero if possible. Also, distinguish between
@@ -71,14 +71,14 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH
             if (collectiveChargeSetpoint_kW > 0) {
                 GC_Setpoint_kW = collectiveChargeSetpoint_kW * max(
                         0,
-                        -GC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY)
+                        -GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY)
                 ) / // Divide summed charge-power proportional to feedin power
                 totalCurrentFeedin_kW;
                 // on each GC.
             } else if (collectiveChargeSetpoint_kW < 0) {
                 GC_Setpoint_kW = collectiveChargeSetpoint_kW * max(
                         0,
-                        GC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY)
+                        GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY)
                 ) / // Divide summed charge-power proportional to delivery
                 totalCurrentDelivery_kW;
                 // power on each GC.
@@ -93,7 +93,7 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionExportRateGH
             double chargeSetpointToBeDevided_kW = remainingSumOfChargeSetpoints_kW;
             for (GridConnection GC : memberedGCWithSetpointBatteries) {
                 double GC_addedSetpoint_kW =
-                        chargeSetpointToBeDevided_kW * (GC.p_batteryAsset
+                        chargeSetpointToBeDevided_kW * (GC.batteryAsset
                     // Divide summed charge-power proportional to
                     .getStorageCapacity_kWh() / sumOfBatteryCapacities_kWh);
                 // battery size on each GC.

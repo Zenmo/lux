@@ -14,13 +14,13 @@ final class V2GFloor {
      */
     static double[] afterObligation(
             boolean[] pluggedIn,
-            double[] requiredSOC_kWh,
+            double[] requiredStateOfCharge_kWh,
             double minimumSOC_kWh,
             double[] stateOfChargeAfterObligation_kWh
     ) {
         double[] floor_kWh = new double[pluggedIn.length];
         for (int i = 0; i < floor_kWh.length; i++) {
-            double wanted_kWh = pluggedIn[i] ? Math.max(minimumSOC_kWh, requiredSOC_kWh[i]) : requiredSOC_kWh[i];
+            double wanted_kWh = pluggedIn[i] ? Math.max(minimumSOC_kWh, requiredStateOfCharge_kWh[i]) : requiredStateOfCharge_kWh[i];
             floor_kWh[i] = Math.max(0, Math.min(wanted_kWh, stateOfChargeAfterObligation_kWh[i]));
         }
         return floor_kWh;

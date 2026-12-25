@@ -44,16 +44,16 @@ public class CurtailManagementPrice implements I_CurtailManagement {
 
     // Manage curtailment
     public void manageCurtailment(TimeVariables timeVariables) {
-        if (gc.energyModel.pp_dayAheadElectricityPricing_eurpMWh.getCurrentValue() < this.curtailPrice_eurpMWh) {
-            if (gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) < 0.0) {
+        if (gc.energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh.getCurrentValue() < this.curtailPrice_eurpMWh) {
+            if (gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) < 0.0) {
                 // Feedin, bring to zero!
-                for (EAProduction j_ea : gc.c_productionAssets) {
+                for (EAProduction j_ea : gc.productionAssets) {
                     FlowPacket flowPacket = j_ea.curtailEnergyCarrierProduction(
                             OL_EnergyCarriers.ELECTRICITY,
-                            -gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY)
+                            -gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY)
                     );
                     gc.removeFlows(flowPacket, j_ea);
-                    if (!(gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) < 0.0)) {
+                    if (!(gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) < 0.0)) {
                         break;
                     }
                 }

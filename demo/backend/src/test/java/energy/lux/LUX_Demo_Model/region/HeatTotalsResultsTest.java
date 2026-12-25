@@ -34,14 +34,14 @@ public class HeatTotalsResultsTest {
         energyModel.runRapidSimulation();
 
         int checked = 0;
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
-            RapidRunData data = gridConnection.v_rapidRunData;
+        for (GridConnection gridConnection : energyModel.gridConnections) {
+            RapidRunData data = gridConnection.rapidRunData;
             if (!(gridConnection instanceof GCNeighborhood)
                     || data == null
                     || !data.activeEnergyCarriers.contains(OL_EnergyCarriers.HEAT)) {
                 continue;
             }
-            for (TotalsPeriodTotal total : TotalsChart.of(data, energyModel.p_timeParameters, false).getPeriodTotals()) {
+            for (TotalsPeriodTotal total : TotalsChart.of(data, energyModel.timeParameters, false).getPeriodTotals()) {
                 if (total.getSplit() != TotalsSplit.HEAT) {
                     continue;
                 }
@@ -49,7 +49,7 @@ public class HeatTotalsResultsTest {
                         total.getSides()[0].getTotal_MWh(),
                         total.getSides()[1].getTotal_MWh(),
                         CUT_OFF_MARGIN_MWh,
-                        gridConnection.p_gridConnectionID + " " + total.getPeriod()
+                        gridConnection.gridConnectionID + " " + total.getPeriod()
                 );
                 checked++;
             }

@@ -79,8 +79,8 @@ open class SimulationSession @JvmOverloads constructor(
 
     private val hiddenDataConnectionIds: Set<String> =
         em.getAllGridConnections()
-            .filter { it.p_owner?.b_dataIsAccessible == false }
-            .mapNotNull { it.p_gridConnectionID }
+            .filter { it.owner?.dataIsAccessible == false }
+            .mapNotNull { it.gridConnectionID }
             .toSet()
 
     private val liveSimulationHolder = lazy { LiveSimulation(createLiveModel(), lock) }
@@ -93,7 +93,7 @@ open class SimulationSession @JvmOverloads constructor(
     /** 0 to 1, or null when no rapid run is going. Does not take [lock], which the run holds from start to end. */
     val rapidRunProgress_fr: Double?
         get() = em.run {
-            if (v_isRapidRun) v_timeStepsElapsed.toDouble() / p_timeParameters.numberOfTimeSteps else null
+            if (isRapidRun) timeStepsElapsed.toDouble() / timeParameters.numberOfTimeSteps else null
         }
 
     /** Overridden in tests, to drive the live simulation without loading a dataset. */
@@ -178,14 +178,14 @@ open class SimulationSession @JvmOverloads constructor(
         val (rapidRunData, gridConnections) = when (scope) {
             is ResultsScopeRequest.Model -> em.rapidRunData to em.getActiveGridConnections().toList()
             is ResultsScopeRequest.Connection -> {
-                val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == scope.id }
+                val gridConnection = em.gridConnections.firstOrNull { it.gridConnectionID == scope.id }
                     ?: throw IllegalArgumentException("unknown gridConnection: ${scope.id}")
                 gridConnection.rapidRunData to listOf(gridConnection)
             }
             is ResultsScopeRequest.Coop -> {
                 val coop = EnergyHubInputs.getCoopByUid(em, scope.coopId)
                     ?: throw IllegalArgumentException("unknown coop: ${scope.coopId}")
-                coop.v_rapidRunData to coop.getMemberGridConnectionsCollectionPointer().toList()
+                coop.rapidRunData to coop.getMemberGridConnectionsCollectionPointer().toList()
             }
             is ResultsScopeRequest.Node -> throw IllegalArgumentException("a scenario export needs the whole area, one connection or a held coop")
         }
@@ -258,7 +258,7 @@ open class SimulationSession @JvmOverloads constructor(
             liveSimulation.ticks.collect {
                 val event = lock.withLock {
                     val energyModel = em
-                    val timeParameters = energyModel.p_timeParameters
+                    val timeParameters = energyModel.timeParameters
                     val source = liveSource(request.scope)
                     val latest = LiveDataReader.latest(source, timeParameters)
                     // The look-back is relative to the model that owns the cursor. A scenario replaces
@@ -269,7 +269,7 @@ open class SimulationSession @JvmOverloads constructor(
                     val from = if (after == null) {
                         // current model time − look-back; reads the model's own time, so a swap or
                         // loop is picked up without comparing counters
-                        energyModel.p_timeVariables.getInstant(timeParameters).toKotlinInstant() - request.lookBackDuration
+                        energyModel.timeVariables.getInstant(timeParameters).toKotlinInstant() - request.lookBackDuration
                     } else {
                         null
                     }
@@ -291,36 +291,36 @@ open class SimulationSession @JvmOverloads constructor(
      */
     private fun liveSource(scope: LiveDataScope): LiveSource =
         when (scope) {
-            is LiveDataScope.Model -> LiveSource.OwnLiveData(em.v_liveData)
-            is LiveDataScope.GridConnectionScope -> LiveSource.OwnLiveData(liveGridConnection(scope.gridConnectionId).v_liveData)
+            is LiveDataScope.Model -> LiveSource.OwnLiveData(em.liveData)
+            is LiveDataScope.GridConnectionScope -> LiveSource.OwnLiveData(liveGridConnection(scope.gridConnectionId).liveData)
             is LiveDataScope.CoopScope -> {
                 val coop = EnergyHubInputs.getCoopByUid(em, scope.coopId)
                     ?: throw LiveScopeNotFoundException("unknown coop: ${scope.coopId}")
-                LiveSource.OwnLiveData(coop.v_liveData, liveMembers(coop.getAllActiveChildMemberGridConnections()))
+                LiveSource.OwnLiveData(coop.liveData, liveMembers(coop.getAllActiveChildMemberGridConnections()))
             }
             is LiveDataScope.GridNodeScope -> {
-                val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == scope.gridNodeId }
+                val gridNode = em.gridNodes.firstOrNull { it.gridNodeID == scope.gridNodeId }
                     ?: throw LiveScopeNotFoundException("unknown grid node: ${scope.gridNodeId}")
-                LiveSource.GridNodeLoad(gridNode.data_liveLoad_kW, liveCarrierOf(gridNode))
+                LiveSource.GridNodeLoad(gridNode.liveLoad_kW, liveCarrierOf(gridNode))
             }
         }
 
     private fun liveGridConnection(gridConnectionId: String): GridConnection =
-        em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
+        em.gridConnections.firstOrNull { it.gridConnectionID == gridConnectionId }
             ?: throw LiveScopeNotFoundException("unknown grid connection: $gridConnectionId")
 
     /** The connections of a group, each named by its display name, with its id added when two share a name. */
     private fun liveMembers(gridConnections: List<GridConnection>): List<LiveMember> {
         val nameCount = gridConnections.groupingBy { it.displayName }.eachCount()
         return gridConnections.map {
-            val name = if ((nameCount[it.displayName] ?: 0) > 1) "${it.displayName} (${it.p_gridConnectionID})" else it.displayName
-            LiveMember(it.p_gridConnectionID, name, it.v_liveData)
+            val name = if ((nameCount[it.displayName] ?: 0) > 1) "${it.displayName} (${it.gridConnectionID})" else it.displayName
+            LiveMember(it.gridConnectionID, name, it.liveData)
         }
     }
 
     /** A transformer streams electricity or heat; the live data knows no other node. */
     private fun liveCarrierOf(gridNode: GridNode): EnergyCarrier =
-        when (gridNode.p_energyCarrier) {
+        when (gridNode.energyCarrier) {
             OL_EnergyCarriers.ELECTRICITY -> EnergyCarrier.ELECTRICITY
             OL_EnergyCarriers.HEAT -> EnergyCarrier.HEAT
             OL_EnergyCarriers.METHANE,
@@ -329,7 +329,7 @@ open class SimulationSession @JvmOverloads constructor(
             OL_EnergyCarriers.IRON_POWDER,
             null,
             -> throw IllegalStateException(
-                "grid node ${gridNode.p_gridNodeID} carries ${gridNode.p_energyCarrier}, not electricity or heat"
+                "grid node ${gridNode.gridNodeID} carries ${gridNode.energyCarrier}, not electricity or heat"
             )
         }
 
@@ -358,7 +358,7 @@ open class SimulationSession @JvmOverloads constructor(
     /** The whole area, including per-connection and per-node summaries for the map and CSV export. */
     private fun modelResults(): ResultsData = lock.withLock {
         val rapidRunData = em.rapidRunData
-        val timeParameters = em.p_timeParameters
+        val timeParameters = em.timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
         val netLoad = rapidRunData?.let { builder.netLoadDto(it, timeStep_h) }
         ResultsDataMapper.toResultsData(
@@ -367,17 +367,17 @@ open class SimulationSession @JvmOverloads constructor(
             engineVersion = ENGINE_VERSION,
             timeParameters = builder.timeParametersDto(em),
             kpis = builder.resultsKpis(em),
-            yearBalance_kW = rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
+            yearBalance_kW = rapidRunData?.totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
             profiles = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.profiles(rr, tp) } },
             totals = rapidRunData?.let { rr -> timeParameters?.let { tp -> builder.totals(rr, tp, group = false) } },
-            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData?.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h, netLoad),
+            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData?.totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h, netLoad),
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = netLoad,
             co2 = rapidRunData?.let { builder.co2Dto(em, it) },
-            costs = rapidRunData?.takeIf { em.avgc_data?.economicAVGC() != null }?.let { builder.areaCostsDto(em, it) },
-            gridConnections = em.c_gridConnections.map { builder.gridConnectionSummary(it) }.toTypedArray(),
-            gridNodes = em.pop_gridNodes.map { builder.gridNodeSummary(it) }.toTypedArray(),
+            costs = rapidRunData?.takeIf { em.averageGCData?.economicAverageGC() != null }?.let { builder.areaCostsDto(em, it) },
+            gridConnections = em.gridConnections.map { builder.gridConnectionSummary(it) }.toTypedArray(),
+            gridNodes = em.gridNodes.map { builder.gridNodeSummary(it) }.toTypedArray(),
             buildings = mapObjects().map { builder.buildingSummary(it) }.toTypedArray(),
         )
     }
@@ -387,11 +387,11 @@ open class SimulationSession @JvmOverloads constructor(
      * computed off that same object and the connection/total cost pair the original defines only here.
      */
     private fun connectionResults(gridConnectionId: String): ResultsData = lock.withLock {
-        val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == gridConnectionId }
+        val gridConnection = em.gridConnections.firstOrNull { it.gridConnectionID == gridConnectionId }
             ?: throw IllegalArgumentException("unknown gridConnection: $gridConnectionId")
         val rapidRunData = gridConnection.rapidRunData
             ?: throw IllegalArgumentException("gridConnection has no rapid-run results: $gridConnectionId")
-        val timeParameters = em.p_timeParameters
+        val timeParameters = em.timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
         val netLoad = builder.netLoadDto(rapidRunData, timeStep_h)
 
@@ -401,12 +401,12 @@ open class SimulationSession @JvmOverloads constructor(
             engineVersion = ENGINE_VERSION,
             timeParameters = builder.timeParametersDto(em),
             kpis = builder.rapidRunResultsKpis(rapidRunData),
-            yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
+            yearBalance_kW = rapidRunData.totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
             profiles = timeParameters?.let { builder.profiles(rapidRunData, it) },
             totals = timeParameters?.let { builder.totals(rapidRunData, it, group = false) },
             netLoadHeatmap = builder.netLoadHeatmap(
-                rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY),
+                rapidRunData.totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY),
                 timeStep_h,
                 netLoad,
                 household = gridConnection is GCHouse,
@@ -435,11 +435,11 @@ open class SimulationSession @JvmOverloads constructor(
         }
         val scope = ResultsScope.CoopScope(
             id = coopId,
-            memberIds = members.map { it.p_gridConnectionID }.toTypedArray(),
+            memberIds = members.map { it.gridConnectionID }.toTypedArray(),
             energyHub = CustomCoop.isEnergyHub(coop),
         )
-        val rapidRunData = coop.v_rapidRunData
-        val timeParameters = em.p_timeParameters
+        val rapidRunData = coop.rapidRunData
+        val timeParameters = em.timeParameters
         val timeStep_h = timeParameters?.timeStep_h ?: 0.25
         val netLoad = builder.netLoadDto(rapidRunData, timeStep_h)
 
@@ -449,12 +449,12 @@ open class SimulationSession @JvmOverloads constructor(
             engineVersion = ENGINE_VERSION,
             timeParameters = builder.timeParametersDto(em),
             kpis = builder.rapidRunResultsKpis(rapidRunData),
-            yearBalance_kW = rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
+            yearBalance_kW = rapidRunData.totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY)?.timeSeries_kW?.toList(),
             yearBalanceDaily_kW = builder.yearBalanceDailyDto(rapidRunData),
             // Connection by connection, only those that are switched on: the others take no part in the year.
             profiles = timeParameters?.let { builder.profiles(rapidRunData, it, coop.getAllActiveChildMemberGridConnections()) },
             totals = timeParameters?.let { builder.totals(rapidRunData, it, group = true) },
-            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData.am_totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h, netLoad),
+            netLoadHeatmap = builder.netLoadHeatmap(rapidRunData.totalBalanceAccumulators_kW?.get(OL_EnergyCarriers.ELECTRICITY), timeStep_h, netLoad),
             sankey = builder.sankeyDto(rapidRunData),
             netLoad = netLoad,
             co2 = builder.co2Dto(em, rapidRunData),
@@ -495,20 +495,20 @@ open class SimulationSession @JvmOverloads constructor(
      * place, and `LoadDurationCurves` copies before sorting.
      */
     private fun nodeResults(gridNodeId: String): ResultsData = lock.withLock {
-        val gridNode = em.pop_gridNodes.firstOrNull { it.p_gridNodeID == gridNodeId }
+        val gridNode = em.gridNodes.firstOrNull { it.gridNodeID == gridNodeId }
             ?: throw IllegalArgumentException("unknown gridNode: $gridNodeId")
-        val timeParameters = em.p_timeParameters
-        val carrier = if (gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT) OL_EnergyCarriers.HEAT else OL_EnergyCarriers.ELECTRICITY
+        val timeParameters = em.timeParameters
+        val carrier = if (gridNode.energyCarrier == OL_EnergyCarriers.HEAT) OL_EnergyCarriers.HEAT else OL_EnergyCarriers.ELECTRICITY
         val scope = ResultsScope.NodeScope(
             id = gridNodeId,
-            nodeType = (gridNode.p_nodeType ?: gridNode.p_heatNodeType)?.toString(),
+            nodeType = (gridNode.nodeType ?: gridNode.heatNodeType)?.toString(),
             carrier = carrier.toString(),
             downstreamGridNodeIds = gridNode.getLowerLevelConnectedGridNodes()
-                .mapNotNull { it.p_gridNodeID }
+                .mapNotNull { it.gridNodeID }
                 .toTypedArray(),
             downstreamGridConnectionIds = gridNode.getAllLowerLevelConnectedGridConnections()
-                .filter { it.v_isActive }
-                .mapNotNull { it.p_gridConnectionID }
+                .filter { it.isActive }
+                .mapNotNull { it.gridConnectionID }
                 .toTypedArray(),
         )
         val netLoad = timeParameters?.let { builder.nodeResultsLoadDto(gridNode, it) }
@@ -572,8 +572,8 @@ open class SimulationSession @JvmOverloads constructor(
                 em, receiving, sending, request.deliveryOrFeedin, arrays[0], arrays[1],
             )
             val contract = CapacitySharingContract(
-                receivingId = receiving.p_gridConnectionID,
-                sendingId = sending.p_gridConnectionID,
+                receivingId = receiving.gridConnectionID,
+                sendingId = sending.gridConnectionID,
                 deliveryOrFeedin = request.deliveryOrFeedin,
                 mode = CapacitySharingEffects.DELIVERY_OR_FEEDIN_OPTIONS[request.deliveryOrFeedin],
                 weekendDistinction = request.weekendDistinction,
@@ -654,7 +654,7 @@ open class SimulationSession @JvmOverloads constructor(
                 "unknown kind: ${request.kind} (use SOLARFARM|WINDFARM|BATTERY)"
             )
         }
-        return gridConnection.p_gridConnectionID
+        return gridConnection.gridConnectionID
     }
 
     private fun ringOf(request: CustomGcRequest): DoubleArray =
@@ -696,7 +696,7 @@ open class SimulationSession @JvmOverloads constructor(
      */
     open fun getCompany(id: String): CompanyResponse = lock.withLock {
         if (id.isBlank()) throw IllegalArgumentException("missing id parameter")
-        val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
+        val gridConnection = em.gridConnections.firstOrNull { it.gridConnectionID == id }
             ?: throw IllegalArgumentException("unknown gridConnection: $id")
         CompanyMapper.toResponse(catalog.company(), em, gridConnection)
     }
@@ -710,7 +710,7 @@ open class SimulationSession @JvmOverloads constructor(
     open fun updateCompany(request: CompanyRequest): CompanyUpdateResponse = lock.withLock {
         val id = request.id
         if (id.isNullOrBlank()) throw IllegalArgumentException("missing id parameter")
-        val gridConnection = em.c_gridConnections.firstOrNull { it.p_gridConnectionID == id }
+        val gridConnection = em.gridConnections.firstOrNull { it.gridConnectionID == id }
             ?: throw IllegalArgumentException("unknown gridConnection: $id")
 
         val inputId = request.inputId
@@ -784,7 +784,7 @@ open class SimulationSession @JvmOverloads constructor(
         // Only the HUB's coop shortens the rail. A committed map filter has a coop too, but a filter is a
         // way of looking at the model, so it keeps every page.
         val coop = customCoop()
-        val isEnergyHub = coopId != null && coop != null && coop.p_uid == coopId && CustomCoop.isEnergyHub(coop)
+        val isEnergyHub = coopId != null && coop != null && coop.uid == coopId && CustomCoop.isEnergyHub(coop)
         CatalogMapper.toResponse(catalog, em, coopId, scenarioUUID, isEnergyHub)
             .copy(loadWarnings = loadWarnings)
     }
@@ -811,7 +811,7 @@ open class SimulationSession @JvmOverloads constructor(
      * previous one off first.
      */
     private fun customCoop(): EnergyCoop? =
-        em.pop_energyCoops.firstOrNull { it.p_actorID == CustomCoop.ACTOR_ID }
+        em.energyCoops.firstOrNull { it.actorID == CustomCoop.ACTOR_ID }
 
     /**
      * Take the custom coop off the model, if there is one.
@@ -824,8 +824,8 @@ open class SimulationSession @JvmOverloads constructor(
      */
     open fun removeCustomCoop(): Unit = lock.withLock {
         val coop = customCoop() ?: return@withLock
-        em.removeEnergyCoop(coop, em.p_timeParameters, em.p_timeVariables)
-        em.c_actors.remove(coop)
+        em.removeEnergyCoop(coop, em.timeParameters, em.timeVariables)
+        em.actors.remove(coop)
     }
 
     /**
@@ -841,7 +841,7 @@ open class SimulationSession @JvmOverloads constructor(
      * @throws IllegalArgumentException for an unknown connection or fewer than two of them
      */
     open fun configureCustomCoop(ids: List<String>): String = lock.withLock {
-        val byId = em.getAllGridConnections().associateBy { it.p_gridConnectionID }
+        val byId = em.getAllGridConnections().associateBy { it.gridConnectionID }
         val members = ids.distinct().map {
             byId[it] ?: throw IllegalArgumentException("unknown gridConnection: $it")
         }
@@ -850,7 +850,7 @@ open class SimulationSession @JvmOverloads constructor(
         }
         // The old coop comes off first, so the model never carries two.
         removeCustomCoop()
-        em.addEnergyCoop(ArrayList(members), em.p_timeParameters, CustomCoop.ACTOR_ID).p_uid
+        em.addEnergyCoop(ArrayList(members), em.timeParameters, CustomCoop.ACTOR_ID).uid
     }
 
     /** See [energy.lux.endpoints.EnergyHubGetEndpoint]. */
@@ -858,11 +858,11 @@ open class SimulationSession @JvmOverloads constructor(
 
     open fun getCoops(): CoopList = lock.withLock {
         CoopList(
-            coops = em.pop_energyCoops.filter { it.p_actorID != CustomCoop.ACTOR_ID }.map { coop ->
+            coops = em.energyCoops.filter { it.actorID != CustomCoop.ACTOR_ID }.map { coop ->
                 CoopSummary(
-                    coopId = coop.p_uid,
-                    actorId = coop.p_actorID,
-                    memberIds = coop.getMemberGridConnectionsCollectionPointer().map { it.p_gridConnectionID },
+                    coopId = coop.uid,
+                    actorId = coop.actorID,
+                    memberIds = coop.getMemberGridConnectionsCollectionPointer().map { it.gridConnectionID },
                 )
             },
         )
@@ -888,7 +888,7 @@ open class SimulationSession @JvmOverloads constructor(
      *
      * **The model keeps whatever the hub's sliders did to it.** A coop is a SCOPE, not a container: the
      * effects wrote to the member connections themselves, so removing the coop unbinds the members
-     * (`c_parentCoops`) without touching their assets. A user who raised rooftop PV inside a hub and then
+     * (`parentCoops`) without touching their assets. A user who raised rooftop PV inside a hub and then
      * closed the hub sees that PV in the area totals, which is the point — the hub was a way of aiming the
      * same sliders at fewer connections, not a sandbox.
      *
@@ -904,7 +904,7 @@ open class SimulationSession @JvmOverloads constructor(
         if (!CustomCoop.isEnergyHub(coop)) {
             return EnergyHubState()   // the custom coop belongs to a map filter, not to a hub
         }
-        return EnergyHubState(coopId = coop.p_uid)
+        return EnergyHubState(coopId = coop.uid)
     }
 
     /** See [energy.lux.endpoints.GeoEndpoint]. */
@@ -934,7 +934,7 @@ open class SimulationSession @JvmOverloads constructor(
     private fun assetDataPayload(): AssetDataResponse {
         val buildings = mapObjects().map { b ->
             BuildingAssetData(
-                id = b.p_id,
+                id = b.id,
                 installedPVPower_kW = PvProductionLayer.installedOf(b),
                 buildingType = BuildingTypeLayer.of(b),
                 energyLabel = EnergyLabelLayer.worstOf(b),
@@ -947,16 +947,16 @@ open class SimulationSession @JvmOverloads constructor(
                 heatStrategy = HeatStrategyLayer.of(b),
             )
         }
-        val gridConnections = em.c_gridConnections.map { gc ->
+        val gridConnections = em.gridConnections.map { gc ->
             GridConnectionAssetData(
-                id = gc.p_gridConnectionID,
+                id = gc.gridConnectionID,
                 installedPVPower_kW = gc.getInstalledPVPower_kW(),
                 gridLoopId = GridNeighboursLayer.loopIdOf(em, gc),
             )
         }
-        val gridNodes = em.pop_gridNodes.map { node ->
+        val gridNodes = em.gridNodes.map { node ->
             GridNodeAssetData(
-                id = node.p_gridNodeID,
+                id = node.gridNodeID,
                 gridLoopId = GridNeighboursLayer.loopIdOf(em, node),
                 supplyAreaIds = supplyAreaIdsOf { GNSupplyAreaLayer.nodeIdOf(em, node, it) },
                 heatGridIds = HeatGridLayer.idsOf(em, node),
@@ -976,17 +976,17 @@ open class SimulationSession @JvmOverloads constructor(
 
     private fun buildings3dPayload(): Buildings3dResponse {
         val out = ArrayList<Building3d>()
-        // ONE ENTRY PER PAND, first wins. `pop_GIS_Buildings` can hold the same pand twice — a pand with
+        // ONE ENTRY PER PAND, first wins. `gisBuildings` can hold the same pand twice — a pand with
         // addresses on both sides of the project's company/remaining split gets a GISBuilding from each
-        // branch, and both carry the same p_id and the same shell. Measured on businesspark: 151 entries
+        // branch, and both carry the same id and the same shell. Measured on businesspark: 151 entries
         // for 149 distinct panden. Serving both would draw the same geometry twice, which costs triangles
         // and makes the two copies z-fight.
         val served = HashSet<String>()
-        for (b: GISBuilding in em.pop_GIS_Buildings) {
-            val id = b.p_id ?: continue
+        for (b: GISBuilding in em.gisBuildings) {
+            val id = b.id ?: continue
             if (!isDrawn(b)) continue
             if (!served.add(id)) continue
-            val surfaces = surfaces3d(b.GISRegion_coords_3D)
+            val surfaces = surfaces3d(b.gisRegionCoordinates3D)
             if (surfaces.isEmpty()) {
                 served.remove(id)   // no geometry on this copy; a later one may still carry it
                 continue
@@ -1005,28 +1005,28 @@ open class SimulationSession @JvmOverloads constructor(
      * Is this building on the map at all?
      *
      * A building is drawn only while at least one of its grid connections is ACTIVE. A connection can be
-     * switched off and on again by a scenario — `setActive` moves it between [EnergyModel.c_gridConnections]
-     * and `c_pausedGridConnections` and flips `v_isActive` in the same step — so a building tied only to
+     * switched off and on again by a scenario — `setActive` moves it between [EnergyModel.gridConnections]
+     * and `pausedGridConnections` and flips `isActive` in the same step — so a building tied only to
      * paused connections must disappear, and reappear when one of them comes back. A building with no
      * connections at all (a `REMAINING_BUILDING`) is never drawn.
      *
      * THIS MAKES THE RESPONSE MUTABLE. Its geometry is written once at load and never touched, but WHICH
      * buildings it carries follows model state, so anything caching this payload has to invalidate when a
-     * connection pauses or resumes. `v_isActive` is read rather than collection membership because the two
+     * connection pauses or resumes. `isActive` is read rather than collection membership because the two
      * are kept in lockstep and this is the field `/geo` already reports.
      */
     private fun isDrawn(b: GISBuilding): Boolean =
-        b.p_showOnMap && b.c_containedGridConnections.any { it.v_isActive }
+        b.showOnMap && b.containedGridConnections.any { it.isActive }
 
     private fun mapObjects(): List<GISObject> {
         val out = ArrayList<GISObject>()
-        for (b: GISBuilding in em.pop_GIS_Buildings) {
+        for (b: GISBuilding in em.gisBuildings) {
             if (isDrawn(b)) {
                 out.add(b)
             }
         }
         for (gisObject in drawnGisObjects().keys) {
-            if (gisObject.p_id != null) {
+            if (gisObject.id != null) {
                 out.add(gisObject)
             }
         }
@@ -1035,7 +1035,7 @@ open class SimulationSession @JvmOverloads constructor(
 
     private fun drawnGisObjects(): Map<GISObject, List<GridConnection>> {
         val connectionsOf = LinkedHashMap<GISObject, ArrayList<GridConnection>>()
-        for (gc: GridConnection in em.c_gridConnections) {
+        for (gc: GridConnection in em.gridConnections) {
             for (gisObject in assetShapes(gc)) {
                 connectionsOf.getOrPut(gisObject) { ArrayList() }.add(gc)
             }
@@ -1046,13 +1046,13 @@ open class SimulationSession @JvmOverloads constructor(
     private fun gisObjects(): List<GeoGisObject> =
         drawnGisObjects().map { (gisObject, connections) ->
             GeoGisObject(
-                id = gisObject.p_id,
-                type = gisObject.p_GISObjectType?.toString(),
-                annotation = gisObject.p_annotation,
-                lat = gisObject.p_latitude,
-                lon = gisObject.p_longitude,
-                polygon = polygonRing(gisObject.p_GISRegion_coords, gisObject.p_GISObjectType),
-                gridConnectionIds = connections.map { it.p_gridConnectionID },
+                id = gisObject.id,
+                type = gisObject.gisObjectType?.toString(),
+                annotation = gisObject.annotation,
+                lat = gisObject.latitude,
+                lon = gisObject.longitude,
+                polygon = polygonRing(gisObject.gisRegionCoordinates, gisObject.gisObjectType),
+                gridConnectionIds = connections.map { it.gridConnectionID },
                 dataAccessible = dataAccessible(connections),
             )
         }
@@ -1096,19 +1096,19 @@ open class SimulationSession @JvmOverloads constructor(
      * a REGION row still renders rather than collapsing onto null island.
      */
     private fun sceneAnchor(): DoubleArray {
-        val regions = em.pop_GIS_Objects.filter { it.p_latitude != 0.0 || it.p_longitude != 0.0 }
-        val region = regions.firstOrNull { it.p_GISObjectType == OL_GISObjectType.REGION }
-            ?: regions.firstOrNull { it.p_GISObjectType == OL_GISObjectType.NEIGHBOURHOOD }
-        if (region != null) return doubleArrayOf(region.p_latitude, region.p_longitude)
+        val regions = em.gisObjects.filter { it.latitude != 0.0 || it.longitude != 0.0 }
+        val region = regions.firstOrNull { it.gisObjectType == OL_GISObjectType.REGION }
+            ?: regions.firstOrNull { it.gisObjectType == OL_GISObjectType.NEIGHBOURHOOD }
+        if (region != null) return doubleArrayOf(region.latitude, region.longitude)
 
         var lat = 0.0
         var lon = 0.0
         var n = 0
-        for (b in em.pop_GIS_Buildings) {
-            if (b.GISRegion_coords_3D.isNullOrBlank()) continue
-            if (b.p_latitude == 0.0 && b.p_longitude == 0.0) continue
-            lat += b.p_latitude
-            lon += b.p_longitude
+        for (b in em.gisBuildings) {
+            if (b.gisRegionCoordinates3D.isNullOrBlank()) continue
+            if (b.latitude == 0.0 && b.longitude == 0.0) continue
+            lat += b.latitude
+            lon += b.longitude
             n++
         }
         return if (n > 0) doubleArrayOf(lat / n, lon / n) else doubleArrayOf(0.0, 0.0)
@@ -1120,24 +1120,24 @@ open class SimulationSession @JvmOverloads constructor(
         // A grid node is on the map through its GIS object: the place is the object's, and so is the shape
         // when a project gave it one. Without a shape the map draws the grid node itself.
         val nodes = ArrayList<GeoGridNode>()
-        for (obj: GISObject in em.pop_GIS_Objects) {
-            if (obj.p_GISObjectType != OL_GISObjectType.GRIDNODE) continue
-            if (!obj.p_showOnMap) continue
-            if (obj.p_latitude == 0.0 && obj.p_longitude == 0.0) continue
-            val ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType)
+        for (obj: GISObject in em.gisObjects) {
+            if (obj.gisObjectType != OL_GISObjectType.GRIDNODE) continue
+            if (!obj.showOnMap) continue
+            if (obj.latitude == 0.0 && obj.longitude == 0.0) continue
+            val ring = polygonRing(obj.gisRegionCoordinates, obj.gisObjectType)
             for (n: GridNode in obj.containedGridNodes) {
-                if ((n.p_heatNodeType == OL_HeatNodeType.DISTRIBUTION || n.p_heatNodeType == OL_HeatNodeType.TRANSPORT)
+                if ((n.heatNodeType == OL_HeatNodeType.DISTRIBUTION || n.heatNodeType == OL_HeatNodeType.TRANSPORT)
                     && !hasConnectedGridConnections(n)
                 ) {
                     continue
                 }
                 nodes.add(
                     GeoGridNode(
-                        id = n.p_gridNodeID,
-                        type = (n.p_nodeType ?: n.p_heatNodeType)?.toString(),
-                        lat = obj.p_latitude,
-                        lon = obj.p_longitude,
-                        parentId = n.p_parentNodeID,
+                        id = n.gridNodeID,
+                        type = (n.nodeType ?: n.heatNodeType)?.toString(),
+                        lat = obj.latitude,
+                        lon = obj.longitude,
+                        parentId = n.parentNodeID,
                         polygon = ring,
                         dataAccessible = dataAccessible(activeConnectionsBelow(n)),
                     ),
@@ -1145,19 +1145,19 @@ open class SimulationSession @JvmOverloads constructor(
             }
         }
         val conns = ArrayList<GeoConnection>()
-        for (gc: GridConnection in em.c_gridConnections) {
+        for (gc: GridConnection in em.gridConnections) {
             if (!isOnMap(gc)) continue
             val shapes = assetShapes(gc)
             conns.add(
                 GeoConnection(
-                    id = gc.p_gridConnectionID,
+                    id = gc.gridConnectionID,
                     scope = gc.getScope()?.toString(),
-                    lat = gc.p_latitude,
-                    lon = gc.p_longitude,
-                    parentId = gc.p_parentNodeElectricID ?: gc.p_parentNodeHeatID,
-                    regionId = regionOfGc[gc.p_gridConnectionID],
-                    gisType = shapes.firstOrNull()?.p_GISObjectType?.toString(),
-                    active = if (shapes.isEmpty()) null else gc.v_isActive,
+                    lat = gc.latitude,
+                    lon = gc.longitude,
+                    parentId = gc.parentNodeElectricID ?: gc.parentNodeHeatID,
+                    regionId = regionOfGc[gc.gridConnectionID],
+                    gisType = shapes.firstOrNull()?.gisObjectType?.toString(),
+                    active = if (shapes.isEmpty()) null else gc.isActive,
                     name = gc.displayName,
                     custom = CustomGcUtil.kindOf(gc) != null,
                     dataAccessible = dataAccessible(listOf(gc)),
@@ -1176,16 +1176,16 @@ open class SimulationSession @JvmOverloads constructor(
     }
 
     private fun hasConnectedGridConnections(node: GridNode): Boolean =
-        node.c_connectedGridConnections.isNotEmpty()
-            || node.c_connectedGridNodes.any { hasConnectedGridConnections(it) }
+        node.connectedGridConnections.isNotEmpty()
+            || node.connectedGridNodes.any { hasConnectedGridConnections(it) }
 
     private fun activeConnectionsBelow(node: GridNode): List<GridConnection> =
-        node.c_connectedGridConnections.filter { it.v_isActive } +
-            node.c_connectedGridNodes.flatMap { activeConnectionsBelow(it) }
+        node.connectedGridConnections.filter { it.isActive } +
+            node.connectedGridNodes.flatMap { activeConnectionsBelow(it) }
 
     private fun dataAccessible(connections: Collection<GridConnection>): Boolean =
         connections.size >= MIN_GROUP_WITH_HIDDEN_DATA
-            || connections.none { it.p_gridConnectionID in hiddenDataConnectionIds }
+            || connections.none { it.gridConnectionID in hiddenDataConnectionIds }
 
     /**
      * The `OL_GISObjectType.PARKING` GIS objects, with the type the loader read from the project's
@@ -1201,19 +1201,19 @@ open class SimulationSession @JvmOverloads constructor(
      */
     private fun parkingSpaces(): List<GeoParkingSpace> {
         val out = ArrayList<GeoParkingSpace>()
-        for (obj: GISObject in em.pop_GIS_Objects) {
-            if (obj.p_GISObjectType != OL_GISObjectType.PARKING) continue
-            if (!obj.p_showOnMap) continue
-            val ring = polygonRing(obj.p_GISRegion_coords, obj.p_GISObjectType) ?: continue
+        for (obj: GISObject in em.gisObjects) {
+            if (obj.gisObjectType != OL_GISObjectType.PARKING) continue
+            if (!obj.showOnMap) continue
+            val ring = polygonRing(obj.gisRegionCoordinates, obj.gisObjectType) ?: continue
             out.add(
                 GeoParkingSpace(
-                    id = obj.p_id,
-                    type = obj.p_parkingSpaceType?.toString(),
-                    annotation = obj.p_annotation,
-                    lat = obj.p_latitude,
-                    lon = obj.p_longitude,
+                    id = obj.id,
+                    type = obj.parkingSpaceType?.toString(),
+                    annotation = obj.annotation,
+                    lat = obj.latitude,
+                    lon = obj.longitude,
                     polygon = ring,
-                    gridConnectionIds = obj.c_containedGridConnections.map { it.p_gridConnectionID },
+                    gridConnectionIds = obj.containedGridConnections.map { it.gridConnectionID },
                 ),
             )
         }
@@ -1221,14 +1221,14 @@ open class SimulationSession @JvmOverloads constructor(
     }
 
     private fun regionObjects(regionOfGc: MutableMap<String, String>): List<GeoRegion> {
-        val regionGisObjects = em.pop_GIS_Objects.filter { region ->
-            region.p_showOnMap
-                && region.p_GISObjectType in listOf(
+        val regionGisObjects = em.gisObjects.filter { region ->
+            region.showOnMap
+                && region.gisObjectType in listOf(
                 OL_GISObjectType.REGION,
                 OL_GISObjectType.NEIGHBOURHOOD
             )
-                && region.p_id != null
-                && region.p_id != ""
+                && region.id != null
+                && region.id != ""
         }
 
         return regionGisObjects.map { regionGisObject: GISObject ->
@@ -1236,22 +1236,22 @@ open class SimulationSession @JvmOverloads constructor(
                 val points = regionRing(regionGisObject)
                 val gcIds: MutableList<String?> = java.util.ArrayList<String?>()
                 if (points != null) {
-                    for (gc in em.c_gridConnections) {
-                        if (regionOfGc.containsKey(gc.p_gridConnectionID)) continue  // first region wins, stable order
+                    for (gc in em.gridConnections) {
+                        if (regionOfGc.containsKey(gc.gridConnectionID)) continue  // first region wins, stable order
 
-                        if (GISUtil.isPointInPolygon(points, gc.p_latitude, gc.p_longitude)) {
-                            gcIds.add(gc.p_gridConnectionID)
-                            regionOfGc.put(gc.p_gridConnectionID, regionGisObject.p_id)
+                        if (GISUtil.isPointInPolygon(points, gc.latitude, gc.longitude)) {
+                            gcIds.add(gc.gridConnectionID)
+                            regionOfGc.put(gc.gridConnectionID, regionGisObject.id)
                         }
                     }
                 }
 
                 GeoRegion(
-                    id = p_id,
-                    name = p_annotation,
-                    type = p_GISObjectType?.toString(),
-                    lat = p_latitude,
-                    lon = p_longitude,
+                    id = id,
+                    name = annotation,
+                    type = gisObjectType?.toString(),
+                    lat = latitude,
+                    lon = longitude,
                     polygon = points?.toList()?.chunked(2),
                     membership = "point-in-polygon",
                     gridConnectionIds = gcIds.filterNotNull(),
@@ -1262,11 +1262,11 @@ open class SimulationSession @JvmOverloads constructor(
     }
 
     private fun regionRing(region: GISObject): DoubleArray? {
-        if (region.p_GISRegion_coords == null || region.p_GISRegion_coords.isBlank()) {
+        if (region.gisRegionCoordinates == null || region.gisRegionCoordinates.isBlank()) {
             return null
         }
         try {
-            return GISBuilder.f_createGISObjectTokens(region.p_GISRegion_coords, region.p_GISObjectType)
+            return GISBuilder.f_createGISObjectTokens(region.gisRegionCoordinates, region.gisObjectType)
         } catch (e: java.lang.RuntimeException) {
             return null // malformed WKT: honest null for this one region
         }
@@ -1274,16 +1274,16 @@ open class SimulationSession @JvmOverloads constructor(
 
     private fun buildingPolygons(): List<GeoBuilding> {
         val out = ArrayList<GeoBuilding>()
-        for (b: GISBuilding in em.pop_GIS_Buildings) {
+        for (b: GISBuilding in em.gisBuildings) {
             // SAME RULE AS `/buildings-3d`, so the two routes cannot disagree about which buildings exist.
             // It also settles the REMAINING_BUILDING question on its own: those carry no grid connections
             // at all, so `isDrawn` already excludes them and no type check is needed.
             if (!isDrawn(b)) continue
             var ring: List<List<Double>>? = null
-            val coords = b.p_GISRegion_coords
+            val coords = b.gisRegionCoordinates
             if (!coords.isNullOrBlank()) {
                 try {
-                    val pts = GISBuilder.f_createGISObjectTokens(coords, b.p_GISObjectType)
+                    val pts = GISBuilder.f_createGISObjectTokens(coords, b.gisObjectType)
                     val pairs = ArrayList<List<Double>>(pts.size / 2)
                     var i = 0
                     while (i + 1 < pts.size) {
@@ -1296,20 +1296,20 @@ open class SimulationSession @JvmOverloads constructor(
                 }
             }
             val gcIds = ArrayList<String>()
-            for (gc in b.c_containedGridConnections) {
-                gcIds.add(gc.p_gridConnectionID)
+            for (gc in b.containedGridConnections) {
+                gcIds.add(gc.gridConnectionID)
             }
             out.add(
                 GeoBuilding(
-                    id = b.p_id,
-                    annotation = b.p_annotation,
-                    type = b.p_GISObjectType?.toString(),
-                    lat = b.p_latitude,
-                    lon = b.p_longitude,
-                    roofSurfaceArea_m2 = b.p_roofSurfaceArea_m2,
+                    id = b.id,
+                    annotation = b.annotation,
+                    type = b.gisObjectType?.toString(),
+                    lat = b.latitude,
+                    lon = b.longitude,
+                    roofSurfaceArea_m2 = b.roofSurfaceArea_m2,
                     polygon = ring,
                     gridConnectionIds = gcIds,
-                    dataAccessible = dataAccessible(b.c_containedGridConnections.filter { it.v_isActive }),
+                    dataAccessible = dataAccessible(b.containedGridConnections.filter { it.isActive }),
                 ),
             )
         }
@@ -1320,7 +1320,7 @@ open class SimulationSession @JvmOverloads constructor(
      * Whether the loader gave a connection anything for the map: a building, a shape or another map object. One
      * without, such as a slider's own connection, stays off the map but still counts in the results.
      */
-    private fun isOnMap(gc: GridConnection): Boolean = gc.c_connectedGISObjects.isNotEmpty()
+    private fun isOnMap(gc: GridConnection): Boolean = gc.connectedGISObjects.isNotEmpty()
 
     /**
      * The map objects that make a connection a loose asset on the map. One without a shape counts too: the
@@ -1328,9 +1328,9 @@ open class SimulationSession @JvmOverloads constructor(
      */
     private fun assetShapes(gc: GridConnection): List<GISObject> {
         val out = ArrayList<GISObject>()
-        for (obj in gc.c_connectedGISObjects) {
-            if (!obj.p_showOnMap) continue
-            val type = obj.p_GISObjectType ?: continue
+        for (obj in gc.connectedGISObjects) {
+            if (!obj.showOnMap) continue
+            val type = obj.gisObjectType ?: continue
             if (type in ASSET_SHAPES) out.add(obj)
         }
         return out
@@ -1358,13 +1358,13 @@ open class SimulationSession @JvmOverloads constructor(
      */
     private fun cables(): List<GeoCable> {
         val out = ArrayList<GeoCable>()
-        for (obj: GISObject in em.pop_GIS_Objects) {
-            if (!obj.p_showOnMap) continue
-            val type = obj.p_GISObjectType
+        for (obj: GISObject in em.gisObjects) {
+            if (!obj.showOnMap) continue
+            val type = obj.gisObjectType
             if (type !in CABLE_TYPES) continue
-            val lines = cableLines(obj.p_GISRegion_coords, type)
+            val lines = cableLines(obj.gisRegionCoordinates, type)
             if (lines.isEmpty()) continue
-            out.add(GeoCable(id = obj.p_id, type = type.toString(), lines = lines))
+            out.add(GeoCable(id = obj.id, type = type.toString(), lines = lines))
         }
         return out
     }

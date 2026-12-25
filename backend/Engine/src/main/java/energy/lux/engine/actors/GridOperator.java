@@ -13,56 +13,56 @@ import java.util.*;
 public class GridOperator extends Actor {
     public EnergyModel energyModel;
     public ZLink connections = new ZLink();
-    public double v_congestionAllowanceLevel_kW = 0;
-    public double v_congestionPriceConsumption_eurpkWh;
-    public double v_congestionThreshold_fr = 0.0;
-    public boolean b_applyCongestionPriceWithConsumption = false;
-    public boolean b_applyCongestionPriceWithProduction = false;
-    public double v_congestionPriceProduction_eurpkWh;
-    public double v_congestionPrice_eurpkWh = 0.2;
-    public boolean p_hasCongestionPricing = false;
-    public String p_actorID;
-    public String p_actorType;
-    public String p_parentActorID;
-    public ConnectionOwner p_parentActor;
-    public double p_capacitypricing_households_kW;
-    public double p_capacitypricing_households_eur;
-    public boolean p_hasCapacityPricing;
-    public boolean p_hasCongestionPricing2;
-    public ArrayList<GridNode> c_electricityGridNodes = new ArrayList<>();
-    public ArrayList<GridNode> c_congestedGNProduction = new ArrayList<>();
-    public ArrayList<GridNode> c_congestedGNConsumption = new ArrayList<>();
-    public ArrayList<GridNode> c_heatGridNodes = new ArrayList<>();
+    public double congestionAllowanceLevel_kW = 0;
+    public double congestionPriceConsumption_eurpkWh;
+    public double congestionThreshold_fr = 0.0;
+    public boolean applyCongestionPriceWithConsumption = false;
+    public boolean applyCongestionPriceWithProduction = false;
+    public double congestionPriceProduction_eurpkWh;
+    public double congestionPrice_eurpkWh = 0.2;
+    public boolean hasCongestionPricing = false;
+    public String actorID;
+    public String actorType;
+    public String parentActorID;
+    public ConnectionOwner parentActor;
+    public double capacitypricingHouseholds_kW;
+    public double capacitypricingHouseholds_eur;
+    public boolean hasCapacityPricing;
+    public boolean hasCongestionPricing2;
+    public ArrayList<GridNode> electricityGridNodes = new ArrayList<>();
+    public ArrayList<GridNode> congestedGridNodesProduction = new ArrayList<>();
+    public ArrayList<GridNode> congestedGridNodesConsumption = new ArrayList<>();
+    public ArrayList<GridNode> heatGridNodes = new ArrayList<>();
 
     public void updateCongestionTariff() {
-        for (GridNode n : c_electricityGridNodes) {
-            double currentLoad_kW = n.v_filteredLoadCongestionPricing_kW;
+        for (GridNode n : electricityGridNodes) {
+            double currentLoad_kW = n.filteredLoadCongestionPricing_kW;
 
-            if (abs(currentLoad_kW) > v_congestionThreshold_fr * n.p_capacity_kW) {
-                n.v_congested = true;
-                n.v_currentCongestionPrice_eurpkWh = signum(currentLoad_kW) * (abs(currentLoad_kW) / n.p_capacity_kW - v_congestionThreshold_fr) / (1 - v_congestionThreshold_fr) * v_congestionPrice_eurpkWh;
-                n.setCongestionTariff(n.v_currentCongestionPrice_eurpkWh);
+            if (abs(currentLoad_kW) > congestionThreshold_fr * n.capacity_kW) {
+                n.congested = true;
+                n.currentCongestionPrice_eurpkWh = signum(currentLoad_kW) * (abs(currentLoad_kW) / n.capacity_kW - congestionThreshold_fr) / (1 - congestionThreshold_fr) * congestionPrice_eurpkWh;
+                n.setCongestionTariff(n.currentCongestionPrice_eurpkWh);
                 if (currentLoad_kW > 0) {
-                    n.v_congestionMode = "Overconsumption";
-                    // n.setCongestionTariff(n.v_currentCongestionPrice_eurpkWh);
+                    n.congestionMode = "Overconsumption";
+                    // n.setCongestionTariff(n.currentCongestionPrice_eurpkWh);
                 } else {
-                    n.v_congestionMode = "Overproduction";
-                    // n.setCongestionTariff(-n.v_currentCongestionPrice_eurpkWh);
+                    n.congestionMode = "Overproduction";
+                    // n.setCongestionTariff(-n.currentCongestionPrice_eurpkWh);
                 }
-                if (!c_congestedGNConsumption.contains(n)) {
-                    c_congestedGNConsumption.add(n);
+                if (!congestedGridNodesConsumption.contains(n)) {
+                    congestedGridNodesConsumption.add(n);
                 }
             } else {
-                if (n.v_congested) {
+                if (n.congested) {
                     n.setCongestionTariff(0);
-                    n.v_congested = false;
-                    n.v_congestionMode = "No congestion atm";
-                    n.v_currentCongestionPrice_eurpkWh = 0;
-                    if (c_congestedGNProduction.contains(n)) {
-                        c_congestedGNProduction.remove(c_congestedGNProduction.indexOf(n));
+                    n.congested = false;
+                    n.congestionMode = "No congestion atm";
+                    n.currentCongestionPrice_eurpkWh = 0;
+                    if (congestedGridNodesProduction.contains(n)) {
+                        congestedGridNodesProduction.remove(congestedGridNodesProduction.indexOf(n));
                     }
-                    if (c_congestedGNConsumption.contains(n)) {
-                        c_congestedGNConsumption.remove(c_congestedGNConsumption.indexOf(n));
+                    if (congestedGridNodesConsumption.contains(n)) {
+                        congestedGridNodesConsumption.remove(congestedGridNodesConsumption.indexOf(n));
                     }
                 }
             }
@@ -74,15 +74,15 @@ public class GridOperator extends Actor {
     public void onCreate() {
         super.onCreate();
 
-        energyModel.c_actors.add(this);
+        energyModel.actors.add(this);
     }
 
     // ---- Functions ----
     public void connectToChild(GridNode ConnectingChildNode, OL_EnergyCarriers energyType) {
         if (energyType == OL_EnergyCarriers.ELECTRICITY) {
-            c_electricityGridNodes.add(ConnectingChildNode);
+            electricityGridNodes.add(ConnectingChildNode);
         } else if (energyType == OL_EnergyCarriers.HEAT) {
-            c_heatGridNodes.add(ConnectingChildNode);
+            heatGridNodes.add(ConnectingChildNode);
         } else {
             traceln("connectToChild vanuit GridOperator voegt een type Node toe wat geen ELECTRICITY gridNOde is");
         }

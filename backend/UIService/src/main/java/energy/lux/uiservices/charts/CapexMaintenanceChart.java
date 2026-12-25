@@ -49,11 +49,11 @@ public final class CapexMaintenanceChart {
                 costs = new AssetCosts(0.0, 0.0, 0.0, currentCosts.lifetime_yr(), 0.0, 0.0);
             }
             OL_EnergyAssetType assetType = engineTypeOf(asset);
-            AverageGCEconomicData economicData = energyModel.avgc_data.economicAVGC();
+            AverageGCEconomicData economicData = energyModel.averageGCData.economicAverageGC();
             // An asset type the current situation does not have costs nothing there.
             assets.add(new CapexMaintenanceAsset(asset, ChartUtil.finiteOrNull(costs.count()), ChartUtil.finiteOrNull(costs.lifetime_yr()), costs.investment_eur(), costs.maintenance_eurpyr(), compared ? (currentCosts == null ? 0.0 : currentCosts.investment_eur()) : null, compared ? (currentCosts == null ? 0.0 : currentCosts.maintenance_eurpyr()) : null, ChartUtil.finiteOrNull(costs.capacity_kW()), ChartUtil.finiteOrNull(economicData.getAverageAssetBaseCAPEX_eur(assetType)), ChartUtil.finiteOrNull(economicData.getAverageAssetSizeDependentCAPEX_eurpkW(assetType)), ChartUtil.finiteOrNull(economicData.getAverageAssetBaseMaintenance_eurpyr(assetType)), ChartUtil.finiteOrNull(economicData.getAverageAssetSizeDependentMaintenance_eurpkWpyr(assetType)), ChartUtil.finiteOrNull(costs.storageCapacity_kWh()), ChartUtil.finiteOrNull(economicData.getAverageAssetStorageDependentCAPEX_eurpkWh(assetType)), ChartUtil.finiteOrNull(economicData.getAverageAssetStorageDependentMaintenance_eurpkWhpyr(assetType))));
         }
-        return new CapexMaintenance(assets.toArray(new CapexMaintenanceAsset[0]), energyModel.avgc_data.economicAVGC().getValueAddedTaxCAPEXAndMaintenance_fr());
+        return new CapexMaintenance(assets.toArray(new CapexMaintenanceAsset[0]), energyModel.averageGCData.economicAverageGC().getValueAddedTaxCAPEXAndMaintenance_fr());
     }
 
     /**
@@ -67,7 +67,7 @@ public final class CapexMaintenanceChart {
         if (!rapidRunData.assetsMetaData.getActiveAssets().contains(assetType)) {
             return null;
         }
-        AverageGCEconomicData economicData = energyModel.avgc_data.economicAVGC();
+        AverageGCEconomicData economicData = energyModel.averageGCData.economicAverageGC();
         double count = rapidRunData.assetsMetaData.getNumberOfActiveAssets(assetType);
         double capacity_kW = rapidRunData.assetsMetaData.getActiveAssetCapacity_kW(assetType);
         double storageCapacity_kWh = rapidRunData.assetsMetaData.getActiveAssetStorageCapacity_kWh(assetType);

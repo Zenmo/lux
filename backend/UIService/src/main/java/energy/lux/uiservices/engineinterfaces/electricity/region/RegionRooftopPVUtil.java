@@ -25,9 +25,9 @@ public class RegionRooftopPVUtil {
     }
 
     private static EAProduction findRooftopPV(GCNeighborhood NBH, String assetName) {
-        EAProduction PV_EA = findFirst(NBH.c_productionAssets, EA -> EA.getName().equals(assetName));
+        EAProduction PV_EA = findFirst(NBH.productionAssets, EA -> EA.getName().equals(assetName));
         if (PV_EA == null) {
-            throw new IllegalStateException("No production asset '" + assetName + "' in neighborhood " + NBH.p_gridConnectionID);
+            throw new IllegalStateException("No production asset '" + assetName + "' in neighborhood " + NBH.gridConnectionID);
         }
         return PV_EA;
     }

@@ -19,25 +19,25 @@ import java.util.*;
  */
 public class EAChargingSession extends EAFlex implements I_ChargingRequest {
     private List<ChargingSessionData> chargingSessionDataList;
-    private int socketNb;
+    private int socketNumber;
     // Current session information
     private ChargingSessionData currentChargingSessionData;
-    private double currentChargingSessionSOC_kWh = 0;
+    private double currentChargingSessionStateOfCharge_kWh = 0;
     private double currentSessionChargingBalance_kWh = 0;
     // Next session
     private int nextSessionIndex = 0;
     // Vehicle scaling
     private double vehicleScaling = 1;
-    // V2GActive/capability (override) parameters
-    private boolean V2GActive = false;
-    private double V2GCapabilityProbablityOverride = 0;
+    // v2gActive/capability (override) parameters
+    private boolean v2gActive = false;
+    private double v2gCapabilityProbabilityOverride = 0;
     private boolean overrideV2GCapability = false;
     // Monitoring
     private double totalCharged_kWh = 0;
     private double totalDischarged_kWh = 0;
     // Stored live sim values
     private ChargingSessionData storedCurrentChargingSessionData;
-    private double storedCurrentChargingSessionSOC_kWh;
+    private double storedCurrentChargingSessionStateOfCharge_kWh;
     private double storedCurrentSessionChargingBalance_kWh;
     private double storedTotalCharged_kWh;
     private double storedTotalDischarged_kWh;
@@ -60,12 +60,12 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
     ) {
         this.setOwner(owner);
         this.timeParameters = timeParameters;
-        this.socketNb = socketNb;
+        this.socketNumber = socketNb;
         this.chargingSessionDataList = chargingSessionDataList;
 
         this.activeProductionEnergyCarriers.add(OL_EnergyCarriers.ELECTRICITY);
         this.activeConsumptionEnergyCarriers.add(OL_EnergyCarriers.ELECTRICITY);
-        this.setV2GActive(this.V2GActive);
+        this.setV2GActive(this.v2gActive);
 
         registerEnergyAsset(timeParameters);
     }
@@ -90,7 +90,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
         // Bookkeeping of energy flows
         double electricityProduction_kW = max(-chargePower_kW, 0);
         double electricityConsumption_kW = max(chargePower_kW, 0);
-        this.currentChargingSessionSOC_kWh += chargePower_kW * this.timeParameters.getTimeStep_h();
+        this.currentChargingSessionStateOfCharge_kWh += chargePower_kW * this.timeParameters.getTimeStep_h();
         this.currentSessionChargingBalance_kWh += chargePower_kW * this.timeParameters.getTimeStep_h();
 
         updateChargingHistory(electricityProduction_kW, electricityConsumption_kW);
@@ -101,7 +101,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
             // charging
             assetFlowsMap.put(OL_AssetFlowCategories.evChargingPower_kW, electricityConsumption_kW);
         } else if (chargePower_kW < 0) {
-            if (this.currentChargingSessionData.getV2GCapable() && this.V2GActive) {
+            if (this.currentChargingSessionData.getV2GCapable() && this.v2gActive) {
                 assetFlowsMap.put(OL_AssetFlowCategories.V2GPower_kW, electricityProduction_kW);
             } else {
                 throw new RuntimeException(
@@ -120,7 +120,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
             GridConnection GC
     ) {
         if (this.currentChargingSessionData != null
-                && timeVariables.getT_h() >= this.currentChargingSessionData.getLeaveTime_h()) {
+                && timeVariables.getTime_h() >= this.currentChargingSessionData.getLeaveTime_h()) {
             // End session
             if (DoubleCompare.greaterThanZero(this.getRemainingChargeDemand_kWh())) {
                 traceln(
@@ -148,13 +148,13 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
             this.currentChargingSessionData = null;
             chargePointRegistration.deregisterChargingRequest(this);
             this.currentSessionChargingBalance_kWh = 0;
-            this.currentChargingSessionSOC_kWh = 0;
+            this.currentChargingSessionStateOfCharge_kWh = 0;
         }
         if (this.currentChargingSessionData == null) {
             // socket currently free
             // check if we are not already past the last charging session.
             // Find next charging session on this socket
-            while (this.nextSessionIndex < this.chargingSessionDataList.size() && (this.chargingSessionDataList.get(nextSessionIndex).getSocketNumber() != this.socketNb || this.chargingSessionDataList.get(nextSessionIndex).getStartTime_h() < timeVariables.getT_h())) {
+            while (this.nextSessionIndex < this.chargingSessionDataList.size() && (this.chargingSessionDataList.get(nextSessionIndex).getSocketNumber() != this.socketNumber || this.chargingSessionDataList.get(nextSessionIndex).getStartTime_h() < timeVariables.getTime_h())) {
                 this.nextSessionIndex++;
             }
 
@@ -164,13 +164,13 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
             } else {
                 loadChargingSessionData(this.chargingSessionDataList.get(nextSessionIndex));
 
-                if (timeVariables.getT_h() > this.currentChargingSessionData.getStartTime_h()) {
+                if (timeVariables.getTime_h() > this.currentChargingSessionData.getStartTime_h()) {
                     traceln(
                             "Chargesession %s started %s hours too late!",
                             this.nextSessionIndex,
-                            timeVariables.getT_h() - this.currentChargingSessionData.getStartTime_h()
+                            timeVariables.getTime_h() - this.currentChargingSessionData.getStartTime_h()
                     );
-                    if (timeVariables.getT_h() >= this.currentChargingSessionData.getLeaveTime_h()) {
+                    if (timeVariables.getTime_h() >= this.currentChargingSessionData.getLeaveTime_h()) {
                         traceln("!!Chargesession started after its endTime_h!!");
                     }
                 }
@@ -179,7 +179,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
         }
 
         if (this.currentChargingSessionData != null
-                && this.currentChargingSessionData.getStartTime_h() == timeVariables.getT_h()) {
+                && this.currentChargingSessionData.getStartTime_h() == timeVariables.getTime_h()) {
             chargePointRegistration.registerChargingRequest(this);
         }
     }
@@ -189,10 +189,10 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
         if (this.overrideV2GCapability) {
             this.currentChargingSessionData.overrideV2GCapability(
                     this.overrideV2GCapability,
-                    random() < this.V2GCapabilityProbablityOverride
+                    random() < this.v2gCapabilityProbabilityOverride
             );
         }
-        this.currentChargingSessionSOC_kWh = currentChargingSessionData.getInitialStateOfCharge_kWh() * this.vehicleScaling;
+        this.currentChargingSessionStateOfCharge_kWh = currentChargingSessionData.getInitialStateOfCharge_kWh() * this.vehicleScaling;
     }
 
     public double getVehicleChargingCapacity_kW() {
@@ -200,7 +200,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
     }
 
     public double getCurrentStateOfCharge_kWh() {
-        return this.currentChargingSessionSOC_kWh;
+        return this.currentChargingSessionStateOfCharge_kWh;
     }
 
     public double getStorageCapacity_kWh() {
@@ -228,7 +228,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
     }
 
     public boolean getV2GActive() {
-        return this.V2GActive;
+        return this.v2gActive;
     }
 
     public void updateChargingHistory(double electricityProduced_kW, double electricityConsumed_kW) {
@@ -247,7 +247,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
     public void storeStatesAndReset() {
         // Store
         this.energyUsedStored_kWh = this.energyUsed_kWh;
-        this.storedCurrentChargingSessionSOC_kWh = this.currentChargingSessionSOC_kWh;
+        this.storedCurrentChargingSessionStateOfCharge_kWh = this.currentChargingSessionStateOfCharge_kWh;
         this.storedCurrentSessionChargingBalance_kWh = this.currentSessionChargingBalance_kWh;
         this.storedTotalCharged_kWh = totalCharged_kWh;
         this.storedTotalDischarged_kWh = totalDischarged_kWh;
@@ -255,7 +255,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
         this.storedNextSessionIndex = this.nextSessionIndex;
         // Reset
         this.energyUsed_kWh = 0.0;
-        this.currentChargingSessionSOC_kWh = 0;
+        this.currentChargingSessionStateOfCharge_kWh = 0;
         this.currentSessionChargingBalance_kWh = 0;
         this.totalCharged_kWh = 0;
         this.totalDischarged_kWh = 0;
@@ -266,7 +266,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
 
     public void restoreStates() {
         this.energyUsed_kWh = this.energyUsedStored_kWh;
-        this.currentChargingSessionSOC_kWh = this.storedCurrentChargingSessionSOC_kWh;
+        this.currentChargingSessionStateOfCharge_kWh = this.storedCurrentChargingSessionStateOfCharge_kWh;
         this.currentSessionChargingBalance_kWh = this.storedCurrentSessionChargingBalance_kWh;
         this.totalCharged_kWh = this.storedTotalCharged_kWh;
         this.totalDischarged_kWh = this.storedTotalDischarged_kWh;
@@ -305,7 +305,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
         List<ChargingSessionData> out = new ArrayList<>();
         for (int i = this.nextSessionIndex; i < this.chargingSessionDataList.size(); i++) {
             ChargingSessionData s = this.chargingSessionDataList.get(i);
-            if (s.getSocketNumber() != this.socketNb) continue;
+            if (s.getSocketNumber() != this.socketNumber) continue;
             if (s.getStartTime_h() > untilTime_h) break;
             out.add(s);
         }
@@ -320,7 +320,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
     // V2G activation and capabilities
     public void enableV2GCapabilityOverride(boolean enableV2GCapabilityOverride, Double V2GCapabilityProbablityOverride) {
         this.overrideV2GCapability = enableV2GCapabilityOverride;
-        this.V2GCapabilityProbablityOverride = V2GCapabilityProbablityOverride;
+        this.v2gCapabilityProbabilityOverride = V2GCapabilityProbablityOverride;
         setV2GActive(getV2GActive());
     }
 
@@ -330,14 +330,14 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
         // Clear current charging session
         this.currentChargingSessionData = null;
         this.currentSessionChargingBalance_kWh = 0;
-        this.currentChargingSessionSOC_kWh = 0;
+        this.currentChargingSessionStateOfCharge_kWh = 0;
 
         if (chargePointRegistration.isRegistered(this)) {
             chargePointRegistration.deregisterChargingRequest(this);
         }
         // Find next charging session that starts after the current time
         while (this.nextSessionIndex < this.chargingSessionDataList.size()
-                && (this.chargingSessionDataList.get(this.nextSessionIndex).getSocketNumber() != socketNb
+                && (this.chargingSessionDataList.get(this.nextSessionIndex).getSocketNumber() != socketNumber
                 || this.chargingSessionDataList.get(this.nextSessionIndex).getStartTime_h() <= t_h)) {
             this.nextSessionIndex++;
         }
@@ -359,7 +359,7 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
     public void restartSessionIndex(I_ChargePointRegistration chargePointRegistration) {
         this.currentChargingSessionData = null;
         this.currentSessionChargingBalance_kWh = 0;
-        this.currentChargingSessionSOC_kWh = 0;
+        this.currentChargingSessionStateOfCharge_kWh = 0;
         if (chargePointRegistration.isRegistered(this)) {
             chargePointRegistration.deregisterChargingRequest(this);
         }
@@ -370,8 +370,8 @@ public class EAChargingSession extends EAFlex implements I_ChargingRequest {
         // Should only be called by the chargingManagement class or
         // EAChargingSession during initialization itself. (No such thing as
         // friend class in java, so only can put on protected).
-        this.V2GActive = activateV2G;
-        if ((!this.overrideV2GCapability || (this.overrideV2GCapability && this.V2GCapabilityProbablityOverride > 0))
+        this.v2gActive = activateV2G;
+        if ((!this.overrideV2GCapability || (this.overrideV2GCapability && this.v2gCapabilityProbabilityOverride > 0))
                 && activateV2G) {
             this.assetFlowCategory = OL_AssetFlowCategories.V2GPower_kW;
         } else {

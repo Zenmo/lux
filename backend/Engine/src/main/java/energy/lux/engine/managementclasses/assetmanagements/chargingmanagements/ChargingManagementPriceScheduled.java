@@ -24,7 +24,7 @@ public class ChargingManagementPriceScheduled implements I_ChargingManagement {
     private double marketFeedback_eurpMWhpkW = 40;
     // PLACEHOLDER VALUE!
     // This management does not support V2G
-    private boolean V2GActive = false;
+    private boolean v2gActive = false;
     // These two lists always hold the same charging requests: the ones that already have a schedule.
     private List<I_ChargingRequest> previousChargingRequests = new ArrayList<>();
     private List<ActiveSession> activeSessions = new ArrayList<>();
@@ -63,7 +63,7 @@ public class ChargingManagementPriceScheduled implements I_ChargingManagement {
     }
 
     public boolean getV2GActive() {
-        return this.V2GActive;
+        return this.v2gActive;
     }
 
     public boolean supportsV2G() {
@@ -86,7 +86,7 @@ public class ChargingManagementPriceScheduled implements I_ChargingManagement {
      * price differences.
      */
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-        double t_h = timeVariables.getT_h();
+        double t_h = timeVariables.getTime_h();
         double timeStep_h = this.timeParameters.getTimeStep_h();
         List<I_ChargingRequest> currentChargingRequests = chargePoint.getCurrentActiveChargingRequests();
         abortSessionsWithChangedLeaveTime(currentChargingRequests);
@@ -104,7 +104,7 @@ public class ChargingManagementPriceScheduled implements I_ChargingManagement {
                 // getValue repeats the year, for a departure after the last price
                 double[] priceCurve = new double[length];
                 for (int i = 0; i < length; i++) {
-                    priceCurve[i] = gc.energyModel.pp_dayAheadElectricityPricing_eurpMWh.getValue(t_h + i * timeStep_h);
+                    priceCurve[i] = gc.energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh.getValue(t_h + i * timeStep_h);
                 }
 
                 // The last three Market arguments are zero: no self consumption saving and no congestion.
@@ -190,7 +190,7 @@ public class ChargingManagementPriceScheduled implements I_ChargingManagement {
         public final double leaveTime_h;
         public double[] chargeProfile_kW;
         public boolean isFinished = false;
-        private int currentIdx = 0;
+        private int currentIndex = 0;
 
         public ActiveSession(I_ChargingRequest chargingRequest, double[] chargeProfile_kW) {
             this.chargingRequest = chargingRequest;
@@ -199,9 +199,9 @@ public class ChargingManagementPriceScheduled implements I_ChargingManagement {
         }
 
         public void charge(ChargePoint chargePoint, GridConnection gc, TimeVariables timeVariables) {
-            chargePoint.charge(this.chargingRequest, this.chargeProfile_kW[currentIdx], timeVariables, gc);
-            currentIdx++;
-            if (this.chargeProfile_kW.length == currentIdx) {
+            chargePoint.charge(this.chargingRequest, this.chargeProfile_kW[currentIndex], timeVariables, gc);
+            currentIndex++;
+            if (this.chargeProfile_kW.length == currentIndex) {
                 this.isFinished = true;
             }
         }

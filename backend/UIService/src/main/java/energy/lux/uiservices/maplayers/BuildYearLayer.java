@@ -17,9 +17,9 @@ public final class BuildYearLayer {
      */
     public static Integer oldestOf(GISObject building) {
         Integer oldest = null;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            int buildYear = gridConnection.p_buildYear;
-            if (gridConnection.v_isActive && buildYear > 0 && (oldest == null || buildYear < oldest)) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            int buildYear = gridConnection.buildYear;
+            if (gridConnection.isActive && buildYear > 0 && (oldest == null || buildYear < oldest)) {
                 oldest = buildYear;
             }
         }

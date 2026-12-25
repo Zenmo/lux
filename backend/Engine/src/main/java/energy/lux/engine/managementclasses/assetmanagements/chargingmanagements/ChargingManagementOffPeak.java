@@ -19,14 +19,14 @@ public class ChargingManagementOffPeak implements I_ChargingManagement {
     private TimeParameters timeParameters;
     private OL_ChargingAttitude activeChargingType = OL_ChargingAttitude.BALANCE_GRID;
     private double filterTimeScale_h = 5 * 24;
-    private double filterDiffGain_r;
+    private double filterDifferenceGain_r;
     private double initialValueGCdemandLowPassed_kW = 0.5;
     private double GCdemandLowPassed_kW = this.initialValueGCdemandLowPassed_kW;
     private double startTimeOfReducedChargingInterval_hr = 17;
     // Hour of the day
     private double endTimeOfReducedChargingInterval_hr = 21;
     // Hour of the day
-    private boolean V2GActive = false;
+    private boolean v2gActive = false;
     // Stored
     private double storedGCdemandLowPassed_kW;
 
@@ -39,7 +39,7 @@ public class ChargingManagementOffPeak implements I_ChargingManagement {
     public ChargingManagementOffPeak(GridConnection gc, TimeParameters timeParameters) {
         this.gc = gc;
         this.timeParameters = timeParameters;
-        this.filterDiffGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
+        this.filterDifferenceGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
     }
 
     public OL_ChargingAttitude getCurrentChargingType() {
@@ -63,17 +63,17 @@ public class ChargingManagementOffPeak implements I_ChargingManagement {
     }
 
     public void setV2GActive(boolean activateV2G) {
-        this.V2GActive = activateV2G;
-        this.gc.c_electricVehicles.forEach(
+        this.v2gActive = activateV2G;
+        this.gc.electricVehicles.forEach(
                 // NEEDED TO HAVE EV ASSET IN CORRECT assetFlowCatagory
         ev -> ev.setV2GActive(activateV2G));
-        this.gc.c_chargingSessions.forEach(
+        this.gc.chargingSessions.forEach(
                 // NEEDED TO HAVE CS ASSET IN CORRECT assetFlowCatagory
         cs -> cs.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {
-        return this.V2GActive;
+        return this.v2gActive;
     }
 
     public boolean supportsV2G() {
@@ -93,11 +93,11 @@ public class ChargingManagementOffPeak implements I_ChargingManagement {
      * One of the simplest charging algorithms.
      */
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-        double t_h = timeVariables.getT_h();
+        double t_h = timeVariables.getTime_h();
         // Use current GC-load (so without EV charging!) as an 'equivalent price' signal, and use EV
         // battery flexibility to make local load flatter.
-        double currentBalanceBeforeEV_kW = gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
-        GCdemandLowPassed_kW += (currentBalanceBeforeEV_kW - GCdemandLowPassed_kW) * filterDiffGain_r;
+        double currentBalanceBeforeEV_kW = gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
+        GCdemandLowPassed_kW += (currentBalanceBeforeEV_kW - GCdemandLowPassed_kW) * filterDifferenceGain_r;
         // Determine if time is currently in reduced charging interval
         double hourOfTheDay = t_h % 24;
 

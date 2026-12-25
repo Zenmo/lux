@@ -12,8 +12,8 @@ public final class HeatStrategyLayer {
     }
 
     public static HeatStrategy of(GISObject gisObject) {
-        for (GridConnection gridConnection : gisObject.c_containedGridConnections) {
-            if (!gridConnection.v_isActive) {
+        for (GridConnection gridConnection : gisObject.containedGridConnections) {
+            if (!gridConnection.isActive) {
                 continue;
             }
             HeatStrategy strategy = of(gridConnection);

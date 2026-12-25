@@ -30,14 +30,14 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
     private OL_VehicleType vehicleType;
     private OL_EnergyCarriers storageMedium = OL_EnergyCarriers.ELECTRICITY;
     private double stateOfCharge_fr;
-    private double initialstateOfCharge_fr;
+    private double initialStateOfCharge_fr;
     private double stateOfChargeStored_r;
     private double capacityElectric_kW;
     private double storageCapacity_kWh;
-    private boolean V2GCapable = true;
+    private boolean v2gCapable = true;
     // For now default true: Add to constructor, where constructor calls:
     // setV2GCapable(boolean isV2GCapable) to adjust min rato of capacity accordingly
-    private boolean V2GActive = false;
+    private boolean v2gActive = false;
     // Should this be in here?
     private double energyNeedForNextTrip_kWh;
     private double energyNeedForNextTripStored_kWh;
@@ -97,8 +97,8 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
         // for EV, this is max charging power.
         this.capacityElectric_kW = capacityElectricity_kW;
         this.storageCapacity_kWh = storageCapacity_kWh;
-        this.initialstateOfCharge_fr = stateOfCharge_fr;
-        this.stateOfCharge_fr = initialstateOfCharge_fr;
+        this.initialStateOfCharge_fr = stateOfCharge_fr;
+        this.stateOfCharge_fr = initialStateOfCharge_fr;
         this.energyConsumption_kWhpkm = energyConsumption_kWhpkm;
         this.vehicleScaling = vehicleScaling;
         this.vehicleType = vehicleType;
@@ -120,7 +120,7 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
         this.activeProductionEnergyCarriers.add(this.storageMedium);
         this.activeConsumptionEnergyCarriers.add(this.storageMedium);
 
-        if (V2GCapable && this.V2GActive) {
+        if (v2gCapable && this.v2gActive) {
             this.assetFlowCategory = OL_AssetFlowCategories.V2GPower_kW;
         } else {
             this.assetFlowCategory = OL_AssetFlowCategories.evChargingPower_kW;
@@ -162,7 +162,7 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
             // charging
             assetFlowsMap.put(OL_AssetFlowCategories.evChargingPower_kW, electricityConsumption_kW);
         } else if (chargePower_kW < 0) {
-            if (this.V2GCapable && this.V2GActive) {
+            if (this.v2gCapable && this.v2gActive) {
                 assetFlowsMap.put(OL_AssetFlowCategories.V2GPower_kW, electricityProduction_kW);
             } else {
                 throw new RuntimeException(
@@ -397,11 +397,11 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
     }
 
     public boolean getV2GCapable() {
-        return this.V2GCapable;
+        return this.v2gCapable;
     }
 
     public boolean getV2GActive() {
-        return this.V2GActive;
+        return this.v2gActive;
     }
 
     @Override
@@ -410,7 +410,7 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
         energyUsedStored_kWh = energyUsed_kWh;
         energyUsed_kWh = 0.0;
         stateOfChargeStored_r = stateOfCharge_fr;
-        stateOfCharge_fr = initialstateOfCharge_fr;
+        stateOfCharge_fr = initialStateOfCharge_fr;
         availableStored = available;
         available = true;
         energyNeedForNextTripStored_kWh = energyNeedForNextTrip_kWh;
@@ -465,7 +465,7 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
 
     // V2G capabilities
     public void setV2GCapable(boolean isV2GCapable) {
-        this.V2GCapable = isV2GCapable;
+        this.v2gCapable = isV2GCapable;
         setV2GActive(getV2GActive());
     }
 
@@ -473,8 +473,8 @@ public class EAElectricVehicle extends EAFlex implements I_Vehicle, I_ChargingRe
         // Should only be called by the chargingManagement class or EAElectricVehicle during
         // initialization itself. (No such thing as friend class in java, so only
         // can put on protected).
-        this.V2GActive = activateV2G;
-        if (this.V2GCapable && activateV2G) {
+        this.v2gActive = activateV2G;
+        if (this.v2gCapable && activateV2G) {
             this.assetFlowCategory = OL_AssetFlowCategories.V2GPower_kW;
         } else {
             this.assetFlowCategory = OL_AssetFlowCategories.evChargingPower_kW;

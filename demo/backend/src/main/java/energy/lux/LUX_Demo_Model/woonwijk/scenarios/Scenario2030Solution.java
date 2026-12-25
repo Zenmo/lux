@@ -100,11 +100,11 @@ public class Scenario2030Solution implements I_Scenario {
         energyModel.updateActiveAssetsMetaData();
 
         //Unpause assets
-        GridConnection BatteryB1 = findFirst(energyModel.GridBatteries, bat -> bat.p_gridConnectionID.equals("B1"));
-        GridConnection BatteryB2 = findFirst(energyModel.GridBatteries, bat -> bat.p_gridConnectionID.equals("B2"));
-        GridConnection BatteryB3 = findFirst(energyModel.GridBatteries, bat -> bat.p_gridConnectionID.equals("B3"));
-        BatteryB1.setActive(true, energyModel.p_timeParameters, energyModel.p_timeVariables);
-        BatteryB2.setActive(true, energyModel.p_timeParameters, energyModel.p_timeVariables);
-        BatteryB3.setActive(true, energyModel.p_timeParameters, energyModel.p_timeVariables);
+        GridConnection BatteryB1 = findFirst(energyModel.gridBatteries, bat -> bat.gridConnectionID.equals("B1"));
+        GridConnection BatteryB2 = findFirst(energyModel.gridBatteries, bat -> bat.gridConnectionID.equals("B2"));
+        GridConnection BatteryB3 = findFirst(energyModel.gridBatteries, bat -> bat.gridConnectionID.equals("B3"));
+        BatteryB1.setActive(true, energyModel.timeParameters, energyModel.timeVariables);
+        BatteryB2.setActive(true, energyModel.timeParameters, energyModel.timeVariables);
+        BatteryB3.setActive(true, energyModel.timeParameters, energyModel.timeVariables);
     }
 }

@@ -46,7 +46,7 @@ public class HeatingManagementProfileHybridHeatPump implements I_HeatingManageme
         if (!isInitialized) {
             this.initializeAssets();
         }
-        double heatDemand_kW = gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.HEAT);
+        double heatDemand_kW = gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.HEAT);
         if (heatPumpAsset.getCoefficientOfPerformance() > 3.0) {
             if (heatDemand_kW < heatPumpAsset.getOutputCapacity_kW()) {
                 gc.updateFlexAssetFlows(
@@ -68,7 +68,7 @@ public class HeatingManagementProfileHybridHeatPump implements I_HeatingManageme
                 throw new RuntimeException(
                                 this.getClass()
                         + " in GC: "
-                        + gc.p_gridConnectionID
+                        + gc.gridConnectionID
                         + " does not have enough combined capacity to fulfil the heat demand"
                 );
             }
@@ -93,7 +93,7 @@ public class HeatingManagementProfileHybridHeatPump implements I_HeatingManageme
                 throw new RuntimeException(
                                 this.getClass()
                         + " in GC: "
-                        + gc.p_gridConnectionID
+                        + gc.gridConnectionID
                         + " does not have enough combined capacity to fulfil the heat demand"
                 );
             }
@@ -104,10 +104,10 @@ public class HeatingManagementProfileHybridHeatPump implements I_HeatingManageme
         if (!validHeatingTypes.contains(this.currentHeatingType)) {
             throw new RuntimeException(this.getClass() + " does not support heating type: " + this.currentHeatingType);
         }
-        if (gc.p_heatBuffer != null) {
+        if (gc.heatBuffer != null) {
             throw new RuntimeException(this.getClass() + " does not support heat buffers.");
         }
-        if (gc.p_BuildingThermalAsset != null) {
+        if (gc.buildingThermalAsset != null) {
             throw new RuntimeException(this.getClass() + " does not support a building asset.");
         }
         I_ProfileAsset heatProfile = findFirst(gc.getAllProfileAssets(), x -> x.getEnergyCarrier() == OL_EnergyCarriers.HEAT
@@ -115,21 +115,21 @@ public class HeatingManagementProfileHybridHeatPump implements I_HeatingManageme
         if (heatProfile == null) {
             throw new RuntimeException(this.getClass() + " requires a HEAT_DEMAND profile.");
         }
-        if (gc.c_heatingAssets.size() != 2) {
+        if (gc.heatingAssets.size() != 2) {
             throw new RuntimeException(this.getClass() + " requires exactly two heating assets.");
         }
         // TODO: Add a check if the power of the asset is sufficient?
-        if (gc.c_heatingAssets.get(0) instanceof EAConversionGasBurner) {
-            this.gasBurnerAsset = (EAConversionGasBurner) gc.c_heatingAssets.get(0);
-        } else if (gc.c_heatingAssets.get(1) instanceof EAConversionGasBurner) {
-            this.gasBurnerAsset = (EAConversionGasBurner) gc.c_heatingAssets.get(1);
+        if (gc.heatingAssets.get(0) instanceof EAConversionGasBurner) {
+            this.gasBurnerAsset = (EAConversionGasBurner) gc.heatingAssets.get(0);
+        } else if (gc.heatingAssets.get(1) instanceof EAConversionGasBurner) {
+            this.gasBurnerAsset = (EAConversionGasBurner) gc.heatingAssets.get(1);
         } else {
             throw new RuntimeException(this.getClass() + " requires a Gas Burner");
         }
-        if (gc.c_heatingAssets.get(0) instanceof EAConversionHeatPump) {
-            this.heatPumpAsset = (EAConversionHeatPump) gc.c_heatingAssets.get(0);
-        } else if (gc.c_heatingAssets.get(1) instanceof EAConversionHeatPump) {
-            this.heatPumpAsset = (EAConversionHeatPump) gc.c_heatingAssets.get(1);
+        if (gc.heatingAssets.get(0) instanceof EAConversionHeatPump) {
+            this.heatPumpAsset = (EAConversionHeatPump) gc.heatingAssets.get(0);
+        } else if (gc.heatingAssets.get(1) instanceof EAConversionHeatPump) {
+            this.heatPumpAsset = (EAConversionHeatPump) gc.heatingAssets.get(1);
         } else {
             throw new RuntimeException(this.getClass() + " requires a Heat Pump");
         }

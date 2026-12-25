@@ -37,7 +37,7 @@ public class CustomGcRemoveButton implements I_InputDefImplementation {
                 "Remove",
                 "el_collective",
                 InputType.BUTTON,
-                (m, v, gcs) -> remove(m, getSingle(gcs).p_gridConnectionID)
+                (m, v, gcs) -> remove(m, getSingle(gcs).gridConnectionID)
         );
     }
 
@@ -46,20 +46,20 @@ public class CustomGcRemoveButton implements I_InputDefImplementation {
         GridConnection gc = CustomGcUtil.find(energyModel, gcId);
         if (gc == null) return false;
 
-        gc.setActive(false, energyModel.p_timeParameters, energyModel.p_timeVariables);
+        gc.setActive(false, energyModel.timeParameters, energyModel.timeVariables);
 
-        for (EA ea : new ArrayList<>(gc.c_energyAssets)) {
+        for (EA ea : new ArrayList<>(gc.energyAssets)) {
             ea.removeEnergyAsset();
         }
 
-        for (GISObject obj : new ArrayList<>(gc.c_connectedGISObjects)) {
-            obj.c_containedGridConnections.remove(gc);
+        for (GISObject obj : new ArrayList<>(gc.connectedGISObjects)) {
+            obj.containedGridConnections.remove(gc);
             energyModel.removeGISObject(obj);
         }
-        gc.c_connectedGISObjects.clear();
+        gc.connectedGISObjects.clear();
 
-        energyModel.c_pausedGridConnections.remove(gc);
-        energyModel.c_gridConnections.remove(gc);
+        energyModel.pausedGridConnections.remove(gc);
+        energyModel.gridConnections.remove(gc);
         if (gc instanceof GCEnergyProduction production) {
             energyModel.removeEnergyProductionSite(production);
         } else if (gc instanceof GCGridBattery gridBattery) {

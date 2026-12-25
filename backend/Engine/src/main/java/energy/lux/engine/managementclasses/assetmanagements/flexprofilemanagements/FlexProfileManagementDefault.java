@@ -33,7 +33,7 @@ public class FlexProfileManagementDefault implements I_FlexProfileManagement {
     }
 
     public void manageFlexProfiles(TimeVariables timeVariables) {
-        gc.c_flexProfileAssets.forEach(flexProfile -> gc.updateFlexAssetFlows(flexProfile, 1.0, timeVariables));
+        gc.flexProfileAssets.forEach(flexProfile -> gc.updateFlexAssetFlows(flexProfile, 1.0, timeVariables));
     }
 
     public void restoreStates() {
@@ -42,7 +42,7 @@ public class FlexProfileManagementDefault implements I_FlexProfileManagement {
 
     @Override
     public String toString() {
-        List<EAFlexProfile> flexProfiles = gc.c_flexProfileAssets;
+        List<EAFlexProfile> flexProfiles = gc.flexProfileAssets;
         StringBuilder flexProfilesString = new StringBuilder();
         for (EAFlexProfile flexProfile : flexProfiles) {
             flexProfilesString.append(System.lineSeparator());

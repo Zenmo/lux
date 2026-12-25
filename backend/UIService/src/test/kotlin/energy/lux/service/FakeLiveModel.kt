@@ -68,12 +68,12 @@ class FakeLiveSession(
  */
 fun preparedLiveModel(): EnergyModel {
     val energyModel = EnergyModel()
-    energyModel.p_timeParameters = TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49)
-    // A live model reads its own time from p_timeVariables; a bare EnergyModel has none.
-    energyModel.p_timeVariables = TimeVariables(0, energyModel.p_timeParameters)
-    val liveData = energyModel.v_liveData
-    liveData.dsm_liveDemand_kW.put(OL_EnergyCarriers.ELECTRICITY, DataSet(672))
-    liveData.dsm_liveSupply_kW.put(OL_EnergyCarriers.ELECTRICITY, DataSet(672))
+    energyModel.timeParameters = TimeParameters(0.25, 2023, 0.0, 8760.0, 18, 49)
+    // A live model reads its own time from timeVariables; a bare EnergyModel has none.
+    energyModel.timeVariables = TimeVariables(0, energyModel.timeParameters)
+    val liveData = energyModel.liveData
+    liveData.liveDemandDataSetMap_kW.put(OL_EnergyCarriers.ELECTRICITY, DataSet(672))
+    liveData.liveSupplyDataSetMap_kW.put(OL_EnergyCarriers.ELECTRICITY, DataSet(672))
     return energyModel
 }
 
@@ -90,14 +90,14 @@ class AppendingLiveModel(val energyModel: EnergyModel) : LiveModel {
         get() = Instant.parse("2022-12-31T23:00:00Z")
 
     override fun runTimeStep() {
-        val liveData = energyModel.v_liveData
-        val x = ((liveData.data_totalDemand_kW.size().takeIf { it > 0 }
-            ?.let { liveData.data_totalDemand_kW.getX(it - 1) })
+        val liveData = energyModel.liveData
+        val x = ((liveData.totalDemand_kW.size().takeIf { it > 0 }
+            ?.let { liveData.totalDemand_kW.getX(it - 1) })
             ?: -0.25) + 0.25
-        liveData.dsm_liveDemand_kW.get(OL_EnergyCarriers.ELECTRICITY).add(x, demand)
-        liveData.dsm_liveSupply_kW.get(OL_EnergyCarriers.ELECTRICITY).add(x, demand / 2)
-        liveData.data_totalDemand_kW.add(x, demand)
-        liveData.data_liveElectricityBalance_kW.add(x, demand / 2)
+        liveData.liveDemandDataSetMap_kW.get(OL_EnergyCarriers.ELECTRICITY).add(x, demand)
+        liveData.liveSupplyDataSetMap_kW.get(OL_EnergyCarriers.ELECTRICITY).add(x, demand / 2)
+        liveData.totalDemand_kW.add(x, demand)
+        liveData.liveElectricityBalance_kW.add(x, demand / 2)
         demand += 1.0
     }
 }

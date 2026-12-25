@@ -39,9 +39,9 @@ class ChartClassesTest {
             electricity,
             EnumSet.of(OL_AssetFlowCategories.fixedConsumptionElectric_kW, OL_AssetFlowCategories.pvProductionElectric_kW),
         )
-        val fixed = data.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.fixedConsumptionElectric_kW)
-        val pv = data.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
-        val balance = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
+        val fixed = data.assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.fixedConsumptionElectric_kW)
+        val pv = data.assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
+        val balance = data.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
         fixed.setTimeStep_h(1.0)
         pv.setTimeStep_h(1.0)
         balance.setTimeStep_h(1.0)
@@ -105,7 +105,7 @@ class ChartClassesTest {
         assertEquals(0.0, day.start_h)
         assertEquals(24, day.balance_kW.size)
 
-        val node = ProfilesChart.ofGridNode(data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY), threeDays)
+        val node = ProfilesChart.ofGridNode(data.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY), threeDays)
         assertTrue(node.windows.filter { it.period != ProfilesPeriod.YEAR }.all { it.start_h >= 0.0 })
         assertEquals(72, node.windows.single { it.period == ProfilesPeriod.PEAK_WEEK_DELIVERY }.balance_kW.size)
     }
@@ -181,11 +181,11 @@ class ChartClassesTest {
             OL_AssetFlowCategories.heatOutOfATES_kW to 3.0,
         )
         data.initializeAccumulators(carriers, carriers, carriers, EnumSet.copyOf(flows.keys))
-        val balance = data.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
+        val balance = data.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
         balance.setTimeStep_h(1.0)
-        flows.keys.forEach { data.am_assetFlowsAccumulators_kW.get(it).setTimeStep_h(1.0) }
+        flows.keys.forEach { data.assetFlowsAccumulators_kW.get(it).setTimeStep_h(1.0) }
         for (hour in 0 until 14 * 24) {
-            flows.forEach { (category, value_kW) -> data.am_assetFlowsAccumulators_kW.get(category).addStep(value_kW) }
+            flows.forEach { (category, value_kW) -> data.assetFlowsAccumulators_kW.get(category).addStep(value_kW) }
             balance.addStep(if (hour == 200) 5.0 else 1.0)
         }
         return data

@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
  */
 public class EAStorageHeatResetTest {
 
-    private static final double TOL = 1e-6;
+    private static final double TOLERANCE = 1e-6;
 
     @Test
     void storeStatesAndResetSyncsStateOfChargeToMidpoint() {
@@ -44,30 +44,30 @@ public class EAStorageHeatResetTest {
                 OL_AmbientTempType.FIXED
         );
 
-        assertEquals(500.0, storage.getStartingHeatStorageHeat_kWh(), TOL);
-        assertEquals(500.0, storage.getRemainingHeatStorageHeat_kWh(), TOL);
+        assertEquals(500.0, storage.getStartingHeatStorageHeat_kWh(), TOLERANCE);
+        assertEquals(500.0, storage.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
 
         // Charge to full capacity (5 steps * 400 kW * 0.25 h = +500 kWh -> 1000 kWh, SoC = 1.0).
         for (int i = 0; i < 5; i++) {
             storage.operate(1.0, timeVariables);
         }
-        assertEquals(1000.0, storage.getRemainingHeatStorageHeat_kWh(), TOL);
+        assertEquals(1000.0, storage.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
 
         // Reset to 50% midpoint; charging another step must add +100 kWh rather than clamping at SoC = 1.0.
         storage.storeStatesAndReset();
-        assertEquals(initialTemp_degC, storage.getCurrentTemperature(), TOL);
-        assertEquals(500.0, storage.getRemainingHeatStorageHeat_kWh(), TOL);
+        assertEquals(initialTemp_degC, storage.getCurrentTemperature(), TOLERANCE);
+        assertEquals(500.0, storage.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
 
         storage.operate(1.0, timeVariables);
-        assertEquals(600.0, storage.getRemainingHeatStorageHeat_kWh(), TOL);
+        assertEquals(600.0, storage.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
 
         // Restoring the saved full state must also restore SoC = 1.0 and allow discharging.
         storage.restoreStates();
-        assertEquals(maxTemp_degC, storage.getCurrentTemperature(), TOL);
-        assertEquals(1000.0, storage.getRemainingHeatStorageHeat_kWh(), TOL);
+        assertEquals(maxTemp_degC, storage.getCurrentTemperature(), TOLERANCE);
+        assertEquals(1000.0, storage.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
 
         storage.operate(-1.0, timeVariables);
-        assertEquals(900.0, storage.getRemainingHeatStorageHeat_kWh(), TOL);
+        assertEquals(900.0, storage.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
     }
 
     @Test
@@ -93,7 +93,7 @@ public class EAStorageHeatResetTest {
                 OL_AmbientTempType.FIXED
         );
 
-        assertEquals(capacity_kWh, storage.getStorageCapacity_kWh(), TOL);
+        assertEquals(capacity_kWh, storage.getStorageCapacity_kWh(), TOLERANCE);
         assertStateIs(750.0, storage);
 
         // Discharge 100 kWh (400 kW for a quarter of an hour).
@@ -108,9 +108,9 @@ public class EAStorageHeatResetTest {
     }
 
     private static void assertStateIs(double expected_kWh, EAStorageHeat storage) {
-        assertEquals(expected_kWh, storage.getRemainingHeatStorageHeat_kWh(), TOL);
-        assertEquals(expected_kWh, storage.getCurrentStateOfCharge_kWh(), TOL);
-        assertEquals(expected_kWh / storage.getStorageCapacity_kWh(), storage.getCurrentStateOfCharge_fr(), TOL);
+        assertEquals(expected_kWh, storage.getRemainingHeatStorageHeat_kWh(), TOLERANCE);
+        assertEquals(expected_kWh, storage.getCurrentStateOfCharge_kWh(), TOLERANCE);
+        assertEquals(expected_kWh / storage.getStorageCapacity_kWh(), storage.getCurrentStateOfCharge_fr(), TOLERANCE);
     }
 
     @Test

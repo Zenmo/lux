@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
  * The commuter of ElectricVehicleTimelineTest with a V2G minimum of 12 kWh.
  */
 public class V2GFloorTest {
-    private static final double minimumSOC_kWh = 12;
+    private static final double minimumStateOfCharge_kWh = 12;
 
     @Test
     void theFloorIsTheRequirementWhereThatIsAboveTheMinimum() {
@@ -35,7 +35,7 @@ public class V2GFloorTest {
     @Test
     void anElectricVehicleThatComesHomeBelowTheMinimumKeepsItsOwnStateOfCharge() {
         double[] floor_kWh = floorAfter(
-                ElectricVehicleTimelineTest.commuterDay().getStateOfChargeWithoutCharging_kWh(0, ElectricVehicleTimelineTest.currentSOC_kWh)
+                ElectricVehicleTimelineTest.commuterDay().getStateOfChargeWithoutCharging_kWh(0, ElectricVehicleTimelineTest.currentStateOfCharge_kWh)
         );
 
         assertEquals(10.0, floor_kWh[80], "home with 10 kWh, under the 12 kWh minimum");
@@ -45,7 +45,7 @@ public class V2GFloorTest {
         return V2GFloor.afterObligation(
                 ElectricVehicleTimelineTest.commuterDay().getPluggedIn(),
                 ElectricVehicleChargingRequirementTest.oneDayOf(List.of(commute)),
-                minimumSOC_kWh,
+                minimumStateOfCharge_kWh,
                 stateOfChargeAfterObligation_kWh
         );
     }

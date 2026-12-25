@@ -38,89 +38,89 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     // EAProduction(gc,...)`.
     public EnergyModel energyModel;
     public ZLink connections = new ZLink();
-    public double v_previousPowerElectricity_kW = 0;
-    public double v_currentEnergyCurtailed_kW;
-    public double v_currentPrimaryEnergyProductionHeatpumps_kW;
+    public double previousPowerElectricity_kW = 0;
+    public double currentEnergyCurtailed_kW;
+    public double currentPrimaryEnergyProductionHeatpumps_kW;
     // Heat balance of previous timestep
-    public double v_previousPowerHeat_kW = 0;
-    public boolean v_hasQuarterHourlyValues;
-    public FlowsMap fm_currentConsumptionFlows_kW = new FlowsMap();
-    public FlowsMap fm_currentProductionFlows_kW = new FlowsMap();
-    public double v_currentPrimaryEnergyProduction_kW;
-    public double v_currentFinalEnergyConsumption_kW;
-    public FlowsMap fm_currentBalanceFlows_kW = new FlowsMap();
-    public double v_batteryStoredEnergy_kWh;
-    public RapidRunData v_rapidRunData;
-    public LiveData v_liveData;
-    public RapidRunData v_previousRunData = null;
-    public AssetsMetaData v_liveAssetsMetaData = new AssetsMetaData(this);
-    public ConnectionScenarioMetaData v_scenarioMetaData = new ConnectionScenarioMetaData(this);
-    public ConnectionMetaData v_liveConnectionMetaData = new ConnectionMetaData(this);
-    public ValueMap fm_currentAssetFlows_kW = new ValueMap(OL_AssetFlowCategories.class);
-    public RapidRunData v_originalRapidRunData;
-    public FlowsMap fm_consumptionForHeating_kW = new FlowsMap();
-    public FlowsMap fm_heatFromEnergyCarrier_kW = new FlowsMap();
-    public ChargePoint p_chargePoint;
+    public double previousPowerHeat_kW = 0;
+    public boolean hasQuarterHourlyValues;
+    public FlowsMap currentConsumptionFlowsMap_kW = new FlowsMap();
+    public FlowsMap currentProductionFlowsMap_kW = new FlowsMap();
+    public double currentPrimaryEnergyProduction_kW;
+    public double currentFinalEnergyConsumption_kW;
+    public FlowsMap currentBalanceFlowsMap_kW = new FlowsMap();
+    public double batteryStoredEnergy_kWh;
+    public RapidRunData rapidRunData;
+    public LiveData liveData;
+    public RapidRunData previousRunData = null;
+    public AssetsMetaData liveAssetsMetaData = new AssetsMetaData(this);
+    public ConnectionScenarioMetaData scenarioMetaData = new ConnectionScenarioMetaData(this);
+    public ConnectionMetaData liveConnectionMetaData = new ConnectionMetaData(this);
+    public ValueMap currentAssetFlowsMap_kW = new ValueMap(OL_AssetFlowCategories.class);
+    public RapidRunData originalRapidRunData;
+    public FlowsMap consumptionForHeatingFlowsMap_kW = new FlowsMap();
+    public FlowsMap heatFromEnergyCarrierFlowsMap_kW = new FlowsMap();
+    public ChargePoint chargePoint;
     // Is variable to be able to make it private, but functions as a parameter -> doesnt change during
     // rapid run.
-    public I_EnergyManagement p_energyManagement;
-    public String p_parentNodeElectricID;
-    public String p_gridConnectionID;
-    public String p_parentNodeHeatID;
-    public EABuilding p_BuildingThermalAsset;
-    public String p_ownerID;
-    public EAStorageElectric p_batteryAsset;
-    public EAStorageHeat p_heatBuffer;
-    public EAStorageGas p_gasBuffer;
-    public ActivityTrackerCooking p_cookingTracker;
-    public OL_GridConnectionInsulationLabel p_insulationLabel;
-    public EAProfile p_DHWAsset;
-    public double p_longitude;
-    public double p_latitude;
-    public double p_floorSurfaceArea_m2;
-    public ConnectionOwner p_owner;
-    public double p_roofSurfaceArea_m2;
-    public String p_purposeBAG;
-    public int p_buildYear;
-    public String p_annotation;
+    public I_EnergyManagement energyManagement;
+    public String parentNodeElectricID;
+    public String gridConnectionID;
+    public String parentNodeHeatID;
+    public EABuilding buildingThermalAsset;
+    public String ownerID;
+    public EAStorageElectric batteryAsset;
+    public EAStorageHeat heatBuffer;
+    public EAStorageGas gasBuffer;
+    public ActivityTrackerCooking cookingTracker;
+    public OL_GridConnectionInsulationLabel insulationLabel;
+    public EAProfile domesticHotWaterAsset;
+    public double longitude;
+    public double latitude;
+    public double floorSurfaceArea_m2;
+    public ConnectionOwner owner;
+    public double roofSurfaceArea_m2;
+    public String purposeBAG;
+    public int buildYear;
+    public String annotation;
     // A Java class that contains all the relevant information about the grid connection address. The
     // class
     // contains a method .getAddress() which returns a formatted String of the address.
-    public Address p_address;
-    public GridNode p_parentNodeHeat;
-    public GridNode p_parentNodeElectric;
-    public boolean v_isActive = true;
-    // PHASE2B port-gap fix: the AnyLogic GridConnection parameter v_isActive defaults to true
+    public Address address;
+    public GridNode parentNodeHeat;
+    public GridNode parentNodeElectric;
+    public boolean isActive = true;
+    // PHASE2B port-gap fix: the AnyLogic GridConnection parameter isActive defaults to true
     // (GridConnection/Variables.xml:1006). The extractor dropped the default -> false, which made
-    // initializePause() pause EVERY GC that does not explicitly set v_isActive (companies +
+    // initializePause() pause EVERY GC that does not explicitly set isActive (companies +
     // houses),
-    // silently removing them from c_gridConnections and the balance loop. Production/charger/battery/
-    // electrolyser creators still override this with v_isActive = initially_active().
-    public OL_GridConnectionEnergyLabel p_energyLabel;
-    public EAConversionAirConditioner p_airco;
-    public ArrayList<EA> c_energyAssets = new ArrayList<>();
-    public ArrayList<EAStorage> c_storageAssets = new ArrayList<>();
-    public ArrayList<EAConsumption> c_consumptionAssets = new ArrayList<>();
-    public ArrayList<EAProduction> c_productionAssets = new ArrayList<>();
-    public ArrayList<EAConversion> c_conversionAssets = new ArrayList<>();
-    public ArrayList<I_Vehicle> c_vehicleAssets = new ArrayList<>();
-    public ArrayList<EAFuelVehicle> c_petroleumFuelVehicles = new ArrayList<>();
-    public ArrayList<ActivityTrackerTrips> c_tripTrackers = new ArrayList<>();
-    public ArrayList<EAProfile> c_profileAssets = new ArrayList<>();
-    public ArrayList<GISObject> c_connectedGISObjects = new ArrayList<>();
-    public ArrayList<EAFuelVehicle> c_hydrogenVehicles = new ArrayList<>();
-    public ArrayList<EnergyCoop> c_parentCoops = new ArrayList<>();
-    public ArrayList<EAChargingSession> c_chargingSessions = new ArrayList<>();
+    // silently removing them from gridConnections and the balance loop. Production/charger/battery/
+    // electrolyser creators still override this with isActive = initially_active().
+    public OL_GridConnectionEnergyLabel energyLabel;
+    public EAConversionAirConditioner airConditioner;
+    public ArrayList<EA> energyAssets = new ArrayList<>();
+    public ArrayList<EAStorage> storageAssets = new ArrayList<>();
+    public ArrayList<EAConsumption> consumptionAssets = new ArrayList<>();
+    public ArrayList<EAProduction> productionAssets = new ArrayList<>();
+    public ArrayList<EAConversion> conversionAssets = new ArrayList<>();
+    public ArrayList<I_Vehicle> vehicleAssets = new ArrayList<>();
+    public ArrayList<EAFuelVehicle> petroleumFuelVehicles = new ArrayList<>();
+    public ArrayList<ActivityTrackerTrips> tripTrackers = new ArrayList<>();
+    public ArrayList<EAProfile> profileAssets = new ArrayList<>();
+    public ArrayList<GISObject> connectedGISObjects = new ArrayList<>();
+    public ArrayList<EAFuelVehicle> hydrogenVehicles = new ArrayList<>();
+    public ArrayList<EnergyCoop> parentCoops = new ArrayList<>();
+    public ArrayList<EAChargingSession> chargingSessions = new ArrayList<>();
     // A collection of assets that can deliver heat. This collection does not include the heat buffer
     // or
     // thermal building.
-    public ArrayList<EAConversion> c_heatingAssets = new ArrayList<>();
-    public ArrayList<EAElectricVehicle> c_electricVehicles = new ArrayList<>();
-    public ArrayList<EAFlex> c_flexAssets = new ArrayList<>();
-    public ArrayList<EAFixed> c_fixedAssets = new ArrayList<>();
-    public ArrayList<EAFlexProfile> c_flexProfileAssets = new ArrayList<>();
+    public ArrayList<EAConversion> heatingAssets = new ArrayList<>();
+    public ArrayList<EAElectricVehicle> electricVehicles = new ArrayList<>();
+    public ArrayList<EAFlex> flexAssets = new ArrayList<>();
+    public ArrayList<EAFixed> fixedAssets = new ArrayList<>();
+    public ArrayList<EAFlexProfile> flexProfileAssets = new ArrayList<>();
     // ---- AdditionalClassCode ----
-    public final String p_uid = UUID.randomUUID().toString();
+    public final String uid = UUID.randomUUID().toString();
 
     @Override
     public String toString() {
@@ -134,38 +134,38 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     public RapidRunData getRapidRunData() {
-        return v_rapidRunData;
+        return rapidRunData;
     }
 
     public LiveData getLiveData() {
-        return v_liveData;
+        return liveData;
     }
 
     public RapidRunData getPreviousRapidRunData() {
-        return v_previousRunData;
+        return previousRunData;
     }
 
     // The name to show for this connection: its company name when it has one, otherwise its address.
     public String getDisplayName() {
-        if (p_annotation != null && !p_annotation.isBlank()) {
-            return p_annotation;
+        if (annotation != null && !annotation.isBlank()) {
+            return annotation;
         }
         // A company that filled in the survey is known by its own name.
-        if (p_owner != null && p_owner.p_detailedCompany && p_ownerID != null && !p_ownerID.isBlank()) {
-            return p_ownerID;
+        if (owner != null && owner.detailedCompany && ownerID != null && !ownerID.isBlank()) {
+            return ownerID;
         }
-        String streetAddress = p_address != null ? p_address.getStreetAddress() : null;
+        String streetAddress = address != null ? address.getStreetAddress() : null;
         if (streetAddress != null) {
             return streetAddress;
         }
         // An asset without an address is known by the name of its own shape on the map.
-        for (GISObject gisObject : c_connectedGISObjects) {
-            boolean hasName = gisObject.p_annotation != null && !gisObject.p_annotation.isBlank();
+        for (GISObject gisObject : connectedGISObjects) {
+            boolean hasName = gisObject.annotation != null && !gisObject.annotation.isBlank();
             if (hasName && !(gisObject instanceof GISBuilding)) {
-                return gisObject.p_annotation;
+                return gisObject.annotation;
             }
         }
-        return p_gridConnectionID;
+        return gridConnectionID;
     }
 
     public static void forceSetOwner(Agent agent, AgentArrayList pop) throws Exception {
@@ -186,45 +186,45 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     public void onCreate() {
         super.onCreate();
 
-        energyModel.c_gridConnections.add(this);
+        energyModel.gridConnections.add(this);
 
-        v_liveData = new LiveData();
-        v_liveData.activeEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
-        v_liveData.activeProductionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
-        v_liveData.activeConsumptionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
-        v_liveData.connectionMetaData = v_liveConnectionMetaData;
-        v_liveData.assetsMetaData = v_liveAssetsMetaData;
+        liveData = new LiveData();
+        liveData.activeEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        liveData.activeProductionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        liveData.activeConsumptionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        liveData.connectionMetaData = liveConnectionMetaData;
+        liveData.assetsMetaData = liveAssetsMetaData;
     }
 
     // ---- Functions ----
     void connectToParents() {
         GridNode myParentNodeElectric =
-                findFirst(energyModel.pop_gridNodes, p -> p.p_gridNodeID.equals(p_parentNodeElectricID));
+                findFirst(energyModel.gridNodes, p -> p.gridNodeID.equals(parentNodeElectricID));
         if (myParentNodeElectric != null) {
-            p_parentNodeElectric = myParentNodeElectric;
+            parentNodeElectric = myParentNodeElectric;
             myParentNodeElectric.connectToChild(this);
         }
 
-        if (p_parentNodeHeatID != null) {
+        if (parentNodeHeatID != null) {
             connectToHeatGridNode();
         }
 
-        if (p_owner == null) {
-            p_owner = findFirst(energyModel.pop_connectionOwners, p -> p.p_actorID.equals(p_ownerID));
+        if (owner == null) {
+            owner = findFirst(energyModel.addedConnectionOwners, p -> p.actorID.equals(ownerID));
         }
 
-        if (p_owner != null) {
-            p_owner.connectToChild(this);
+        if (owner != null) {
+            owner.connectToChild(this);
         }
     }
 
     void connectionMetering(TimeVariables timeVariables, boolean isRapidRun) {
-        if (DoubleCompare.greaterThanZero(abs(fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.HEAT)))
-                && p_parentNodeHeat == null) {
-            // if (p_BuildingThermalAsset == null || !p_BuildingThermalAsset.hasHeatBuffer()) {
-            traceln("heat consumption: %s kW", fm_currentConsumptionFlows_kW.get(OL_EnergyCarriers.HEAT));
-            traceln("heat production: %s kW", fm_currentProductionFlows_kW.get(OL_EnergyCarriers.HEAT));
-            traceln("Heat unbalance in gridConnection: " + p_gridConnectionID);
+        if (DoubleCompare.greaterThanZero(abs(currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.HEAT)))
+                && parentNodeHeat == null) {
+            // if (buildingThermalAsset == null || !buildingThermalAsset.hasHeatBuffer()) {
+            traceln("heat consumption: %s kW", currentConsumptionFlowsMap_kW.get(OL_EnergyCarriers.HEAT));
+            traceln("heat production: %s kW", currentProductionFlowsMap_kW.get(OL_EnergyCarriers.HEAT));
+            traceln("Heat unbalance in gridConnection: " + gridConnectionID);
             // }
         }
 
@@ -236,34 +236,34 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     void operateFlexAssets(TimeVariables timeVariables) {
-        if (p_energyManagement != null) {
-            p_energyManagement.manageFlexAssets(timeVariables);
+        if (energyManagement != null) {
+            energyManagement.manageFlexAssets(timeVariables);
         }
     }
 
     public void calculateEnergyBalance(TimeVariables timeVariables, boolean isRapidRun) {
-        v_previousPowerElectricity_kW = fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
-        v_previousPowerHeat_kW = fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.HEAT);
+        previousPowerElectricity_kW = currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
+        previousPowerHeat_kW = currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.HEAT);
 
-        fm_currentProductionFlows_kW.clear();
-        fm_currentConsumptionFlows_kW.clear();
-        fm_currentBalanceFlows_kW.clear();
-        fm_currentAssetFlows_kW.clear();
+        currentProductionFlowsMap_kW.clear();
+        currentConsumptionFlowsMap_kW.clear();
+        currentBalanceFlowsMap_kW.clear();
+        currentAssetFlowsMap_kW.clear();
 
-        fm_heatFromEnergyCarrier_kW.clear();
-        fm_consumptionForHeating_kW.clear();
+        heatFromEnergyCarrierFlowsMap_kW.clear();
+        consumptionForHeatingFlowsMap_kW.clear();
 
-        v_currentPrimaryEnergyProduction_kW = 0;
-        v_currentFinalEnergyConsumption_kW = 0;
+        currentPrimaryEnergyProduction_kW = 0;
+        currentFinalEnergyConsumption_kW = 0;
 
-        v_currentEnergyCurtailed_kW = 0;
-        v_currentPrimaryEnergyProductionHeatpumps_kW = 0;
-        v_batteryStoredEnergy_kWh = 0;
+        currentEnergyCurtailed_kW = 0;
+        currentPrimaryEnergyProductionHeatpumps_kW = 0;
+        batteryStoredEnergy_kWh = 0;
 
-        v_liveConnectionMetaData.updateGridCapacitySharingManager(timeVariables);
+        liveConnectionMetaData.updateGridCapacitySharingManager(timeVariables);
 
-        c_vehicleAssets.forEach(vehicle -> getTripTracker(vehicle).manageActivities(vehicle, timeVariables, p_chargePoint));
-        c_chargingSessions.forEach(cs -> cs.manageCurrentChargingSession(timeVariables, p_chargePoint, this));
+        vehicleAssets.forEach(vehicle -> getTripTracker(vehicle).manageActivities(vehicle, timeVariables, chargePoint));
+        chargingSessions.forEach(cs -> cs.manageCurrentChargingSession(timeVariables, chargePoint, this));
 
         operateFixedAssets(timeVariables);
         operateFlexAssets(timeVariables);
@@ -272,50 +272,50 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     void operateFixedAssets(TimeVariables timeVariables) {
-        for (EAFixed j_ea : c_fixedAssets) {
+        for (EAFixed j_ea : fixedAssets) {
             FlowPacket flowPacket = j_ea.updateAllFlows(timeVariables);
             addFlows(flowPacket, j_ea);
         }
     }
 
     public void resetStates(TimeVariables timeVariables) {
-        fm_currentProductionFlows_kW.clear();
-        fm_currentConsumptionFlows_kW.clear();
-        fm_currentBalanceFlows_kW.clear();
-        fm_heatFromEnergyCarrier_kW.clear();
-        fm_consumptionForHeating_kW.clear();
-        // fm_currentAssetFlows_kW.clear(); // Why not this one?? (I'd have to check, but all these fm's
+        currentProductionFlowsMap_kW.clear();
+        currentConsumptionFlowsMap_kW.clear();
+        currentBalanceFlowsMap_kW.clear();
+        heatFromEnergyCarrierFlowsMap_kW.clear();
+        consumptionForHeatingFlowsMap_kW.clear();
+        // currentAssetFlowsMap_kW.clear(); // Why not this one?? (I'd have to check, but all these fm's
         // are reset at calculateEnergyBalance, so they possibly could all be removed, ~Luc 20/03/26)
-        v_previousPowerElectricity_kW = 0;
-        v_previousPowerHeat_kW = 0;
+        previousPowerElectricity_kW = 0;
+        previousPowerHeat_kW = 0;
 
-        v_rapidRunData.resetAccumulators(
-                v_liveData.activeEnergyCarriers,
-                v_liveData.activeConsumptionEnergyCarriers,
+        rapidRunData.resetAccumulators(
+                liveData.activeEnergyCarriers,
+                liveData.activeConsumptionEnergyCarriers,
                 // initializeAccumulators();
-                v_liveData.activeProductionEnergyCarriers
+                liveData.activeProductionEnergyCarriers
         );
         // Reset specific variables/collections in specific GC types (GCProduction, GConversion, etc.)
         resetSpecificGCStates();
         // Reset other classes
-        if (p_energyManagement != null) {
-            p_energyManagement.storeStatesAndReset();
+        if (energyManagement != null) {
+            energyManagement.storeStatesAndReset();
         }
 
-        if (p_chargePoint != null) {
-            p_chargePoint.storeStatesAndReset();
+        if (chargePoint != null) {
+            chargePoint.storeStatesAndReset();
         }
 
-        c_energyAssets.forEach(ea -> ea.storeStatesAndReset());
+        energyAssets.forEach(ea -> ea.storeStatesAndReset());
 
-        c_vehicleAssets.forEach(vehicle -> {
+        vehicleAssets.forEach(vehicle -> {
             ActivityTrackerTrips tripTracker = getTripTracker(vehicle);
             tripTracker.storeStatesAndReset();
             tripTracker.setStartIndex(vehicle, timeVariables, getChargePoint());
         });
 
-        if (p_cookingTracker != null) {
-            p_cookingTracker.storeStatesAndReset();
+        if (cookingTracker != null) {
+            cookingTracker.storeStatesAndReset();
         }
     }
 
@@ -327,14 +327,14 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     public void connectToEA(EA j_ea, TimeParameters timeParameters) {
-        addEnergyCarriersAndAssetCategoriesFromEA(j_ea, timeParameters, energyModel.p_timeVariables);
+        addEnergyCarriersAndAssetCategoriesFromEA(j_ea, timeParameters, energyModel.timeVariables);
 
-        energyModel.c_energyAssets.add(j_ea);
-        c_energyAssets.add(j_ea);
+        energyModel.energyAssets.add(j_ea);
+        energyAssets.add(j_ea);
         // If EMS is present: set checked boolean to false. Also for fixed assets: (heating management
         // looks at those as well).
-        if (p_energyManagement != null) {
-            p_energyManagement.setChecked(false);
+        if (energyManagement != null) {
+            energyManagement.setChecked(false);
         }
 
         if (j_ea instanceof EAFixed j_eaFixed) {
@@ -347,113 +347,113 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     public void initialize(TimeParameters timeParameters, TimeVariables timeVariables) {
-        if (v_liveConnectionMetaData.getPhysicalCapacity_kW() < 0) {
+        if (liveConnectionMetaData.getPhysicalCapacity_kW() < 0) {
             throw new RuntimeException(
-                    "Exception: GridConnection " + p_gridConnectionID + " has negative physical connection capacity!"
+                    "Exception: GridConnection " + gridConnectionID + " has negative physical connection capacity!"
             );
-        } else if (v_liveConnectionMetaData.getContractedDeliveryCapacity_kW() < 0) {
+        } else if (liveConnectionMetaData.getContractedDeliveryCapacity_kW() < 0) {
             throw new RuntimeException(
-                    "Exception: GridConnection " + p_gridConnectionID + " has negative contracted delivery capacity!"
+                    "Exception: GridConnection " + gridConnectionID + " has negative contracted delivery capacity!"
             );
-        } else if (v_liveConnectionMetaData.getContractedFeedinCapacity_kW() < 0) {
+        } else if (liveConnectionMetaData.getContractedFeedinCapacity_kW() < 0) {
             throw new RuntimeException(
-                    "Exception: GridConnection " + p_gridConnectionID + " has negative contracted feed in capacity!"
+                    "Exception: GridConnection " + gridConnectionID + " has negative contracted feed in capacity!"
             );
         }
-        if (v_isActive && v_liveConnectionMetaData.getPhysicalCapacity_kW() == 0) {
-            traceln("Warning: GridConnection %s has a physical connection capacity of 0 kW.", p_gridConnectionID);
+        if (isActive && liveConnectionMetaData.getPhysicalCapacity_kW() == 0) {
+            traceln("Warning: GridConnection %s has a physical connection capacity of 0 kW.", gridConnectionID);
         }
 
-        if (c_connectedGISObjects.size() > 0) {
-            if (p_longitude == 0) {
-                p_longitude = c_connectedGISObjects.get(0).p_longitude;
+        if (connectedGISObjects.size() > 0) {
+            if (longitude == 0) {
+                longitude = connectedGISObjects.get(0).longitude;
             }
             // Get longitude of first building (only used to get nearest trafo)
             ;
-            if (p_latitude == 0) {
-                p_latitude = c_connectedGISObjects.get(0).p_latitude;
+            if (latitude == 0) {
+                latitude = connectedGISObjects.get(0).latitude;
             }
             // Get latitude of first building (only used to get nearest trafo)
             ;
-            setLatLon(p_latitude, p_longitude);
+            setLatLon(latitude, longitude);
             // If GC has no assigned trafo_id --> Assign to nearest trafo
-            if (p_parentNodeElectricID == null) {
+            if (parentNodeElectricID == null) {
                 // Set nearest agent as trafo (electricity nodes only: heat nodes with a parent are non-root too)
                 GridNode nearestLVStation = getNearestAgent(findAll(energyModel.getNonRootGridNodes(),
-                        GN -> GN.p_energyCarrier == OL_EnergyCarriers.ELECTRICITY));
+                        GN -> GN.energyCarrier == OL_EnergyCarriers.ELECTRICITY));
                 if (nearestLVStation != null) {
-                    p_parentNodeElectricID = nearestLVStation.p_gridNodeID;
+                    parentNodeElectricID = nearestLVStation.gridNodeID;
                 }
             }
         }
 
-        if (p_parentNodeElectricID == null) {
-            p_parentNodeElectricID = findFirst(energyModel.pop_gridNodes, GN -> GN.p_energyCarrier.equals(
+        if (parentNodeElectricID == null) {
+            parentNodeElectricID = findFirst(energyModel.gridNodes, GN -> GN.energyCarrier.equals(
                     OL_EnergyCarriers.ELECTRICITY
-            )).p_gridNodeID;
+            )).gridNodeID;
             traceln(
-                    "GridConnection %s wasn't assigned a GridNodeElectric! Using first gridNode Electric in pop_gridNodes",
+                    "GridConnection %s wasn't assigned a GridNodeElectric! Using first gridNode Electric in gridNodes",
                     this
             );
         }
 
         connectToParents();
-        if (p_parentNodeElectric == null) {
-            traceln("GC: %s with id %s", this, p_gridConnectionID);
-            traceln("GN id %s", p_parentNodeElectricID);
+        if (parentNodeElectric == null) {
+            traceln("GC: %s with id %s", this, gridConnectionID);
+            traceln("GN id %s", parentNodeElectricID);
             throw new RuntimeException("Exception: GridConnection not connected to GridNodeElectric!");
         }
 
         setOperatingSwitches();
         // Initializing Live Data Class
-        v_liveAssetsMetaData.updateActiveAssetData(new ArrayList<>(List.of(this)));
-        v_liveData.createNewLiveDataSets(timeParameters, timeVariables);
+        liveAssetsMetaData.updateActiveAssetData(new ArrayList<>(List.of(this)));
+        liveData.createNewLiveDataSets(timeParameters, timeVariables);
     }
 
     public void addFlows(FlowPacket flowPacket, EA caller) {
         if (caller instanceof EAStorageElectric) {
-            fm_currentBalanceFlows_kW.addFlow(
+            currentBalanceFlowsMap_kW.addFlow(
                     OL_EnergyCarriers.ELECTRICITY,
                     flowPacket.flowsMap.get(OL_EnergyCarriers.ELECTRICITY)
             );
             // Only allocate battery losses as consumption. Charging/discharging is neither production nor
             // consumption. Do we need an element in flowsmap indicating power into storage??
-            fm_currentConsumptionFlows_kW.addFlow(OL_EnergyCarriers.ELECTRICITY, max(0, flowPacket.energyUse_kW));
-            v_currentFinalEnergyConsumption_kW += max(0, flowPacket.energyUse_kW);
-            v_batteryStoredEnergy_kWh += ((EAStorageElectric) caller).getCurrentStateOfCharge_kWh();
+            currentConsumptionFlowsMap_kW.addFlow(OL_EnergyCarriers.ELECTRICITY, max(0, flowPacket.energyUse_kW));
+            currentFinalEnergyConsumption_kW += max(0, flowPacket.energyUse_kW);
+            batteryStoredEnergy_kWh += ((EAStorageElectric) caller).getCurrentStateOfCharge_kWh();
         } else {
-            fm_currentBalanceFlows_kW.addFlows(flowPacket.flowsMap);
+            currentBalanceFlowsMap_kW.addFlows(flowPacket.flowsMap);
             for (OL_EnergyCarriers EC : flowPacket.flowsMap.keySet()) {
                 double flow_kW = flowPacket.flowsMap.get(EC);
                 if (flow_kW < 0) {
-                    fm_currentProductionFlows_kW.addFlow(EC, -flow_kW);
+                    currentProductionFlowsMap_kW.addFlow(EC, -flow_kW);
                 } else {
-                    fm_currentConsumptionFlows_kW.addFlow(EC, flow_kW);
+                    currentConsumptionFlowsMap_kW.addFlow(EC, flow_kW);
                 }
             }
-            v_currentPrimaryEnergyProduction_kW += max(0, -flowPacket.energyUse_kW);
-            v_currentFinalEnergyConsumption_kW += max(0, flowPacket.energyUse_kW);
+            currentPrimaryEnergyProduction_kW += max(0, -flowPacket.energyUse_kW);
+            currentFinalEnergyConsumption_kW += max(0, flowPacket.energyUse_kW);
         }
 
         if (caller instanceof I_HeatingAsset heatingAsset) {
-            fm_heatFromEnergyCarrier_kW.addFlows(heatingAsset.getHeatFromEnergyCarrier_kW());
-            fm_consumptionForHeating_kW.addFlows(heatingAsset.getConsumptionForHeating_kW());
+            heatFromEnergyCarrierFlowsMap_kW.addFlows(heatingAsset.getHeatFromEnergyCarrier_kW());
+            consumptionForHeatingFlowsMap_kW.addFlows(heatingAsset.getConsumptionForHeating_kW());
         }
 
         if (caller instanceof EAConversionHeatPump) {
-            v_currentPrimaryEnergyProductionHeatpumps_kW -= flowPacket.energyUse_kW;
+            currentPrimaryEnergyProductionHeatpumps_kW -= flowPacket.energyUse_kW;
         }
 
-        fm_currentAssetFlows_kW.addFlows(flowPacket.assetFlowsMap);
+        currentAssetFlowsMap_kW.addFlows(flowPacket.assetFlowsMap);
     }
 
     public void removeTheEA(EA j_ea) {
-        c_energyAssets.remove(j_ea);
-        energyModel.c_energyAssets.remove(j_ea);
+        energyAssets.remove(j_ea);
+        energyModel.energyAssets.remove(j_ea);
         // If EMS is present: set checked boolean to false. Also for fixed assets: (heating management
         // looks at those as well).
-        if (p_energyManagement != null) {
-            p_energyManagement.setChecked(false);
+        if (energyManagement != null) {
+            energyManagement.setChecked(false);
         }
 
         if (j_ea instanceof EAFixed j_eaFixed) {
@@ -473,20 +473,20 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         // Reset specificGC states after rapid run
         resetSpecificGCStatesAfterRapidRun();
         // Restore other classes
-        if (p_energyManagement != null) {
-            p_energyManagement.restoreStates();
+        if (energyManagement != null) {
+            energyManagement.restoreStates();
         }
 
-        if (p_chargePoint != null) {
-            p_chargePoint.restoreStates();
+        if (chargePoint != null) {
+            chargePoint.restoreStates();
         }
 
-        c_energyAssets.forEach(ea -> ea.restoreStates());
+        energyAssets.forEach(ea -> ea.restoreStates());
 
-        c_tripTrackers.forEach(tt -> tt.restoreStates());
+        tripTrackers.forEach(tt -> tt.restoreStates());
 
-        if (p_cookingTracker != null) {
-            p_cookingTracker.restoreStates();
+        if (cookingTracker != null) {
+            cookingTracker.restoreStates();
         }
     }
 
@@ -496,172 +496,172 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
 
     public void removeFlows(FlowPacket flowPacket, EA caller) {
         for (OL_EnergyCarriers EC : flowPacket.flowsMap.keySet()) {
-            fm_currentBalanceFlows_kW.addFlow(EC, -flowPacket.flowsMap.get(EC));
+            currentBalanceFlowsMap_kW.addFlow(EC, -flowPacket.flowsMap.get(EC));
 
             if (flowPacket.flowsMap.get(EC) < 0) {
-                fm_currentProductionFlows_kW.addFlow(EC, flowPacket.flowsMap.get(EC));
+                currentProductionFlowsMap_kW.addFlow(EC, flowPacket.flowsMap.get(EC));
             } else if (flowPacket.flowsMap.get(EC) > 0) {
-                fm_currentConsumptionFlows_kW.addFlow(EC, -flowPacket.flowsMap.get(EC));
+                currentConsumptionFlowsMap_kW.addFlow(EC, -flowPacket.flowsMap.get(EC));
             }
         }
 
         if (caller instanceof EAStorageElectric) {
             // Only allocate battery losses as consumption. Charging/discharging is neither production nor
             // consumption. Do we need an element in flowsmap indicating power into storage??
-            fm_currentConsumptionFlows_kW.addFlow(OL_EnergyCarriers.ELECTRICITY, max(0, flowPacket.energyUse_kW));
-            v_currentFinalEnergyConsumption_kW += max(0, flowPacket.energyUse_kW);
+            currentConsumptionFlowsMap_kW.addFlow(OL_EnergyCarriers.ELECTRICITY, max(0, flowPacket.energyUse_kW));
+            currentFinalEnergyConsumption_kW += max(0, flowPacket.energyUse_kW);
         } else {
             double curtailment_kW = max(0, -flowPacket.energyUse_kW);
             double lostLoad_kW = max(0, flowPacket.energyUse_kW);
-            v_currentEnergyCurtailed_kW += curtailment_kW;
-            v_currentPrimaryEnergyProduction_kW -= curtailment_kW;
-            v_currentFinalEnergyConsumption_kW -= lostLoad_kW;
+            currentEnergyCurtailed_kW += curtailment_kW;
+            currentPrimaryEnergyProduction_kW -= curtailment_kW;
+            currentFinalEnergyConsumption_kW -= lostLoad_kW;
         }
 
         if (caller instanceof EAConversionHeatPump) {
-            v_currentPrimaryEnergyProductionHeatpumps_kW += flowPacket.energyUse_kW;
+            currentPrimaryEnergyProductionHeatpumps_kW += flowPacket.energyUse_kW;
         }
-        fm_currentAssetFlows_kW.removeFlows(flowPacket.assetFlowsMap);
+        currentAssetFlowsMap_kW.removeFlows(flowPacket.assetFlowsMap);
         /*for(var AC : flowPacket.assetFlowsMap.keySet()) {
-    	fm_currentAssetFlows_kW.addFlow(AC, -flowPacket.assetFlowsMap.get(AC));
+    	currentAssetFlowsMap_kW.addFlow(AC, -flowPacket.assetFlowsMap.get(AC));
     }*/
     }
 
     void fillLiveDataSets(TimeVariables timeVariables) {
-        v_liveData.addTimeStep(
-                timeVariables.getAnyLogicTime_h(),
-                fm_currentBalanceFlows_kW,
-                fm_currentConsumptionFlows_kW,
-                fm_currentProductionFlows_kW,
-                fm_currentAssetFlows_kW,
-                v_currentPrimaryEnergyProduction_kW,
-                v_currentFinalEnergyConsumption_kW,
-                v_currentPrimaryEnergyProductionHeatpumps_kW,
-                v_currentEnergyCurtailed_kW,
-                v_batteryStoredEnergy_kWh,
+        liveData.addTimeStep(
+                timeVariables.getSimulationTime_h(),
+                currentBalanceFlowsMap_kW,
+                currentConsumptionFlowsMap_kW,
+                currentProductionFlowsMap_kW,
+                currentAssetFlowsMap_kW,
+                currentPrimaryEnergyProduction_kW,
+                currentFinalEnergyConsumption_kW,
+                currentPrimaryEnergyProductionHeatpumps_kW,
+                currentEnergyCurtailed_kW,
+                batteryStoredEnergy_kWh,
                 getCurrentInstalledBatteryCapacity_kWh()
         );
     }
 
     void rapidRunDataLogging(TimeVariables timeVariables) {
-        v_rapidRunData.addTimeStep(
-                fm_currentBalanceFlows_kW,
-                fm_currentConsumptionFlows_kW,
-                fm_currentProductionFlows_kW,
-                fm_heatFromEnergyCarrier_kW,
-                fm_consumptionForHeating_kW,
-                fm_currentAssetFlows_kW,
-                v_currentPrimaryEnergyProduction_kW,
-                v_currentFinalEnergyConsumption_kW,
-                v_currentPrimaryEnergyProductionHeatpumps_kW,
-                v_currentEnergyCurtailed_kW,
-                v_batteryStoredEnergy_kWh / 1000,
+        rapidRunData.addTimeStep(
+                currentBalanceFlowsMap_kW,
+                currentConsumptionFlowsMap_kW,
+                currentProductionFlowsMap_kW,
+                heatFromEnergyCarrierFlowsMap_kW,
+                consumptionForHeatingFlowsMap_kW,
+                currentAssetFlowsMap_kW,
+                currentPrimaryEnergyProduction_kW,
+                currentFinalEnergyConsumption_kW,
+                currentPrimaryEnergyProductionHeatpumps_kW,
+                currentEnergyCurtailed_kW,
+                batteryStoredEnergy_kWh / 1000,
                 timeVariables
         );
     }
 
     public void setActive(boolean setActive, TimeParameters timeParameters, TimeVariables timeVariables) {
-        if ((energyModel.c_pausedGridConnections.contains(this) && !setActive)
-                || (!energyModel.c_pausedGridConnections.contains(this) && setActive)) {
+        if ((energyModel.pausedGridConnections.contains(this) && !setActive)
+                || (!energyModel.pausedGridConnections.contains(this) && setActive)) {
             return;
         }
 
         if (!setActive) {
-            energyModel.c_gridConnections.remove(this);
-            energyModel.c_pausedGridConnections.add(this);
+            energyModel.gridConnections.remove(this);
+            energyModel.pausedGridConnections.add(this);
             // Set GIS Region visibility
-            for (GISObject obj : c_connectedGISObjects) {
+            for (GISObject obj : connectedGISObjects) {
                 // gisRegion is the AnyLogic client-side drawing object; headless never creates one
-                // (GIS geometry is served to the frontend from p_GISRegion_coords instead), so
+                // (GIS geometry is served to the frontend from gisRegionCoordinates instead), so
                 // visibility is a no-op here rather than an NPE.
                 if (obj.gisRegion != null) {
                     obj.gisRegion.setVisible(false);
                 }
             }
 
-            for (EnergyCoop coop : c_parentCoops) {
+            for (EnergyCoop coop : parentCoops) {
                 double coopContractDeliveryCapacity_kW =
-                        coop.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
-                double coopContractFeedinCapacity_kW = coop.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
-                coopContractDeliveryCapacity_kW -= v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
-                coopContractFeedinCapacity_kW -= v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
+                        coop.liveConnectionMetaData.getContractedDeliveryCapacity_kW();
+                double coopContractFeedinCapacity_kW = coop.liveConnectionMetaData.getContractedFeedinCapacity_kW();
+                coopContractDeliveryCapacity_kW -= liveConnectionMetaData.getContractedDeliveryCapacity_kW();
+                coopContractFeedinCapacity_kW -= liveConnectionMetaData.getContractedFeedinCapacity_kW();
                 double coopPhysicalCapacity_kW = max(coopContractDeliveryCapacity_kW, coopContractFeedinCapacity_kW);
-                coop.v_liveConnectionMetaData.setCapacities_kW(
+                coop.liveConnectionMetaData.setCapacities_kW(
                         coopContractDeliveryCapacity_kW,
                         coopContractFeedinCapacity_kW,
                         coopPhysicalCapacity_kW
                 );
             }
             // Is setting all of these to zero overkill?
-            fm_currentProductionFlows_kW.clear();
-            fm_currentConsumptionFlows_kW.clear();
-            fm_currentBalanceFlows_kW.clear();
-            fm_currentAssetFlows_kW.clear();
-            fm_heatFromEnergyCarrier_kW.clear();
-            fm_consumptionForHeating_kW.clear();
+            currentProductionFlowsMap_kW.clear();
+            currentConsumptionFlowsMap_kW.clear();
+            currentBalanceFlowsMap_kW.clear();
+            currentAssetFlowsMap_kW.clear();
+            heatFromEnergyCarrierFlowsMap_kW.clear();
+            consumptionForHeatingFlowsMap_kW.clear();
 
-            v_previousPowerElectricity_kW = 0;
-            v_previousPowerHeat_kW = 0;
+            previousPowerElectricity_kW = 0;
+            previousPowerHeat_kW = 0;
 
-            v_currentEnergyCurtailed_kW = 0;
-            v_currentPrimaryEnergyProductionHeatpumps_kW = 0;
-            v_batteryStoredEnergy_kWh = 0;
+            currentEnergyCurtailed_kW = 0;
+            currentPrimaryEnergyProductionHeatpumps_kW = 0;
+            batteryStoredEnergy_kWh = 0;
 
-            v_isActive = setActive;
+            isActive = setActive;
         } else {
             // traceln("Activating gridConnection");
-            energyModel.c_gridConnections.add(this);
-            energyModel.c_pausedGridConnections.remove(this);
+            energyModel.gridConnections.add(this);
+            energyModel.pausedGridConnections.remove(this);
             // Set GIS Region visibility
-            for (GISObject obj : c_connectedGISObjects) {
+            for (GISObject obj : connectedGISObjects) {
                 // gisRegion is the AnyLogic client-side drawing object; headless never creates one
-                // (GIS geometry is served to the frontend from p_GISRegion_coords instead), so
+                // (GIS geometry is served to the frontend from gisRegionCoordinates instead), so
                 // visibility is a no-op here rather than an NPE.
                 if (obj.gisRegion != null) {
                     obj.gisRegion.setVisible(true);
                 }
             }
-            // v_isActive must be true before calling updateActiveAssetData!
-            v_isActive = setActive;
-            v_liveAssetsMetaData.updateActiveAssetData(new ArrayList<>(List.of(this)));
-            v_liveAssetsMetaData.activeAssetFlows.forEach(AFC -> energyModel
+            // isActive must be true before calling updateActiveAssetData!
+            isActive = setActive;
+            liveAssetsMetaData.updateActiveAssetData(new ArrayList<>(List.of(this)));
+            liveAssetsMetaData.activeAssetFlows.forEach(AFC -> energyModel
                 .getLiveData()
-                .addAssetFlowCategory(AFC, energyModel.b_isInitialized, timeParameters, timeVariables));
-            v_liveAssetsMetaData.activeAssetFlows.forEach(AFC -> c_parentCoops.forEach(coop -> coop
+                .addAssetFlowCategory(AFC, energyModel.isInitialized, timeParameters, timeVariables));
+            liveAssetsMetaData.activeAssetFlows.forEach(AFC -> parentCoops.forEach(coop -> coop
                 .getLiveData()
-                .addAssetFlowCategory(AFC, energyModel.b_isInitialized, timeParameters, timeVariables)));
+                .addAssetFlowCategory(AFC, energyModel.isInitialized, timeParameters, timeVariables)));
 
-            for (EnergyCoop coop : c_parentCoops) {
+            for (EnergyCoop coop : parentCoops) {
                 double coopContractDeliveryCapacity_kW =
-                        coop.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
-                double coopContractFeedinCapacity_kW = coop.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
-                coopContractDeliveryCapacity_kW += v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
-                coopContractFeedinCapacity_kW += v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
+                        coop.liveConnectionMetaData.getContractedDeliveryCapacity_kW();
+                double coopContractFeedinCapacity_kW = coop.liveConnectionMetaData.getContractedFeedinCapacity_kW();
+                coopContractDeliveryCapacity_kW += liveConnectionMetaData.getContractedDeliveryCapacity_kW();
+                coopContractFeedinCapacity_kW += liveConnectionMetaData.getContractedFeedinCapacity_kW();
                 double coopPhysicalCapacity_kW = max(coopContractDeliveryCapacity_kW, coopContractFeedinCapacity_kW);
-                coop.v_liveConnectionMetaData.setCapacities_kW(
+                coop.liveConnectionMetaData.setCapacities_kW(
                         coopContractDeliveryCapacity_kW,
                         coopContractFeedinCapacity_kW,
                         coopPhysicalCapacity_kW
                 );
 
-                if (!v_liveConnectionMetaData.getContractedDeliveryCapacityKnown()) {
-                    coop.v_liveConnectionMetaData.setContractedDeliveryCapacityKnown(false);
+                if (!liveConnectionMetaData.getContractedDeliveryCapacityKnown()) {
+                    coop.liveConnectionMetaData.setContractedDeliveryCapacityKnown(false);
                 }
-                if (!v_liveConnectionMetaData.getContractedFeedinCapacityKnown()) {
-                    coop.v_liveConnectionMetaData.setContractedFeedinCapacityKnown(false);
+                if (!liveConnectionMetaData.getContractedFeedinCapacityKnown()) {
+                    coop.liveConnectionMetaData.setContractedFeedinCapacityKnown(false);
                 }
             }
             // Fast forward time dependent energy assets (if present)
-            c_chargingSessions.forEach(cs -> cs.fastForwardChargingSessions(timeVariables.getT_h(), p_chargePoint));
-            c_vehicleAssets.forEach(vehicle -> vehicle.setAvailability(true));
+            chargingSessions.forEach(cs -> cs.fastForwardChargingSessions(timeVariables.getTime_h(), chargePoint));
+            vehicleAssets.forEach(vehicle -> vehicle.setAvailability(true));
             restartTripTrackers(timeVariables);
             // Initialize datasets for all EC and AssetFlowCategories and clear all.
-            v_liveData.createNewLiveDataSets(timeParameters, timeVariables);
+            liveData.createNewLiveDataSets(timeParameters, timeVariables);
         }
     }
 
     public void restartTripTrackers(TimeVariables timeVariables) {
-        c_vehicleAssets.forEach(vehicle -> getTripTracker(vehicle).restartAt(vehicle, timeVariables, p_chargePoint));
+        vehicleAssets.forEach(vehicle -> getTripTracker(vehicle).restartAt(vehicle, timeVariables, chargePoint));
     }
 
     // Every vehicle connected here has one: connectTripTracker gives a vehicle without a tracker a new one.
@@ -671,60 +671,60 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             throw new IllegalStateException(String.format(
                     "Vehicle %s of grid connection %s has no trip tracker",
                     vehicle,
-                    p_gridConnectionID
+                    gridConnectionID
             ));
         }
         return tripTracker;
     }
 
     public void startAfterDeserialisation(TimeParameters timeParameters, TimeVariables timeVariables) {
-        fm_currentProductionFlows_kW = new FlowsMap();
-        fm_currentConsumptionFlows_kW = new FlowsMap();
-        fm_currentBalanceFlows_kW = new FlowsMap();
-        fm_currentAssetFlows_kW = new ValueMap(OL_AssetFlowCategories.class);
-        fm_heatFromEnergyCarrier_kW = new FlowsMap();
-        fm_consumptionForHeating_kW = new FlowsMap();
+        currentProductionFlowsMap_kW = new FlowsMap();
+        currentConsumptionFlowsMap_kW = new FlowsMap();
+        currentBalanceFlowsMap_kW = new FlowsMap();
+        currentAssetFlowsMap_kW = new ValueMap(OL_AssetFlowCategories.class);
+        heatFromEnergyCarrierFlowsMap_kW = new FlowsMap();
+        consumptionForHeatingFlowsMap_kW = new FlowsMap();
 
-        v_liveData = new LiveData();
-        v_liveData.activeEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
-        v_liveData.activeProductionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
-        v_liveData.activeConsumptionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        liveData = new LiveData();
+        liveData.activeEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        liveData.activeProductionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
+        liveData.activeConsumptionEnergyCarriers = EnumSet.of(OL_EnergyCarriers.ELECTRICITY);
 
-        v_liveData.connectionMetaData = v_liveConnectionMetaData;
-        v_liveData.assetsMetaData = v_liveAssetsMetaData;
+        liveData.connectionMetaData = liveConnectionMetaData;
+        liveData.assetsMetaData = liveAssetsMetaData;
 
-        v_liveData.dsm_liveDemand_kW.createEmptyDataSets(
-                v_liveData.activeConsumptionEnergyCarriers,
+        liveData.liveDemandDataSetMap_kW.createEmptyDataSets(
+                liveData.activeConsumptionEnergyCarriers,
                 roundToInt(168 / timeParameters.getTimeStep_h())
         );
-        v_liveData.dsm_liveSupply_kW.createEmptyDataSets(
-                v_liveData.activeProductionEnergyCarriers,
+        liveData.liveSupplyDataSetMap_kW.createEmptyDataSets(
+                liveData.activeProductionEnergyCarriers,
                 roundToInt(168 / timeParameters.getTimeStep_h())
         );
-        v_liveData.dsm_liveAssetFlows_kW.createEmptyDataSets(
-                v_liveData.assetsMetaData.activeAssetFlows,
+        liveData.liveAssetFlowsDataSetMap_kW.createEmptyDataSets(
+                liveData.assetsMetaData.activeAssetFlows,
                 roundToInt(168 / timeParameters.getTimeStep_h())
         );
 
-        for (EA j_ea : c_energyAssets) {
+        for (EA j_ea : energyAssets) {
             addEnergyCarriersAndAssetCategoriesFromEA(j_ea, timeParameters, timeVariables);
         }
     }
 
     public void connectToHeatGridNode() {
-        if (p_parentNodeHeatID == null) {
+        if (parentNodeHeatID == null) {
             throw new RuntimeException(
-                    "Cannot connect GridConnection " + p_gridConnectionID
-                            + " to a heat grid node: p_parentNodeHeatID is null."
+                    "Cannot connect GridConnection " + gridConnectionID
+                            + " to a heat grid node: parentNodeHeatID is null."
             );
         }
-        connectToHeatGridNode(resolveHeatGridNode(p_parentNodeHeatID));
+        connectToHeatGridNode(resolveHeatGridNode(parentNodeHeatID));
     }
 
     public void connectToHeatGridNode(String heatNodeID) {
         if (heatNodeID == null) {
             throw new RuntimeException(
-                    "Cannot connect GridConnection " + p_gridConnectionID + " to a null heatNodeID."
+                    "Cannot connect GridConnection " + gridConnectionID + " to a null heatNodeID."
             );
         }
         connectToHeatGridNode(resolveHeatGridNode(heatNodeID));
@@ -732,22 +732,22 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
 
     private GridNode resolveHeatGridNode(String heatNodeID) {
         GridNode heatNode = findFirst(
-                energyModel.pop_gridNodes,
-                p -> heatNodeID.equals(p.p_gridNodeID) && p.p_energyCarrier == OL_EnergyCarriers.HEAT
+                energyModel.gridNodes,
+                p -> heatNodeID.equals(p.gridNodeID) && p.energyCarrier == OL_EnergyCarriers.HEAT
         );
         if (heatNode == null) {
             GridNode nonHeatNode = findFirst(
-                    energyModel.pop_gridNodes,
-                    p -> heatNodeID.equals(p.p_gridNodeID)
+                    energyModel.gridNodes,
+                    p -> heatNodeID.equals(p.gridNodeID)
             );
             if (nonHeatNode != null) {
                 throw new RuntimeException(
-                        "Cannot connect GridConnection " + p_gridConnectionID
+                        "Cannot connect GridConnection " + gridConnectionID
                                 + " to non-HEAT GridNode: " + heatNodeID
                 );
             }
             throw new RuntimeException(
-                    "GridConnection " + p_gridConnectionID
+                    "GridConnection " + gridConnectionID
                             + " references unknown heat grid node: " + heatNodeID
             );
         }
@@ -757,42 +757,42 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     public void connectToHeatGridNode(GridNode heatNode) {
         if (heatNode == null) {
             throw new RuntimeException(
-                    "Cannot connect GridConnection " + p_gridConnectionID + " to a null heat GridNode."
+                    "Cannot connect GridConnection " + gridConnectionID + " to a null heat GridNode."
             );
         }
-        if (heatNode.p_energyCarrier != OL_EnergyCarriers.HEAT) {
+        if (heatNode.energyCarrier != OL_EnergyCarriers.HEAT) {
             throw new RuntimeException(
-                    "Cannot connect GridConnection " + p_gridConnectionID
-                            + " to non-HEAT GridNode: " + heatNode.p_gridNodeID
+                    "Cannot connect GridConnection " + gridConnectionID
+                            + " to non-HEAT GridNode: " + heatNode.gridNodeID
             );
         }
-        if (p_parentNodeHeat != null && p_parentNodeHeat != heatNode) {
+        if (parentNodeHeat != null && parentNodeHeat != heatNode) {
             disconnectFromHeatGridNode();
         }
-        p_parentNodeHeatID = heatNode.p_gridNodeID;
-        p_parentNodeHeat = heatNode;
-        if (!heatNode.c_connectedGridConnections.contains(this)) {
+        parentNodeHeatID = heatNode.gridNodeID;
+        parentNodeHeat = heatNode;
+        if (!heatNode.connectedGridConnections.contains(this)) {
             heatNode.connectToChild(this);
         }
     }
 
     public void disconnectFromHeatGridNode() {
-        if (p_parentNodeHeat != null) {
-            p_parentNodeHeat.c_connectedGridConnections.remove(this);
-            p_parentNodeHeat = null;
+        if (parentNodeHeat != null) {
+            parentNodeHeat.connectedGridConnections.remove(this);
+            parentNodeHeat = null;
         }
-        p_parentNodeHeatID = null;
+        parentNodeHeatID = null;
     }
 
     public void removeAllHeatingAssets() {
-        while (c_heatingAssets.size() > 0) {
-            c_heatingAssets.get(0).removeEnergyAsset();
+        while (heatingAssets.size() > 0) {
+            heatingAssets.get(0).removeEnergyAsset();
         }
     }
 
     public OL_GridConnectionHeatingType getCurrentHeatingType() {
-        if (p_energyManagement != null) {
-            return p_energyManagement.getCurrentHeatingType();
+        if (energyManagement != null) {
+            return energyManagement.getCurrentHeatingType();
         } else {
             return OL_GridConnectionHeatingType.NONE;
         }
@@ -812,18 +812,18 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             return;
         }
         if (isGhost) {
-            setExternalAssetManagement(new HeatingManagementGhost(this, energyModel.p_timeParameters, heatingType));
+            setExternalAssetManagement(new HeatingManagementGhost(this, energyModel.timeParameters, heatingType));
             return;
         }
         if (heatingType == OL_GridConnectionHeatingType.CUSTOM) {
             throw new RuntimeException("addHeatManagementToGC called with heating type CUSTOM");
         }
 
-        boolean hasThermalBuilding = this.p_BuildingThermalAsset != null;
-        boolean hasHeatBuffer = this.p_heatBuffer != null;
+        boolean hasThermalBuilding = this.buildingThermalAsset != null;
+        boolean hasHeatBuffer = this.heatBuffer != null;
         Triple<OL_GridConnectionHeatingType, Boolean, Boolean> triple =
                 Triple.of(heatingType, hasThermalBuilding, hasHeatBuffer);
-        Class<? extends I_HeatingManagement> managementClass = energyModel.c_defaultHeatingStrategies.get(triple);
+        Class<? extends I_HeatingManagement> managementClass = energyModel.defaultHeatingStrategies.get(triple);
 
         if (managementClass == null) {
             throw new RuntimeException(
@@ -844,7 +844,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                         TimeParameters.class,
                         OL_GridConnectionHeatingType.class
                 )
-                .newInstance(this, energyModel.p_timeParameters, heatingType);
+                .newInstance(this, energyModel.timeParameters, heatingType);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -858,11 +858,11 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             TimeParameters timeParameters,
             TimeVariables timeVariables
     ) {
-        p_energyManagement.setV2GActive(enableV2G);
+        energyManagement.setV2GActive(enableV2G);
         if (enableV2G) {
-            v_liveData.addAssetFlowCategory(
+            liveData.addAssetFlowCategory(
                     OL_AssetFlowCategories.V2GPower_kW,
-                    energyModel.b_isInitialized,
+                    energyModel.isInitialized,
                     timeParameters,
                     timeVariables
             );
@@ -870,15 +870,15 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 .getLiveData()
                 .addAssetFlowCategory(
                         OL_AssetFlowCategories.V2GPower_kW,
-                        energyModel.b_isInitialized,
+                        energyModel.isInitialized,
                         timeParameters,
                         timeVariables
                 );
-            c_parentCoops.forEach(coop -> coop
+            parentCoops.forEach(coop -> coop
                 .getLiveData()
                 .addAssetFlowCategory(
                         OL_AssetFlowCategories.V2GPower_kW,
-                        energyModel.b_isInitialized,
+                        energyModel.isInitialized,
                         timeParameters,
                         timeVariables
                 ));
@@ -887,7 +887,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
 
     public void addChargingManagement(OL_ChargingAttitude chargingType) {
         if (chargingType == null) {
-            if (c_electricVehicles.size() > 0) {
+            if (electricVehicles.size() > 0) {
                 throw new RuntimeException("Charging strategy needed when electric vehicles are present!");
             }
         }
@@ -925,15 +925,15 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         try {
             chargingManagement = managementClass
                 .getDeclaredConstructor(GridConnection.class, TimeParameters.class)
-                .newInstance(this, energyModel.p_timeParameters);
+                .newInstance(this, energyModel.timeParameters);
         } catch (Exception e) {
             e.printStackTrace();
         }
 
         setExternalAssetManagement(chargingManagement);
 
-        if (p_chargePoint == null) {
-            p_chargePoint = new ChargePoint(true, true);
+        if (chargePoint == null) {
+            chargePoint = new ChargePoint(true, true);
         }
     }
 
@@ -942,9 +942,9 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             TimeParameters timeParameters,
             TimeVariables timeVariables
     ) {
-        v_liveData.addEnergyCarriersAndAssetFlowCategoriesFromEA(
+        liveData.addEnergyCarriersAndAssetFlowCategoriesFromEA(
                 j_ea,
-                energyModel.b_isInitialized,
+                energyModel.isInitialized,
                 timeParameters,
                 timeVariables
         );
@@ -953,15 +953,15 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             .getLiveData()
             .addEnergyCarriersAndAssetFlowCategoriesFromEA(
                     j_ea,
-                    energyModel.b_isInitialized,
+                    energyModel.isInitialized,
                     timeParameters,
                     timeVariables
             );
-        c_parentCoops.forEach(coop -> coop
+        parentCoops.forEach(coop -> coop
             .getLiveData()
             .addEnergyCarriersAndAssetFlowCategoriesFromEA(
                     j_ea,
-                    energyModel.b_isInitialized,
+                    energyModel.isInitialized,
                     timeParameters,
                     timeVariables
             ));
@@ -970,8 +970,8 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     public void setChargingManagement(I_ChargingManagement chargingManagement) {
         setExternalAssetManagement(chargingManagement);
 
-        if (p_chargePoint == null) {
-            p_chargePoint = new ChargePoint(true, true);
+        if (chargePoint == null) {
+            chargePoint = new ChargePoint(true, true);
         }
     }
 
@@ -991,16 +991,16 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     public OL_ChargingAttitude getCurrentChargingType() {
-        if (p_energyManagement != null) {
-            return p_energyManagement.getCurrentChargingType();
+        if (energyManagement != null) {
+            return energyManagement.getCurrentChargingType();
         } else {
             return OL_ChargingAttitude.NONE;
         }
     }
 
     public boolean getV2GActive() {
-        if (p_energyManagement != null) {
-            return this.p_energyManagement.getV2GActive();
+        if (energyManagement != null) {
+            return this.energyManagement.getV2GActive();
         } else {
             return false;
         }
@@ -1027,20 +1027,20 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     public ChargePoint getChargePoint() {
-        return p_chargePoint;
+        return chargePoint;
     }
 
     public void setChargePoint(ChargePoint chargePoint) {
-        this.p_chargePoint = chargePoint;
+        this.chargePoint = chargePoint;
     }
 
     public boolean isActive() {
-        return v_isActive;
+        return isActive;
     }
 
     public double getInstalledPVPower_kW() {
         double installedPV_kW = getPVInsideMeasuredLoad_kW();
-        for (EAProduction ea : c_productionAssets) {
+        for (EAProduction ea : productionAssets) {
             if (ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
                 installedPV_kW += ea.getCapacityElectric_kW();
             }
@@ -1049,20 +1049,20 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     public double getPVInsideMeasuredLoad_kW() {
-        Double initialPV_kW = v_scenarioMetaData.initialPV_kW;
-        if (initialPV_kW == null || p_parentNodeElectric == null) {
+        Double initialPV_kW = scenarioMetaData.initialPV_kW;
+        if (initialPV_kW == null || parentNodeElectric == null) {
             return 0.0;
         }
-        if (p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC
-                || p_parentNodeElectric.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC) {
+        if (parentNodeElectric.profileType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC
+                || parentNodeElectric.profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC) {
             return initialPV_kW;
         }
         return 0.0;
     }
 
     public double getCurrentInstalledBatteryCapacity_kWh() {
-        if (p_batteryAsset != null) {
-            return p_batteryAsset.getStorageCapacity_kWh();
+        if (batteryAsset != null) {
+            return batteryAsset.getStorageCapacity_kWh();
         }
         else {
             return 0.0;
@@ -1075,95 +1075,95 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     public void setEnergyManagement(I_EnergyManagement energyManagement) {
-        this.p_energyManagement = energyManagement;
+        this.energyManagement = energyManagement;
     }
 
     public I_EnergyManagement getEnergyManagement() {
-        return this.p_energyManagement;
+        return this.energyManagement;
     }
 
     public void setExternalAssetManagement(I_AssetManagement externalAssetManagement) {
-        if (p_energyManagement == null) {
-            p_energyManagement = new EnergyManagementDefault(this, energyModel.p_timeParameters);
+        if (energyManagement == null) {
+            energyManagement = new EnergyManagementDefault(this, energyModel.timeParameters);
         }
-        this.p_energyManagement.setExternalAssetManagement(externalAssetManagement);
+        this.energyManagement.setExternalAssetManagement(externalAssetManagement);
     }
 
     public <T extends I_AssetManagement> T getExternalAssetManagement(Class<T> assetManagementInterfaceType) {
-        if (this.p_energyManagement != null) {
-            return this.p_energyManagement.getExternalAssetManagement(assetManagementInterfaceType);
+        if (this.energyManagement != null) {
+            return this.energyManagement.getExternalAssetManagement(assetManagementInterfaceType);
         } else {
             return null;
         }
     }
 
     public List<I_ProfileAsset> getAllProfileAssets() {
-        List<I_ProfileAsset> allProfileAssets = new ArrayList<>(c_profileAssets);
-        allProfileAssets.addAll(c_flexProfileAssets);
+        List<I_ProfileAsset> allProfileAssets = new ArrayList<>(profileAssets);
+        allProfileAssets.addAll(flexProfileAssets);
         return allProfileAssets;
     }
 
     void connectToEAFlex(EAFlex j_ea, TimeParameters timeParameters) {
-        c_flexAssets.add(j_ea);
+        flexAssets.add(j_ea);
 
         if (j_ea instanceof EAElectricVehicle ev) {
-            if (p_chargePoint == null) {
-                p_chargePoint = new ChargePoint(true, true);
+            if (chargePoint == null) {
+                chargePoint = new ChargePoint(true, true);
             }
-            c_vehicleAssets.add(ev);
-            c_electricVehicles.add(ev);
-            energyModel.c_EVs.add(ev);
+            vehicleAssets.add(ev);
+            electricVehicles.add(ev);
+            energyModel.electricVehicles.add(ev);
             ev.setV2GActive(getV2GActive());
             // Connect triptracker that belongs to the EV
             connectTripTracker(ev, timeParameters);
         } else if (j_ea instanceof EAChargingSession chargingSession) {
-            if (p_chargePoint == null) {
-                p_chargePoint = new ChargePoint(true, true);
+            if (chargePoint == null) {
+                chargePoint = new ChargePoint(true, true);
             }
-            c_chargingSessions.add(chargingSession);
+            chargingSessions.add(chargingSession);
             chargingSession.setV2GActive(getV2GActive());
         } else if (j_ea instanceof EAConversion conversionAsset) {
-            c_conversionAssets.add(conversionAsset);
+            conversionAssets.add(conversionAsset);
             // Check if heating asset
             if (conversionAsset instanceof I_HeatingAsset) {
-                c_heatingAssets.add(conversionAsset);
+                heatingAssets.add(conversionAsset);
                 if (conversionAsset instanceof EAConversionHeatPump) {
-                    energyModel.c_ambientDependentAssets.add(conversionAsset);
+                    energyModel.ambientDependentAssets.add(conversionAsset);
                 }
             } else if (conversionAsset instanceof EAConversionHob hob) {
-                if (p_cookingTracker == null) {
+                if (cookingTracker == null) {
                     int rowIndex = uniform_discr(2, 300);
-                    p_cookingTracker = new ActivityTrackerCooking(
-                            energyModel.p_cookingPatternCsv,
+                    cookingTracker = new ActivityTrackerCooking(
+                            energyModel.cookingPatternCsv,
                             rowIndex,
                             hob,
                             timeParameters,
-                            energyModel.p_timeVariables
+                            energyModel.timeVariables
                     );
                 } else {
-                    p_cookingTracker.setHob(hob);
+                    cookingTracker.setHob(hob);
                 }
             } else if (conversionAsset instanceof EAConversionAirConditioner aircoAsset) {
-                p_airco = aircoAsset;
-                energyModel.c_ambientDependentAssets.add(aircoAsset);
+                airConditioner = aircoAsset;
+                energyModel.ambientDependentAssets.add(aircoAsset);
             }
         } else if (j_ea instanceof EAStorage storageAsset) {
-            c_storageAssets.add(storageAsset);
-            energyModel.c_storageAssets.add(storageAsset);
+            storageAssets.add(storageAsset);
+            energyModel.storageAssets.add(storageAsset);
             if (storageAsset instanceof EAStorageHeat heatStorage) {
-                energyModel.c_ambientDependentAssets.add(heatStorage);
+                energyModel.ambientDependentAssets.add(heatStorage);
                 if (heatStorage instanceof EABuilding buildingAsset) {
-                    p_BuildingThermalAsset = buildingAsset;
+                    buildingThermalAsset = buildingAsset;
                 } else {
-                    p_heatBuffer = heatStorage;
+                    heatBuffer = heatStorage;
                 }
             } else if (storageAsset instanceof EAStorageGas gasStorage) {
-                p_gasBuffer = gasStorage;
+                gasBuffer = gasStorage;
             } else if (storageAsset instanceof EAStorageElectric battery) {
-                p_batteryAsset = battery;
+                batteryAsset = battery;
             }
         } else if (j_ea instanceof EAFlexProfile flexProfileAsset) {
-            c_flexProfileAssets.add(flexProfileAsset);
+            flexProfileAssets.add(flexProfileAsset);
         } else {
             throw new RuntimeException("Trying to connect GC with unrecognized EAFlex asset!");
         }
@@ -1177,10 +1177,10 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             // Truck trip CSV has 7 valid rows.
             int rowIndex = uniform_discr(1, 7);
             tripTracker = new ActivityTrackerTrips(
-                    energyModel.p_truckTripsCsv,
+                    energyModel.truckTripsCsv,
                     rowIndex,
                     timeParameters,
-                    energyModel.p_timeVariables
+                    energyModel.timeVariables
             );
         } else if (assetType == OL_EnergyAssetType.PETROLEUM_FUEL_VAN
                 || assetType == OL_EnergyAssetType.ELECTRIC_VAN
@@ -1190,10 +1190,10 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             // Truck trip CSV (used for vans) has 7 valid rows.
             int rowIndex = uniform_discr(1, 7);
             tripTracker = new ActivityTrackerTrips(
-                    energyModel.p_truckTripsCsv,
+                    energyModel.truckTripsCsv,
                     rowIndex,
                     timeParameters,
-                    energyModel.p_timeVariables
+                    energyModel.timeVariables
             );
             // Wat gebeurt hier???
             tripTracker.setAnnualDistance_km(30_000);
@@ -1208,10 +1208,10 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
                 rowIndex = uniform_discr(0, 200);
             }
             tripTracker = new ActivityTrackerTrips(
-                    energyModel.p_householdTripsCsv,
+                    energyModel.householdTripsCsv,
                     rowIndex,
                     timeParameters,
-                    energyModel.p_timeVariables
+                    energyModel.timeVariables
             );
         } else {
             throw new RuntimeException("Trying to get a new trip tracker for an unsupported vehicle type");
@@ -1221,29 +1221,29 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     void connectToEAFixed(EAFixed j_ea, TimeParameters timeParameters) {
-        c_fixedAssets.add(j_ea);
+        fixedAssets.add(j_ea);
 
         if (j_ea instanceof EAFuelVehicle fuelVehicle) {
-            c_vehicleAssets.add(fuelVehicle);
+            vehicleAssets.add(fuelVehicle);
 
             if (fuelVehicle.getEnergyCarrierConsumed() == OL_EnergyCarriers.PETROLEUM_FUEL) {
-                c_petroleumFuelVehicles.add(fuelVehicle);
+                petroleumFuelVehicles.add(fuelVehicle);
             } else if (fuelVehicle.getEnergyCarrierConsumed() == OL_EnergyCarriers.HYDROGEN) {
-                c_hydrogenVehicles.add(fuelVehicle);
+                hydrogenVehicles.add(fuelVehicle);
             } else {
                 traceln("Warning! connectToEAFixed found a fuelVehicle with unknown energy carrier.");
             }
             // Connect triptracker that belongs to the vehicle
             connectTripTracker(fuelVehicle, timeParameters);
         } else if (j_ea instanceof EAProfile profileAsset) {
-            c_profileAssets.add(profileAsset);
+            profileAssets.add(profileAsset);
             if (profileAsset.getAssetFlowCategory() == OL_AssetFlowCategories.hotWaterConsumption_kW) {
-                p_DHWAsset = profileAsset;
+                domesticHotWaterAsset = profileAsset;
             }
             if (profileAsset instanceof EAConsumption consumptionAsset) {
-                c_consumptionAssets.add(consumptionAsset);
+                consumptionAssets.add(consumptionAsset);
             } else if (profileAsset instanceof EAProduction productionAsset) {
-                c_productionAssets.add(productionAsset);
+                productionAssets.add(productionAsset);
             } else if (profileAsset instanceof EAPetroleumFuelTractor tractor) {
             }
         } else {
@@ -1252,98 +1252,98 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     }
 
     public void checkConfiguration() {
-        if (c_flexAssets.size() > 0) {
-            if (p_energyManagement != null) {
-                p_energyManagement.checkConfiguration(c_flexAssets);
+        if (flexAssets.size() > 0) {
+            if (energyManagement != null) {
+                energyManagement.checkConfiguration(flexAssets);
             } else {
-                throw new RuntimeException("GC: " + p_gridConnectionID + " has flex assets, without an EMS");
+                throw new RuntimeException("GC: " + gridConnectionID + " has flex assets, without an EMS");
             }
         }
     }
 
     void removeTheEAFixed(EAFixed j_ea) {
-        c_fixedAssets.remove(j_ea);
+        fixedAssets.remove(j_ea);
 
         if (j_ea instanceof EAFuelVehicle fuelVehicle) {
-            c_vehicleAssets.remove(fuelVehicle);
+            vehicleAssets.remove(fuelVehicle);
 
             if (fuelVehicle.getEnergyCarrierConsumed() == OL_EnergyCarriers.PETROLEUM_FUEL) {
-                c_petroleumFuelVehicles.remove(fuelVehicle);
+                petroleumFuelVehicles.remove(fuelVehicle);
             } else if (fuelVehicle.getEnergyCarrierConsumed() == OL_EnergyCarriers.HYDROGEN) {
-                c_hydrogenVehicles.remove(fuelVehicle);
+                hydrogenVehicles.remove(fuelVehicle);
             } else {
                 traceln("Warning! removeTheEAFixed found a fuelVehicle with unknown energy carrier.");
             }
 
             ActivityTrackerTrips tripTracker = fuelVehicle.getTripTracker();
-            c_tripTrackers.remove(tripTracker);
+            tripTrackers.remove(tripTracker);
             fuelVehicle.setTripTracker(null);
         } else if (j_ea instanceof EAProfile profileAsset) {
-            c_profileAssets.remove(profileAsset);
+            profileAssets.remove(profileAsset);
             if (profileAsset.getAssetFlowCategory() == OL_AssetFlowCategories.hotWaterConsumption_kW) {
-                p_DHWAsset = null;
+                domesticHotWaterAsset = null;
             }
             if (profileAsset instanceof EAConsumption consumptionAsset) {
-                c_consumptionAssets.remove(consumptionAsset);
+                consumptionAssets.remove(consumptionAsset);
             } else if (profileAsset instanceof EAProduction productionAsset) {
-                c_productionAssets.remove(productionAsset);
+                productionAssets.remove(productionAsset);
             }
         }
     }
 
     void removeTheEAFlex(EAFlex j_ea) {
-        c_flexAssets.remove(j_ea);
+        flexAssets.remove(j_ea);
 
         if (j_ea instanceof EAElectricVehicle ev) {
-            c_vehicleAssets.remove(ev);
-            c_electricVehicles.remove(ev);
-            energyModel.c_EVs.remove(ev);
-            if (p_chargePoint.isRegistered(ev)) {
-                p_chargePoint.deregisterChargingRequest(ev);
+            vehicleAssets.remove(ev);
+            electricVehicles.remove(ev);
+            energyModel.electricVehicles.remove(ev);
+            if (chargePoint.isRegistered(ev)) {
+                chargePoint.deregisterChargingRequest(ev);
             }
             ActivityTrackerTrips tripTracker = ev.getTripTracker();
-            c_tripTrackers.remove(tripTracker);
+            tripTrackers.remove(tripTracker);
             ev.setTripTracker(null);
         } else if (j_ea instanceof EAChargingSession chargeSession) {
-            c_chargingSessions.remove(chargeSession);
-            if (p_chargePoint.isRegistered(chargeSession)) {
-                p_chargePoint.deregisterChargingRequest(chargeSession);
+            chargingSessions.remove(chargeSession);
+            if (chargePoint.isRegistered(chargeSession)) {
+                chargePoint.deregisterChargingRequest(chargeSession);
             }
         } else if (j_ea instanceof EAConversion) {
-            c_conversionAssets.remove((EAConversion) j_ea);
+            conversionAssets.remove((EAConversion) j_ea);
             // Check if heating asset
             if (j_ea instanceof I_HeatingAsset) {
-                c_heatingAssets.remove(j_ea);
+                heatingAssets.remove(j_ea);
                 // Special Heating Assets
                 if (j_ea instanceof EAConversionHeatPump) {
-                    energyModel.c_ambientDependentAssets.remove(j_ea);
+                    energyModel.ambientDependentAssets.remove(j_ea);
                 } else if (j_ea instanceof EAConversionGasCHP) {
                 }
             } else if (j_ea.getEAType() == OL_EnergyAssetType.GAS_HOB
                     || j_ea.getEAType() == OL_EnergyAssetType.ELECTRIC_HOB) {
-                p_cookingTracker = null;
+                cookingTracker = null;
             } else if (j_ea instanceof EAConversionElectrolyser) {
             } else if (j_ea instanceof EAConversionAirConditioner) {
-                p_airco = null;
-                energyModel.c_ambientDependentAssets.remove(j_ea);
+                airConditioner = null;
+                energyModel.ambientDependentAssets.remove(j_ea);
             }
         } else if (j_ea instanceof EAStorage) {
-            c_storageAssets.remove((EAStorage) j_ea);
-            energyModel.c_storageAssets.remove((EAStorage) j_ea);
+            storageAssets.remove((EAStorage) j_ea);
+            energyModel.storageAssets.remove((EAStorage) j_ea);
             if (j_ea instanceof EAStorageHeat) {
-                energyModel.c_ambientDependentAssets.remove(j_ea);
+                energyModel.ambientDependentAssets.remove(j_ea);
                 if (j_ea.getEAType() == OL_EnergyAssetType.BUILDINGTHERMALS) {
-                    p_BuildingThermalAsset = null;
+                    buildingThermalAsset = null;
                 } else {
-                    p_heatBuffer = null;
+                    heatBuffer = null;
                 }
             } else if (j_ea instanceof EAStorageGas) {
-                p_gasBuffer = null;
+                gasBuffer = null;
             } else if (j_ea instanceof EAStorageElectric) {
-                p_batteryAsset = null;
+                batteryAsset = null;
             }
         } else if (j_ea instanceof EAFlexProfile flexProfileAsset) {
-            c_flexProfileAssets.remove(flexProfileAsset);
+            flexProfileAssets.remove(flexProfileAsset);
         }
     }
 
@@ -1357,24 +1357,24 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             OL_EnergyAssetType assetType = ((EA) vehicle).getEAType();
             tripTracker = getNewTripTracker(assetType, timeParameters);
             vehicle.setTripTracker(tripTracker);
-            tripTracker.prepareNextActivity(vehicle, energyModel.p_timeVariables, p_chargePoint);
+            tripTracker.prepareNextActivity(vehicle, energyModel.timeVariables, chargePoint);
         } else if (vehicle.getAvailability() && vehicle instanceof EAElectricVehicle ev) {
             // EAElectricVehicle that already has triptracker, but still needs to prepare next trip
             // to determine chargedeadline.
-            tripTracker.prepareNextActivity(vehicle, energyModel.p_timeVariables, p_chargePoint);
+            tripTracker.prepareNextActivity(vehicle, energyModel.timeVariables, chargePoint);
         }
-        c_tripTrackers.add(tripTracker);
+        tripTrackers.add(tripTracker);
     }
 
     public void removeExternalAssetManagement(Class<? extends I_AssetManagement> assetManagementInterfaceType) {
-        if (this.p_energyManagement != null) {
-            this.p_energyManagement.removeExternalAssetManagement(assetManagementInterfaceType);
+        if (this.energyManagement != null) {
+            this.energyManagement.removeExternalAssetManagement(assetManagementInterfaceType);
         }
     }
 
     public boolean isAssetManagementActive(Class<? extends I_AssetManagement> assetManagementInterfaceType) {
-        if (this.p_energyManagement != null) {
-            return this.p_energyManagement.isAssetManagementActive(assetManagementInterfaceType);
+        if (this.energyManagement != null) {
+            return this.energyManagement.isAssetManagementActive(assetManagementInterfaceType);
         } else {
             return false;
         }
@@ -1407,28 +1407,28 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         int numberOfTimeSteps = roundToInt(timeWindow_h / timeParameters.getTimeStep_h());
         double[] nettoBalance_kW = new double[numberOfTimeSteps];
 
-        if (!v_isActive) {
+        if (!isActive) {
             return nettoBalance_kW;
         }
         // Default profiles
         for (EAProfile electricityProfile :
-                findAll(c_profileAssets, profile -> profile.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)) {
+                findAll(profileAssets, profile -> profile.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)) {
             nettoBalance_kW = LUXMath.addArrays(
                     nettoBalance_kW,
                     electricityProfile.getForecast_kW(forecastStartTime_h, forecastEndTime_h)
             );
         }
         if (getExternalAssetManagement(I_FlexProfileManagement.class) instanceof FlexProfileManagementDefault) {
-            for (EAFlexProfile electricityFlexProfile : findAll(c_flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)) {
+            for (EAFlexProfile electricityFlexProfile : findAll(flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.ELECTRICITY)) {
                 nettoBalance_kW = LUXMath.addArrays(nettoBalance_kW, electricityFlexProfile.getForecast_kW(forecastStartTime_h, forecastEndTime_h));
             }
         }
 
-        List<I_ProfileAsset> heatProfiles = new ArrayList<>(findAll(c_profileAssets, profile -> profile.getEnergyCarrier() == OL_EnergyCarriers.HEAT
+        List<I_ProfileAsset> heatProfiles = new ArrayList<>(findAll(profileAssets, profile -> profile.getEnergyCarrier() == OL_EnergyCarriers.HEAT
                 && profile.getEAType() != OL_EnergyAssetType.PHOTOTHERMAL));
         // Default controlled flexprofiles are played unshifted, so they are as fixed as the default profiles.
         if (getExternalAssetManagement(I_FlexProfileManagement.class) instanceof FlexProfileManagementDefault) {
-            heatProfiles.addAll(findAll(c_flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.HEAT));
+            heatProfiles.addAll(findAll(flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.HEAT));
         }
         // -> Need to subtract photo thermal from hot water demand and throw away the remaining pt (?),
         // and what about a (hot water) buffer ?
@@ -1439,7 +1439,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         // OL_GridConnectionHeatingType.ELECTRIC_HEATER) && !getHeatingTypeIsGhost()) {
         if (heatProfiles.size() > 0
                 && (getCurrentHeatingType() == OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
-                || c_heatingAssets.get(0) instanceof EAConversionElectricHeater)
+                || heatingAssets.get(0) instanceof EAConversionElectricHeater)
                 && !getHeatingTypeIsGhost()) {
             double[] heatPower_kW = new double[numberOfTimeSteps];
             // Calculate heat profile
@@ -1451,13 +1451,13 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
             }
             // Calculate the actual power the heating asset would use (by calculating the efficiency) and
             // add to nettoBalance_kW
-            EAConversion heatingAsset = c_heatingAssets.get(0);
+            EAConversion heatingAsset = heatingAssets.get(0);
             double[] invEfficiency = new double[numberOfTimeSteps];
             if (heatingAsset instanceof EAConversionElectricHeater electricHeater) {
                 Arrays.fill(invEfficiency, 1.0 / electricHeater.getEta_r());
             } else if (heatingAsset instanceof EAConversionHeatPump heatPump) {
                 // Todo -> Make work for other ambient temp types!
-                ProfilePointer ambientTemperatures = this.energyModel.pp_ambientTemperature_degC;
+                ProfilePointer ambientTemperatures = this.energyModel.ambientTemperatureProfilePointer_degC;
                 for (int i = 0; i < numberOfTimeSteps; i++) {
                     invEfficiency[i] = 1.0 / heatPump.calculateCoefficientOfPerformance(
                             heatPump.getOutputTemperature_degC(),
@@ -1479,12 +1479,12 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         int numberOfTimeSteps = roundToInt(timeWindow_h / timeParameters.getTimeStep_h());
         double[] nettoBalance_kW = new double[numberOfTimeSteps];
 
-        if (!v_isActive) {
+        if (!isActive) {
             return nettoBalance_kW;
         }
         // Default profiles
         for (EAProfile heatProfile :
-                findAll(c_profileAssets, profile -> profile.getEnergyCarrier() == OL_EnergyCarriers.HEAT)) {
+                findAll(profileAssets, profile -> profile.getEnergyCarrier() == OL_EnergyCarriers.HEAT)) {
             nettoBalance_kW = LUXMath.addArrays(
                     nettoBalance_kW,
                     heatProfile.getForecast_kW(forecastStartTime_h, forecastEndTime_h)
@@ -1493,7 +1493,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
         // Default controlled flexprofiles
         if (getExternalAssetManagement(I_FlexProfileManagement.class) instanceof FlexProfileManagementDefault) {
             for (EAFlexProfile heatFlexProfile :
-                    findAll(c_flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.HEAT)) {
+                    findAll(flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.HEAT)) {
                 nettoBalance_kW = LUXMath.addArrays(
                         nettoBalance_kW,
                         heatFlexProfile.getForecast_kW(forecastStartTime_h, forecastEndTime_h)

@@ -55,12 +55,12 @@ public class CustomWindfarmAddButton implements I_InputDefDrawOnMapImplementatio
                 GCEnergyProduction.class,
                 id,
                 OWNER,
-                gn.p_gridNodeID,
+                gn.gridNodeID,
                 null
         );
 
-        windpark.v_liveConnectionMetaData.setCapacities_kW(0.0, DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW);
-        windpark.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
+        windpark.liveConnectionMetaData.setCapacities_kW(0.0, DEFAULT_CAPACITY_KW, DEFAULT_CAPACITY_KW);
+        windpark.liveConnectionMetaData.setCapacitiesKnown(true, true, true);
 
         new EAProduction(
                 windpark,
@@ -68,8 +68,8 @@ public class CustomWindfarmAddButton implements I_InputDefDrawOnMapImplementatio
                 "Custom Windpark",
                 OL_EnergyCarriers.ELECTRICITY,
                 DEFAULT_CAPACITY_KW,
-                energyModel.p_timeParameters,
-                energyModel.pp_windProduction_fr
+                energyModel.timeParameters,
+                energyModel.windProductionProfilePointer_fr
         );
 
         GISObject area = CustomGcUtil.createAndLinkGisObject(

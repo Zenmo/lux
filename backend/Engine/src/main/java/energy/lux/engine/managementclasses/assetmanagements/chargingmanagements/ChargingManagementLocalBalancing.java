@@ -19,10 +19,10 @@ public class ChargingManagementLocalBalancing implements I_ChargingManagement {
     private TimeParameters timeParameters;
     private OL_ChargingAttitude activeChargingType = OL_ChargingAttitude.BALANCE_LOCAL;
     private double filterTimeScale_h = 5 * 24;
-    private double filterDiffGain_r;
+    private double filterDifferenceGain_r;
     private double initialValueGCdemandLowPassed_kW = 0.5;
     private double GCdemandLowPassed_kW = this.initialValueGCdemandLowPassed_kW;
-    private boolean V2GActive = false;
+    private boolean v2gActive = false;
     // Stored
     private double storedGCdemandLowPassed_kW;
 
@@ -35,7 +35,7 @@ public class ChargingManagementLocalBalancing implements I_ChargingManagement {
     public ChargingManagementLocalBalancing(GridConnection gc, TimeParameters timeParameters) {
         this.gc = gc;
         this.timeParameters = timeParameters;
-        this.filterDiffGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
+        this.filterDifferenceGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
     }
 
     public OL_ChargingAttitude getCurrentChargingType() {
@@ -43,17 +43,17 @@ public class ChargingManagementLocalBalancing implements I_ChargingManagement {
     }
 
     public void setV2GActive(boolean activateV2G) {
-        this.V2GActive = activateV2G;
-        this.gc.c_electricVehicles.forEach(
+        this.v2gActive = activateV2G;
+        this.gc.electricVehicles.forEach(
                 // NEEDED TO HAVE EV ASSET IN CORRECT assetFlowCatagory
         ev -> ev.setV2GActive(activateV2G));
-        this.gc.c_chargingSessions.forEach(
+        this.gc.chargingSessions.forEach(
                 // NEEDED TO HAVE CS ASSET IN CORRECT assetFlowCatagory
         cs -> cs.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {
-        return this.V2GActive;
+        return this.v2gActive;
     }
 
     public boolean supportsV2G() {
@@ -84,12 +84,12 @@ public class ChargingManagementLocalBalancing implements I_ChargingManagement {
      * leave too little time to charge for the next trip is raised.
      */
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-        double t_h = timeVariables.getT_h();
+        double t_h = timeVariables.getTime_h();
         double timeStep_h = timeParameters.getTimeStep_h();
         // Use current GC-load (so without EV charging!) as an 'equivalent price' signal, and use EV
         // battery flexibility to make local load flatter.
-        double currentBalanceBeforeEV_kW = gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
-        GCdemandLowPassed_kW += (currentBalanceBeforeEV_kW - GCdemandLowPassed_kW) * filterDiffGain_r;
+        double currentBalanceBeforeEV_kW = gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
+        GCdemandLowPassed_kW += (currentBalanceBeforeEV_kW - GCdemandLowPassed_kW) * filterDifferenceGain_r;
 
         // 'Optimal' value depends on the relative magnitude of the peaks/dips in the GCdemand-before-EV compared to
         // the total charging volume. Too high flexgain could quickly 'drain' flexiblity, too small would mean that
@@ -114,7 +114,7 @@ public class ChargingManagementLocalBalancing implements I_ChargingManagement {
                     + (GCdemandLowPassed_kW - currentBalanceBeforeEV_kW)
                     * shareOfLocalBalance_r * min(1, max(0, remainingFlexTime_h) * flexGain_r_manual);
 
-            boolean canDischarge = this.V2GActive
+            boolean canDischarge = this.v2gActive
                     && chargePoint.getV2GCapable()
                     && chargingRequest.getV2GCapable()
                     && remainingFlexTime_h > 1;

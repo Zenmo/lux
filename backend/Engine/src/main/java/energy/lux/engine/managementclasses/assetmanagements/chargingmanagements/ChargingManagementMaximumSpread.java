@@ -14,7 +14,7 @@ public class ChargingManagementMaximumSpread implements I_ChargingManagement {
     private GridConnection gc;
     private TimeParameters timeParameters;
     private OL_ChargingAttitude activeChargingType = OL_ChargingAttitude.BALANCE_GRID;
-    private boolean V2GActive = false;
+    private boolean v2gActive = false;
 
     /**
      * Default constructor
@@ -33,7 +33,7 @@ public class ChargingManagementMaximumSpread implements I_ChargingManagement {
      * 
      */
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-    	double t_h = timeVariables.getT_h();
+    	double t_h = timeVariables.getTime_h();
     	
     	for (I_ChargingRequest chargeRequest : chargePoint.getCurrentActiveChargingRequests()) {
     		chargePoint.charge(chargeRequest, chargeRequest.getRemainingAverageChargingDemand_kW(t_h), timeVariables, gc);
@@ -47,7 +47,7 @@ public class ChargingManagementMaximumSpread implements I_ChargingManagement {
 	}
 	
 	public boolean getV2GActive() {
-		return this.V2GActive;
+		return this.v2gActive;
 	}
 
 	public boolean supportsV2G() {

@@ -26,9 +26,9 @@ public class BatteryManagementPeakShaving implements I_BatteryManagement {
     private Agent target = gc;
     private OL_ResultScope targetType = OL_ResultScope.GRIDCONNECTION;
     // Parameters used:
-    private double SOC_setpoint_fr = 0.5;
+    private double stateOfChargeSetpoint_fr = 0.5;
     // If there are no other influences such as vehicles or production the battery will aim
-    // for this SOC_fr
+    // for this stateOfCharge_fr
     private double feedbackGain_fr = 1.5;
 
     // This parameter determines how strongly to aim for the SOC setpoint
@@ -49,7 +49,7 @@ public class BatteryManagementPeakShaving implements I_BatteryManagement {
 
     public BatteryManagementPeakShaving(GridConnection gc, double SOC_setpoint_fr, double feedbackGain_fr) {
         this.gc = gc;
-        this.SOC_setpoint_fr = SOC_setpoint_fr;
+        this.stateOfChargeSetpoint_fr = SOC_setpoint_fr;
         this.feedbackGain_fr = feedbackGain_fr;
         if (gc instanceof GCGridBattery) {
             target = null;
@@ -101,14 +101,14 @@ public class BatteryManagementPeakShaving implements I_BatteryManagement {
      * capacity of the GC into account and prevent any peaks when they occur.
      */
     public void manageBattery(TimeVariables timeVariables) {
-        if (gc.p_batteryAsset != null && gc.p_batteryAsset.getStorageCapacity_kWh() > 0) {
+        if (gc.batteryAsset != null && gc.batteryAsset.getStorageCapacity_kWh() > 0) {
             if (this.target == null) {
-                gc.updateFlexAssetFlows(gc.p_batteryAsset, 0.0, timeVariables);
+                gc.updateFlexAssetFlows(gc.batteryAsset, 0.0, timeVariables);
                 return;
             }
-            double feedbackGain_kWpSOC = feedbackGain_fr * gc.p_batteryAsset.getCapacityElectric_kW();
+            double feedbackGain_kWpSOC = feedbackGain_fr * gc.batteryAsset.getCapacityElectric_kW();
             double chargeSetpoint_kW =
-                    (SOC_setpoint_fr - gc.p_batteryAsset.getCurrentStateOfCharge_fr()) * feedbackGain_kWpSOC;
+                    (stateOfChargeSetpoint_fr - gc.batteryAsset.getCurrentStateOfCharge_fr()) * feedbackGain_kWpSOC;
             // Try to stay within the target connection capacity
             double v_allowedDeliveryCapacity_kW = getDeliveryCapacity_kW();
             double v_allowedFeedinCapacity_kW = getFeedinCapacity_kW();
@@ -128,8 +128,8 @@ public class BatteryManagementPeakShaving implements I_BatteryManagement {
             );
 
             gc.updateFlexAssetFlows(
-                    gc.p_batteryAsset,
-                    chargeSetpoint_kW / gc.p_batteryAsset.getCapacityElectric_kW(),
+                    gc.batteryAsset,
+                    chargeSetpoint_kW / gc.batteryAsset.getCapacityElectric_kW(),
                     timeVariables
             );
         }
@@ -149,14 +149,14 @@ public class BatteryManagementPeakShaving implements I_BatteryManagement {
     private double getDeliveryCapacity_kW() {
         switch (targetType) {
             case GRIDCONNECTION:
-                return gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
+                return gc.liveConnectionMetaData.getContractedDeliveryCapacity_kW();
             case GRIDNODE:
-                return ((GridNode) target).p_capacity_kW;
+                return ((GridNode) target).capacity_kW;
             case ENERGYCOOP:
-                return ((EnergyCoop) target).v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
+                return ((EnergyCoop) target).liveConnectionMetaData.getContractedDeliveryCapacity_kW();
             default:
                 throw new RuntimeException(
-                        "Was not able to find the delivery capacity of the target of the battery in GridConnection: " + gc.p_gridConnectionID
+                        "Was not able to find the delivery capacity of the target of the battery in GridConnection: " + gc.gridConnectionID
                 );
         }
     }
@@ -164,14 +164,14 @@ public class BatteryManagementPeakShaving implements I_BatteryManagement {
     private double getFeedinCapacity_kW() {
         switch (targetType) {
             case GRIDCONNECTION:
-                return gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
+                return gc.liveConnectionMetaData.getContractedFeedinCapacity_kW();
             case GRIDNODE:
-                return ((GridNode) target).p_capacity_kW;
+                return ((GridNode) target).capacity_kW;
             case ENERGYCOOP:
-                return ((EnergyCoop) target).v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
+                return ((EnergyCoop) target).liveConnectionMetaData.getContractedFeedinCapacity_kW();
             default:
                 throw new RuntimeException(
-                        "Was not able to find the feedin capacity of the target of the battery in GridConnection: " + gc.p_gridConnectionID
+                        "Was not able to find the feedin capacity of the target of the battery in GridConnection: " + gc.gridConnectionID
                 );
         }
     }
@@ -179,19 +179,19 @@ public class BatteryManagementPeakShaving implements I_BatteryManagement {
     private double getBalanceElectricity_kW() {
         switch (targetType) {
             case GRIDCONNECTION:
-                return gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
+                return gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
             case GRIDNODE:
-                return ((GridNode) target).v_currentLoad_kW - gc.p_batteryAsset
+                return ((GridNode) target).currentLoad_kW - gc.batteryAsset
                     .getLastFlows()
                     .get(OL_EnergyCarriers.ELECTRICITY);
             case ENERGYCOOP:
-                return ((EnergyCoop) target).fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - gc.p_batteryAsset
+                return ((EnergyCoop) target).currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - gc.batteryAsset
                     .getLastFlows()
                     .get(OL_EnergyCarriers.ELECTRICITY);
             default:
                 throw new RuntimeException(
                         "Was not able to find the electricity balance of the target of the battery in GridConnection: "
-                        + gc.p_gridConnectionID
+                        + gc.gridConnectionID
                 );
         }
     }

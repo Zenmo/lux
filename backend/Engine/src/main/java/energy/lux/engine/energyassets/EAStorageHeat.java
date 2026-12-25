@@ -23,14 +23,14 @@ public class EAStorageHeat extends EAStorage {
     protected double temperature_degC;
     protected double temperatureStored_degC;
     protected double initialTemperature_degC;
-    protected double minTemperature_degC;
-    protected double maxTemperature_degC;
+    protected double minimumTemperature_degC;
+    protected double maximumTemperature_degC;
     private double setTemperature_degC;
     protected double heatCapacity_JpK;
     protected double ambientTemperature_degC;
     protected double ambientEnergyAbsorbed_kWh = 0;
     protected double ambientEnergyAbsorbedStored_kWh = 0;
-    protected OL_AmbientTempType ambientTempType;
+    protected OL_AmbientTempType ambientTemperatureType;
     // Secureing updates
     private boolean updateAmbientTemperatureHasBeenCalled = false;
 
@@ -63,31 +63,31 @@ public class EAStorageHeat extends EAStorage {
         this.lossFactor_WpK = lossFactor_WpK;
         this.temperature_degC = initialTemperature_degC;
         this.initialTemperature_degC = initialTemperature_degC;
-        this.minTemperature_degC = minTemperature_degC;
-        this.maxTemperature_degC = maxTemperature_degC;
+        this.minimumTemperature_degC = minTemperature_degC;
+        this.maximumTemperature_degC = maxTemperature_degC;
         this.setTemperature_degC = setTemperature_degC;
 
         if (maxTemperature_degC <= minTemperature_degC) {
             throw new IllegalArgumentException(
-                    "Heatbuffer maxTemperature_degC (" + maxTemperature_degC
-                    + ") must be greater than minTemperature_degC (" + minTemperature_degC + ")."
+                    "Heatbuffer maximumTemperature_degC (" + maxTemperature_degC
+                    + ") must be greater than minimumTemperature_degC (" + minTemperature_degC + ")."
             );
         }
-        if (this.initialTemperature_degC > this.maxTemperature_degC
-                || this.initialTemperature_degC < this.minTemperature_degC) {
+        if (this.initialTemperature_degC > this.maximumTemperature_degC
+                || this.initialTemperature_degC < this.minimumTemperature_degC) {
             new RuntimeException(
                     "Heatbuffer initial temperature is not within the defined min/max temperature limits of the buffer"
             );
         }
-        if (this.setTemperature_degC > this.maxTemperature_degC
-                || this.setTemperature_degC < this.minTemperature_degC) {
+        if (this.setTemperature_degC > this.maximumTemperature_degC
+                || this.setTemperature_degC < this.minimumTemperature_degC) {
             new RuntimeException(
                     "Heatbuffer set temperature is not within the defined min/max temperature limits of the buffer"
             );
         }
 
         this.heatCapacity_JpK = heatCapacity_JpK;
-        this.ambientTempType = ambientTempType;
+        this.ambientTemperatureType = ambientTempType;
         this.storageCapacity_kWh = (maxTemperature_degC - minTemperature_degC) * heatCapacity_JpK / 3.6e+6;
         this.stateOfCharge_fr = ((initialTemperature_degC - minTemperature_degC) / (maxTemperature_degC - minTemperature_degC));
         this.activeProductionEnergyCarriers.add(OL_EnergyCarriers.HEAT);
@@ -96,7 +96,7 @@ public class EAStorageHeat extends EAStorage {
     }
 
     public double calculateLoss_kW() {
-        if (ambientTempType != OL_AmbientTempType.FIXED && !this.updateAmbientTemperatureHasBeenCalled) {
+        if (ambientTemperatureType != OL_AmbientTempType.FIXED && !this.updateAmbientTemperatureHasBeenCalled) {
             new RuntimeException(
                     "Ambient temperature has not been updated for the heat storage asset, make sure to call "
                     + "the updateAmbientTemperature() method while using a heat storage"
@@ -155,9 +155,9 @@ public class EAStorageHeat extends EAStorage {
             .getTimeStep_h();
         updateStateOfCharge(deltaEnergy_kWh);
 
-        if (this.temperature_degC > this.maxTemperature_degC) {
+        if (this.temperature_degC > this.maximumTemperature_degC) {
             traceln("Warning!! Heat storage temperature too high! Strorage asset: %s", this);
-        } else if (this.temperature_degC < this.minTemperature_degC) {
+        } else if (this.temperature_degC < this.minimumTemperature_degC) {
             traceln("Warning!! Heat storage temperature too low! Strorage asset: %s", this);
         }
 
@@ -204,11 +204,11 @@ public class EAStorageHeat extends EAStorage {
                 + "stateOfCharge_fr = "
                 + this.stateOfCharge_fr
                 + " "
-                + "minTemperature_degC = "
-                + this.minTemperature_degC
+                + "minimumTemperature_degC = "
+                + this.minimumTemperature_degC
                 + " "
-                + "maxTemperature_degC = "
-                + this.maxTemperature_degC
+                + "maximumTemperature_degC = "
+                + this.maximumTemperature_degC
                 + " "
                 + "setTemperature_degC = "
                 + this.setTemperature_degC
@@ -236,11 +236,11 @@ public class EAStorageHeat extends EAStorage {
     }
 
     public double getMinimumTemperature_degC() {
-        return minTemperature_degC;
+        return minimumTemperature_degC;
     }
 
     public double getMaximumTemperature_degC() {
-        return maxTemperature_degC;
+        return maximumTemperature_degC;
     }
 
     public double getCapacityHeat_kW() {
@@ -264,15 +264,15 @@ public class EAStorageHeat extends EAStorage {
     }
 
     public OL_AmbientTempType getAmbientTemperatureType() {
-        return this.ambientTempType;
+        return this.ambientTemperatureType;
     }
 
     public double getStartingHeatStorageHeat_kWh() {
-        return (this.initialTemperature_degC - this.minTemperature_degC) * heatCapacity_JpK / 3.6e6;
+        return (this.initialTemperature_degC - this.minimumTemperature_degC) * heatCapacity_JpK / 3.6e6;
     }
 
     public double getRemainingHeatStorageHeat_kWh() {
-        return (this.temperature_degC - this.minTemperature_degC) * heatCapacity_JpK / 3.6e6;
+        return (this.temperature_degC - this.minimumTemperature_degC) * heatCapacity_JpK / 3.6e6;
     }
 
     public void updateAmbientTemperature(double currentAmbientTemperature_degC) {
@@ -286,7 +286,7 @@ public class EAStorageHeat extends EAStorage {
     }
 
     private double computeStateOfCharge_fr(double temp_degC) {
-        return (temp_degC - minTemperature_degC) / (maxTemperature_degC - minTemperature_degC);
+        return (temp_degC - minimumTemperature_degC) / (maximumTemperature_degC - minimumTemperature_degC);
     }
 
     @Override

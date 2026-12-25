@@ -29,10 +29,10 @@ public final class GridImpactLayer {
 
     private static Double sumOf(GISObject building, boolean original, ToDoubleFunction<RapidRunData> peakOf) {
         Double total_kW = null;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
             RapidRunData current = gridConnection.getRapidRunData();
-            RapidRunData before = gridConnection.v_originalRapidRunData;
-            if (!gridConnection.v_isActive || current == null || before == null) {
+            RapidRunData before = gridConnection.originalRapidRunData;
+            if (!gridConnection.isActive || current == null || before == null) {
                 continue;
             }
             double currentPeak_kW = peakOf.applyAsDouble(current);

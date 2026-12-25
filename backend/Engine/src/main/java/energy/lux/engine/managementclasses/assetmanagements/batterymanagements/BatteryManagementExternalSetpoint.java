@@ -31,10 +31,10 @@ public class BatteryManagementExternalSetpoint implements I_BatteryManagement {
     }
 
     public double setChargeSetpoint_kW(double chargeSetpoint_kW) {
-        if (gc.p_batteryAsset != null) {
+        if (gc.batteryAsset != null) {
             this.currentChargeSetpoint_kW = max(
-                    min(chargeSetpoint_kW, gc.p_batteryAsset.getMaximumChargePower_kW()),
-                    -gc.p_batteryAsset.getMaximumDischargePower_kW()
+                    min(chargeSetpoint_kW, gc.batteryAsset.getMaximumChargePower_kW()),
+                    -gc.batteryAsset.getMaximumDischargePower_kW()
             );
         } else {
             this.currentChargeSetpoint_kW = 0.0;
@@ -47,11 +47,11 @@ public class BatteryManagementExternalSetpoint implements I_BatteryManagement {
     }
 
     public void manageBattery(TimeVariables timeVariables) {
-        if (gc.p_batteryAsset != null && gc.p_batteryAsset.getStorageCapacity_kWh() > 0) {
+        if (gc.batteryAsset != null && gc.batteryAsset.getStorageCapacity_kWh() > 0) {
             // Manage the battery with the set charge setpoint
             gc.updateFlexAssetFlows(
-                    gc.p_batteryAsset,
-                    this.currentChargeSetpoint_kW / gc.p_batteryAsset.getCapacityElectric_kW(),
+                    gc.batteryAsset,
+                    this.currentChargeSetpoint_kW / gc.batteryAsset.getCapacityElectric_kW(),
                     timeVariables
             );
             // Reset the value again.

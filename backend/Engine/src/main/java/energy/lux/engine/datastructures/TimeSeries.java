@@ -25,10 +25,10 @@ public class TimeSeries implements Serializable {
     private double signalResolution_h = 0.25;
     private double timeStep_h = 0.25;
     private double sampleWeight = timeStep_h / signalResolution_h;
-    private double max = 0;
-    private double min = 0;
-    private int numStepsAdded = 0;
-    private int numStepsAddedThisEntry = 0;
+    private double maximum = 0;
+    private double minimum = 0;
+    private int numberOfStepsAdded = 0;
+    private int numberOfStepsAddedThisEntry = 0;
 
     // Used when signal resolution is different from the timestep
     /**
@@ -62,9 +62,9 @@ public class TimeSeries implements Serializable {
     }
 
     public void reset() {
-        numStepsAdded = 0;
-        max = 0;
-        min = 0;
+        numberOfStepsAdded = 0;
+        maximum = 0;
+        minimum = 0;
         timeSeries = new double[(int) Math.round(duration_h / signalResolution_h)];
     }
 
@@ -72,27 +72,27 @@ public class TimeSeries implements Serializable {
         TimeSeries ts = new TimeSeries(this.signalResolution_h, this.duration_h);
         ts.timeStep_h = this.timeStep_h;
         ts.timeSeries = this.timeSeries.clone();
-        ts.max = this.max;
-        ts.min = this.min;
-        ts.numStepsAdded = this.numStepsAdded;
-        ts.numStepsAddedThisEntry = this.numStepsAddedThisEntry;
+        ts.maximum = this.maximum;
+        ts.minimum = this.minimum;
+        ts.numberOfStepsAdded = this.numberOfStepsAdded;
+        ts.numberOfStepsAddedThisEntry = this.numberOfStepsAddedThisEntry;
         return ts;
     }
 
     public void addStep(double value) {
-        this.timeSeries[this.numStepsAdded] += value * sampleWeight;
+        this.timeSeries[this.numberOfStepsAdded] += value * sampleWeight;
 
-        if (value > max) {
-            max = value;
+        if (value > maximum) {
+            maximum = value;
         }
-        if (value < min) {
-            min = value;
+        if (value < minimum) {
+            minimum = value;
         }
 
-        this.numStepsAddedThisEntry++;
-        if (this.numStepsAddedThisEntry == roundToInt(this.signalResolution_h / this.timeStep_h)) {
-            this.numStepsAddedThisEntry = 0;
-            this.numStepsAdded++;
+        this.numberOfStepsAddedThisEntry++;
+        if (this.numberOfStepsAddedThisEntry == roundToInt(this.signalResolution_h / this.timeStep_h)) {
+            this.numberOfStepsAddedThisEntry = 0;
+            this.numberOfStepsAdded++;
         }
     }
 
@@ -103,12 +103,12 @@ public class TimeSeries implements Serializable {
 
     public double getSumPositive() {
         return LUXMath.sumArrayPositive(timeSeries);
-        // return posSum;
+        // return positiveSum;
     }
 
     public double getSumNegative() {
         return LUXMath.sumArrayNegative(timeSeries);
-        // return negSum;
+        // return negativeSum;
     }
 
     public double[] getTimeSeries() {
@@ -124,11 +124,11 @@ public class TimeSeries implements Serializable {
     }
 
     public double getMaximum() {
-        return max;
+        return maximum;
     }
 
     public double getMinimum() {
-        return min;
+        return minimum;
     }
 
     public double getSignalResolution_h() {
@@ -197,7 +197,7 @@ public class TimeSeries implements Serializable {
         StringBuilder sb = new StringBuilder();
 
         sb.append("TimeSeries, current number of steps in time-series: ");
-        sb.append(this.numStepsAdded);
+        sb.append(this.numberOfStepsAdded);
 
         return sb.toString();
     }

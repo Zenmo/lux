@@ -16,8 +16,8 @@ public final class SerializerUtil {
                     .withCreatorVisibility(JsonAutoDetect.Visibility.NONE))
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             // Without this a final field is written and never read back, so it silently keeps whatever its
-            // initializer gave the fresh object: GridConnection.p_uid would be a NEW uuid on every restore
-            // while the maps keyed on it (c_scenarioMap_Current/_Future, additionalVehicles,
+            // initializer gave the fresh object: GridConnection.uid would be a NEW uuid on every restore
+            // while the maps keyed on it (scenarioMapCurrent/scenarioMapFuture, additionalVehicles,
             // mappingOfVehiclesPerCharger) still hold the old keys, and a final collection would come back empty.
             .enable(MapperFeature.ALLOW_FINAL_FIELDS_AS_MUTATORS)
             .build();
@@ -74,7 +74,7 @@ public final class SerializerUtil {
 		f_reconstructGIS_Objects(deserializedEnergyModel, saveObject.c_GISObjects);
 
         // get heatingTypeHashmap from 'old' energyModel. Not needed right? Why?
-        deserializedEnergyModel.c_defaultHeatingStrategies = zero_Interface.energyModel.c_defaultHeatingStrategies;
+        deserializedEnergyModel.defaultHeatingStrategies = zero_Interface.energyModel.defaultHeatingStrategies;
 
         deserializedEnergyModel.startAfterDeserialisation();
 

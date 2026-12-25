@@ -12,9 +12,9 @@ public final class SelfConsumptionLayer {
     public static Double selfConsumptionOf(GISObject building) {
         double produced_MWh = 0.0;
         double selfConsumed_MWh = 0.0;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
             RapidRunData yearResults = gridConnection.getRapidRunData();
-            if (!gridConnection.v_isActive || yearResults == null) {
+            if (!gridConnection.isActive || yearResults == null) {
                 continue;
             }
             double connectionProduced_MWh = yearResults.getTotalElectricityProduced_MWh();

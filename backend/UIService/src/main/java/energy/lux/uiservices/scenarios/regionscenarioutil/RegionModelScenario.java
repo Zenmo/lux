@@ -26,10 +26,10 @@ public abstract class RegionModelScenario implements I_Scenario {
         if (regionScenarioSettingsMap.isEmpty()) {
             throw new IllegalStateException("Scenario " + getScenarioNameEnglish() + " was not initialized");
         }
-        for (GCNeighborhood nbh : energyModel.Neighborhoods) {
-            GCNBHScenarioSettings settings = regionScenarioSettingsMap.get(nbh.p_gridConnectionID);
+        for (GCNeighborhood nbh : energyModel.neighborhoods) {
+            GCNBHScenarioSettings settings = regionScenarioSettingsMap.get(nbh.gridConnectionID);
             if (settings == null) {
-                traceln("Warning - scenario " + getScenarioNameEnglish() + " has no settings for neighborhood " + nbh.p_gridConnectionID);
+                traceln("Warning - scenario " + getScenarioNameEnglish() + " has no settings for neighborhood " + nbh.gridConnectionID);
                 continue;
             }
             GCNBHScenarioSetter.setGCNBHScenario(nbh, settings, energyModel);

@@ -151,8 +151,8 @@ public class ProfilesTotalsResultsTest {
 
     @Test
     void electricityPerPeriodIsTheModelsOwn() {
-        for (RapidRunData data : List.of(energyModel.v_rapidRunData, gridConnection("1128").getRapidRunData())) {
-            ResultsData results = data == energyModel.v_rapidRunData ? area() : connection("1128");
+        for (RapidRunData data : List.of(energyModel.rapidRunData, gridConnection("1128").getRapidRunData())) {
+            ResultsData results = data == energyModel.rapidRunData ? area() : connection("1128");
             OL_EnergyCarriers electricity = OL_EnergyCarriers.ELECTRICITY;
             assertEquals(data.getTotalImport_MWh(electricity), imported(results, TotalsPeriod.YEAR), ROUNDING_MWh);
             assertEquals(data.getDaytimeImport_MWh(electricity), imported(results, TotalsPeriod.DAYTIME), ROUNDING_MWh);
@@ -212,15 +212,15 @@ public class ProfilesTotalsResultsTest {
 
     @Test
     void everyCarrierTogetherUsesFinalEnergyAndProducesPrimaryEnergy() {
-        RapidRunData data = energyModel.v_rapidRunData;
+        RapidRunData data = energyModel.rapidRunData;
         ResultsData results = area();
         // The year is the model's own daily averages, one series on each side.
         ProfilesStack year = stack(window(results, ProfilesPeriod.YEAR), CarrierSelection.ALL);
         assertEquals(1, year.getConsumption().getSeries().length);
         assertEquals(1, year.getProduction().getSeries().length);
-        assertSameSeries(data.acc_dailyAverageFinalEnergyConsumption_kW.getTimeSeries_kW(),
+        assertSameSeries(data.dailyAverageFinalEnergyConsumptionAccumulator_kW.getTimeSeries_kW(),
                 seriesOf(year.getConsumption(), "FINAL_ENERGY_CONSUMPTION"));
-        assertSameSeries(data.acc_dailyAverageEnergyProduction_kW.getTimeSeries_kW(),
+        assertSameSeries(data.dailyAverageEnergyProductionAccumulator_kW.getTimeSeries_kW(),
                 seriesOf(year.getProduction(), "PRIMARY_ENERGY_PRODUCTION"));
         // A peak week repeats each day's average over its time steps.
         ProfilesWindow week = window(results, ProfilesPeriod.PEAK_WEEK_DELIVERY);
@@ -236,17 +236,17 @@ public class ProfilesTotalsResultsTest {
 
     @Test
     void heatUseAndItsSourcesComeFromTheModelsHeatTotals() {
-        RapidRunData data = energyModel.v_rapidRunData;
+        RapidRunData data = energyModel.rapidRunData;
         ResultsData results = area();
         TotalsPeriodTotal heat = periodTotal(results, TotalsPeriod.YEAR, TotalsSplit.HEAT);
-        double spaceHeating_MWh = data.am_assetFlowsAccumulators_kW
+        double spaceHeating_MWh = data.assetFlowsAccumulators_kW
                 .get(energy.lux.engine.optionlists.OL_AssetFlowCategories.spaceHeating_kW).getIntegral_MWh();
         double used = Arrays.stream(heat.getSides()[0].getParts())
                 .filter(part -> part.getKey().equals("spaceHeating_kW"))
                 .mapToDouble(TotalsPart::getValue_MWh)
                 .sum();
         assertEquals(spaceHeating_MWh, used, ROUNDING_MWh);
-        double gasBurned_MWh = data.am_totalConsumptionForHeating_kW.get(OL_EnergyCarriers.METHANE).getIntegral_MWh();
+        double gasBurned_MWh = data.totalConsumptionForHeatingAccumulators_kW.get(OL_EnergyCarriers.METHANE).getIntegral_MWh();
         double gasSource = Arrays.stream(heat.getSides()[1].getParts())
                 .filter(part -> part.getKind().equals("carrier") && part.getKey().equals("METHANE"))
                 .mapToDouble(TotalsPart::getValue_MWh)
@@ -382,8 +382,8 @@ public class ProfilesTotalsResultsTest {
     }
 
     private static GridConnection gridConnection(String id) {
-        return energyModel.c_gridConnections.stream()
-                .filter(gc -> id.equals(gc.p_gridConnectionID))
+        return energyModel.gridConnections.stream()
+                .filter(gc -> id.equals(gc.gridConnectionID))
                 .findFirst()
                 .orElseThrow();
     }

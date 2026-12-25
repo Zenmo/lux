@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
  */
 public class DistrictHeatingHybridTest {
 
-    private static final TimeParameters TIME_PARAMS = new TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
+    private static final TimeParameters TIME_PARAMETERS = new TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2);
 
     private static GridNode heatNode(
             EnergyModel em,
@@ -44,13 +44,13 @@ public class DistrictHeatingHybridTest {
         GridNode gn = em.addGridNode();
         gn.energyModel = em;
         gn.onCreate();
-        gn.p_gridNodeID = id;
-        gn.p_energyCarrier = OL_EnergyCarriers.HEAT;
-        gn.p_heatNodeType = heatNodeType;
-        gn.p_latitude = lat;
-        gn.p_longitude = lon;
+        gn.gridNodeID = id;
+        gn.energyCarrier = OL_EnergyCarriers.HEAT;
+        gn.heatNodeType = heatNodeType;
+        gn.latitude = lat;
+        gn.longitude = lon;
         if (parent != null) {
-            gn.p_parentNodeID = parent.p_gridNodeID;
+            gn.parentNodeID = parent.gridNodeID;
             parent.connectToChild(gn);
         }
         return gn;
@@ -59,60 +59,60 @@ public class DistrictHeatingHybridTest {
     @Test
     void heatNodeTransportLossAndBalanceSkipEmptyChildNodes() {
         EnergyModel em = new EnergyModel();
-        em.p_timeParameters = TIME_PARAMS;
-        em.b_isInitialized = true;
+        em.timeParameters = TIME_PARAMETERS;
+        em.isInitialized = true;
 
         GridNode h0 = heatNode(em, "H0", OL_HeatNodeType.ROOT, null, 0.0, 0.0);
         GridNode h1 = heatNode(em, "H1", OL_HeatNodeType.TRANSPORT, h0, 52.264, 6.133);
-        h1.p_heatLossFactorTransport_kWpm = 0.03;
+        h1.heatLossFactorTransport_kWpm = 0.03;
 
         GridNode h2 = heatNode(em, "H2", OL_HeatNodeType.DISTRIBUTION, h1, 52.265, 6.134);
-        h2.p_heatLossFactorDistribution_kW = 0.2;
+        h2.heatLossFactorDistribution_kW = 0.2;
 
         GridNode h3Empty = heatNode(em, "H3", OL_HeatNodeType.DISTRIBUTION, h1, 52.270, 6.140);
-        h3Empty.p_heatLossFactorDistribution_kW = 0.2;
+        h3Empty.heatLossFactorDistribution_kW = 0.2;
 
         GCDistrictHeating dh = em.addDistrictHeatingSystem();
         dh.energyModel = em;
         dh.onCreate();
-        dh.p_gridConnectionID = "GC_DH";
-        dh.p_parentNodeHeatID = "H0";
-        dh.p_parentNodeHeat = h0;
-        dh.v_isActive = true;
+        dh.gridConnectionID = "GC_DH";
+        dh.parentNodeHeatID = "H0";
+        dh.parentNodeHeat = h0;
+        dh.isActive = true;
         h0.connectToChild(dh);
 
         GCHouse house = em.addHouse();
         house.energyModel = em;
         house.onCreate();
-        house.p_gridConnectionID = "H_1";
-        house.v_isActive = true;
-        house.p_parentNodeHeatID = "H2";
-        house.p_parentNodeHeat = h2;
+        house.gridConnectionID = "H_1";
+        house.isActive = true;
+        house.parentNodeHeatID = "H2";
+        house.parentNodeHeat = h2;
         h2.connectToChild(house);
-        house.fm_currentBalanceFlows_kW.put(OL_EnergyCarriers.HEAT, 10.0);
+        house.currentBalanceFlowsMap_kW.put(OL_EnergyCarriers.HEAT, 10.0);
 
         h2.sumLoads();
         h3Empty.sumLoads();
         h1.sumLoads();
 
         double expectedTransportH2 =
-                GISUtil.calculateManhattanDistance_m(h1.p_latitude, h1.p_longitude, h2.p_latitude, h2.p_longitude)
-                        * h1.p_heatLossFactorTransport_kWpm;
-        double expectedTotal = 10.0 + h2.p_heatLossFactorDistribution_kW + expectedTransportH2;
+                GISUtil.calculateManhattanDistance_m(h1.latitude, h1.longitude, h2.latitude, h2.longitude)
+                        * h1.heatLossFactorTransport_kWpm;
+        double expectedTotal = 10.0 + h2.heatLossFactorDistribution_kW + expectedTransportH2;
 
         // Empty H3 must contribute neither distribution loss nor transport loss.
-        assertEquals(expectedTotal, h1.v_currentLoad_kW, 1e-6);
+        assertEquals(expectedTotal, h1.currentLoad_kW, 1e-6);
         assertEquals(expectedTotal, HeatingFunctionLibrary.calculateCurrentHeatBalanceOnHeatGrid_kW(dh), 1e-6);
-        assertEquals(0.0, h3Empty.v_currentLoad_kW, 1e-9);
+        assertEquals(0.0, h3Empty.currentLoad_kW, 1e-9);
     }
 
     @Test
     void hybridHeatPumpBalancesWithCoefficientOfPerformanceThresholdAndThrowsOnShortfall() {
         EnergyModel em = new EnergyModel();
-        em.p_timeParameters = TIME_PARAMS;
-        TimeVariables tv = new TimeVariables(0, TIME_PARAMS);
-        em.p_timeVariables = tv;
-        em.b_isInitialized = true;
+        em.timeParameters = TIME_PARAMETERS;
+        TimeVariables timeVariables = new TimeVariables(0, TIME_PARAMETERS);
+        em.timeVariables = timeVariables;
+        em.isInitialized = true;
 
         GridNode h0 = heatNode(em, "H0", OL_HeatNodeType.ROOT, null, 0.0, 0.0);
         GridNode h1 = heatNode(em, "H1", OL_HeatNodeType.TRANSPORT, h0, 52.264, 6.133);
@@ -121,11 +121,11 @@ public class DistrictHeatingHybridTest {
         GCHouse house = em.addHouse();
         house.energyModel = em;
         house.onCreate();
-        house.v_isActive = true;
-        house.p_parentNodeHeatID = "H2";
-        house.p_parentNodeHeat = h2;
+        house.isActive = true;
+        house.parentNodeHeatID = "H2";
+        house.parentNodeHeat = h2;
         h2.connectToChild(house);
-        house.fm_currentBalanceFlows_kW.put(OL_EnergyCarriers.HEAT, 100.0);
+        house.currentBalanceFlowsMap_kW.put(OL_EnergyCarriers.HEAT, 100.0);
         h2.sumLoads();
         h1.sumLoads();
 
@@ -133,19 +133,19 @@ public class DistrictHeatingHybridTest {
         GCDistrictHeating dhHighCop = em.addDistrictHeatingSystem();
         dhHighCop.energyModel = em;
         dhHighCop.onCreate();
-        dhHighCop.p_gridConnectionID = "DH_HIGH";
-        dhHighCop.p_parentNodeHeatID = "H0";
-        dhHighCop.p_parentNodeHeat = h0;
-        dhHighCop.v_isActive = true;
+        dhHighCop.gridConnectionID = "DH_HIGH";
+        dhHighCop.parentNodeHeatID = "H0";
+        dhHighCop.parentNodeHeat = h0;
+        dhHighCop.isActive = true;
         h0.connectToChild(dhHighCop);
 
         EAConversionHeatPump hpHigh = new EAConversionHeatPump(
-                dhHighCop, 10.0, 0.5, TIME_PARAMS, 40.0, 10.0, 0.0, 1.0, OL_AmbientTempType.FIXED);
+                dhHighCop, 10.0, 0.5, TIME_PARAMETERS, 40.0, 10.0, 0.0, 1.0, OL_AmbientTempType.FIXED);
         hpHigh.updateAmbientTemperature(10.0);
-        EAConversionGasBurner burner = new EAConversionGasBurner(dhHighCop, 500.0, 0.9, TIME_PARAMS, 70.0);
+        EAConversionGasBurner burner = new EAConversionGasBurner(dhHighCop, 500.0, 0.9, TIME_PARAMETERS, 70.0);
         var mgmtHigh = new HeatingManagementDistrictHeatingHybridHeatPump(
-                dhHighCop, TIME_PARAMS, OL_GridConnectionHeatingType.HYBRID_HEATPUMP);
-        mgmtHigh.manageHeating(tv);
+                dhHighCop, TIME_PARAMETERS, OL_GridConnectionHeatingType.HYBRID_HEATPUMP);
+        mgmtHigh.manageHeating(timeVariables);
 
         double hpHeatHigh = hpHigh.getLastFlows().get(OL_EnergyCarriers.HEAT);
         double burnerHeatHigh = burner.getLastFlows().get(OL_EnergyCarriers.HEAT);
@@ -157,84 +157,84 @@ public class DistrictHeatingHybridTest {
         GCDistrictHeating dhLowCop = em.addDistrictHeatingSystem();
         dhLowCop.energyModel = em;
         dhLowCop.onCreate();
-        dhLowCop.p_gridConnectionID = "DH_LOW";
-        dhLowCop.p_parentNodeHeatID = "H0";
-        dhLowCop.p_parentNodeHeat = h0;
-        dhLowCop.v_isActive = true;
+        dhLowCop.gridConnectionID = "DH_LOW";
+        dhLowCop.parentNodeHeatID = "H0";
+        dhLowCop.parentNodeHeat = h0;
+        dhLowCop.isActive = true;
 
         EAConversionHeatPump hpLow = new EAConversionHeatPump(
-                dhLowCop, 10.0, 0.5, TIME_PARAMS, 60.0, 10.0, 0.0, 1.0, OL_AmbientTempType.FIXED);
+                dhLowCop, 10.0, 0.5, TIME_PARAMETERS, 60.0, 10.0, 0.0, 1.0, OL_AmbientTempType.FIXED);
         hpLow.updateAmbientTemperature(10.0);
-        EAConversionGasBurner burnerLow = new EAConversionGasBurner(dhLowCop, 500.0, 0.9, TIME_PARAMS, 70.0);
+        EAConversionGasBurner burnerLow = new EAConversionGasBurner(dhLowCop, 500.0, 0.9, TIME_PARAMETERS, 70.0);
         var mgmtLow = new HeatingManagementDistrictHeatingHybridHeatPump(
-                dhLowCop, TIME_PARAMS, OL_GridConnectionHeatingType.HYBRID_HEATPUMP);
-        mgmtLow.manageHeating(tv);
+                dhLowCop, TIME_PARAMETERS, OL_GridConnectionHeatingType.HYBRID_HEATPUMP);
+        mgmtLow.manageHeating(timeVariables);
 
         assertTrue(hpLow.getCoefficientOfPerformance() <= 3.0, "Expected COP <= 3.0 at deltaT=50");
         assertEquals(0.0, hpLow.getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-9);
         assertEquals(-100.0, burnerLow.getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
 
         // Subtest 3: Total demand exceeding combined capacity throws.
-        house.fm_currentBalanceFlows_kW.put(OL_EnergyCarriers.HEAT, 1000.0);
-        assertThrows(RuntimeException.class, () -> mgmtLow.manageHeating(tv));
+        house.currentBalanceFlowsMap_kW.put(OL_EnergyCarriers.HEAT, 1000.0);
+        assertThrows(RuntimeException.class, () -> mgmtLow.manageHeating(timeVariables));
     }
 
     @Test
     void gridConnectionHeatNodeConnectDisconnectAndInitialHeatingType() {
         EnergyModel em = new EnergyModel();
-        em.p_timeParameters = TIME_PARAMS;
-        TimeVariables tv = new TimeVariables(0, TIME_PARAMS);
+        em.timeParameters = TIME_PARAMETERS;
+        TimeVariables timeVariables = new TimeVariables(0, TIME_PARAMETERS);
 
         GridNode h2 = heatNode(em, "H2", OL_HeatNodeType.DISTRIBUTION, null, 52.265, 6.134);
 
         GridNode e1 = em.addGridNode();
         e1.energyModel = em;
         e1.onCreate();
-        e1.p_gridNodeID = "E1";
-        e1.p_energyCarrier = OL_EnergyCarriers.ELECTRICITY;
-        e1.p_nodeType = OL_GridNodeType.MVLV;
+        e1.gridNodeID = "E1";
+        e1.energyCarrier = OL_EnergyCarriers.ELECTRICITY;
+        e1.nodeType = OL_GridNodeType.MVLV;
 
         GCHouse house = em.addHouse();
         house.energyModel = em;
         house.onCreate();
-        house.p_gridConnectionID = "HOUSE_1";
-        house.p_parentNodeElectricID = "E1";
-        house.v_scenarioMetaData.heatNodeID = "H2";
-        house.v_scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.GAS_BURNER;
-        house.v_isActive = true;
+        house.gridConnectionID = "HOUSE_1";
+        house.parentNodeElectricID = "E1";
+        house.scenarioMetaData.heatNodeID = "H2";
+        house.scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.GAS_BURNER;
+        house.isActive = true;
         house.setHeatingManagement(
-                new HeatingManagementSimple(house, TIME_PARAMS, OL_GridConnectionHeatingType.GAS_BURNER));
+                new HeatingManagementSimple(house, TIME_PARAMETERS, OL_GridConnectionHeatingType.GAS_BURNER));
 
-        house.initialize(TIME_PARAMS, tv);
+        house.initialize(TIME_PARAMETERS, timeVariables);
 
-        assertSame(e1, house.p_parentNodeElectric);
-        assertNull(house.p_parentNodeHeat, "Non-DH building must stay detached from heat node at startup");
-        assertNull(house.p_parentNodeHeatID, "p_parentNodeHeatID must stay null when detached");
-        assertTrue(h2.c_connectedGridConnections.isEmpty());
-        assertEquals("H2", house.v_scenarioMetaData.heatNodeID, "Heat node ID must remain remembered in scenario metadata");
+        assertSame(e1, house.parentNodeElectric);
+        assertNull(house.parentNodeHeat, "Non-DH building must stay detached from heat node at startup");
+        assertNull(house.parentNodeHeatID, "parentNodeHeatID must stay null when detached");
+        assertTrue(h2.connectedGridConnections.isEmpty());
+        assertEquals("H2", house.scenarioMetaData.heatNodeID, "Heat node ID must remain remembered in scenario metadata");
 
-        house.connectToHeatGridNode(house.v_scenarioMetaData.heatNodeID);
-        assertSame(h2, house.p_parentNodeHeat);
-        assertEquals("H2", house.p_parentNodeHeatID);
-        assertTrue(h2.c_connectedGridConnections.contains(house));
+        house.connectToHeatGridNode(house.scenarioMetaData.heatNodeID);
+        assertSame(h2, house.parentNodeHeat);
+        assertEquals("H2", house.parentNodeHeatID);
+        assertTrue(h2.connectedGridConnections.contains(house));
 
         house.disconnectFromHeatGridNode();
-        assertNull(house.p_parentNodeHeat);
-        assertNull(house.p_parentNodeHeatID);
-        assertTrue(h2.c_connectedGridConnections.isEmpty());
-        assertEquals("H2", house.v_scenarioMetaData.heatNodeID);
+        assertNull(house.parentNodeHeat);
+        assertNull(house.parentNodeHeatID);
+        assertTrue(h2.connectedGridConnections.isEmpty());
+        assertEquals("H2", house.scenarioMetaData.heatNodeID);
 
         GridNode h3 = heatNode(em, "H3", OL_HeatNodeType.DISTRIBUTION, null, 52.266, 6.135);
         house.connectToHeatGridNode(h3);
-        assertSame(h3, house.p_parentNodeHeat);
-        assertEquals("H3", house.p_parentNodeHeatID);
-        assertTrue(h3.c_connectedGridConnections.contains(house));
+        assertSame(h3, house.parentNodeHeat);
+        assertEquals("H3", house.parentNodeHeatID);
+        assertTrue(h3.connectedGridConnections.contains(house));
         assertThrows(RuntimeException.class, () -> house.connectToHeatGridNode("UNKNOWN_HEAT_NODE"));
         assertThrows(RuntimeException.class, () -> house.connectToHeatGridNode("E1"));
         assertThrows(RuntimeException.class, () -> house.connectToHeatGridNode(e1));
-        assertSame(h3, house.p_parentNodeHeat, "Failed heat-node connection must preserve existing heat node");
-        assertEquals("H3", house.p_parentNodeHeatID, "Failed heat-node connection must preserve existing heatNodeID");
-        assertTrue(h3.c_connectedGridConnections.contains(house));
+        assertSame(h3, house.parentNodeHeat, "Failed heat-node connection must preserve existing heat node");
+        assertEquals("H3", house.parentNodeHeatID, "Failed heat-node connection must preserve existing heatNodeID");
+        assertTrue(h3.connectedGridConnections.contains(house));
         house.disconnectFromHeatGridNode();
         assertThrows(RuntimeException.class, () -> house.connectToHeatGridNode());
 

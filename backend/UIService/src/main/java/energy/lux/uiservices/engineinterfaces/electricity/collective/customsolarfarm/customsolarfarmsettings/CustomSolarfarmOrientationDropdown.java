@@ -52,7 +52,7 @@ public class CustomSolarfarmOrientationDropdown implements I_InputDefImplementat
 
     public static int orientationIndex(EnergyModel em, GridConnection gc) {
         EAProduction pv = CustomGcUtil.productionAsset(gc, OL_EnergyAssetType.PHOTOVOLTAIC);
-        if (pv != null && pv.getProfilePointer() == em.pp_PVProduction15DegEastWest_fr) {
+        if (pv != null && pv.getProfilePointer() == em.pvProduction15DegreesEastWestProfilePointer_fr) {
             return 1;
         }
         return 0; // south, also when the profile matches neither
@@ -73,9 +73,9 @@ public class CustomSolarfarmOrientationDropdown implements I_InputDefImplementat
                 "Custom PV",
                 OL_EnergyCarriers.ELECTRICITY,
                 installedCapacity_kW,
-                em.p_timeParameters,
-                south ? em.pp_PVProduction35DegSouth_fr : em.pp_PVProduction15DegEastWest_fr
+                em.timeParameters,
+                south ? em.pvProduction35DegreesSouthProfilePointer_fr : em.pvProduction15DegreesEastWestProfilePointer_fr
         );
-        gc.v_scenarioMetaData.PVOrientation = south ? OL_PVOrientation.SOUTH : OL_PVOrientation.EASTWEST;
+        gc.scenarioMetaData.pvOrientation = south ? OL_PVOrientation.SOUTH : OL_PVOrientation.EASTWEST;
     }
 }

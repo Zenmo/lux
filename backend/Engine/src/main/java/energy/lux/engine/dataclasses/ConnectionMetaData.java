@@ -160,7 +160,7 @@ public class ConnectionMetaData {
         }
         // Check if contracted  capacity is never larger than physical: not allowed.
         if (contractedDeliveryCapacity_kW > physicalCapacity_kW || contractedFeedinCapacity_kW > physicalCapacity_kW) {
-            String connection = parentAgent instanceof GridConnection GC ? "GridConnection " + GC.p_gridConnectionID + ": " : "";
+            String connection = parentAgent instanceof GridConnection GC ? "GridConnection " + GC.gridConnectionID + ": " : "";
             throw new RuntimeException(
                     connection
                     + "Set connection limits (Delivery = "
@@ -176,16 +176,16 @@ public class ConnectionMetaData {
         // For GridConnection only: Also adjust the cumulative contracted capacity values for the parent
         // coops.
         if (parentAgent instanceof GridConnection GC) {
-            for (EnergyCoop coop : GC.c_parentCoops) {
+            for (EnergyCoop coop : GC.parentCoops) {
                 double coopNewContractedDeliveryCapacity_kW =
-                        coop.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW()
+                        coop.liveConnectionMetaData.getContractedDeliveryCapacity_kW()
                         + deltaContractedDeliveryCapacity_kW;
                 double coopNewContractedFeedinCapacity_kW =
-                        coop.v_liveConnectionMetaData.getContractedFeedinCapacity_kW()
+                        coop.liveConnectionMetaData.getContractedFeedinCapacity_kW()
                         + deltaContractedFeedinCapacity_kW;
                 double coopNewPhysicalCapacity_kW =
                         max(coopNewContractedDeliveryCapacity_kW, coopNewContractedFeedinCapacity_kW);
-                coop.v_liveConnectionMetaData.setCapacities_kW(
+                coop.liveConnectionMetaData.setCapacities_kW(
                         coopNewContractedDeliveryCapacity_kW,
                         coopNewContractedFeedinCapacity_kW,
                         coopNewPhysicalCapacity_kW

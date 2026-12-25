@@ -28,10 +28,10 @@ object CustomGcMapper {
             readouts["installedCapacity_kW"] = CustomSolarfarmCapacitySlider.capacity_kW(gc)
         }
         return CustomGcSettings(
-            id = gc.p_gridConnectionID,
+            id = gc.gridConnectionID,
             kind = kind.toString(),
             name = CustomGcUtil.annotationOf(gc),
-            gridNodeId = gc.p_parentNodeElectricID,
+            gridNodeId = gc.parentNodeElectricID,
             readouts = readouts,
             controls = customGc.inputsOf(kind)
                 .filter { it.shown()?.read(em, gcs) != false }

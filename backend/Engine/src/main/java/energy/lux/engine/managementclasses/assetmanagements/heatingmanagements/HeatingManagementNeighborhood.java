@@ -30,7 +30,7 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
     private EAConversionHeatPump heatPump;
     private EAConversionHeatDeliverySet heatDeliverySet;
     private EAConversionHydrogenBurner hydrogenBurner;
-    private EAConversionHeatPump lowTempHeatGridHeatPump;
+    private EAConversionHeatPump lowTemperatureHeatGridHeatPump;
 
     private HeatingPreferences heatingPreferences = null; // Not needed for neighbourhoods
 
@@ -40,7 +40,7 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
             OL_Sectors.INDUSTRY, new HashMap<>(),
             OL_Sectors.AGRICULTURE, new HashMap<>()
     );
-    private double thresholdCOP_hybridHeatpump = 3.5;
+    private double thresholdCoefficientOfPerformanceHybridHeatpump = 3.5;
 
     private Map<OL_Sectors, Double> heatSavings_fr = new HashMap<>(Map.of(
             OL_Sectors.HOUSEHOLDS,  0.0,
@@ -79,7 +79,7 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
     double totalHouseholdElectricityForHeatingConsumption_kWh = 0;
     double totalHouseholdMethaneForHeatingConsumption_kWh = 0;
     double totalHouseholdDistrictHeatingImport_kWh = 0;
-    double totalAgricultreEnergyForHeating_kWh = 0;
+    double totalAgricultureEnergyForHeating_kWh = 0;
     double totalIndustryEnergyForHeating_kWh = 0;
     double totalServicesEnergyForHeating_kWh = 0;
 
@@ -126,10 +126,10 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
             //Hydrogen burner(always assigned to quaternary heating asset)
             gc.updateFlexAssetFlows(hydrogenBurner, powerFraction_HYDROGENBURNER, timeVariables);
         }
-        if(lowTempHeatGridHeatPump.getOutputCapacity_kW() != 0){
-            double powerFraction_LOWTEMPHEATGRID = powerDemandDivision_kW[4] / lowTempHeatGridHeatPump.getOutputCapacity_kW();
+        if(lowTemperatureHeatGridHeatPump.getOutputCapacity_kW() != 0){
+            double powerFraction_LOWTEMPHEATGRID = powerDemandDivision_kW[4] / lowTemperatureHeatGridHeatPump.getOutputCapacity_kW();
             //Hydrogen burner(always assigned to quaternary heating asset)
-            gc.updateFlexAssetFlows(lowTempHeatGridHeatPump, powerFraction_LOWTEMPHEATGRID, timeVariables);
+            gc.updateFlexAssetFlows(lowTemperatureHeatGridHeatPump, powerFraction_LOWTEMPHEATGRID, timeVariables);
         }
     }
 
@@ -194,29 +194,29 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
 
         ////Create asset power demand division array based on COP
         //Initialize power demand division array
-        double powerDemandDivision_kW[] = {0, 0, 0, 0, 0}; // {Gasburner power request, HP power request, DH power request, Hydrogenburner power request, lowTempHeatgridPowerDemand}
+        double powerDemandDivision_kW[] = {0, 0, 0, 0, 0}; // {Gasburner power request, HP power request, DH power request, Hydrogenburner power request, lowTemperatureHeatgridPowerDemand}
 
         //Get the current Heatpump COP
         double HP_COP = heatPump.getCoefficientOfPerformance();
-        boolean hybridHeatpumpInGasBurnerMode = HP_COP < thresholdCOP_hybridHeatpump;
+        boolean hybridHeatpumpInGasBurnerMode = HP_COP < thresholdCoefficientOfPerformanceHybridHeatpump;
 
         //Assign power demand division to right indexes
         powerDemandDivision_kW[0] = gasBurnerPowerDemand_kW  + (hybridHeatpumpInGasBurnerMode ? hybridHPPowerDemand_kW : 0); //Gasburner
         powerDemandDivision_kW[1] = electricHPPowerDemand_kW + (hybridHeatpumpInGasBurnerMode ? 0 : hybridHPPowerDemand_kW); //Heatpump
         powerDemandDivision_kW[2] = districtHeatingPowerDemand_kW; //Districtheating
         powerDemandDivision_kW[3] = hydrogenBurnerPowerDemand_kW;  //Hydrogenburner
-        powerDemandDivision_kW[4] = lowTempHeatgridPowerDemand_kW; //lowTempHeatgrid
+        powerDemandDivision_kW[4] = lowTempHeatgridPowerDemand_kW; //lowTemperatureHeatgrid
 
 
         ////Rapid run KPI storing
-        if(gc.energyModel.v_isRapidRun) {
+        if(gc.energyModel.isRapidRun) {
 
             //Gas burner and heatpump energy consumption
             if ( hybridHeatpumpInGasBurnerMode ) { // switch to gasburner when HP COP is below treshold
                 totalHouseholdElectricityForHeatingConsumption_kWh += (electricHPPowerDemand_houses_kW/HP_COP) * timeParameters.getTimeStep_h();
                 totalHouseholdMethaneForHeatingConsumption_kWh += ((gasBurnerPowerDemand_houses_kW + hybridHPPowerDemand_houses_kW) / gasBurner.getEta_r()) * timeParameters.getTimeStep_h();
 
-                totalAgricultreEnergyForHeating_kWh += ((electricHPPowerDemand_agriculture_kW/HP_COP) + ((gasBurnerPowerDemand_agriculture_kW + hybridHPPowerDemand_agriculture_kW) / gasBurner.getEta_r())) * timeParameters.getTimeStep_h();
+                totalAgricultureEnergyForHeating_kWh += ((electricHPPowerDemand_agriculture_kW/HP_COP) + ((gasBurnerPowerDemand_agriculture_kW + hybridHPPowerDemand_agriculture_kW) / gasBurner.getEta_r())) * timeParameters.getTimeStep_h();
                 totalIndustryEnergyForHeating_kWh += ((electricHPPowerDemand_industry_kW/HP_COP) + ((gasBurnerPowerDemand_industry_kW + hybridHPPowerDemand_industry_kW) / gasBurner.getEta_r())) * timeParameters.getTimeStep_h();
                 totalServicesEnergyForHeating_kWh += ((electricHPPowerDemand_services_kW/HP_COP) + ((gasBurnerPowerDemand_services_kW + hybridHPPowerDemand_services_kW) / gasBurner.getEta_r())) * timeParameters.getTimeStep_h();
             }
@@ -224,14 +224,14 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
                 totalHouseholdElectricityForHeatingConsumption_kWh += ((electricHPPowerDemand_houses_kW + hybridHPPowerDemand_houses_kW)/HP_COP) * timeParameters.getTimeStep_h();
                 totalHouseholdMethaneForHeatingConsumption_kWh += (gasBurnerPowerDemand_houses_kW / gasBurner.getEta_r()) * timeParameters.getTimeStep_h();
 
-                totalAgricultreEnergyForHeating_kWh += (((electricHPPowerDemand_agriculture_kW + hybridHPPowerDemand_agriculture_kW)/HP_COP) + (gasBurnerPowerDemand_agriculture_kW / gasBurner.getEta_r())) * timeParameters.getTimeStep_h();
+                totalAgricultureEnergyForHeating_kWh += (((electricHPPowerDemand_agriculture_kW + hybridHPPowerDemand_agriculture_kW)/HP_COP) + (gasBurnerPowerDemand_agriculture_kW / gasBurner.getEta_r())) * timeParameters.getTimeStep_h();
                 totalIndustryEnergyForHeating_kWh += (((electricHPPowerDemand_industry_kW + hybridHPPowerDemand_industry_kW)/HP_COP) + (gasBurnerPowerDemand_industry_kW / gasBurner.getEta_r())) * timeParameters.getTimeStep_h();
                 totalServicesEnergyForHeating_kWh += (((electricHPPowerDemand_services_kW + hybridHPPowerDemand_services_kW)/HP_COP) + (gasBurnerPowerDemand_services_kW / gasBurner.getEta_r())) * timeParameters.getTimeStep_h();
             }
 
             //District heating
             totalHouseholdDistrictHeatingImport_kWh += (districtHeatingPowerDemand_houses_kW/heatDeliverySet.getEta_r()) * timeParameters.getTimeStep_h();
-            totalAgricultreEnergyForHeating_kWh += (districtHeatingPowerDemand_agriculture_kW/heatDeliverySet.getEta_r()) * timeParameters.getTimeStep_h();
+            totalAgricultureEnergyForHeating_kWh += (districtHeatingPowerDemand_agriculture_kW/heatDeliverySet.getEta_r()) * timeParameters.getTimeStep_h();
             totalIndustryEnergyForHeating_kWh += (districtHeatingPowerDemand_industry_kW/heatDeliverySet.getEta_r()) * timeParameters.getTimeStep_h();
             totalServicesEnergyForHeating_kWh += (districtHeatingPowerDemand_services_kW/heatDeliverySet.getEta_r()) * timeParameters.getTimeStep_h();
 
@@ -239,13 +239,13 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
             totalIndustryEnergyForHeating_kWh += (hydrogenBurnerPowerDemand_kW/hydrogenBurner.getEta_r()) * timeParameters.getTimeStep_h();
 
             //Low temp heatgrid
-            double householdLTHeatpumpElectricityPower_kW = lowTempHeatgridPowerDemand_houses_kW/lowTempHeatGridHeatPump.getCoefficientOfPerformance();
+            double householdLTHeatpumpElectricityPower_kW = lowTempHeatgridPowerDemand_houses_kW/lowTemperatureHeatGridHeatPump.getCoefficientOfPerformance();
             totalHouseholdElectricityForHeatingConsumption_kWh += householdLTHeatpumpElectricityPower_kW * timeParameters.getTimeStep_h();
             totalServicesEnergyForHeating_kWh += lowTempHeatgridPowerDemand_services_kW * timeParameters.getTimeStep_h();
             totalHouseholdDistrictHeatingImport_kWh += (lowTempHeatgridPowerDemand_houses_kW - householdLTHeatpumpElectricityPower_kW) * timeParameters.getTimeStep_h();
         }
 
-        return powerDemandDivision_kW; //{Gasburner power request, HP power request, DH power request, Hydrogenburner power request, lowTempHeatgridPowerDemand};
+        return powerDemandDivision_kW; //{Gasburner power request, HP power request, DH power request, Hydrogenburner power request, lowTemperatureHeatgridPowerDemand};
     }
 
     private double getCurrentHeatDemand_kW(OL_Sectors sector, OL_GridConnectionHeatingType type) {
@@ -256,13 +256,13 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
         if (!validHeatingTypes.contains(this.currentHeatingType)) {
             throw new RuntimeException(this.getClass() + " does not support heating type: " + this.currentHeatingType);
         }
-        if (gc.p_heatBuffer != null) {
+        if (gc.heatBuffer != null) {
             throw new RuntimeException(this.getClass() + " does not support heat buffers.");
         }
-        if (gc.p_BuildingThermalAsset != null) {
+        if (gc.buildingThermalAsset != null) {
             throw new RuntimeException(this.getClass() + " does not support a building asset.");
         }
-        if (gc.c_heatingAssets.size() != 5) {
+        if (gc.heatingAssets.size() != 5) {
             throw new RuntimeException(this.getClass() + " requires exactly 5 heating assets");
         }
         if (heatDemandProfiles.size() != 4) {
@@ -271,11 +271,11 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
 
         gasBurner = null;
         heatPump = null;
-        lowTempHeatGridHeatPump = null;
+        lowTemperatureHeatGridHeatPump = null;
         heatDeliverySet = null;
         hydrogenBurner = null;
 
-        for (EA heatingAsset : gc.c_heatingAssets) {
+        for (EA heatingAsset : gc.heatingAssets) {
             if (heatingAsset instanceof EAConversionGasBurner) {
                 if (gasBurner != null) {
                     throw new RuntimeException(this.getClass() + " does not support two gasburners");
@@ -290,10 +290,10 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
                     heatPump = (EAConversionHeatPump)heatingAsset;
                 }
                 else if (((EAConversionHeatPump)heatingAsset).getAmbientTemperatureType() == OL_AmbientTempType.HEAT_GRID) {
-                    if (lowTempHeatGridHeatPump != null) {
+                    if (lowTemperatureHeatGridHeatPump != null) {
                         throw new RuntimeException(this.getClass() + " does not support two heat grid heatpumps");
                     }
-                    lowTempHeatGridHeatPump = (EAConversionHeatPump)heatingAsset;
+                    lowTemperatureHeatGridHeatPump = (EAConversionHeatPump)heatingAsset;
                 }
                 else {
                     throw new RuntimeException(this.getClass() + " does not support heatpumps with ambient type: " + ((EAConversionHeatPump)heatingAsset).getAmbientTemperatureType());
@@ -335,11 +335,11 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
     }
 
     public double getHybridHeatpumpCoefficientOfPerformanceThreshold() {
-        return this.thresholdCOP_hybridHeatpump;
+        return this.thresholdCoefficientOfPerformanceHybridHeatpump;
     }
 
     public void setHybridHeatpumpCoefficientOfPerformanceThreshold(double COPThreshold) {
-        this.thresholdCOP_hybridHeatpump = COPThreshold;
+        this.thresholdCoefficientOfPerformanceHybridHeatpump = COPThreshold;
     }
 
     // =========================================================
@@ -460,7 +460,7 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
         return totalHouseholdDistrictHeatingImport_kWh;
     }
     public double getTotalAgricultureEnergyForHeating_kWh() {
-        return totalAgricultreEnergyForHeating_kWh;
+        return totalAgricultureEnergyForHeating_kWh;
     }
     public double getTotalIndustryEnergyForHeating_kWh() {
         return totalIndustryEnergyForHeating_kWh;
@@ -475,7 +475,7 @@ public class HeatingManagementNeighborhood implements I_HeatingManagement {
         totalHouseholdElectricityForHeatingConsumption_kWh = 0;
         totalHouseholdMethaneForHeatingConsumption_kWh = 0;
         totalHouseholdDistrictHeatingImport_kWh = 0;
-        totalAgricultreEnergyForHeating_kWh = 0;
+        totalAgricultureEnergyForHeating_kWh = 0;
         totalIndustryEnergyForHeating_kWh = 0;
         totalServicesEnergyForHeating_kWh = 0;
     }

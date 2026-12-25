@@ -44,15 +44,15 @@ public class CurtailManagementContractCapacity implements I_CurtailManagement {
     // Manage curtailment
     public void manageCurtailment(TimeVariables timeVariables) {
         // Keep feedin power within contract capacity
-        if (gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) < -gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW()) {
+        if (gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) < -gc.liveConnectionMetaData.getContractedFeedinCapacity_kW()) {
             // overproduction!
-            for (EAProduction j_ea : gc.c_productionAssets) {
+            for (EAProduction j_ea : gc.productionAssets) {
                 FlowPacket flowPacket = j_ea.curtailEnergyCarrierProduction(
                         OL_EnergyCarriers.ELECTRICITY,
-                        -gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW()
+                        -gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - gc.liveConnectionMetaData.getContractedFeedinCapacity_kW()
                 );
                 gc.removeFlows(flowPacket, j_ea);
-                if (!(gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) < -gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW())) {
+                if (!(gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) < -gc.liveConnectionMetaData.getContractedFeedinCapacity_kW())) {
                     break;
                 }
             }

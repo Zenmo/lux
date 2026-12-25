@@ -21,7 +21,7 @@ public class RegionWindfarmUtil {
         int nbWindturbines = 0;
         double totalWindPowerOfUnknownSize_kW = 0;
         for (GCNeighborhood NBH : neighborhoods) {
-            for (EAProduction windTurbine : NBH.c_productionAssets) {
+            for (EAProduction windTurbine : NBH.productionAssets) {
                 if (windTurbine.getEAType() != OL_EnergyAssetType.WINDMILL) {
                     continue;
                 }
@@ -44,13 +44,13 @@ public class RegionWindfarmUtil {
         int numberOfTurbinesRequired = roundToInt(numberOfTurbines - nbWindturbines(ratedPower_kW, neighborhoods));
 
         if (numberOfTurbinesRequired > 0) {
-            List<GCNeighborhood> neighborhoodsWithGIS = neighborhoods.stream().filter(NBH -> NBH.c_connectedGISObjects.size() > 0).toList();
+            List<GCNeighborhood> neighborhoodsWithGIS = neighborhoods.stream().filter(NBH -> NBH.connectedGISObjects.size() > 0).toList();
             if (neighborhoodsWithGIS.isEmpty()) {
                 throw new IllegalStateException("No neighborhood with a GIS object to place a wind turbine in.");
             }
             for (int turbinesBuilt = 0; turbinesBuilt < numberOfTurbinesRequired; turbinesBuilt++) {
                 GCNeighborhood GC_NBH = neighborhoodsWithGIS.get(rng.uniformDiscr(0, neighborhoodsWithGIS.size() - 1));
-                new EAProduction(GC_NBH, OL_EnergyAssetType.WINDMILL, WINDTURBINE_NAME, OL_EnergyCarriers.ELECTRICITY, ratedPower_kW, em.p_timeParameters, em.pp_windProduction_fr);
+                new EAProduction(GC_NBH, OL_EnergyAssetType.WINDMILL, WINDTURBINE_NAME, OL_EnergyCarriers.ELECTRICITY, ratedPower_kW, em.timeParameters, em.windProductionProfilePointer_fr);
             }
         }
         else if (numberOfTurbinesRequired < 0) {
@@ -65,7 +65,7 @@ public class RegionWindfarmUtil {
     private static List<EAProduction> removableWindturbines(double ratedPower_kW, List<GCNeighborhood> neighborhoods) {
         List<EAProduction> turbines = new ArrayList<>();
         for (GCNeighborhood NBH : neighborhoods) {
-            for (EAProduction EA : NBH.c_productionAssets) {
+            for (EAProduction EA : NBH.productionAssets) {
                 if (EA.getEAType() == OL_EnergyAssetType.WINDMILL && EA.getCapacityElectric_kW() == ratedPower_kW && !NBH.existingWindfarms.contains(EA)) {
                     turbines.add(EA);
                 }

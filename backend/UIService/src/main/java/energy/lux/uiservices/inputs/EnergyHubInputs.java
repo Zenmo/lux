@@ -19,7 +19,7 @@ public final class EnergyHubInputs {
     public String configure(EnergyModel em, Collection<String> requestedIds) {
         Map<String, GridConnection> byId = new LinkedHashMap<>();
         for (GridConnection gc : em.getAllGridConnections()) {
-            byId.put(gc.p_gridConnectionID, gc);
+            byId.put(gc.gridConnectionID, gc);
         }
         List<String> members = new ArrayList<>();
         int companies = 0;
@@ -56,18 +56,18 @@ public final class EnergyHubInputs {
         for (String id : assets) {
             sliderConnections.add(byId.get(id));
         }
-        EnergyCoop coop = em.addEnergyCoop(selected, em.p_timeParameters, CustomCoop.ACTOR_ID);
+        EnergyCoop coop = em.addEnergyCoop(selected, em.timeParameters, CustomCoop.ACTOR_ID);
         if (!sliderConnections.isEmpty()) {
-            coop.addMemberGCs(sliderConnections, em.p_timeParameters);
+            coop.addMemberGCs(sliderConnections, em.timeParameters);
         }
-        return coop.p_uid;
+        return coop.uid;
     }
 
     public static EnergyCoop getCoopByUid(EnergyModel em, String coopId) {
         if (coopId == null) {
             return null;
         }
-        return findFirst(em.pop_energyCoops, c -> coopId.equals(c.p_uid));
+        return findFirst(em.energyCoops, c -> coopId.equals(c.uid));
     }
 
     private static void addAsset(

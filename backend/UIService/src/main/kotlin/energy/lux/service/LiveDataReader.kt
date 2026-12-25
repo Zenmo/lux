@@ -42,7 +42,7 @@ internal class LiveMember(val gridConnectionId: String, val name: String, val li
 internal object LiveDataReader {
     /** Time of the latest retained point, or null when the buffer is empty. */
     fun latest(liveData: LiveData, timeParameters: TimeParameters): Instant? =
-        latestOf(liveData.data_totalDemand_kW, timeParameters)
+        latestOf(liveData.totalDemand_kW, timeParameters)
 
     fun latest(source: LiveSource, timeParameters: TimeParameters): Instant? =
         when (source) {
@@ -85,7 +85,7 @@ internal object LiveDataReader {
         from: Instant?,
         members: List<LiveMember> = emptyList(),
     ): LiveDataEvent? {
-        val runHours = selectRunHours(liveData.data_totalDemand_kW, timeParameters, after, from)
+        val runHours = selectRunHours(liveData.totalDemand_kW, timeParameters, after, from)
         if (runHours.isEmpty()) return null
 
         val dataSetCache = HashMap<DataSet, Map<Instant, Double>>()
@@ -298,13 +298,13 @@ internal object LiveDataReader {
         runHour: Double,
         timeParameters: TimeParameters,
     ): Double {
-        val demand_kW = lookupCarrierFlow(liveData.dsm_liveDemand_kW, carrier, runHour, dataSetCache, timeParameters)
-        val supply_kW = lookupCarrierFlow(liveData.dsm_liveSupply_kW, carrier, runHour, dataSetCache, timeParameters)
+        val demand_kW = lookupCarrierFlow(liveData.liveDemandDataSetMap_kW, carrier, runHour, dataSetCache, timeParameters)
+        val supply_kW = lookupCarrierFlow(liveData.liveSupplyDataSetMap_kW, carrier, runHour, dataSetCache, timeParameters)
         // Only electric batteries break the demand − supply identity (their charge and discharge
         // are neither consumption nor production), and they only affect electricity.
         val netLoad_kW = {
             if (carrier == OL_EnergyCarriers.ELECTRICITY) {
-                val valuesByInstant = indexByInstant(dataSetCache, liveData.data_liveElectricityBalance_kW, timeParameters)
+                val valuesByInstant = indexByInstant(dataSetCache, liveData.liveElectricityBalance_kW, timeParameters)
                 valuesByInstant[instantOfRunHour(runHour, timeParameters)] ?: 0.0
             } else {
                 demand_kW - supply_kW
@@ -333,8 +333,8 @@ internal object LiveDataReader {
     ): List<LiveTimeSeries> =
         energyRequest.energyTotals.sortedBy { it.ordinal }.map { energyTotal ->
             val dataSet = when (energyTotal) {
-                EnergyTotal.FINAL_ENERGY_CONSUMPTION -> liveData.data_totalDemand_kW
-                EnergyTotal.PRIMARY_ENERGY_PRODUCTION -> liveData.data_totalSupply_kW
+                EnergyTotal.FINAL_ENERGY_CONSUMPTION -> liveData.totalDemand_kW
+                EnergyTotal.PRIMARY_ENERGY_PRODUCTION -> liveData.totalSupply_kW
             }
             val valuesByInstant = indexByInstant(dataSetCache, dataSet, timeParameters)
             LiveTimeSeries(
@@ -437,7 +437,7 @@ internal object LiveDataReader {
         dataSetCache: MutableMap<DataSet, Map<Instant, Double>>,
         timeParameters: TimeParameters,
     ): List<Double> {
-        val assetFlows = liveData.dsm_liveAssetFlows_kW
+        val assetFlows = liveData.liveAssetFlowsDataSetMap_kW
         val valuesByInstant = if (assetFlows.keySet().contains(category)) {
             indexByInstant(dataSetCache, assetFlows.get(category), timeParameters)
         } else {

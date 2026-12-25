@@ -23,7 +23,7 @@ public class EAConversionElectrolyser extends EAConversion implements Serializab
     // percentage of nominal load to keep it warm!
     private double idlePowerLoadRatio_r;
     private double // Minimum power fraction required by electrolyser to be able to
-    mininumProductionRatio_r;
+    minimumProductionRatio_r;
     // produce hydrogen.
     private double startUpTimeStandby_h;
     private double loadChangeTime_h;
@@ -84,7 +84,7 @@ public class EAConversionElectrolyser extends EAConversion implements Serializab
         this.initialElectrolyserState = initialElectrolyserState;
         this.electrolyserState = initialElectrolyserState;
         this.idlePowerLoadRatio_r = idlePowerLoadRatio_r;
-        this.mininumProductionRatio_r = mininumProductionRatio_r;
+        this.minimumProductionRatio_r = mininumProductionRatio_r;
         this.startUpTimeStandby_h = startUpTimeStandby_h;
         this.loadChangeTime_h = loadChangeTime_h;
         this.startUpTimeShutdown_h = startUpTimeShutdown_h;
@@ -130,7 +130,7 @@ public class EAConversionElectrolyser extends EAConversion implements Serializab
     }
 
     public void setMinimumProductionRatio_r(double mininumProductionRatio_r) {
-        this.mininumProductionRatio_r = mininumProductionRatio_r;
+        this.minimumProductionRatio_r = mininumProductionRatio_r;
     }
 
     public void setStartUpTimeStandby_h(double startUpTimeStandby_h) {
@@ -173,7 +173,7 @@ public class EAConversionElectrolyser extends EAConversion implements Serializab
     }
 
     public double getMinimumProductionRatio_r() {
-        return this.mininumProductionRatio_r;
+        return this.minimumProductionRatio_r;
     }
 
     public double getStartUpTimeStandby_h() {

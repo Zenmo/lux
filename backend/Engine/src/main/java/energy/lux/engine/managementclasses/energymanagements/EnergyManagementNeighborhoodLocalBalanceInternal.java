@@ -48,11 +48,11 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
 
     //Flex profile
     private Map<EAFlexProfile, double[]> flexProfileSetpointArrayMap_fr;
-    private double maxFlexProfileShift_fr = 0.3;
+    private double maximumFlexProfileShift_fr = 0.3;
 
     //Charging management
     private Map<I_ChargingRequest, double[]> chargerSetpointArrayMap_kW;
-    private boolean V2GActive = false;
+    private boolean v2gActive = false;
 
     //Battery management
     private double[] batteryProfileSetpointArray_kW;
@@ -74,9 +74,9 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
 
     public void manageFlexAssets(TimeVariables timeVariables) {
         if (!isChecked) {
-            this.checkConfiguration(GC.c_flexAssets);
+            this.checkConfiguration(GC.flexAssets);
         }
-        if (!hasSetpointPlan || timeVariables.getT_h() % forecastingDuration_h == 0) {
+        if (!hasSetpointPlan || timeVariables.getTime_h() % forecastingDuration_h == 0) {
             createNewFlexAssetsSetpointArrays(timeVariables);
         }
 
@@ -108,10 +108,10 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
             );
         }
 
-        if (GC.p_batteryAsset != null && GC.p_batteryAsset.getStorageCapacity_kWh() > 0) {
+        if (GC.batteryAsset != null && GC.batteryAsset.getStorageCapacity_kWh() > 0) {
             GC.updateFlexAssetFlows(
-                    GC.p_batteryAsset,
-                    batteryProfileSetpointArray_kW[currentSetpointArrayIndex] / GC.p_batteryAsset.getCapacityElectric_kW(),
+                    GC.batteryAsset,
+                    batteryProfileSetpointArray_kW[currentSetpointArrayIndex] / GC.batteryAsset.getCapacityElectric_kW(),
                     timeVariables
             );
         }
@@ -130,8 +130,8 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
         int numberOfTimeSteps = roundToInt(forecastingDuration_h / timeParameters.getTimeStep_h());
 
         double[] nettoBalanceForecastElectricity_kW = GC.getFixedAssetForecast(
-                timeVariables.getT_h(),
-                timeVariables.getT_h() + forecastingDuration_h,
+                timeVariables.getTime_h(),
+                timeVariables.getTime_h() + forecastingDuration_h,
                 OL_EnergyCarriers.ELECTRICITY,
                 timeParameters
         );
@@ -143,27 +143,27 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
             EAFlexProfile flexibleHeatProfileServices = flexibleHeatProfile(OL_Sectors.SERVICES);
 
             double[] originalFlexprofileNettoHeatBalanceHouseholds_kW = flexibleHeatProfileHouseholds.getForecast_kW(
-                    timeVariables.getT_h(),
-                    timeVariables.getT_h() + forecastingDuration_h
+                    timeVariables.getTime_h(),
+                    timeVariables.getTime_h() + forecastingDuration_h
             );
             double[] originalFlexprofileNettoHeatBalanceServices_kW = flexibleHeatProfileServices.getForecast_kW(
-                    timeVariables.getT_h(),
-                    timeVariables.getT_h() + forecastingDuration_h
+                    timeVariables.getTime_h(),
+                    timeVariables.getTime_h() + forecastingDuration_h
             );
 
             EAConversionHeatPump heatPump = (EAConversionHeatPump) findFirst(
-                    GC.c_heatingAssets,
+                    GC.heatingAssets,
                     asset -> asset instanceof EAConversionHeatPump
             );
             if (heatPump == null) {
-                throw new RuntimeException("EnergyManagementNeighborhoodLocalBalanceInternal active at GC " + GC.p_gridConnectionID + " with heat flex but without a heatpump being present!");
+                throw new RuntimeException("EnergyManagementNeighborhoodLocalBalanceInternal active at GC " + GC.gridConnectionID + " with heat flex but without a heatpump being present!");
             }
             double[] invCOP = new double[numberOfTimeSteps];
-            ProfilePointer ambientTemperatures = GC.energyModel.pp_ambientTemperature_degC;
+            ProfilePointer ambientTemperatures = GC.energyModel.ambientTemperatureProfilePointer_degC;
             for (int i = 0; i < numberOfTimeSteps; i++) {
                 invCOP[i] = 1.0 / heatPump.calculateCoefficientOfPerformance(
                         heatPump.getOutputTemperature_degC(),
-                        ambientTemperatures.getValue(timeVariables.getT_h() + i * timeParameters.getTimeStep_h())
+                        ambientTemperatures.getValue(timeVariables.getTime_h() + i * timeParameters.getTimeStep_h())
                 );
             }
 
@@ -239,10 +239,10 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
         this.chargerSetpointArrayMap_kW = new HashMap<>();
         ChargePoint chargePoint = GC.getChargePoint();
         double timeStep_h = timeParameters.getTimeStep_h();
-        double horizonStart_h = timeVariables.getT_h();
+        double horizonStart_h = timeVariables.getTime_h();
         double horizonEnd_h = horizonStart_h + forecastingDuration_h;
 
-        for (I_ChargingRequest chargingRequest : GC.c_electricVehicles) {
+        for (I_ChargingRequest chargingRequest : GC.electricVehicles) {
             double[] chargingSetpointArray_kW = new double[numberOfTimeSteps];
 
             double maxChargePower_kW = chargePoint.getMaximumChargingCapacity_kW(chargingRequest);
@@ -258,7 +258,7 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
 
             if (chargingRequest instanceof EAElectricVehicle ev && ev.getTripTracker() != null) {
                 ActivityTrackerTrips tracker = ev.getTripTracker();
-                v2gAllowed = v2gAllowed && this.V2GActive;
+                v2gAllowed = v2gAllowed && this.v2gActive;
                 energyConsumption_kWhpkm = ev.getEnergyConsumption_kWhpkm();
                 List<ActivityTrackerTrips.TripRecord> tripsActiveInHorizon = tracker.getTripsActiveBetween_h(horizonStart_h, horizonEnd_h);
                 if (!tripsActiveInHorizon.isEmpty()) {
@@ -377,7 +377,7 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
             chargerSetpointArrayMap_kW.put(chargingRequest, chargingSetpointArray_kW);
         }
 
-        if (GC.p_batteryAsset != null && GC.p_batteryAsset.getStorageCapacity_kWh() > 0 && GC.p_batteryAsset instanceof EAStorageElectric battery) {
+        if (GC.batteryAsset != null && GC.batteryAsset.getStorageCapacity_kWh() > 0 && GC.batteryAsset instanceof EAStorageElectric battery) {
             double maxChargePower_kW = battery.getMaximumChargePower_kW();
             double maxDischargePower_kW = battery.getMaximumDischargePower_kW();
             double socStart_kWh = battery.getCurrentStateOfCharge_fr() * battery.getStorageCapacity_kWh();
@@ -413,14 +413,14 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
                 OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP
         );
         if (!(heatDemandProfile instanceof EAFlexProfile flexibleHeatProfile)) {
-            throw new RuntimeException("EnergyManagementNeighborhoodLocalBalanceInternal active at GC " + GC.p_gridConnectionID + " but the " + sector + " heatpump heat demand profile is not an EAFlexProfile!");
+            throw new RuntimeException("EnergyManagementNeighborhoodLocalBalanceInternal active at GC " + GC.gridConnectionID + " but the " + sector + " heatpump heat demand profile is not an EAFlexProfile!");
         }
         return flexibleHeatProfile;
     }
 
     private double[] solveWaterFill(double[] base, double[] flexElec, double[] heat, int n) {
-        final double L = 1.0 - this.maxFlexProfileShift_fr;
-        final double U = 1.0 + this.maxFlexProfileShift_fr;
+        final double L = 1.0 - this.maximumFlexProfileShift_fr;
+        final double U = 1.0 + this.maximumFlexProfileShift_fr;
         double[] f = new double[n];
 
         double totalHeatTarget = 0.0;
@@ -680,13 +680,13 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
     }
 
     public void setV2GActive(boolean activateV2G) {
-        this.V2GActive = activateV2G;
-        this.GC.c_electricVehicles.forEach(ev -> ev.setV2GActive(activateV2G));
-        this.GC.c_chargingSessions.forEach(cs -> cs.setV2GActive(activateV2G));
+        this.v2gActive = activateV2G;
+        this.GC.electricVehicles.forEach(ev -> ev.setV2GActive(activateV2G));
+        this.GC.chargingSessions.forEach(cs -> cs.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {
-        return this.V2GActive;
+        return this.v2gActive;
     }
 
     public void setMaximumFlexProfileShift_fr(double maxFlexProfileShift_fr) {
@@ -694,7 +694,7 @@ public class EnergyManagementNeighborhoodLocalBalanceInternal implements I_Energ
             throw new RuntimeException(
                     "Trying to set the max flex profile shift of EnergyManagementNeighborhoodLocalBalanceInternal to a negative value, not allowed!");
         }
-        this.maxFlexProfileShift_fr = maxFlexProfileShift_fr;
+        this.maximumFlexProfileShift_fr = maxFlexProfileShift_fr;
     }
 
     public OL_GridConnectionHeatingType getCurrentHeatingType() {

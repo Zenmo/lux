@@ -69,8 +69,8 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
     public static double housePrivateEV_pct(List<GCHouse> houses) {
         List<I_Vehicle> privateParkedCars = new ArrayList<>();
         for (GCHouse h : houses) {
-            if (h.v_isActive && h.p_eigenOprit) {
-                privateParkedCars.addAll(h.c_vehicleAssets);
+            if (h.isActive && h.eigenOprit) {
+                privateParkedCars.addAll(h.vehicleAssets);
             }
         }
         if (privateParkedCars.isEmpty()) {
@@ -115,14 +115,14 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
         int nbOfPrivateParkedEV =
                 (int) gcListHouses
             .stream()
-            .filter(gc -> gc.p_eigenOprit)
-            .mapToLong(x -> x.c_electricVehicles.size())
+            .filter(gc -> gc.eigenOprit)
+            .mapToLong(x -> x.electricVehicles.size())
             .sum();
         int desiredNbOfPrivateParkedEV =
                 roundToInt(privateParkingEV_pct / 100 * gcListOrderedVehiclesPrivateParking.size());
         // We scale the consumption instead of getting the petroleumFuel/EV parameter from avgc data to represent the 'size' of the car
         double ratioEVToPetroleumFuelConsumption =
-                em.avgc_data.avgEVEnergyConsumptionCar_kWhpkm() / em.avgc_data.avgGasolineConsumptionCar_kWhpkm();
+                em.averageGCData.averageElectricVehicleEnergyConsumptionCar_kWhpkm() / em.averageGCData.averageGasolineConsumptionCar_kWhpkm();
 
         while (nbOfPrivateParkedEV > desiredNbOfPrivateParkedEV) {
             EAElectricVehicle j_ea = (EAElectricVehicle) findFirst(gcListOrderedVehiclesPrivateParking, h -> h instanceof EAElectricVehicle);
@@ -140,7 +140,7 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
             EAFuelVehicle petroleumFuelCar = new EAFuelVehicle(
                     j_ea.getOwner(),
                     energyConsumption_kWhpkm,
-                    em.p_timeParameters,
+                    em.timeParameters,
                     1,
                     OL_VehicleType.CAR,
                     triptracker,
@@ -172,7 +172,7 @@ public class HouseholdPrivateEVSlider implements I_InputDefImplementation {
                     capacityElectricity_kW,
                     storageCapacity_kWh,
                     1,
-                    em.p_timeParameters,
+                    em.timeParameters,
                     energyConsumption_kWhpkm,
                     1,
                     OL_VehicleType.CAR,

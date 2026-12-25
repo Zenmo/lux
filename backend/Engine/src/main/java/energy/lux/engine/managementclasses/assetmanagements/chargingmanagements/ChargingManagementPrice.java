@@ -21,8 +21,8 @@ public class ChargingManagementPrice implements I_ChargingManagement {
     private double initialValueElectricityPriceLowPassed_eurpkWh = 0.1;
     private double electricityPriceLowPassed_eurpkWh = this.initialValueElectricityPriceLowPassed_eurpkWh;
     private double priceFilterTimeScale_h = 5 * 24;
-    private double priceFilterDiffGain_r;
-    private boolean V2GActive = false;
+    private double priceFilterDifferenceGain_r;
+    private boolean v2gActive = false;
     private double storedElectricityPriceLowPassed_eurpkWh;
 
     /**
@@ -34,7 +34,7 @@ public class ChargingManagementPrice implements I_ChargingManagement {
     public ChargingManagementPrice(GridConnection gc, TimeParameters timeParameters) {
         this.gc = gc;
         this.timeParameters = timeParameters;
-        this.priceFilterDiffGain_r = 1 / (priceFilterTimeScale_h / timeParameters.getTimeStep_h());
+        this.priceFilterDifferenceGain_r = 1 / (priceFilterTimeScale_h / timeParameters.getTimeStep_h());
     }
 
     public OL_ChargingAttitude getCurrentChargingType() {
@@ -42,10 +42,10 @@ public class ChargingManagementPrice implements I_ChargingManagement {
     }
 
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-        double t_h = timeVariables.getT_h();
+        double t_h = timeVariables.getTime_h();
         double currentElectricityPriceConsumption_eurpkWh =
-                gc.energyModel.pp_dayAheadElectricityPricing_eurpMWh.getCurrentValue() * 0.001;
-        electricityPriceLowPassed_eurpkWh += (currentElectricityPriceConsumption_eurpkWh - electricityPriceLowPassed_eurpkWh) * priceFilterDiffGain_r;
+                gc.energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh.getCurrentValue() * 0.001;
+        electricityPriceLowPassed_eurpkWh += (currentElectricityPriceConsumption_eurpkWh - electricityPriceLowPassed_eurpkWh) * priceFilterDifferenceGain_r;
         for (I_ChargingRequest chargingRequest : chargePoint.getCurrentActiveChargingRequests()) {
             double timeToCharge_h = chargingRequest.getLeaveTime_h() - t_h;
             if (timeToCharge_h <= 0) {
@@ -70,7 +70,7 @@ public class ChargingManagementPrice implements I_ChargingManagement {
                 double WTPCharging_eurpkWh =
                         // + urgencyGain_eurpkWh * (
                 electricityPriceLowPassed_eurpkWh - WTPoffset_eurpkW * remainingFlexTime_h;
-                // max(0,maxSpreadChargingPower_kW) /
+                // max(0,maximumSpreadChargingPower_kW) /
                 // ev.getCapacityElectric_kW() ); // Scale WTP based on
                 // flexibility expressed in terms of power-fraction
                 double priceGain_r =
@@ -81,7 +81,7 @@ public class ChargingManagementPrice implements I_ChargingManagement {
                         0,
                         chargePoint.getMaximumChargingCapacity_kW(chargingRequest) * (WTPCharging_eurpkWh / currentElectricityPriceConsumption_eurpkWh - 1) * priceGain_r
                 );
-                if (this.V2GActive
+                if (this.v2gActive
                         && chargePoint.getV2GCapable()
                         && chargingRequest.getV2GCapable()
                         && remainingFlexTime_h > 1
@@ -109,17 +109,17 @@ public class ChargingManagementPrice implements I_ChargingManagement {
     }
 
     public void setV2GActive(boolean activateV2G) {
-        this.V2GActive = activateV2G;
-        this.gc.c_electricVehicles.forEach(
+        this.v2gActive = activateV2G;
+        this.gc.electricVehicles.forEach(
                 // NEEDED TO HAVE EV ASSET IN CORRECT assetFlowCatagory
         ev -> ev.setV2GActive(activateV2G));
-        this.gc.c_chargingSessions.forEach(
+        this.gc.chargingSessions.forEach(
                 // NEEDED TO HAVE CS ASSET IN CORRECT assetFlowCatagory
         cs -> cs.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {
-        return this.V2GActive;
+        return this.v2gActive;
     }
 
     public boolean supportsV2G() {

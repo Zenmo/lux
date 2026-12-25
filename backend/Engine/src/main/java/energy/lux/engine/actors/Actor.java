@@ -8,9 +8,9 @@ import com.anylogic.engine.analysis.*;
 import energy.lux.engine.*;
 
 public class Actor extends Agent {
-    public final String p_uid;
-    public String p_actorID;
-    public String p_actorGroup;
+    public final String uid;
+    public String actorID;
+    public String actorGroup;
 
     public Actor() {
         this(java.util.UUID.randomUUID().toString());
@@ -18,7 +18,7 @@ public class Actor extends Agent {
 
     /** An actor that takes the place of an earlier one is made with that one's id. */
     public Actor(String uid) {
-        this.p_uid = uid;
+        this.uid = uid;
     }
 
     // ---- AdditionalClassCode ----

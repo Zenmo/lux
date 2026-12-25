@@ -35,18 +35,18 @@ public class RoundTripSerializationStructureTest {
 
         EnergyModel back = SerializerUtil.deserialize(json, EnergyModel.class);
         assertNotNull(back);
-        assertEquals(em.c_gridConnections.size(), back.c_gridConnections.size(), "gridConnections");
-        assertEquals(em.pop_gridNodes.size(), back.pop_gridNodes.size(), "gridNodes");
-        assertEquals(em.c_actors.size(), back.c_actors.size(), "actors");
-        assertEquals(em.c_energyAssets.size(), back.c_energyAssets.size(), "energyAssets");
-        assertEquals(em.p_regionName, back.p_regionName, "regionName");
+        assertEquals(em.gridConnections.size(), back.gridConnections.size(), "gridConnections");
+        assertEquals(em.gridNodes.size(), back.gridNodes.size(), "gridNodes");
+        assertEquals(em.actors.size(), back.actors.size(), "actors");
+        assertEquals(em.energyAssets.size(), back.energyAssets.size(), "energyAssets");
+        assertEquals(em.regionName, back.regionName, "regionName");
 
-        GridConnection gc = back.c_gridConnections.get(0);
-        assertEquals(em.c_gridConnections.get(0).getClass(), gc.getClass(), "subtype preserved");
+        GridConnection gc = back.gridConnections.get(0);
+        assertEquals(em.gridConnections.get(0).getClass(), gc.getClass(), "subtype preserved");
         assertSame(back, gc.energyModel, "back-reference must resolve to the same model instance");
-        assertSame(gc, gc.p_owner.c_ownedGridConnections.stream().filter(o -> o == gc).findFirst().orElse(null), "owner cycle must resolve to the same instance");
-        assertNotNull(back.avgc_data, "avgc_data");
-        assertEquals(em.avgc_data.gas_kWhpm3(), back.avgc_data.gas_kWhpm3(), "avgc_data value");
+        assertSame(gc, gc.owner.ownedGridConnections.stream().filter(o -> o == gc).findFirst().orElse(null), "owner cycle must resolve to the same instance");
+        assertNotNull(back.averageGCData, "averageGCData");
+        assertEquals(em.averageGCData.gas_kWhpm3(), back.averageGCData.gas_kWhpm3(), "averageGCData value");
     }
 
     @Test
@@ -54,24 +54,24 @@ public class RoundTripSerializationStructureTest {
         String json = SerializerUtil.serialize(em);
         EnergyModel back = new SerializedScenario("t", "t", "t", "t", json).applyScenario(em);
         assertNotNull(back);
-        assertSame(em.c_defaultHeatingStrategies, back.c_defaultHeatingStrategies, "heating strategies carried over");
-        assertTrue(back.b_isDeserialised, "rebuild hook must have run");
-        assertNotNull(back.c_gridConnections.get(0).v_liveData, "liveData rebuilt");
-        assertSame(em.p_truckTripsCsv, back.p_truckTripsCsv, "truck trips CSV carried over");
-        assertSame(em.p_householdTripsCsv, back.p_householdTripsCsv, "household trips CSV carried over");
-        assertSame(em.p_cookingPatternCsv, back.p_cookingPatternCsv, "cooking pattern CSV carried over");
+        assertSame(em.defaultHeatingStrategies, back.defaultHeatingStrategies, "heating strategies carried over");
+        assertTrue(back.isDeserialised, "rebuild hook must have run");
+        assertNotNull(back.gridConnections.get(0).liveData, "liveData rebuilt");
+        assertSame(em.truckTripsCsv, back.truckTripsCsv, "truck trips CSV carried over");
+        assertSame(em.householdTripsCsv, back.householdTripsCsv, "household trips CSV carried over");
+        assertSame(em.cookingPatternCsv, back.cookingPatternCsv, "cooking pattern CSV carried over");
     }
 
     @Test
     void gridOperatorTariffsSurviveTheRoundTrip() {
         EnergyModel back = new SerializedScenario("t", "t", "t", "t", SerializerUtil.serialize(em)).applyScenario(em);
-        I_GridOperatorTariffs before = em.avgc_data.economicAVGC().getGridOperatorTariffs();
-        I_GridOperatorTariffs after = back.avgc_data.economicAVGC().getGridOperatorTariffs();
+        I_GridOperatorTariffs before = em.averageGCData.economicAverageGC().getGridOperatorTariffs();
+        I_GridOperatorTariffs after = back.averageGCData.economicAverageGC().getGridOperatorTariffs();
         assertNotNull(before, "the demo project sets a grid operator, so the tariffs must be loaded");
         assertNotNull(after, "grid operator tariffs must survive deserialisation");
         assertEquals(before.getClass(), after.getClass(), "tariff implementation class preserved");
 
-        ConnectionMetaData md = em.c_gridConnections.get(0).v_liveConnectionMetaData;
+        ConnectionMetaData md = em.gridConnections.get(0).liveConnectionMetaData;
         assertEquals(before.getPhysicalCapacityCost_eurpyr(md), after.getPhysicalCapacityCost_eurpyr(md), "physicalCapacityCost");
         assertEquals(before.getContractCapacityFixedCost_eurpyr(md), after.getContractCapacityFixedCost_eurpyr(md), "contractCapacityFixedCost");
         assertEquals(before.getContractCapacityPrice_eurpkWpyr(md), after.getContractCapacityPrice_eurpkWpyr(md), "contractCapacityPrice");

@@ -18,9 +18,9 @@ public class ChargingManagementExternalSetpoint implements I_ChargingManagement 
     private GridConnection gc;
     private TimeParameters timeParameters;
     private OL_ChargingAttitude activeChargingType = OL_ChargingAttitude.CUSTOM;
-    private boolean V2GActive = false;
+    private boolean v2gActive = false;
     // Transient (not saved): set again every timestep, and a map with object keys cannot be read back from JSON
-    private transient Map<I_ChargingRequest, Double> map_chargingSetpoints_kW = new HashMap<>();
+    private transient Map<I_ChargingRequest, Double> chargingSetpointsMap_kW = new HashMap<>();
 
     /**
      * Default constructor
@@ -38,21 +38,21 @@ public class ChargingManagementExternalSetpoint implements I_ChargingManagement 
     }
 
     public void setChargingSetpoints(Map<I_ChargingRequest, Double> map_chargingSetpoints_kW) {
-        this.map_chargingSetpoints_kW = map_chargingSetpoints_kW;
+        this.chargingSetpointsMap_kW = map_chargingSetpoints_kW;
     }
 
     public void setV2GActive(boolean activateV2G) {
-        this.V2GActive = activateV2G;
-        this.gc.c_electricVehicles.forEach(
+        this.v2gActive = activateV2G;
+        this.gc.electricVehicles.forEach(
                 // NEEDED TO HAVE EV ASSET IN CORRECT assetFlowCatagory
         ev -> ev.setV2GActive(activateV2G));
-        this.gc.c_chargingSessions.forEach(
+        this.gc.chargingSessions.forEach(
                 // NEEDED TO HAVE CS ASSET IN CORRECT assetFlowCatagory
         cs -> cs.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {
-        return this.V2GActive;
+        return this.v2gActive;
     }
 
     public boolean supportsV2G() {
@@ -72,24 +72,24 @@ public class ChargingManagementExternalSetpoint implements I_ChargingManagement 
      */
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
         for (I_ChargingRequest chargingRequest : chargePoint.getCurrentActiveChargingRequests()) {
-            if (map_chargingSetpoints_kW.keySet().contains(chargingRequest)) {
-                if (map_chargingSetpoints_kW.get(chargingRequest) < 0
-                        && (!this.V2GActive || !chargingRequest.getV2GCapable())) {
+            if (chargingSetpointsMap_kW.keySet().contains(chargingRequest)) {
+                if (chargingSetpointsMap_kW.get(chargingRequest) < 0
+                        && (!this.v2gActive || !chargingRequest.getV2GCapable())) {
                     throw new RuntimeException(
                             "Trying to discharge a vehicle using an external setpoint while V2G is not activated or possible."
                     );
                 }
-                chargePoint.charge(chargingRequest, map_chargingSetpoints_kW.get(chargingRequest), timeVariables, gc);
+                chargePoint.charge(chargingRequest, chargingSetpointsMap_kW.get(chargingRequest), timeVariables, gc);
             } else {
                 // chargerequest not found in external setpoints map: Don't charge.
                 chargePoint.charge(chargingRequest, 0, timeVariables, gc);
             }
         }
-        map_chargingSetpoints_kW = new HashMap<>();
+        chargingSetpointsMap_kW = new HashMap<>();
     }
 
     // Store and reset states
     public void storeStatesAndReset() {
-        map_chargingSetpoints_kW = new HashMap<>();
+        chargingSetpointsMap_kW = new HashMap<>();
     }
 }

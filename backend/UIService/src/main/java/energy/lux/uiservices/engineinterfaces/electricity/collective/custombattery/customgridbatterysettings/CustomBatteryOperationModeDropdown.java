@@ -69,13 +69,13 @@ public class CustomBatteryOperationModeDropdown implements I_InputDefImplementat
         }
         I_BatteryManagement operationMode;
         if (index == 1) {
-            BatteryManagementPeakShaving peakShaving = new BatteryManagementPeakShaving(gc, em.p_timeParameters);
-            peakShaving.setTarget(gc.p_parentNodeElectric);
+            BatteryManagementPeakShaving peakShaving = new BatteryManagementPeakShaving(gc, em.timeParameters);
+            peakShaving.setTarget(gc.parentNodeElectric);
             operationMode = peakShaving;
         } else if (index == 2) {
-            operationMode = new BatteryManagementPrice(gc, em.p_timeParameters);
+            operationMode = new BatteryManagementPrice(gc, em.timeParameters);
         } else {
-            operationMode = new BatteryManagementSelfConsumptionGridNode(gc, em.p_timeParameters);
+            operationMode = new BatteryManagementSelfConsumptionGridNode(gc, em.timeParameters);
         }
         gc.setBatteryManagement(operationMode);
     }

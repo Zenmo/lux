@@ -116,7 +116,7 @@ constructor(
             "[SessionService] dataset '%s' ready in %d ms (%d active GCs)%n",
             dataset,
             System.currentTimeMillis() - t0,
-            em.c_gridConnections.size,
+            em.gridConnections.size,
         )
         return SimulationSession(
             em,

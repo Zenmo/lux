@@ -59,7 +59,7 @@ public class CustomSolarfarmCapacitySlider implements I_InputDefImplementation {
 
     // Range Reader
     public static double[] range_kWpha(EnergyModel em) {
-        double average_kWpha = em.avgc_data.avgSolarFieldPower_kWppha();
+        double average_kWpha = em.averageGCData.averageSolarFieldPower_kWppha();
         return new double[] {(int) (0.8 * average_kWpha), (int) (1.2 * average_kWpha)};
     }
 
@@ -72,6 +72,6 @@ public class CustomSolarfarmCapacitySlider implements I_InputDefImplementation {
         double installedCapacity_kW = capacity_kWpha * CustomGcUtil.solarfarmArea_ha(gc);
         double maxContractedCapacity_kW = Math.ceil(installedCapacity_kW / 10.0) * 10.0;
         pv.setCapacityElectric_kW(installedCapacity_kW);
-        gc.v_liveConnectionMetaData.setCapacities_kW(0, maxContractedCapacity_kW, maxContractedCapacity_kW);
+        gc.liveConnectionMetaData.setCapacities_kW(0, maxContractedCapacity_kW, maxContractedCapacity_kW);
     }
 }

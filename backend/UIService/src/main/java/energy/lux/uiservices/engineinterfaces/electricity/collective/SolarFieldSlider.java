@@ -56,12 +56,12 @@ public class SolarFieldSlider implements I_InputDefImplementation {
             return 0;
         }
         double capacity_kWp = 0;
-        for (EAProduction ea : gc.c_productionAssets) {
+        for (EAProduction ea : gc.productionAssets) {
             if (ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
                 capacity_kWp += ea.getCapacityElectric_kW();
             }
         }
-        return capacity_kWp / em.avgc_data.avgSolarFieldPower_kWppha();
+        return capacity_kWp / em.averageGCData.averageSolarFieldPower_kWppha();
     }
 
     // Range Reader
@@ -91,20 +91,20 @@ public class SolarFieldSlider implements I_InputDefImplementation {
             List<GCEnergyProduction> gcListProduction
     ) {
         for (GCEnergyProduction gc : gcListProduction) {
-            for (EAProduction j_ea : gc.c_productionAssets) {
+            for (EAProduction j_ea : gc.productionAssets) {
                 if (j_ea.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC) {
                     if (!gc.isActive()) {
-                        gc.setActive(true, em.p_timeParameters, em.p_timeVariables);
+                        gc.setActive(true, em.timeParameters, em.timeVariables);
                     }
-                    double allocatedSolarField_kW = allocatedSolarField_ha * em.avgc_data.avgSolarFieldPower_kWppha();
+                    double allocatedSolarField_kW = allocatedSolarField_ha * em.averageGCData.averageSolarFieldPower_kWppha();
                     j_ea.setCapacityElectric_kW(allocatedSolarField_kW);
-                    gc.v_liveConnectionMetaData.setCapacities_kW(
-                            gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
+                    gc.liveConnectionMetaData.setCapacities_kW(
+                            gc.liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
                             allocatedSolarField_kW,
                             allocatedSolarField_kW
                     );
                     if (allocatedSolarField_ha == 0) {
-                        gc.setActive(false, em.p_timeParameters, em.p_timeVariables);
+                        gc.setActive(false, em.timeParameters, em.timeVariables);
                     }
                     break;
                 }

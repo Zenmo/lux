@@ -265,19 +265,19 @@ class ApiServerTest {
         val em = EnergyModel()
 
         val single = em.addGISObject()
-        single.p_id = "LS-1"
-        single.p_GISObjectType = OL_GISObjectType.LV_CABLE
-        single.p_GISRegion_coords = "LineString (4.0 52.0, 4.1 52.1)"
+        single.id = "LS-1"
+        single.gisObjectType = OL_GISObjectType.LV_CABLE
+        single.gisRegionCoordinates = "LineString (4.0 52.0, 4.1 52.1)"
 
         val pieces = em.addGISObject()
-        pieces.p_id = "MS-1"
-        pieces.p_GISObjectType = OL_GISObjectType.MV_CABLE
-        pieces.p_GISRegion_coords = "MultiLineString ((4.0 52.0, 4.1 52.1),(4.2 52.2, 4.3 52.3, 4.4 52.4))"
+        pieces.id = "MS-1"
+        pieces.gisObjectType = OL_GISObjectType.MV_CABLE
+        pieces.gisRegionCoordinates = "MultiLineString ((4.0 52.0, 4.1 52.1),(4.2 52.2, 4.3 52.3, 4.4 52.4))"
 
         val other = em.addGISObject()
-        other.p_id = "PARCEL-1"
-        other.p_GISObjectType = OL_GISObjectType.PARCEL
-        other.p_GISRegion_coords = "LineString (5.0 53.0, 5.1 53.1)"
+        other.id = "PARCEL-1"
+        other.gisObjectType = OL_GISObjectType.PARCEL
+        other.gisRegionCoordinates = "LineString (5.0 53.0, 5.1 53.1)"
 
         val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
 
@@ -297,24 +297,24 @@ class ApiServerTest {
         val em = EnergyModel()
 
         val drawn = em.addGISBuilding()
-        drawn.p_id = "PAND-DRAWN"
-        drawn.p_GISObjectType = OL_GISObjectType.BUILDING
+        drawn.id = "PAND-DRAWN"
+        drawn.gisObjectType = OL_GISObjectType.BUILDING
         val liveGc = em.addGridConnection()
-        liveGc.p_gridConnectionID = "GC-LIVE"
-        liveGc.v_isActive = true
-        drawn.c_containedGridConnections.add(liveGc)
+        liveGc.gridConnectionID = "GC-LIVE"
+        liveGc.isActive = true
+        drawn.containedGridConnections.add(liveGc)
 
         val paused = em.addGISBuilding()
-        paused.p_id = "PAND-PAUSED"
-        paused.p_GISObjectType = OL_GISObjectType.BUILDING
+        paused.id = "PAND-PAUSED"
+        paused.gisObjectType = OL_GISObjectType.BUILDING
         val deadGc = em.addGridConnection()
-        deadGc.p_gridConnectionID = "GC-PAUSED"
-        deadGc.v_isActive = false
-        paused.c_containedGridConnections.add(deadGc)
+        deadGc.gridConnectionID = "GC-PAUSED"
+        deadGc.isActive = false
+        paused.containedGridConnections.add(deadGc)
 
         val remaining = em.addGISBuilding()
-        remaining.p_id = "PAND-REMAINING"
-        remaining.p_GISObjectType = OL_GISObjectType.REMAINING_BUILDING
+        remaining.id = "PAND-REMAINING"
+        remaining.gisObjectType = OL_GISObjectType.REMAINING_BUILDING
 
         val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
 
@@ -330,23 +330,23 @@ class ApiServerTest {
         val em = EnergyModel()
 
         val plain = em.addGridConnection()
-        plain.p_gridConnectionID = "CS-PLAIN"
-        plain.p_latitude = 52.5
-        plain.p_longitude = 4.5
-        em.c_gridConnections.add(plain)
+        plain.gridConnectionID = "CS-PLAIN"
+        plain.latitude = 52.5
+        plain.longitude = 4.5
+        em.gridConnections.add(plain)
         val position = em.addGISObject()
-        position.p_GISObjectType = OL_GISObjectType.CHARGER
-        plain.c_connectedGISObjects.add(position)
+        position.gisObjectType = OL_GISObjectType.CHARGER
+        plain.connectedGISObjects.add(position)
 
         val shaped = em.addGridConnection()
-        shaped.p_gridConnectionID = "CS-SHAPED"
-        shaped.p_latitude = 52.0
-        shaped.p_longitude = 4.0
-        em.c_gridConnections.add(shaped)
+        shaped.gridConnectionID = "CS-SHAPED"
+        shaped.latitude = 52.0
+        shaped.longitude = 4.0
+        em.gridConnections.add(shaped)
         val shape = em.addGISObject()
-        shape.p_GISObjectType = OL_GISObjectType.CHARGER
-        shape.p_GISRegion_coords = "POLYGON ((4.0 52.1, 4.1 51.9, 3.9 51.9))"
-        shaped.c_connectedGISObjects.add(shape)
+        shape.gisObjectType = OL_GISObjectType.CHARGER
+        shape.gisRegionCoordinates = "POLYGON ((4.0 52.1, 4.1 51.9, 3.9 51.9))"
+        shaped.connectedGISObjects.add(shape)
 
         val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
         val geo = dtoJson.decodeFromString(GeoResponse.serializer(), body)
@@ -372,49 +372,49 @@ class ApiServerTest {
         val em = EnergyModel()
 
         val placed = em.addGridNode()
-        placed.p_gridNodeID = "GN-PLACED"
+        placed.gridNodeID = "GN-PLACED"
         val position = em.addGISObject()
-        position.p_GISObjectType = OL_GISObjectType.GRIDNODE
-        position.p_latitude = 52.5
-        position.p_longitude = 4.5
+        position.gisObjectType = OL_GISObjectType.GRIDNODE
+        position.latitude = 52.5
+        position.longitude = 4.5
         position.containedGridNodes.add(placed)
         placed.gisObject = position
 
         val shown = em.addGridNode()
-        shown.p_gridNodeID = "GN-SHOWN"
+        shown.gridNodeID = "GN-SHOWN"
         val shape = em.addGISObject()
-        shape.p_GISObjectType = OL_GISObjectType.GRIDNODE
-        shape.p_latitude = 52.0
-        shape.p_longitude = 4.0
-        shape.p_GISRegion_coords = "POLYGON ((4.0 52.1, 4.1 51.9, 3.9 51.9))"
+        shape.gisObjectType = OL_GISObjectType.GRIDNODE
+        shape.latitude = 52.0
+        shape.longitude = 4.0
+        shape.gisRegionCoordinates = "POLYGON ((4.0 52.1, 4.1 51.9, 3.9 51.9))"
         shape.containedGridNodes.add(shown)
         shown.gisObject = shape
 
         val hidden = em.addGridNode()
-        hidden.p_gridNodeID = "GN-HIDDEN"
+        hidden.gridNodeID = "GN-HIDDEN"
         val hiddenObj = em.addGISObject()
-        hiddenObj.p_GISObjectType = OL_GISObjectType.GRIDNODE
-        hiddenObj.p_latitude = 52.2
-        hiddenObj.p_longitude = 4.2
-        hiddenObj.p_showOnMap = false
+        hiddenObj.gisObjectType = OL_GISObjectType.GRIDNODE
+        hiddenObj.latitude = 52.2
+        hiddenObj.longitude = 4.2
+        hiddenObj.showOnMap = false
         hiddenObj.containedGridNodes.add(hidden)
         hidden.gisObject = hiddenObj
 
         val unplaced = em.addGridNode()
-        unplaced.p_gridNodeID = "GN-UNPLACED"
-        unplaced.p_latitude = 52.0
-        unplaced.p_longitude = 4.0
+        unplaced.gridNodeID = "GN-UNPLACED"
+        unplaced.latitude = 52.0
+        unplaced.longitude = 4.0
 
         val body = createHandler(testSessionService(em))(Request(GET, "/geo?dataset=businesspark")).bodyString()
 
-        assertTrue(position.p_showOnMap, "GISObject.p_showOnMap defaults to true")
+        assertTrue(position.showOnMap, "GISObject.showOnMap defaults to true")
         assertTrue(
             body.contains("""{"id":"GN-PLACED","type":null,"lat":52.5,"lon":4.5,"parentId":null,"polygon":null,"dataAccessible":true}"""),
             "a position without a shape",
         )
         assertTrue(body.contains("GN-SHOWN"))
         assertTrue(body.contains("\"polygon\":[[52.1,4.0],[51.9,4.1],[51.9,3.9]]"), "the shape travels with the node")
-        assertTrue(!body.contains("GN-HIDDEN"), "a grid node whose GIS object has p_showOnMap = false is not drawn")
+        assertTrue(!body.contains("GN-HIDDEN"), "a grid node whose GIS object has showOnMap = false is not drawn")
         assertTrue(!body.contains("GN-UNPLACED"), "a grid node without a map object is not drawn")
     }
 
@@ -569,7 +569,7 @@ class ApiServerTest {
 
     @Test
     fun getCompanyReturnsTypedCatalogue() {
-        // Wiring + serialization only: a bare EnergyModel has no avgc_data, so the real mapper cannot
+        // Wiring + serialization only: a bare EnergyModel has no averageGCData, so the real mapper cannot
         // run here (same as the legacy path, which would NPE in roofPVPotential_kW). The mapper reads
         // the same physics as the legacy catalogue; route shape is what is pinned.
         val energyModel = EnergyModel()
@@ -718,8 +718,8 @@ class ApiServerTest {
         // so this runs without a loaded model — and answers 400 with kind:"guard", not a 500.
         val energyModel = EnergyModel()
         val gridConnection = energyModel.addGridConnection()
-        gridConnection.p_gridConnectionID = "GC-1"
-        energyModel.c_gridConnections.add(gridConnection)
+        gridConnection.gridConnectionID = "GC-1"
+        energyModel.gridConnections.add(gridConnection)
         val handler = createHandler(testSessionService(energyModel))
 
         val response = handler(

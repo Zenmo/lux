@@ -46,9 +46,9 @@ public class ScenarioGridBattery implements I_Scenario {
 
     //Named-asset toggle
     private void f_projectSpecificScenarioSettings(EnergyModel energyModel) {
-        GridConnection scenarioBattery = findFirst(energyModel.GridBatteries, GC -> GC.p_gridConnectionID.equals("GB1"));
+        GridConnection scenarioBattery = findFirst(energyModel.gridBatteries, GC -> GC.gridConnectionID.equals("GB1"));
 
         //Unpause assets
-        scenarioBattery.setActive(true, energyModel.p_timeParameters, energyModel.p_timeVariables);
+        scenarioBattery.setActive(true, energyModel.timeParameters, energyModel.timeVariables);
     }
 }

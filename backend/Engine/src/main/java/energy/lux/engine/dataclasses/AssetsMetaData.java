@@ -21,9 +21,9 @@ import java.util.*;
 public class AssetsMetaData {
     public Agent parentAgent;
     public EnumSet<OL_AssetFlowCategories> activeAssetFlows = EnumSet.noneOf(OL_AssetFlowCategories.class);
-    public Map<OL_EnergyAssetType, Double> map_numberOfActiveAssets;
-    public Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW;
-    public Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh;
+    public Map<OL_EnergyAssetType, Double> numberOfActiveAssetsMap;
+    public Map<OL_EnergyAssetType, Double> activeAssetsCapacityMap_kW;
+    public Map<OL_EnergyAssetType, Double> activeAssetsStorageCapacityMap_kWh;
 
     /**
      * Default constructor
@@ -38,8 +38,8 @@ public class AssetsMetaData {
     public void updateActiveAssetData(ArrayList<GridConnection> gcList) {
         activeAssetFlows.clear();
         for (GridConnection GC : gcList) {
-            if (GC.v_isActive) {
-                for (EA ea : GC.c_energyAssets) {
+            if (GC.isActive) {
+                for (EA ea : GC.energyAssets) {
                     if (ea.getAssetFlowCategory() != null) {
                         activeAssetFlows.add(ea.getAssetFlowCategory());
                     }
@@ -64,21 +64,21 @@ public class AssetsMetaData {
     }
 
     public void saveActiveAssetAndCapacities(ArrayList<GridConnection> gcList) {
-        if (map_activeAssetsCapacity_kW != null || map_numberOfActiveAssets != null) {
+        if (activeAssetsCapacityMap_kW != null || numberOfActiveAssetsMap != null) {
             throw new RuntimeException(
                     "Trying to save active assets, in assetMetaData, for the second time. Not allowed."
             );
         }
-        map_numberOfActiveAssets = new HashMap<>();
-        map_activeAssetsCapacity_kW = new HashMap<>();
-        map_activeAssetsStorageCapacity_kWh = new HashMap<>();
+        numberOfActiveAssetsMap = new HashMap<>();
+        activeAssetsCapacityMap_kW = new HashMap<>();
+        activeAssetsStorageCapacityMap_kWh = new HashMap<>();
         for (GridConnection GC : gcList) {
-            if (GC.v_isActive) {
-                for (EA ea : GC.c_energyAssets) {
+            if (GC.isActive) {
+                for (EA ea : GC.energyAssets) {
                     if (ea.getEAType() != null) {
-                        double capacityEA_kW = NullUtil.zeroIfNull(map_activeAssetsCapacity_kW.get(ea.getEAType()));
-                        double storageCapacityEA_kWh = NullUtil.zeroIfNull(map_activeAssetsStorageCapacity_kWh.get(ea.getEAType()));
-                        double numberOfActiveEA = NullUtil.zeroIfNull(map_numberOfActiveAssets.get(ea.getEAType()));
+                        double capacityEA_kW = NullUtil.zeroIfNull(activeAssetsCapacityMap_kW.get(ea.getEAType()));
+                        double storageCapacityEA_kWh = NullUtil.zeroIfNull(activeAssetsStorageCapacityMap_kWh.get(ea.getEAType()));
+                        double numberOfActiveEA = NullUtil.zeroIfNull(numberOfActiveAssetsMap.get(ea.getEAType()));
                         switch (ea.getEAType()) {
                             case PHOTOVOLTAIC:
                             case WINDMILL:
@@ -137,12 +137,12 @@ public class AssetsMetaData {
                         }
                         // traceln("Unsupported EA found for asset capacity rapid run save!");
                         if (capacityEA_kW > 0 || storageCapacityEA_kWh > 0) {
-                            map_numberOfActiveAssets.put(ea.getEAType(), numberOfActiveEA + 1);
-                            map_activeAssetsCapacity_kW.put(ea.getEAType(), capacityEA_kW);
-                            map_activeAssetsStorageCapacity_kWh.put(ea.getEAType(), storageCapacityEA_kWh);
+                            numberOfActiveAssetsMap.put(ea.getEAType(), numberOfActiveEA + 1);
+                            activeAssetsCapacityMap_kW.put(ea.getEAType(), capacityEA_kW);
+                            activeAssetsStorageCapacityMap_kWh.put(ea.getEAType(), storageCapacityEA_kWh);
                         } else if (numberOfActiveEA > 0) {
-                            map_activeAssetsCapacity_kW.put(ea.getEAType(), 0.0);
-                            map_numberOfActiveAssets.put(ea.getEAType(), numberOfActiveEA);
+                            activeAssetsCapacityMap_kW.put(ea.getEAType(), 0.0);
+                            numberOfActiveAssetsMap.put(ea.getEAType(), numberOfActiveEA);
                         }
                     }
                 }
@@ -151,31 +151,31 @@ public class AssetsMetaData {
     }
 
     public Set<OL_EnergyAssetType> getActiveAssets() {
-        return map_activeAssetsCapacity_kW.keySet();
+        return activeAssetsCapacityMap_kW.keySet();
     }
 
     public double getNumberOfActiveAssets(OL_EnergyAssetType assetType) {
-        return NullUtil.zeroIfNull(map_numberOfActiveAssets.get(assetType));
+        return NullUtil.zeroIfNull(numberOfActiveAssetsMap.get(assetType));
     }
 
     public double getActiveAssetCapacity_kW(OL_EnergyAssetType assetType) {
-        return NullUtil.zeroIfNull(map_activeAssetsCapacity_kW.get(assetType));
+        return NullUtil.zeroIfNull(activeAssetsCapacityMap_kW.get(assetType));
     }
 
     public double getActiveAssetStorageCapacity_kWh(OL_EnergyAssetType assetType) {
-        return map_activeAssetsStorageCapacity_kWh != null ? NullUtil.zeroIfNull(map_activeAssetsStorageCapacity_kWh.get(assetType)) : 0;
+        return activeAssetsStorageCapacityMap_kWh != null ? NullUtil.zeroIfNull(activeAssetsStorageCapacityMap_kWh.get(assetType)) : 0;
     }
 
     public Map<OL_EnergyAssetType, Double> getNumberOfActiveAssetsMap() {
-        return new HashMap<>(map_numberOfActiveAssets);
+        return new HashMap<>(numberOfActiveAssetsMap);
     }
 
     public Map<OL_EnergyAssetType, Double> getActiveAssetsCapacityMap() {
-        return new HashMap<>(map_activeAssetsCapacity_kW);
+        return new HashMap<>(activeAssetsCapacityMap_kW);
     }
 
     public Map<OL_EnergyAssetType, Double> getActiveAssetsStorageCapacityMap() {
-        return map_activeAssetsStorageCapacity_kWh != null ? new HashMap<>(map_activeAssetsStorageCapacity_kWh) : new HashMap<>();
+        return activeAssetsStorageCapacityMap_kWh != null ? new HashMap<>(activeAssetsStorageCapacityMap_kWh) : new HashMap<>();
     }
 
     public void setActiveAssetsInformationMaps(
@@ -183,14 +183,14 @@ public class AssetsMetaData {
             Map<OL_EnergyAssetType, Double> map_activeAssetsCapacity_kW,
             Map<OL_EnergyAssetType, Double> map_activeAssetsStorageCapacity_kWh
     ) {
-        if (this.map_activeAssetsCapacity_kW != null || this.map_numberOfActiveAssets != null) {
+        if (this.activeAssetsCapacityMap_kW != null || this.numberOfActiveAssetsMap != null) {
             throw new RuntimeException(
                     "Trying to save active assets, in assetMetaData, for the second time. Not allowed."
             );
         }
-        this.map_numberOfActiveAssets = map_numberOfActiveAssets;
-        this.map_activeAssetsCapacity_kW = map_activeAssetsCapacity_kW;
-        this.map_activeAssetsStorageCapacity_kWh = map_activeAssetsStorageCapacity_kWh;
+        this.numberOfActiveAssetsMap = map_numberOfActiveAssets;
+        this.activeAssetsCapacityMap_kW = map_activeAssetsCapacity_kW;
+        this.activeAssetsStorageCapacityMap_kWh = map_activeAssetsStorageCapacity_kWh;
     }
 
     @Override

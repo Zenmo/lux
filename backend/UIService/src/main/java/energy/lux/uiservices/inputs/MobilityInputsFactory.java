@@ -18,7 +18,7 @@ public class MobilityInputsFactory {
 
     public MobilityInputs create(EnergyModel em) {
         // Created per call: the factory is reused across sessions, the RNG must not be.
-        LoaderRandom privateParkingSliderRng = em.Houses.isEmpty() ? null : new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED);
+        LoaderRandom privateParkingSliderRng = em.houses.isEmpty() ? null : new LoaderRandom.Seeded(PRIVATE_PARKING_RNG_SEED);
         List<GridConnection> all = em.getAllGridConnections();
 
         List<InputDefDefault> inputObjects = new ArrayList<>();
@@ -126,11 +126,11 @@ public class MobilityInputsFactory {
 
     /// Helper Functions
     /**
-     * True if any driveway ({@code p_eigenOprit}) house owns a vehicle — gates the private-parking page.
+     * True if any driveway ({@code eigenOprit}) house owns a vehicle — gates the private-parking page.
      */
     private static boolean hasPrivateParkedCars(List<GCHouse> houses) {
         for (GCHouse h : houses) {
-            if (h.p_eigenOprit && !h.c_vehicleAssets.isEmpty()) {
+            if (h.eigenOprit && !h.vehicleAssets.isEmpty()) {
                 return true;
             }
         }

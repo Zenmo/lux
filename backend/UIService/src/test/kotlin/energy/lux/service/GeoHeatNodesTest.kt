@@ -54,17 +54,17 @@ import org.junit.jupiter.api.Test
 class GeoHeatNodesTest {
 
     private fun testAvgcData(): AverageGCData = AverageGCData.builder()
-        .minGasBurnerOutputCapacity_kW(5.0)
-        .avgEfficiencyGasBurner_fr(0.9)
-        .avgOutputTemperatureGasBurner_degC(70.0)
-        .minHeatpumpElectricCapacity_kW(1.0)
-        .avgLowTempHeatGridHPCOP(5.0)
-        .avgEfficiencyHeatpump_fr(0.5)
-        .avgOutputTemperatureHybridHeatpump_degC(45.0)
-        .avgOutputTemperatureElectricHeatpump_degC(45.0)
-        .minDistrictHeatingDeliverySetOutputCapacity_kW(5.0)
-        .avgOutputTemperatureDistrictHeatingDeliverySet_degC(70.0)
-        .avgEfficiencyDistrictHeatingDeliverySet_fr(0.95)
+        .minimumGasBurnerOutputCapacity_kW(5.0)
+        .averageEfficiencyGasBurner_fr(0.9)
+        .averageOutputTemperatureGasBurner_degC(70.0)
+        .minimumHeatpumpElectricCapacity_kW(1.0)
+        .averageLowTemperatureHeatGridHeatpumpCoefficientOfPerformance(5.0)
+        .averageEfficiencyHeatpump_fr(0.5)
+        .averageOutputTemperatureHybridHeatpump_degC(45.0)
+        .averageOutputTemperatureElectricHeatpump_degC(45.0)
+        .minimumDistrictHeatingDeliverySetOutputCapacity_kW(5.0)
+        .averageOutputTemperatureDistrictHeatingDeliverySet_degC(70.0)
+        .averageEfficiencyDistrictHeatingDeliverySet_fr(0.95)
         .build()
 
     private fun heatNode(
@@ -76,16 +76,16 @@ class GeoHeatNodesTest {
     ): GridNode = em.addGridNode().apply {
         val node = this
         energyModel = em
-        p_gridNodeID = id
-        p_heatNodeType = type
-        p_energyCarrier = OL_EnergyCarriers.HEAT
-        p_latitude = lat
-        p_longitude = lon
+        gridNodeID = id
+        heatNodeType = type
+        energyCarrier = OL_EnergyCarriers.HEAT
+        latitude = lat
+        longitude = lon
         gisObject = em.addGISObject().apply {
-            p_id = id
-            p_GISObjectType = OL_GISObjectType.GRIDNODE
-            p_latitude = lat
-            p_longitude = lon
+            this.id = id
+            gisObjectType = OL_GISObjectType.GRIDNODE
+            latitude = lat
+            longitude = lon
             containedGridNodes.add(node)
         }
     }
@@ -98,92 +98,92 @@ class GeoHeatNodesTest {
         val h1Empty = heatNode(em, "H1_EMPTY", OL_HeatNodeType.TRANSPORT, 52.2645, 6.1335)
         val h2 = heatNode(em, "H2", OL_HeatNodeType.DISTRIBUTION, 52.265, 6.134)
         val h3 = heatNode(em, "H3", OL_HeatNodeType.DISTRIBUTION, 52.266, 6.135)
-        h1.c_connectedGridNodes.add(h2)
-        h1Empty.c_connectedGridNodes.add(h3)
+        h1.connectedGridNodes.add(h2)
+        h1Empty.connectedGridNodes.add(h3)
         em.addGridNode().apply {
             val node = this
             energyModel = em
-            p_gridNodeID = "E1"
-            p_nodeType = OL_GridNodeType.MVLV
-            p_energyCarrier = OL_EnergyCarriers.ELECTRICITY
-            p_latitude = 52.267
-            p_longitude = 6.136
+            gridNodeID = "E1"
+            nodeType = OL_GridNodeType.MVLV
+            energyCarrier = OL_EnergyCarriers.ELECTRICITY
+            latitude = 52.267
+            longitude = 6.136
             gisObject = em.addGISObject().apply {
-                p_id = "E1"
-                p_GISObjectType = OL_GISObjectType.GRIDNODE
-                p_latitude = 52.267
-                p_longitude = 6.136
+                id = "E1"
+                gisObjectType = OL_GISObjectType.GRIDNODE
+                latitude = 52.267
+                longitude = 6.136
                 containedGridNodes.add(node)
             }
         }
 
         val dh = em.addDistrictHeatingSystem().apply {
             energyModel = em
-            p_gridConnectionID = "GC_DH"
-            v_isActive = false
+            gridConnectionID = "GC_DH"
+            isActive = false
         }
         val house = em.addHouse().apply {
             energyModel = em
-            p_gridConnectionID = "HOUSE_1"
-            v_isActive = true
+            gridConnectionID = "HOUSE_1"
+            isActive = true
         }
 
         val session = testSession(em)
 
         // With no buildings connected on H2/H3, both DISTRIBUTION and empty TRANSPORT nodes stay hidden even when DH is active.
-        dh.v_isActive = true
+        dh.isActive = true
         assertEquals(setOf("H0", "E1"), session.getGeo().gridNodes.map { it.id }.toSet())
 
         // Connecting a building under H2 makes H2 and its ancestor H1 visible, while empty H1_EMPTY / H3 stay hidden,
         // even when GCDistrictHeating is inactive/paused (heat import mode).
-        dh.v_isActive = false
-        h2.c_connectedGridConnections.add(house)
+        dh.isActive = false
+        h2.connectedGridConnections.add(house)
         assertEquals(setOf("H0", "H1", "H2", "E1"), session.getGeo().gridNodes.map { it.id }.toSet())
     }
 
     @Test
     fun heatingSystemsUtilConnectsAndDisconnectsHeatNodeCleanly() {
         val em = EnergyModel()
-        em.p_timeParameters = TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
-        val tv = energy.lux.engine.dataclasses.TimeVariables(0, em.p_timeParameters)
-        em.p_timeVariables = tv
-        em.pp_ambientTemperature_degC = ProfilePointer(
+        em.timeParameters = TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
+        val tv = energy.lux.engine.dataclasses.TimeVariables(0, em.timeParameters)
+        em.timeVariables = tv
+        em.ambientTemperatureProfilePointer_degC = ProfilePointer(
             "ambient",
             doubleArrayOf(10.0),
             1.0,
             0.0,
             OL_ProfileUnits.TEMPERATURE_DEGC,
         )
-        em.avgc_data = testAvgcData()
+        em.averageGCData = testAvgcData()
         DefaultHeatingStrategySettings().setDefaultHeatingStrategies(em)
 
         em.addGridNode().apply {
             energyModel = em
             onCreate()
-            p_gridNodeID = "E1"
-            p_nodeType = OL_GridNodeType.MVLV
-            p_energyCarrier = OL_EnergyCarriers.ELECTRICITY
+            gridNodeID = "E1"
+            nodeType = OL_GridNodeType.MVLV
+            energyCarrier = OL_EnergyCarriers.ELECTRICITY
         }
         val h2 = heatNode(em, "H2", OL_HeatNodeType.DISTRIBUTION, 52.265, 6.134)
         val precreatedSliderHeat = sliderHeatGrid(em)
         val house = em.addHouse().apply {
             energyModel = em
             onCreate()
-            p_gridConnectionID = "HOUSE_1"
-            p_parentNodeElectricID = "E1"
-            v_scenarioMetaData.heatNodeID = "H2"
-            v_scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.HYBRID_HEATPUMP
-            v_isActive = true
+            gridConnectionID = "HOUSE_1"
+            parentNodeElectricID = "E1"
+            scenarioMetaData.heatNodeID = "H2"
+            scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.HYBRID_HEATPUMP
+            isActive = true
             setHeatingManagement(
-                HeatingManagementSimple(this, em.p_timeParameters, OL_GridConnectionHeatingType.HYBRID_HEATPUMP),
+                HeatingManagementSimple(this, em.timeParameters, OL_GridConnectionHeatingType.HYBRID_HEATPUMP),
             )
         }
-        house.initialize(em.p_timeParameters, tv)
+        house.initialize(em.timeParameters, tv)
         em.orderedCollections.orderedHeatingHouses = ArrayList(listOf(house))
 
-        assertEquals(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, house.v_scenarioMetaData.initialHeatingType)
-        assertNull(house.p_parentNodeHeat)
-        assertNull(house.p_parentNodeHeatID)
+        assertEquals(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, house.scenarioMetaData.initialHeatingType)
+        assertNull(house.parentNodeHeat)
+        assertNull(house.parentNodeHeatID)
         assertNull(HeatGridLayer.idsOf(em, precreatedSliderHeat))
 
         val gcs = listOf<energy.lux.engine.gridconnections.GridConnection>(house)
@@ -192,61 +192,61 @@ class GeoHeatNodesTest {
         // Connect to district heating via slider -> connects to the pre-created slider ROOT node rather than H2.
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 100.0)
         assertEquals(OL_GridConnectionHeatingType.DISTRICTHEAT, house.getCurrentHeatingType())
-        val sliderHeatGrid = house.p_parentNodeHeat
+        val sliderHeatGrid = house.parentNodeHeat
         assertSame(precreatedSliderHeat, sliderHeatGrid)
-        assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, sliderHeatGrid?.p_gridNodeID)
-        assertSame(OL_HeatNodeType.ROOT, sliderHeatGrid?.p_heatNodeType)
-        assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, house.p_parentNodeHeatID)
-        assertFalse(h2.c_connectedGridConnections.contains(house))
-        assertTrue(sliderHeatGrid!!.c_connectedGridConnections.contains(house))
+        assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, sliderHeatGrid?.gridNodeID)
+        assertSame(OL_HeatNodeType.ROOT, sliderHeatGrid?.heatNodeType)
+        assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, house.parentNodeHeatID)
+        assertFalse(h2.connectedGridConnections.contains(house))
+        assertTrue(sliderHeatGrid!!.connectedGridConnections.contains(house))
         assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, HeatGridLayer.idsOf(em, precreatedSliderHeat)?.root)
 
         // Lowering district heating converts back to GAS_BURNER (consistent with other sliders) and disconnects heat node while preserving scenario metadata.
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 0.0)
         assertEquals(OL_GridConnectionHeatingType.GAS_BURNER, house.getCurrentHeatingType())
-        assertNull(house.p_parentNodeHeat)
-        assertNull(house.p_parentNodeHeatID)
-        assertFalse(sliderHeatGrid.c_connectedGridConnections.contains(house))
+        assertNull(house.parentNodeHeat)
+        assertNull(house.parentNodeHeatID)
+        assertFalse(sliderHeatGrid.connectedGridConnections.contains(house))
         assertNull(HeatGridLayer.idsOf(em, precreatedSliderHeat))
-        assertEquals("H2", house.v_scenarioMetaData.heatNodeID)
-        assertEquals(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, house.v_scenarioMetaData.initialHeatingType)
+        assertEquals("H2", house.scenarioMetaData.heatNodeID)
+        assertEquals(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, house.scenarioMetaData.initialHeatingType)
     }
 
     @Test
     fun companyRadioButtonConnectsAndDisconnectsHeatNodeCleanly() {
         val em = EnergyModel()
-        em.p_timeParameters = TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
-        val tv = energy.lux.engine.dataclasses.TimeVariables(0, em.p_timeParameters)
-        em.p_timeVariables = tv
-        em.pp_ambientTemperature_degC = ProfilePointer(
+        em.timeParameters = TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
+        val tv = energy.lux.engine.dataclasses.TimeVariables(0, em.timeParameters)
+        em.timeVariables = tv
+        em.ambientTemperatureProfilePointer_degC = ProfilePointer(
             "ambient",
             doubleArrayOf(10.0),
             1.0,
             0.0,
             OL_ProfileUnits.TEMPERATURE_DEGC,
         )
-        em.avgc_data = testAvgcData()
+        em.averageGCData = testAvgcData()
         DefaultHeatingStrategySettings().setDefaultHeatingStrategies(em)
 
         em.addGridNode().apply {
             energyModel = em
             onCreate()
-            p_gridNodeID = "E1"
-            p_nodeType = OL_GridNodeType.MVLV
-            p_energyCarrier = OL_EnergyCarriers.ELECTRICITY
+            gridNodeID = "E1"
+            nodeType = OL_GridNodeType.MVLV
+            energyCarrier = OL_EnergyCarriers.ELECTRICITY
         }
         val h2 = heatNode(em, "H2", OL_HeatNodeType.DISTRIBUTION, 52.265, 6.134)
         val precreatedSliderHeat = sliderHeatGrid(em)
         val company = em.addUtilityConnection().apply {
             energyModel = em
             onCreate()
-            p_gridConnectionID = "COMP_1"
-            p_parentNodeElectricID = "E1"
-            v_scenarioMetaData.heatNodeID = "H2"
-            v_scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.GAS_BURNER
-            v_isActive = true
+            gridConnectionID = "COMP_1"
+            parentNodeElectricID = "E1"
+            scenarioMetaData.heatNodeID = "H2"
+            scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.GAS_BURNER
+            isActive = true
             setHeatingManagement(
-                HeatingManagementSimple(this, em.p_timeParameters, OL_GridConnectionHeatingType.GAS_BURNER),
+                HeatingManagementSimple(this, em.timeParameters, OL_GridConnectionHeatingType.GAS_BURNER),
             )
         }
         val heatDemandProfile = ProfilePointer(
@@ -262,34 +262,34 @@ class GeoHeatNodesTest {
             "Heat demand",
             10_000.0,
             OL_EnergyCarriers.HEAT,
-            em.p_timeParameters,
+            em.timeParameters,
             heatDemandProfile,
         )
-        company.initialize(em.p_timeParameters, tv)
+        company.initialize(em.timeParameters, tv)
 
-        assertNull(company.p_parentNodeHeat)
-        assertNull(company.p_parentNodeHeatID)
+        assertNull(company.parentNodeHeat)
+        assertNull(company.parentNodeHeatID)
 
         CompanyHeatingSystemsRadioButton.setCompanyHeatingType(em, company, OL_GridConnectionHeatingType.DISTRICTHEAT)
         assertEquals(OL_GridConnectionHeatingType.DISTRICTHEAT, company.getCurrentHeatingType())
-        assertSame(precreatedSliderHeat, company.p_parentNodeHeat)
-        assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, company.p_parentNodeHeatID)
-        assertFalse(h2.c_connectedGridConnections.contains(company))
-        assertTrue(precreatedSliderHeat.c_connectedGridConnections.contains(company))
+        assertSame(precreatedSliderHeat, company.parentNodeHeat)
+        assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, company.parentNodeHeatID)
+        assertFalse(h2.connectedGridConnections.contains(company))
+        assertTrue(precreatedSliderHeat.connectedGridConnections.contains(company))
 
         CompanyHeatingSystemsRadioButton.setCompanyHeatingType(em, company, OL_GridConnectionHeatingType.GAS_BURNER)
         assertEquals(OL_GridConnectionHeatingType.GAS_BURNER, company.getCurrentHeatingType())
-        assertNull(company.p_parentNodeHeat)
-        assertNull(company.p_parentNodeHeatID)
-        assertFalse(precreatedSliderHeat.c_connectedGridConnections.contains(company))
-        assertEquals("H2", company.v_scenarioMetaData.heatNodeID)
+        assertNull(company.parentNodeHeat)
+        assertNull(company.parentNodeHeatID)
+        assertFalse(precreatedSliderHeat.connectedGridConnections.contains(company))
+        assertEquals("H2", company.scenarioMetaData.heatNodeID)
     }
 
     @Test
     fun catalogMapperDefinesWarmtenetGroupOrder() {
         val em = EnergyModel()
-        em.p_timeParameters = TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
-        em.p_timeVariables = energy.lux.engine.dataclasses.TimeVariables(0, em.p_timeParameters)
+        em.timeParameters = TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
+        em.timeVariables = energy.lux.engine.dataclasses.TimeVariables(0, em.timeParameters)
         val settings = ProjectSettings.builder().build()
         val warmtenetInput = InputDefDefault(
             "cb_dh_test",
@@ -342,14 +342,14 @@ class GeoHeatNodesTest {
         // Switch house to LT district heating -> creates HEAT_GRID heat pump with configured COP and attaches to pre-created slider ROOT node (not H2).
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.LT_DISTRICTHEAT, 100.0)
         assertEquals(OL_GridConnectionHeatingType.LT_DISTRICTHEAT, house.getCurrentHeatingType())
-        val sliderHeatGrid = house.p_parentNodeHeat
+        val sliderHeatGrid = house.parentNodeHeat
         assertNotNull(sliderHeatGrid)
-        assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, sliderHeatGrid?.p_gridNodeID)
-        assertSame(OL_HeatNodeType.ROOT, sliderHeatGrid?.p_heatNodeType)
-        assertFalse(h2.c_connectedGridConnections.contains(house))
-        assertTrue(sliderHeatGrid!!.c_connectedGridConnections.contains(house))
+        assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, sliderHeatGrid?.gridNodeID)
+        assertSame(OL_HeatNodeType.ROOT, sliderHeatGrid?.heatNodeType)
+        assertFalse(h2.connectedGridConnections.contains(house))
+        assertTrue(sliderHeatGrid!!.connectedGridConnections.contains(house))
 
-        val ltPump = house.c_heatingAssets.filterIsInstance<EAConversionHeatPump>().single()
+        val ltPump = house.heatingAssets.filterIsInstance<EAConversionHeatPump>().single()
         assertSame(OL_AmbientTempType.HEAT_GRID, ltPump.getAmbientTemperatureType())
         assertEquals(5.0, ltPump.getCoefficientOfPerformance(), 1e-9)
         assertTrue(ltPump.getOutputCapacity_kW() >= 1.0 * 5.0 - 1e-9)
@@ -357,19 +357,19 @@ class GeoHeatNodesTest {
         // Switch from LT DH directly to HT DH -> replaces asset with delivery set and reuses the same slider ROOT node.
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 100.0)
         assertEquals(OL_GridConnectionHeatingType.DISTRICTHEAT, house.getCurrentHeatingType())
-        assertTrue(house.c_heatingAssets.any { it is EAConversionHeatDeliverySet })
-        assertSame(sliderHeatGrid, house.p_parentNodeHeat)
-        assertTrue(sliderHeatGrid.c_connectedGridConnections.contains(house))
-        assertFalse(h2.c_connectedGridConnections.contains(house))
+        assertTrue(house.heatingAssets.any { it is EAConversionHeatDeliverySet })
+        assertSame(sliderHeatGrid, house.parentNodeHeat)
+        assertTrue(sliderHeatGrid.connectedGridConnections.contains(house))
+        assertFalse(h2.connectedGridConnections.contains(house))
 
         // Lowering HT DH back falls back to GAS_BURNER (consistent with other sliders) and disconnects cleanly while preserving scenario metadata.
         HeatingSystemsUtil.setHeatingClamped(em, gcs, ordered, OL_GridConnectionHeatingType.DISTRICTHEAT, 0.0)
         assertEquals(OL_GridConnectionHeatingType.GAS_BURNER, house.getCurrentHeatingType())
-        assertNull(house.p_parentNodeHeat)
-        assertNull(house.p_parentNodeHeatID)
-        assertFalse(sliderHeatGrid.c_connectedGridConnections.contains(house))
-        assertEquals("H2", house.v_scenarioMetaData.heatNodeID)
-        assertEquals(OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, house.v_scenarioMetaData.initialHeatingType)
+        assertNull(house.parentNodeHeat)
+        assertNull(house.parentNodeHeatID)
+        assertFalse(sliderHeatGrid.connectedGridConnections.contains(house))
+        assertEquals("H2", house.scenarioMetaData.heatNodeID)
+        assertEquals(OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, house.scenarioMetaData.initialHeatingType)
     }
 
     @Test
@@ -406,11 +406,11 @@ class GeoHeatNodesTest {
             OL_GridConnectionHeatingType.DISTRICTHEAT,
             50.0,
         )
-        val sliderForExisting = emExisting.pop_gridNodes.single { it.p_gridNodeID == SliderGCBuilder.SLIDER_HEAT_GRID_ID }
-        assertSame(OL_HeatNodeType.ROOT, sliderForExisting.p_heatNodeType)
-        assertEquals(setOf(houseNull, houseDesignated), sliderForExisting.c_connectedGridConnections.toSet())
-        assertTrue(excelRoot.c_connectedGridConnections.isEmpty())
-        assertTrue(dist.c_connectedGridConnections.isEmpty())
+        val sliderForExisting = emExisting.gridNodes.single { it.gridNodeID == SliderGCBuilder.SLIDER_HEAT_GRID_ID }
+        assertSame(OL_HeatNodeType.ROOT, sliderForExisting.heatNodeType)
+        assertEquals(setOf(houseNull, houseDesignated), sliderForExisting.connectedGridConnections.toSet())
+        assertTrue(excelRoot.connectedGridConnections.isEmpty())
+        assertTrue(dist.connectedGridConnections.isEmpty())
 
         // Subcase B: project with only the pre-created slider heat node -> HT and LT share it without creating extra heat nodes.
         val emFallback = newHeatModel()
@@ -434,12 +434,12 @@ class GeoHeatNodesTest {
             50.0,
         )
 
-        val heatNodes = emFallback.pop_gridNodes.filter { it.p_energyCarrier == OL_EnergyCarriers.HEAT }
+        val heatNodes = emFallback.gridNodes.filter { it.energyCarrier == OL_EnergyCarriers.HEAT }
         assertEquals(1, heatNodes.size)
         val heatGrid = heatNodes.single()
-        assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, heatGrid.p_gridNodeID)
-        assertSame(OL_HeatNodeType.ROOT, heatGrid.p_heatNodeType)
-        assertEquals(setOf(houseHt, houseLt), heatGrid.c_connectedGridConnections.toSet())
+        assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, heatGrid.gridNodeID)
+        assertSame(OL_HeatNodeType.ROOT, heatGrid.heatNodeType)
+        assertEquals(setOf(houseHt, houseLt), heatGrid.connectedGridConnections.toSet())
 
         // Subcase C: Excel already defines a ROOT node named "Heatgrid" -> sliders still connect to "Slider Heatgrid" and leave "Heatgrid" untouched.
         val emCollision = newHeatModel()
@@ -458,10 +458,10 @@ class GeoHeatNodesTest {
             OL_GridConnectionHeatingType.DISTRICTHEAT,
             100.0,
         )
-        val sliderRoot = emCollision.pop_gridNodes.single { it.p_gridNodeID == SliderGCBuilder.SLIDER_HEAT_GRID_ID }
-        assertSame(OL_HeatNodeType.ROOT, sliderRoot.p_heatNodeType)
-        assertSame(sliderRoot, houseCollision.p_parentNodeHeat)
-        assertFalse(excelNamedHeatgrid.c_connectedGridConnections.contains(houseCollision))
+        val sliderRoot = emCollision.gridNodes.single { it.gridNodeID == SliderGCBuilder.SLIDER_HEAT_GRID_ID }
+        assertSame(OL_HeatNodeType.ROOT, sliderRoot.heatNodeType)
+        assertSame(sliderRoot, houseCollision.parentNodeHeat)
+        assertFalse(excelNamedHeatgrid.connectedGridConnections.contains(houseCollision))
 
         // Subcase D: model without the pre-created slider heat node -> fails loudly instead of silently creating a runtime node.
         val emMissingSliderHeat = newHeatModel(withSliderHeatGrid = false)
@@ -554,12 +554,12 @@ class GeoHeatNodesTest {
     @Test
     fun householdDistrictHeatingSlidersRunCleanlyAndDisconnectWhenReset() {
         val em = newHeatModel().apply {
-            pp_ambientTemperature_degC = flatProfile(this, "ambient", OL_ProfileUnits.TEMPERATURE_DEGC, 10.0)
-            pp_PVProduction35DegSouth_fr = flatProfile(this, "solar south", OL_ProfileUnits.NORMALIZEDPOWER, 0.0)
-            pp_PVProduction15DegEastWest_fr = flatProfile(this, "solar east west", OL_ProfileUnits.NORMALIZEDPOWER, 0.0)
-            pp_windProduction_fr = flatProfile(this, "wind", OL_ProfileUnits.NORMALIZEDPOWER, 0.0)
-            pp_dayAheadElectricityPricing_eurpMWh = flatProfile(this, "price", OL_ProfileUnits.PRICE_EURPMWH, 100.0)
-            pp_CO2EmissionFactorElectricityImport_kgpkWh = flatProfile(this, "co2", OL_ProfileUnits.CO2EMISSION_KGPKWH, 0.3)
+            ambientTemperatureProfilePointer_degC = flatProfile(this, "ambient", OL_ProfileUnits.TEMPERATURE_DEGC, 10.0)
+            pvProduction35DegreesSouthProfilePointer_fr = flatProfile(this, "solar south", OL_ProfileUnits.NORMALIZEDPOWER, 0.0)
+            pvProduction15DegreesEastWestProfilePointer_fr = flatProfile(this, "solar east west", OL_ProfileUnits.NORMALIZEDPOWER, 0.0)
+            windProductionProfilePointer_fr = flatProfile(this, "wind", OL_ProfileUnits.NORMALIZEDPOWER, 0.0)
+            dayAheadElectricityPricingProfilePointer_eurpMWh = flatProfile(this, "price", OL_ProfileUnits.PRICE_EURPMWH, 100.0)
+            co2EmissionFactorElectricityImportProfilePointer_kgpkWh = flatProfile(this, "co2", OL_ProfileUnits.CO2EMISSION_KGPKWH, 0.3)
         }
         val heatDemandProfile = flatProfile(em, "heat_demand", OL_ProfileUnits.YEARLYTOTALFRACTION, 1.0 / 8760.0)
 
@@ -570,31 +570,31 @@ class GeoHeatNodesTest {
             em.addHouse().apply {
                 energyModel = em
                 onCreate()
-                p_gridConnectionID = "HOUSE_$idx"
-                p_parentNodeElectricID = "E1"
-                v_scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.GAS_BURNER
-                v_scenarioMetaData.heatNodeID = existingExcelHeat.p_gridNodeID
-                v_isActive = true
+                gridConnectionID = "HOUSE_$idx"
+                parentNodeElectricID = "E1"
+                scenarioMetaData.initialHeatingType = OL_GridConnectionHeatingType.GAS_BURNER
+                scenarioMetaData.heatNodeID = existingExcelHeat.gridNodeID
+                isActive = true
                 energy.lux.engine.energyassets.EAConsumption(
                     this,
                     energy.lux.engine.optionlists.OL_EnergyAssetType.HEAT_DEMAND,
                     "Space Heating",
                     10_000.0,
                     OL_EnergyCarriers.HEAT,
-                    em.p_timeParameters,
+                    em.timeParameters,
                     heatDemandProfile,
                 )
                 energy.lux.engine.energyassets.EAConversionGasBurner(
                     this,
                     30.0,
                     0.9,
-                    em.p_timeParameters,
+                    em.timeParameters,
                     70.0,
                 )
                 setHeatingManagement(
                     energy.lux.engine.managementclasses.assetmanagements.heatingmanagements.HeatingManagementSimple(
                         this,
-                        em.p_timeParameters,
+                        em.timeParameters,
                         OL_GridConnectionHeatingType.GAS_BURNER,
                     ),
                 )
@@ -608,22 +608,22 @@ class GeoHeatNodesTest {
             .build()
             .createInputCatalog(em)
 
-        val sliderHeatGrid = em.pop_gridNodes.single { it.p_gridNodeID == SliderGCBuilder.SLIDER_HEAT_GRID_ID }
+        val sliderHeatGrid = em.gridNodes.single { it.gridNodeID == SliderGCBuilder.SLIDER_HEAT_GRID_ID }
         assertNull(HeatGridLayer.idsOf(em, sliderHeatGrid), "Empty slider heat grid must stay hidden from HEAT_GRID overlay")
 
         catalog.applyValue(em, HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING, 25.0, null)
         catalog.applyValue(em, HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING, 25.0, null)
 
-        assertEquals(OL_HeatNodeType.ROOT, sliderHeatGrid.p_heatNodeType)
-        assertTrue(em.c_gridNodeExecutionList.contains(sliderHeatGrid))
-        assertNull(sliderHeatGrid.acc_annualHeatBalance_kW, "Node accumulator starts null before rapid run")
+        assertEquals(OL_HeatNodeType.ROOT, sliderHeatGrid.heatNodeType)
+        assertTrue(em.gridNodeExecutionList.contains(sliderHeatGrid))
+        assertNull(sliderHeatGrid.annualHeatBalanceAccumulator_kW, "Node accumulator starts null before rapid run")
         assertEquals(SliderGCBuilder.SLIDER_HEAT_GRID_ID, HeatGridLayer.idsOf(em, sliderHeatGrid)?.root)
         assertEquals(1, houses.count { it.getCurrentHeatingType() == OL_GridConnectionHeatingType.DISTRICTHEAT })
         assertEquals(1, houses.count { it.getCurrentHeatingType() == OL_GridConnectionHeatingType.LT_DISTRICTHEAT })
-        assertTrue(existingExcelHeat.c_connectedGridConnections.isEmpty())
+        assertTrue(existingExcelHeat.connectedGridConnections.isEmpty())
         assertEquals(
             setOf("DISTRICTHEAT", "LT_DISTRICTHEAT"),
-            sliderHeatGrid.c_connectedGridConnections.map { it.getCurrentHeatingType().name }.toSet(),
+            sliderHeatGrid.connectedGridConnections.map { it.getCurrentHeatingType().name }.toSet(),
         )
 
         val heatDefs = catalog.inputObjects.associateBy { it.id() }
@@ -635,21 +635,21 @@ class GeoHeatNodesTest {
         em.runRapidSimulation()
 
         val imbalanceWithDh = kotlin.math.abs(
-            em.v_totalEnergyImport_MWh + em.v_totalEnergyProduced_MWh -
-                (em.v_totalEnergyExport_MWh + em.v_totalEnergyConsumed_MWh + em.v_totalDeltaStoredEnergy_MWh),
+            em.totalEnergyImport_MWh + em.totalEnergyProduced_MWh -
+                (em.totalEnergyExport_MWh + em.totalEnergyConsumed_MWh + em.totalDeltaStoredEnergy_MWh),
         )
         assertTrue(imbalanceWithDh < 1e-9, "Energy balance imbalance with HT/LT DH was $imbalanceWithDh")
-        assertNotNull(sliderHeatGrid.acc_annualHeatBalance_kW)
-        assertTrue(sliderHeatGrid.acc_annualHeatBalance_kW.getIntegralPositive_kWh() > 0.0)
-        assertTrue(em.v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).getIntegralPositive_kWh() > 0.0)
+        assertNotNull(sliderHeatGrid.annualHeatBalanceAccumulator_kW)
+        assertTrue(sliderHeatGrid.annualHeatBalanceAccumulator_kW.getIntegralPositive_kWh() > 0.0)
+        assertTrue(em.rapidRunData.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).getIntegralPositive_kWh() > 0.0)
 
         // Setting both district-heating sliders back to 0% restores gas burners and disconnects the runtime heat grid.
         catalog.applyValue(em, HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING, 0.0, null)
         catalog.applyValue(em, HeatSliderIds.HOUSEHOLD_LT_DISTRICT_HEATING, 0.0, null)
 
         assertTrue(houses.all { it.getCurrentHeatingType() == OL_GridConnectionHeatingType.GAS_BURNER })
-        assertTrue(sliderHeatGrid.c_connectedGridConnections.isEmpty())
-        assertTrue(existingExcelHeat.c_connectedGridConnections.isEmpty())
+        assertTrue(sliderHeatGrid.connectedGridConnections.isEmpty())
+        assertTrue(existingExcelHeat.connectedGridConnections.isEmpty())
         assertNull(HeatGridLayer.idsOf(em, sliderHeatGrid), "Slider heat grid hides again once disconnected")
 
         assertEquals(0.0, heatDefs[HeatSliderIds.HOUSEHOLD_HT_DISTRICT_HEATING]!!.reader()!!.read(em, allGcs))
@@ -659,49 +659,49 @@ class GeoHeatNodesTest {
         em.runRapidSimulation()
 
         val imbalanceAfterReset = kotlin.math.abs(
-            em.v_totalEnergyImport_MWh + em.v_totalEnergyProduced_MWh -
-                (em.v_totalEnergyExport_MWh + em.v_totalEnergyConsumed_MWh + em.v_totalDeltaStoredEnergy_MWh),
+            em.totalEnergyImport_MWh + em.totalEnergyProduced_MWh -
+                (em.totalEnergyExport_MWh + em.totalEnergyConsumed_MWh + em.totalDeltaStoredEnergy_MWh),
         )
         assertTrue(imbalanceAfterReset < 1e-9, "Energy balance imbalance after reset was $imbalanceAfterReset")
-        assertEquals(0.0, sliderHeatGrid.acc_annualHeatBalance_kW.getIntegralPositive_kWh(), 1e-9)
+        assertEquals(0.0, sliderHeatGrid.annualHeatBalanceAccumulator_kW.getIntegralPositive_kWh(), 1e-9)
         assertEquals(
             0.0,
-            em.v_rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).getIntegralPositive_kWh(),
+            em.rapidRunData.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT).getIntegralPositive_kWh(),
             1e-9,
         )
     }
 
     private fun flatProfile(em: EnergyModel, name: String, unit: OL_ProfileUnits, value: Double) =
-        ProfilePointer(name, DoubleArray(8760) { value }, 1.0, 0.0, unit).also { em.c_profiles.add(it) }
+        ProfilePointer(name, DoubleArray(8760) { value }, 1.0, 0.0, unit).also { em.profiles.add(it) }
 
     private fun sliderHeatGrid(em: EnergyModel): GridNode =
         heatNode(em, SliderGCBuilder.SLIDER_HEAT_GRID_ID, OL_HeatNodeType.ROOT, 0.0, 0.0).apply {
             onCreate()
-            p_capacity_kW = 1_000_000.0
-            p_realCapacityAvailable = false
-            p_description = "Custom toegevoegde Warmtenet"
-            gisObject.p_showOnMap = false
+            capacity_kW = 1_000_000.0
+            realCapacityAvailable = false
+            description = "Custom toegevoegde Warmtenet"
+            gisObject.showOnMap = false
         }
 
     private fun newHeatModel(withSliderHeatGrid: Boolean = true): EnergyModel {
         val em = EnergyModel()
-        em.p_timeParameters = TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
-        em.p_timeVariables = energy.lux.engine.dataclasses.TimeVariables(0, em.p_timeParameters)
-        em.pp_ambientTemperature_degC = ProfilePointer(
+        em.timeParameters = TimeParameters(0.25, 2023, 0.0, 24.0, 26, 2)
+        em.timeVariables = energy.lux.engine.dataclasses.TimeVariables(0, em.timeParameters)
+        em.ambientTemperatureProfilePointer_degC = ProfilePointer(
             "ambient",
             doubleArrayOf(10.0),
             1.0,
             0.0,
             OL_ProfileUnits.TEMPERATURE_DEGC,
         )
-        em.avgc_data = testAvgcData()
+        em.averageGCData = testAvgcData()
         DefaultHeatingStrategySettings().setDefaultHeatingStrategies(em)
         em.addGridNode().apply {
             energyModel = em
             onCreate()
-            p_gridNodeID = "E1"
-            p_nodeType = OL_GridNodeType.MVLV
-            p_energyCarrier = OL_EnergyCarriers.ELECTRICITY
+            gridNodeID = "E1"
+            nodeType = OL_GridNodeType.MVLV
+            energyCarrier = OL_EnergyCarriers.ELECTRICITY
         }
         if (withSliderHeatGrid) {
             sliderHeatGrid(em)
@@ -720,16 +720,16 @@ class GeoHeatNodesTest {
         val house = em.addHouse().apply {
             energyModel = em
             onCreate()
-            p_gridConnectionID = id
-            p_parentNodeElectricID = "E1"
-            v_scenarioMetaData.heatNodeID = heatNodeId
-            v_scenarioMetaData.initialHeatingType = initialType
+            gridConnectionID = id
+            parentNodeElectricID = "E1"
+            scenarioMetaData.heatNodeID = heatNodeId
+            scenarioMetaData.initialHeatingType = initialType
             if (initialType == OL_GridConnectionHeatingType.DISTRICTHEAT ||
                 initialType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT
             ) {
-                p_parentNodeHeatID = heatNodeId
+                parentNodeHeatID = heatNodeId
             }
-            v_isActive = true
+            isActive = true
         }
         if (yearlyHeatDemand_kWh > 0.0) {
             val heatDemandProfile = ProfilePointer(
@@ -745,20 +745,20 @@ class GeoHeatNodesTest {
                 "Heat demand",
                 yearlyHeatDemand_kWh,
                 OL_EnergyCarriers.HEAT,
-                em.p_timeParameters,
+                em.timeParameters,
                 heatDemandProfile,
             )
         }
         when (initialType) {
             OL_GridConnectionHeatingType.GAS_BURNER -> {
-                EAConversionGasBurner(house, 10.0, 0.9, em.p_timeParameters, 70.0)
+                EAConversionGasBurner(house, 10.0, 0.9, em.timeParameters, 70.0)
             }
             OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP -> {
                 EAConversionHeatPump(
                     house,
                     3.0,
                     0.5,
-                    em.p_timeParameters,
+                    em.timeParameters,
                     45.0,
                     10.0,
                     0.0,
@@ -771,23 +771,23 @@ class GeoHeatNodesTest {
                     house,
                     2.0,
                     0.5,
-                    em.p_timeParameters,
+                    em.timeParameters,
                     45.0,
                     10.0,
                     0.0,
                     1.0,
                     OL_AmbientTempType.AMBIENT_AIR,
                 )
-                EAConversionGasBurner(house, 10.0, 0.9, em.p_timeParameters, 70.0)
+                EAConversionGasBurner(house, 10.0, 0.9, em.timeParameters, 70.0)
             }
             OL_GridConnectionHeatingType.DISTRICTHEAT -> {
-                EAConversionHeatDeliverySet(house, 10.0, 0.95, em.p_timeParameters, 70.0)
+                EAConversionHeatDeliverySet(house, 10.0, 0.95, em.timeParameters, 70.0)
                 HeatingSystemsUtil.connectToSliderHeatGrid(em, house)
             }
             else -> {}
         }
         house.addHeatManagement(initialType, isGhost)
-        house.initialize(em.p_timeParameters, em.p_timeVariables)
+        house.initialize(em.timeParameters, em.timeVariables)
         return house
     }
 }

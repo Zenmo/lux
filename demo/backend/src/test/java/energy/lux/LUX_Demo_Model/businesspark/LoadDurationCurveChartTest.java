@@ -48,7 +48,7 @@ public class LoadDurationCurveChartTest {
                 .build()
                 .loadAndBuild();
         energyModel.runRapidSimulation();
-        timeStep_h = energyModel.p_timeParameters.getTimeStep_h();
+        timeStep_h = energyModel.timeParameters.getTimeStep_h();
     }
 
     /** The year is one curve. Every other chart sets two curves side by side, the first one drawn first. */
@@ -124,10 +124,10 @@ public class LoadDurationCurveChartTest {
     @Test
     void theHoursOverTheLimitsAreTheStepsOfTheYearAboveThem() {
         int connectionsOverALimit = 0;
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+        for (GridConnection gridConnection : energyModel.gridConnections) {
             RapidRunData rapidRunData = gridConnection.getRapidRunData();
             if (rapidRunData == null) continue;
-            if (rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY) == null) continue;
+            if (rapidRunData.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY) == null) continue;
             NetLoadGrowthPotentialDto netLoad = LoadDurationCurveChart.of(rapidRunData, timeStep_h);
             Double deliveryLimit_kW = netLoad.getContractedDeliveryCapacity_kW();
             Double feedinLimit_kW = netLoad.getContractedFeedinCapacity_kW();
@@ -141,12 +141,12 @@ public class LoadDurationCurveChartTest {
             int stepsOverDelivery = 0;
             int stepsOverFeedin = 0;
             double[] balance_kW =
-                    rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW();
+                    rapidRunData.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY).getTimeSeries_kW();
             for (double load_kW : balance_kW) {
                 if (load_kW > deliveryLimit_kW) stepsOverDelivery++;
                 if (feedinLimit_kW != null && feedinLimit_kW > 0 && -load_kW > feedinLimit_kW) stepsOverFeedin++;
             }
-            String id = gridConnection.p_gridConnectionID;
+            String id = gridConnection.gridConnectionID;
             assertEquals(stepsOverDelivery * timeStep_h, year.getOverDeliveryLimit_h(), ROUNDING, id);
             if (feedinLimit_kW != null && feedinLimit_kW > 0) {
                 assertEquals(stepsOverFeedin * timeStep_h, year.getOverFeedinLimit_h(), ROUNDING, id);
@@ -173,18 +173,18 @@ public class LoadDurationCurveChartTest {
     void aGridNodeIsMeasuredAgainstItsOwnCapacity() {
         GridNode node = aNodeWithCapacity();
 
-        NetLoadGrowthPotentialDto netLoad = LoadDurationCurveChart.ofGridNode(node, energyModel.p_timeParameters);
+        NetLoadGrowthPotentialDto netLoad = LoadDurationCurveChart.ofGridNode(node, energyModel.timeParameters);
 
         assertNotNull(netLoad);
-        assertEquals(node.p_capacity_kW, netLoad.getContractedDeliveryCapacity_kW());
-        assertEquals(node.p_capacity_kW, netLoad.getContractedFeedinCapacity_kW());
+        assertEquals(node.capacity_kW, netLoad.getContractedDeliveryCapacity_kW());
+        assertEquals(node.capacity_kW, netLoad.getContractedFeedinCapacity_kW());
         assertTrue(netLoad.getDeliveryCapacityKnown());
         assertTrue(netLoad.getFeedinCapacityKnown());
         LoadDurationCurveChartDto year = chartOf(netLoad, LoadDurationCurvePeriodGrouped.YEAR);
         assertEquals(netLoad.getPeakDelivery_kW(), year.getPeakDelivery_kW());
         assertEquals(netLoad.getPeakFeedin_kW(), year.getPeakFeedin_kW());
-        assertEquals(year.getPeakDelivery_kW() / node.p_capacity_kW * 100, year.getDeliveryLimitUsed_pct(), ROUNDING);
-        assertEquals(year.getPeakFeedin_kW() / node.p_capacity_kW * 100, year.getFeedinLimitUsed_pct(), ROUNDING);
+        assertEquals(year.getPeakDelivery_kW() / node.capacity_kW * 100, year.getDeliveryLimitUsed_pct(), ROUNDING);
+        assertEquals(year.getPeakFeedin_kW() / node.capacity_kW * 100, year.getFeedinLimitUsed_pct(), ROUNDING);
         assertNotNull(year.getOverDeliveryLimit_h());
         assertNotNull(year.getOverFeedinLimit_h());
     }
@@ -193,12 +193,12 @@ public class LoadDurationCurveChartTest {
     @Test
     void aGridNodeForAnotherCarrierThanElectricityOrHeatIsRefused() {
         GridNode gasNode = new GridNode();
-        gasNode.p_gridNodeID = "gas node";
-        gasNode.p_energyCarrier = OL_EnergyCarriers.METHANE;
+        gasNode.gridNodeID = "gas node";
+        gasNode.energyCarrier = OL_EnergyCarriers.METHANE;
 
         assertThrows(
                 IllegalStateException.class,
-                () -> LoadDurationCurveChart.ofGridNode(gasNode, energyModel.p_timeParameters)
+                () -> LoadDurationCurveChart.ofGridNode(gasNode, energyModel.timeParameters)
         );
     }
 
@@ -220,10 +220,10 @@ public class LoadDurationCurveChartTest {
     }
 
     private static GridNode aNodeWithCapacity() {
-        for (GridNode node : energyModel.pop_gridNodes) {
-            if (node.p_energyCarrier == OL_EnergyCarriers.ELECTRICITY
-                    && node.p_capacity_kW > 0
-                    && node.acc_annualElectricityBalance_kW != null) {
+        for (GridNode node : energyModel.gridNodes) {
+            if (node.energyCarrier == OL_EnergyCarriers.ELECTRICITY
+                    && node.capacity_kW > 0
+                    && node.annualElectricityBalanceAccumulator_kW != null) {
                 return node;
             }
         }

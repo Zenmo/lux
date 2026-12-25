@@ -43,7 +43,7 @@ public class TransportPagesTest {
         assertTrue(before.keySet().stream().noneMatch(id -> id.startsWith("mob_companies")),
                 "no company vehicles, so no company Transport pages: " + before.keySet());
 
-        GCUtility company = em.UtilityConnections.stream().filter(gc -> gc.v_isActive).findFirst().orElseThrow();
+        GCUtility company = em.utilityConnections.stream().filter(gc -> gc.isActive).findFirst().orElseThrow();
         new CompanyInputsFactory().create().applyValue(em, "sl_petroleumFuelCarsCompany", 10, company);
 
         Map<String, List<String>> after = mobilityGroups(catalog, em);

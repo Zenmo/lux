@@ -19,123 +19,123 @@ public class AverageGCData {
     public static class AverageGCDataBuilder {}
 
     //Houses
-    double avgHouseGasConsumption_m3_yr;
-    double maxAvgHouseGasConsumptionOffset_m3pa;
-    double avgHouseElectricityConsumption_kWh_yr;
-    double maxAvgHouseElectricityConsumptionOffset_kWhpa;
-    double avgHousePVInstallationPower_kWp;
-    double avgHouseConnectionCapacity_kW;
-    OL_GridConnectionHeatingType avgHouseHeatingMethod;
-    OL_HouseholdCookingMethod avgHouseCookingMethod;
-    double avgNrOfCarsPerHouse;
-    double ratioEVHousePersonalCars;
+    double averageHouseGasConsumption_m3_yr;
+    double maximumAverageHouseGasConsumptionOffset_m3pa;
+    double averageHouseElectricityConsumption_kWh_yr;
+    double maximumAverageHouseElectricityConsumptionOffset_kWhpa;
+    double averageHousePVInstallationPower_kWp;
+    double averageHouseConnectionCapacity_kW;
+    OL_GridConnectionHeatingType averageHouseHeatingMethod;
+    OL_HouseholdCookingMethod averageHouseCookingMethod;
+    double averageNumberOfCarsPerHouse;
+    double ratioElectricVehicleHousePersonalCars;
     double ratioHouseInstalledPV;
-    double avgRatioHouseBatteryStorageCapacity_v_PVPower;
+    double averageRatioHouseBatteryStorageCapacityVersusPVPower;
     double averageHouseholdBatteryStorageCapacity_kWh;
-    double avgSpaceHeatingTotalGasConsumptionShare_fr;
-    double avgDHWTotalGasConsumptionShare_fr;
-    double avgCookingTotalGasConsumptionShare_fr;
+    double averageSpaceHeatingTotalGasConsumptionShare_fr;
+    double averageDomesticHotWaterTotalGasConsumptionShare_fr;
+    double averageCookingTotalGasConsumptionShare_fr;
 
     //Companies
     OL_GridConnectionHeatingType averageUtilityHeatingMethod;
-    double avgUtilityConnectionCapacity_kW;
-    double avgUtilityPVPower_kWp;
+    double averageUtilityConnectionCapacity_kW;
+    double averageUtilityPVPower_kWp;
     double ratioElectricTrucks;
-    OL_GridConnectionHeatingType avgCompanyHeatingMethod;
-    double avgCompanyElectricityConsumption_kWhpm2;
-    double avgCompanyGasConsumption_m3pm2;
+    OL_GridConnectionHeatingType averageCompanyHeatingMethod;
+    double averageCompanyElectricityConsumption_kWhpm2;
+    double averageCompanyGasConsumption_m3pm2;
     double averageCompanyHeatConsumption_kWhpm2;
 
     //Heating assets
-    double avgLowTempHeatGridHPCOP;
-    double avgEfficiencyHeatpump_fr;
-    double avgOutputTemperatureElectricHeatpump_degC;
-    double avgOutputTemperatureHybridHeatpump_degC;
-    double minHeatpumpElectricCapacity_kW;
-    double avgEfficiencyGasBurner_fr;
-    double avgOutputTemperatureGasBurner_degC;
-    double minGasBurnerOutputCapacity_kW;
-    double avgEfficiencyHydrogenBurner_fr;
-    double avgOutputTemperatureHydrogenBurner_degC;
+    double averageLowTemperatureHeatGridHeatpumpCoefficientOfPerformance;
+    double averageEfficiencyHeatpump_fr;
+    double averageOutputTemperatureElectricHeatpump_degC;
+    double averageOutputTemperatureHybridHeatpump_degC;
+    double minimumHeatpumpElectricCapacity_kW;
+    double averageEfficiencyGasBurner_fr;
+    double averageOutputTemperatureGasBurner_degC;
+    double minimumGasBurnerOutputCapacity_kW;
+    double averageEfficiencyHydrogenBurner_fr;
+    double averageOutputTemperatureHydrogenBurner_degC;
     double minimumHydrogenBurnerOutputCapacity_kW;
-    double avgEfficiencyIronPowderBurner_fr;
-    double avgOutputTemperatureIronPowderBurner_degC;
-    double avgMinimumPowerIronPowderBurner_fr;
-    double avgEfficiencyDistrictHeatingDeliverySet_fr;
-    double avgOutputTemperatureDistrictHeatingDeliverySet_degC;
-    double minDistrictHeatingDeliverySetOutputCapacity_kW;
+    double averageEfficiencyIronPowderBurner_fr;
+    double averageOutputTemperatureIronPowderBurner_degC;
+    double averageMinimumPowerIronPowderBurner_fr;
+    double averageEfficiencyDistrictHeatingDeliverySet_fr;
+    double averageOutputTemperatureDistrictHeatingDeliverySet_degC;
+    double minimumDistrictHeatingDeliverySetOutputCapacity_kW;
     double heatLossFactorDistribution_kW;
     double heatLossFactorTransport_kWpm;
 
     //Electricity assets
-    double avgPVPower_kWpm2;
-    double avgRatioRoofPotentialPV;
-    double avgSolarFieldPower_kWppha;
-    double largestWindTurbine_land_MW;
+    double averagePVPower_kWpm2;
+    double averageRatioRoofPotentialPV;
+    double averageSolarFieldPower_kWppha;
+    double largestWindTurbineLand_MW;
     OL_PVOrientation defaultPVOrientation;
 
     //Heat and storage assets
-    double avgEfficiencyCHP_thermal_fr;
-    double avgEfficiencyCHP_electric_fr;
-    double avgOutputTemperatureCHP_degC;
-    double avgPTPower_kWpm2;
-    double avgPTPanelSize_m2;
-    double avgMaxHeatBufferTemperature_degC;
-    double avgMinHeatBufferTemperature_degC;
-    double avgHeatBufferWaterVolumePerPTSurface_m3pm2;
+    double averageEfficiencyCHPThermal_fr;
+    double averageEfficiencyCHPElectric_fr;
+    double averageOutputTemperatureCHP_degC;
+    double averagePTPower_kWpm2;
+    double averagePTPanelSize_m2;
+    double averageMaximumHeatBufferTemperature_degC;
+    double averageMinimumHeatBufferTemperature_degC;
+    double averageHeatBufferWaterVolumePerPTSurface_m3pm2;
     double averageHeatBufferWaterVolumePerHeatpumpPower_m3pkW;
     double defaultATESTemperature_degC;
-    double avgRatioBatteryCapacity_v_Power;
-    double avgRoundTripEfficiencyBattery_fr;
-    double avgRoundTripEfficiencyFlowBattery_fr;
+    double averageRatioBatteryCapacityVersusPower;
+    double averageRoundTripEfficiencyBattery_fr;
+    double averageRoundTripEfficiencyFlowBattery_fr;
 
     //Thermal model parameters
-    double PBL_HeatingLossFactor_fr;
-    Map<OL_GridConnectionInsulationLabel, Double> map_insulationLabel_lossfactorPerFloorSurface_WpKm2;
+    double pblHeatingLossFactor_fr;
+    Map<OL_GridConnectionInsulationLabel, Double> insulationLabelLossfactorPerFloorSurfaceMap_WpKm2;
     double solarAbsorptionFloorSurfaceScalingFactor_fr;
-    Map<OL_GridConnectionInsulationLabel, Double> map_insulationLabel_cooldownPeriod_hr;
+    Map<OL_GridConnectionInsulationLabel, Double> insulationLabelCooldownPeriodMap_hr;
     double heatCapacitySizingConstant_JpK;
     double heatCapacitySizingSlope_JpKm2;
     double heatCapacitySizingFactor_fr;
 
     //Transport
-    double avgEVMaxChargePowerCar_kW;
-    double avgEVMaxChargePowerVan_kW;
-    double avgEVMaxChargePowerTruck_kW;
-    double avgEVStorageCar_kWh;
-    double avgEVStorageVan_kWh;
-    double avgEVStorageTruck_kWh;
-    double avgEVEnergyConsumptionCar_kWhpkm;
-    double avgEVEnergyConsumptionVan_kWhpkm;
-    double avgEVEnergyConsumptionTruck_kWhpkm;
+    double averageElectricVehicleMaximumChargePowerCar_kW;
+    double averageElectricVehicleMaximumChargePowerVan_kW;
+    double averageElectricVehicleMaximumChargePowerTruck_kW;
+    double averageElectricVehicleStorageCar_kWh;
+    double averageElectricVehicleStorageVan_kWh;
+    double averageElectricVehicleStorageTruck_kWh;
+    double averageElectricVehicleEnergyConsumptionCar_kWhpkm;
+    double averageElectricVehicleEnergyConsumptionVan_kWhpkm;
+    double averageElectricVehicleEnergyConsumptionTruck_kWhpkm;
     double averageDieselConsumptionCar_kmpl;
     double averageGasolineConsumptionCar_kmpl;
-    double avgDieselConsumptionCar_kWhpkm;
-    double avgGasolineConsumptionCar_kWhpkm;
+    double averageDieselConsumptionCar_kWhpkm;
+    double averageGasolineConsumptionCar_kWhpkm;
     double averageDieselConsumptionVan_kmpl;
-    double avgDieselConsumptionVan_kWhpkm;
+    double averageDieselConsumptionVan_kWhpkm;
     double averageDieselConsumptionTruck_kmpl;
-    double avgDieselConsumptionTruck_kWhpkm;
-    double avgHydrogenConsumptionCar_kWhpkm;
-    double avgHydrogenConsumptionVan_kWhpkm;
-    double avgHydrogenConsumptionTruck_kWhpkm;
-    int defaultNrOfVehiclesPerChargerSocket;
-    int defaultNrOfSocketsPerCharger;
+    double averageDieselConsumptionTruck_kWhpkm;
+    double averageHydrogenConsumptionCar_kWhpkm;
+    double averageHydrogenConsumptionVan_kWhpkm;
+    double averageHydrogenConsumptionTruck_kWhpkm;
+    int defaultNumberOfVehiclesPerChargerSocket;
+    int defaultNumberOfSocketsPerCharger;
     double v1gProbability;
     double v2gProbability;
-    double avgAnnualTravelDistancePrivateCar_km;
+    double averageAnnualTravelDistancePrivateCar_km;
     double averageAnnualTravelDistanceCompanyCar_km;
-    double avgAnnualTravelDistanceSecondVSFirstCar_fr;
-    double avgAnnualTravelDistanceVan_km;
-    double avgAnnualTravelDistanceTruck_km;
-    double minAnnualTravelDistanceSurveyVehicle_km;
+    double averageAnnualTravelDistanceSecondVersusFirstCar_fr;
+    double averageAnnualTravelDistanceVan_km;
+    double averageAnnualTravelDistanceTruck_km;
+    double minimumAnnualTravelDistanceSurveyVehicle_km;
 
     //Emissions
-    Map<OL_EnergyCarriers, Double> map_avgDirectCO2EmissionOfEnergyCarrier_kgpkWh;
-    Map<OL_EnergyCarriers, Double> map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh;
+    Map<OL_EnergyCarriers, Double> averageDirectCO2EmissionOfEnergyCarrierMap_kgpkWh;
+    Map<OL_EnergyCarriers, Double> averageLifeCycleCO2EmissionOfEnergyCarrierMap_kgpkWh;
 
     //Economics
-    AverageGCEconomicData economicAVGC;
+    AverageGCEconomicData economicAverageGC;
 
     //Constants
     double gas_kWhpm3;

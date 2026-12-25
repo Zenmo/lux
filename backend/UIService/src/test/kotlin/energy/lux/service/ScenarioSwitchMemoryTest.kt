@@ -55,25 +55,25 @@ class ScenarioSwitchMemoryTest {
     /** Made in a function of its own, so no variable of the test keeps the first model alive. */
     private fun picksOnAModelWithBallast(): Pair<Picks, WeakReference<EnergyModel>> {
         val model = EnergyModel()
-        model.p_timeParameters = TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
-        model.p_timeVariables = TimeVariables()
+        model.timeParameters = TimeParameters(1.0, 2023, 0.0, 168.0, 26, 2)
+        model.timeVariables = TimeVariables()
         // A restored model makes its forecasts from these, so a model that is to be restored needs them.
-        model.pp_ambientTemperature_degC = flatYear("temperature", OL_ProfileUnits.TEMPERATURE_DEGC)
-        model.pp_PVProduction35DegSouth_fr = flatYear("solar south", OL_ProfileUnits.NORMALIZEDPOWER)
-        model.pp_PVProduction15DegEastWest_fr = flatYear("solar east west", OL_ProfileUnits.NORMALIZEDPOWER)
-        model.pp_windProduction_fr = flatYear("wind", OL_ProfileUnits.NORMALIZEDPOWER)
-        model.pp_dayAheadElectricityPricing_eurpMWh = flatYear("price", OL_ProfileUnits.PRICE_EURPMWH)
-        model.pp_CO2EmissionFactorElectricityImport_kgpkWh = flatYear("co2", OL_ProfileUnits.NORMALIZEDPOWER)
-        val connection = GCUtility().apply { p_gridConnectionID = "company" }
-        model.c_gridConnections.add(connection)
+        model.ambientTemperatureProfilePointer_degC = flatYear("temperature", OL_ProfileUnits.TEMPERATURE_DEGC)
+        model.pvProduction35DegreesSouthProfilePointer_fr = flatYear("solar south", OL_ProfileUnits.NORMALIZEDPOWER)
+        model.pvProduction15DegreesEastWestProfilePointer_fr = flatYear("solar east west", OL_ProfileUnits.NORMALIZEDPOWER)
+        model.windProductionProfilePointer_fr = flatYear("wind", OL_ProfileUnits.NORMALIZEDPOWER)
+        model.dayAheadElectricityPricingProfilePointer_eurpMWh = flatYear("price", OL_ProfileUnits.PRICE_EURPMWH)
+        model.co2EmissionFactorElectricityImportProfilePointer_kgpkWh = flatYear("co2", OL_ProfileUnits.NORMALIZEDPOWER)
+        val connection = GCUtility().apply { gridConnectionID = "company" }
+        model.gridConnections.add(connection)
         // Stores the start situation, which the picks go back to.
         val picks = Picks(model)
 
         // Results the way a year run leaves them: each knows whose results they are.
-        connection.v_rapidRunData = resultsOf(connection, model.p_timeParameters)
-        model.v_rapidRunData = resultsOf(model, model.p_timeParameters)
+        connection.rapidRunData = resultsOf(connection, model.timeParameters)
+        model.rapidRunData = resultsOf(model, model.timeParameters)
         // Added after the start situation was stored, so only this first model holds the ballast.
-        connection.c_energyAssets.add(BallastAsset())
+        connection.energyAssets.add(BallastAsset())
         return picks to WeakReference(model)
     }
 

@@ -18,52 +18,52 @@ public class DefaultHeatingStrategySettings {
         Triple<OL_GridConnectionHeatingType, Boolean, Boolean> triple;
 
         triple = Triple.of(OL_GridConnectionHeatingType.GAS_BURNER, false, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
         triple = Triple.of(OL_GridConnectionHeatingType.GAS_BURNER, true, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
         triple = Triple.of(OL_GridConnectionHeatingType.GAS_BURNER, true, true);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
 
         triple = Triple.of(OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, false, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
         triple = Triple.of(OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, true, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementProportionalIntegralControl.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementProportionalIntegralControl.class );
         triple = Triple.of(OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP, true, true);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementProportionalIntegralControl.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementProportionalIntegralControl.class );
 
         triple = Triple.of(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, false, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementProfileHybridHeatPump.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementProfileHybridHeatPump.class );
         triple = Triple.of(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, true, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementProportionalIntegralControlHybridHeatpump.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementProportionalIntegralControlHybridHeatpump.class );
         triple = Triple.of(OL_GridConnectionHeatingType.HYBRID_HEATPUMP, true, true);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementProportionalIntegralControlHybridHeatpump.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementProportionalIntegralControlHybridHeatpump.class );
 
         triple = Triple.of(OL_GridConnectionHeatingType.DISTRICTHEAT, false, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
         triple = Triple.of(OL_GridConnectionHeatingType.DISTRICTHEAT, true, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
         triple = Triple.of(OL_GridConnectionHeatingType.DISTRICTHEAT, true, true);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
 
         triple = Triple.of(OL_GridConnectionHeatingType.LT_DISTRICTHEAT, false, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
         triple = Triple.of(OL_GridConnectionHeatingType.LT_DISTRICTHEAT, true, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
         triple = Triple.of(OL_GridConnectionHeatingType.LT_DISTRICTHEAT, true, true);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
 
         triple = Triple.of(OL_GridConnectionHeatingType.HYDROGENBURNER, false, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
         triple = Triple.of(OL_GridConnectionHeatingType.HYDROGENBURNER, true, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
         triple = Triple.of(OL_GridConnectionHeatingType.HYDROGENBURNER, true, true);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
 
         triple = Triple.of(OL_GridConnectionHeatingType.IRON_POWDER_BURNER, false, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
         triple = Triple.of(OL_GridConnectionHeatingType.IRON_POWDER_BURNER, true, false);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
         triple = Triple.of(OL_GridConnectionHeatingType.IRON_POWDER_BURNER, true, true);
-        energyModel.c_defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
+        energyModel.defaultHeatingStrategies.put( triple, HeatingManagementSimple.class );
     }
 }

@@ -22,8 +22,8 @@ public class DataSetConstructor {
     public static DataSet getNewLiveWeekDataSet(TimeParameters timeParameters, TimeVariables timeVariables) {
         DataSet ds = new DataSet(roundToInt(HOURS_IN_WEEK / timeParameters.getTimeStep_h()));
 
-        double endTime = timeVariables.getAnyLogicTime_h();
-        double startTime = max(0, timeVariables.getAnyLogicTime_h() - HOURS_IN_WEEK);
+        double endTime = timeVariables.getSimulationTime_h();
+        double startTime = max(0, timeVariables.getSimulationTime_h() - HOURS_IN_WEEK);
 
         for (double t = startTime; t <= endTime; t += timeParameters.getTimeStep_h()) {
             ds.add(t, 0);

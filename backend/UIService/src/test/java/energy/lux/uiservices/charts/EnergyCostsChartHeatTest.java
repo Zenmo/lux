@@ -41,7 +41,7 @@ public class EnergyCostsChartHeatTest {
         GCDistrictHeating plant = energyModel.addDistrictHeatingSystem();
         weekOf(plant, EnumSet.noneOf(OL_AssetFlowCategories.class), -HEAT_kW);
 
-        EnergyCostAmounts heat = heatOf(EnergyCostsChart.of(energyModel, plant.v_rapidRunData, null));
+        EnergyCostAmounts heat = heatOf(EnergyCostsChart.of(energyModel, plant.rapidRunData, null));
 
         assertEquals(HEAT_PRICE_eurpkWh * HEAT_IN_A_WEEK_kWh, heat.getExportRevenue().getScenario_eur(), 1e-9);
         assertEquals(0.0, heat.getImportCosts().getScenario_eur(), 0.0);
@@ -68,7 +68,7 @@ public class EnergyCostsChartHeatTest {
         GCHouse house = energyModel.addHouse();
         weekOf(house, EnumSet.noneOf(OL_AssetFlowCategories.class), HEAT_kW);
 
-        EnergyCosts chart = EnergyCostsChart.of(energyModel, house.v_rapidRunData, null);
+        EnergyCosts chart = EnergyCostsChart.of(energyModel, house.rapidRunData, null);
 
         assertTrue(Arrays.stream(chart.variant(EnergyCostVat.EXCLUDING_VAT).getCarriers()).noneMatch(carrier -> carrier.getCarrier().equals("HEAT")));
     }
@@ -80,8 +80,8 @@ public class EnergyCostsChartHeatTest {
         economicData.setBracketDependentEnergyTaxesEnergyCarrierImportMap_eurpkWh(Map.of());
         economicData.setValueAddedTaxEnergy_fr(0.21);
         EnergyModel energyModel = new EnergyModel();
-        energyModel.p_timeParameters = TIME_PARAMETERS;
-        energyModel.avgc_data = AverageGCData.builder().economicAVGC(economicData).build();
+        energyModel.timeParameters = TIME_PARAMETERS;
+        energyModel.averageGCData = AverageGCData.builder().economicAverageGC(economicData).build();
         return energyModel;
     }
 
@@ -91,13 +91,13 @@ public class EnergyCostsChartHeatTest {
         results.assetsMetaData = new AssetsMetaData(connection);
         EnumSet<OL_EnergyCarriers> heat = EnumSet.of(OL_EnergyCarriers.HEAT);
         results.initializeAccumulators(heat, heat, heat, assetFlows);
-        Accumulator balance = results.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT);
+        Accumulator balance = results.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.HEAT);
         for (int hour = 0; hour < 168; hour++) {
             balance.setTimeStep_h(1.0);
             balance.addStep(heatBalance_kW);
         }
-        connection.v_rapidRunData = results;
-        connection.v_isActive = true;
+        connection.rapidRunData = results;
+        connection.isActive = true;
     }
 
     private static EnergyCostAmounts heatOf(EnergyCosts chart) {

@@ -37,22 +37,22 @@ public class BackupGeneratorManagementContractCapacity implements I_BackupGenera
 
     public void manageBackupGenerator(TimeVariables timeVariables) {
         // Get the backup generator asset
-        List<EAConversion> backupGenerators = findAll(gc.c_conversionAssets, asset -> asset.getEAType() == OL_EnergyAssetType.DIESEL_GENERATOR
+        List<EAConversion> backupGenerators = findAll(gc.conversionAssets, asset -> asset.getEAType() == OL_EnergyAssetType.DIESEL_GENERATOR
                 || asset.getEAType() == OL_EnergyAssetType.METHANE_GENERATOR
                 || asset.getEAType() == OL_EnergyAssetType.FUEL_CELL);
         for (EAConversion backupGenerator : backupGenerators) {
-            // Order determined by order in c_conversionAssets of GC.
+            // Order determined by order in conversionAssets of GC.
             // Determine backupGeneratorSetpoint based on current load: If load is higher then contracted
             // delivery capacity: (try to) compensate it with the backup generator.
             double backupGeneratorSetpoint_kW = max(
                     0,
-                    gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW()
+                    gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - gc.liveConnectionMetaData.getContractedDeliveryCapacity_kW()
             );
             // Calculate power fraction (if output capacity > 0) else: power fraction = 0.
             double backupGeneratorPowerFraction_fr = backupGenerator.getOutputCapacity_kW() > 0
                     ? backupGeneratorSetpoint_kW / backupGenerator.getOutputCapacity_kW()
                     : 0;
-            // Update updateFlexAssetFlows of asset (and with that fm_currentBalanceFlows_kW of gc) with
+            // Update updateFlexAssetFlows of asset (and with that currentBalanceFlowsMap_kW of gc) with
             // found setpoint
             gc.updateFlexAssetFlows(backupGenerator, backupGeneratorPowerFraction_fr, timeVariables);
         }
@@ -64,7 +64,7 @@ public class BackupGeneratorManagementContractCapacity implements I_BackupGenera
 
     @Override
     public String toString() {
-        List<EAConversion> backupGenerators = findAll(gc.c_conversionAssets, asset -> asset.getEAType() == OL_EnergyAssetType.DIESEL_GENERATOR
+        List<EAConversion> backupGenerators = findAll(gc.conversionAssets, asset -> asset.getEAType() == OL_EnergyAssetType.DIESEL_GENERATOR
                 || asset.getEAType() == OL_EnergyAssetType.METHANE_GENERATOR
                 || asset.getEAType() == OL_EnergyAssetType.FUEL_CELL);
         StringBuilder backupGeneratorsString = new StringBuilder();

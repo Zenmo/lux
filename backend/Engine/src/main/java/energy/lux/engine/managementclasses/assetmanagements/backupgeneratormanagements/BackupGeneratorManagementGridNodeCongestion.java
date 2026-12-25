@@ -18,7 +18,7 @@ public class BackupGeneratorManagementGridNodeCongestion implements I_BackupGene
     private GridConnection gc;
     private TimeParameters timeParameters;
     private GridNode targetGridNode;
-    private double maxGridNodeLoad_fr = 0.95;
+    private double maximumGridNodeLoad_fr = 0.95;
 
     public BackupGeneratorManagementGridNodeCongestion() {
     }
@@ -32,7 +32,7 @@ public class BackupGeneratorManagementGridNodeCongestion implements I_BackupGene
     public BackupGeneratorManagementGridNodeCongestion(GridConnection gc, GridNode targetGridNode, double maxGridNodeLoad_fr, TimeParameters timeParameters) {
         this.gc = gc;
         this.targetGridNode = targetGridNode;
-        this.maxGridNodeLoad_fr = maxGridNodeLoad_fr;
+        this.maximumGridNodeLoad_fr = maxGridNodeLoad_fr;
         this.timeParameters = timeParameters;
     }
 
@@ -44,11 +44,11 @@ public class BackupGeneratorManagementGridNodeCongestion implements I_BackupGene
             previousBackupGeneratorOutput_kW += max(0, -backupGenerator.getLastFlows().get(OL_EnergyCarriers.ELECTRICITY));
         }
 
-        double gridNodeLoadWithoutBackupGenerators_kW = targetGridNode.v_currentLoad_kW + previousBackupGeneratorOutput_kW;
-        double maxGridNodeLoad_kW = maxGridNodeLoad_fr * targetGridNode.p_capacity_kW;
+        double gridNodeLoadWithoutBackupGenerators_kW = targetGridNode.currentLoad_kW + previousBackupGeneratorOutput_kW;
+        double maxGridNodeLoad_kW = maximumGridNodeLoad_fr * targetGridNode.capacity_kW;
         double remainingSetpoint_kW = max(0, gridNodeLoadWithoutBackupGenerators_kW - maxGridNodeLoad_kW);
 
-        double availableFeedinCapacity_kW = max(0, gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW() + gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY));
+        double availableFeedinCapacity_kW = max(0, gc.liveConnectionMetaData.getContractedFeedinCapacity_kW() + gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY));
         remainingSetpoint_kW = min(remainingSetpoint_kW, availableFeedinCapacity_kW);
 
         for (EAConversion backupGenerator : backupGenerators) {
@@ -60,7 +60,7 @@ public class BackupGeneratorManagementGridNodeCongestion implements I_BackupGene
     }
 
     private List<EAConversion> getBackupGenerators() {
-        return findAll(gc.c_conversionAssets, asset -> asset.getEAType() == OL_EnergyAssetType.DIESEL_GENERATOR || asset.getEAType() == OL_EnergyAssetType.METHANE_GENERATOR || asset.getEAType() == OL_EnergyAssetType.FUEL_CELL);
+        return findAll(gc.conversionAssets, asset -> asset.getEAType() == OL_EnergyAssetType.DIESEL_GENERATOR || asset.getEAType() == OL_EnergyAssetType.METHANE_GENERATOR || asset.getEAType() == OL_EnergyAssetType.FUEL_CELL);
     }
 
     public GridNode getTargetGridNode() {
@@ -72,11 +72,11 @@ public class BackupGeneratorManagementGridNodeCongestion implements I_BackupGene
     }
 
     public double getMaximumGridNodeLoad_fr() {
-        return maxGridNodeLoad_fr;
+        return maximumGridNodeLoad_fr;
     }
 
     public void setMaximumGridNodeLoad_fr(double maxGridNodeLoad_fr) {
-        this.maxGridNodeLoad_fr = maxGridNodeLoad_fr;
+        this.maximumGridNodeLoad_fr = maxGridNodeLoad_fr;
     }
 
     public void restoreStates() {
@@ -92,6 +92,6 @@ public class BackupGeneratorManagementGridNodeCongestion implements I_BackupGene
             backupGeneratorsString.append(System.lineSeparator());
             backupGeneratorsString.append(backupGenerator.toString());
         }
-        return "BackupGeneratorManagementGridNodeCongestion: " + System.lineSeparator() + "Target grid node: " + (targetGridNode != null ? targetGridNode.p_gridNodeID : null) + System.lineSeparator() + "Max grid node load: " + maxGridNodeLoad_fr * 100 + " %" + System.lineSeparator() + "Currently controlling backupGenerators: " + backupGeneratorsString;
+        return "BackupGeneratorManagementGridNodeCongestion: " + System.lineSeparator() + "Target grid node: " + (targetGridNode != null ? targetGridNode.gridNodeID : null) + System.lineSeparator() + "Max grid node load: " + maximumGridNodeLoad_fr * 100 + " %" + System.lineSeparator() + "Currently controlling backupGenerators: " + backupGeneratorsString;
     }
 }

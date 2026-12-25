@@ -23,7 +23,7 @@ public class HolonAlgorithmsGoldenMasterTest {
     private static final int powerStepsNumber = 20;
     private static final double priceSpreadThreshold_eurpMWh = 10.0;
     private static final double congestionFactor_eurpMWhpkW = 1000.0;
-    private static final double VAT_fr = 0.21;
+    private static final double valueAddedTax_fr = 0.21;
     private static final double energyTax_eurpMWh = 100.0;
     // Its own stream, so the house load leaves the random draws of the other inputs as they were.
     private static final long houseLoadSeedOffset = 1_000_000L;
@@ -67,14 +67,14 @@ public class HolonAlgorithmsGoldenMasterTest {
     private static void scheduleBattery(GoldenMaster goldenMaster, int seed) {
         Random random = new Random(seed);
         SyntheticDay day = SyntheticDay.generate(random);
-        double maxPower_kW = 3 + 7 * random.nextDouble();
+        double maximumPower_kW = 3 + 7 * random.nextDouble();
         double storageCapacity_kWh = 5 + 15 * random.nextDouble();
         double initialSOC_fr = 0.1 + 0.8 * random.nextDouble();
         double efficiency_fr = 0.88 + 0.08 * random.nextDouble();
 
         VirtualBattery battery = new VirtualBattery(
-                maxPower_kW,
-                maxPower_kW / powerStepsNumber,
+                maximumPower_kW,
+                maximumPower_kW / powerStepsNumber,
                 storageCapacity_kWh,
                 initialSOC_fr,
                 efficiency_fr,
@@ -83,7 +83,7 @@ public class HolonAlgorithmsGoldenMasterTest {
                 forecastLength_h,
                 null
         );
-        VirtualMarket market = createMarket(day, seed, marketFeedback_eurpMWhpkW(nationalBatteryPower_GW, maxPower_kW));
+        VirtualMarket market = createMarket(day, seed, marketFeedback_eurpMWhpkW(nationalBatteryPower_GW, maximumPower_kW));
 
         double[] batteryProfile_kW = BatteryScheduler.scheduleWrapper(
                 day.load_kW(),
@@ -94,7 +94,7 @@ public class HolonAlgorithmsGoldenMasterTest {
         );
 
         goldenMaster.put("battery seed " + seed + " profile_kW", batteryProfile_kW);
-        goldenMaster.put("battery seed " + seed + " SOC_kWh", battery.SOC_kWh);
+        goldenMaster.put("battery seed " + seed + " SOC_kWh", battery.stateOfCharge_kWh);
     }
 
     /**
@@ -104,7 +104,7 @@ public class HolonAlgorithmsGoldenMasterTest {
     private static void scheduleFlexAsset(GoldenMaster goldenMaster, int seed) {
         Random random = new Random(seed);
         SyntheticDay day = SyntheticDay.generate(random);
-        double maxPower_kW = 3.7 + 7.3 * random.nextDouble();
+        double maximumPower_kW = 3.7 + 7.3 * random.nextDouble();
         int firstAllowedTimeStep = random.nextInt(40);
         int lastAllowedTimeStep = 56 + random.nextInt(40);
         boolean[] allowedOperatingTimes = seed % 4 == 0
@@ -113,10 +113,10 @@ public class HolonAlgorithmsGoldenMasterTest {
         int allowedTimeStepCount = seed % 4 == 0
                 ? SyntheticDay.timeStepsInDay
                 : lastAllowedTimeStep - firstAllowedTimeStep + 1;
-        double work_kWh = (0.2 + 0.7 * random.nextDouble()) * allowedTimeStepCount * timeStep_h * maxPower_kW;
+        double work_kWh = (0.2 + 0.7 * random.nextDouble()) * allowedTimeStepCount * timeStep_h * maximumPower_kW;
 
         VirtualFlexAsset asset = new VirtualFlexAsset(
-                maxPower_kW,
+                maximumPower_kW,
                 powerStepsNumber,
                 timeStep_h,
                 forecastLength_h,
@@ -125,7 +125,7 @@ public class HolonAlgorithmsGoldenMasterTest {
         VirtualMarket market = createMarket(
                 day,
                 seed,
-                marketFeedback_eurpMWhpkW(nationalElectricVehiclePower_GW, maxPower_kW)
+                marketFeedback_eurpMWhpkW(nationalElectricVehiclePower_GW, maximumPower_kW)
         );
 
         double[] totalLoad_kW = FlexAssetScheduler.scheduleWrapper(
@@ -173,7 +173,7 @@ public class HolonAlgorithmsGoldenMasterTest {
         );
         if (paysImportTaxes(seed)) {
             double[] houseLoad_kW = SyntheticDay.generateHouseLoad(new Random(seed + houseLoadSeedOffset));
-            market.setImportTaxes(houseLoad_kW, VAT_fr, energyTax_eurpMWh);
+            market.setImportTaxes(houseLoad_kW, valueAddedTax_fr, energyTax_eurpMWh);
         }
         return market;
     }
@@ -182,8 +182,8 @@ public class HolonAlgorithmsGoldenMasterTest {
         return seed % 4 == 2;
     }
 
-    private static double marketFeedback_eurpMWhpkW(double nationalPower_GW, double maxPower_kW) {
-        return nationalPriceElasticity_eurpMWhpGW * nationalPower_GW / maxPower_kW;
+    private static double marketFeedback_eurpMWhpkW(double nationalPower_GW, double maximumPower_kW) {
+        return nationalPriceElasticity_eurpMWhpGW * nationalPower_GW / maximumPower_kW;
     }
 
     private static boolean[] allowedBetween(int firstAllowedTimeStep, int lastAllowedTimeStep) {

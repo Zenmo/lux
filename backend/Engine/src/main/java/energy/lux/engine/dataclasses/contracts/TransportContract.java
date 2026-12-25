@@ -21,9 +21,9 @@ public class TransportContract extends Contract implements Serializable {
     // public OL_TransportContractType contractType; // Nodal-pricing, bandwidth, peak
     //
     public OL_TransportContractType transportContractType;
-    public double bandwidthTreshold_kW;
+    public double bandwidthThreshold_kW;
     public double bandwidthTariff_eurpkWh;
-    public double idx;
+    public double index;
 
     // public OL_EnergyCarriers energyCarrier;
     /**
@@ -44,7 +44,7 @@ public class TransportContract extends Contract implements Serializable {
         this.contractScope = contractScope;
         this.energyCarrier = energyCarrier;
         this.transportContractType = transportContractType;
-        this.bandwidthTreshold_kW = bandwidthTreshold_kW;
+        this.bandwidthThreshold_kW = bandwidthTreshold_kW;
         this.bandwidthTariff_eurpkWh = bandwidthTariff_eurpkWh;
         // this.contractType = OL_ContractType.TRANSPORT;
         this.annualFee_eur = annualFee_eur;

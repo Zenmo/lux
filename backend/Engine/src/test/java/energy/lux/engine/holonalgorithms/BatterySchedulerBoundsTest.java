@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
  */
 public class BatterySchedulerBoundsTest {
     private static final double timeStep_h = 1.0;
-    private static final double maxPower_kW = 10.0;
+    private static final double maximumPower_kW = 10.0;
     private static final double storageCapacity_kWh = 60.0;
     private static final double departureTarget_kWh = 40.0;
     private static final int departureTimeStep = 4;
@@ -60,11 +60,11 @@ public class BatterySchedulerBoundsTest {
         assertEquals(0.0, profile_kW[5], "charged while away");
         assertEquals(0.0, profile_kW[6], "charged while away");
         assertTrue(profile_kW[7] < 0, "the evening peak should be discharged");
-        assertTrue(electricVehicle.SOC_kWh[departureTimeStep] >= departureTarget_kWh - tolerance_kWh, "departure missed");
+        assertTrue(electricVehicle.stateOfCharge_kWh[departureTimeStep] >= departureTarget_kWh - tolerance_kWh, "departure missed");
         for (int i = 0; i < profile_kW.length; i++) {
-            assertTrue(electricVehicle.SOC_kWh[i] >= floor_kWh[i] - tolerance_kWh, "below the floor at " + i);
-            assertTrue(electricVehicle.SOC_kWh[i] <= ceiling_kWh[i] + tolerance_kWh, "above the ceiling at " + i);
-            assertTrue(Math.abs(profile_kW[i]) <= maxPower_kW + tolerance_kWh, "over the power at " + i);
+            assertTrue(electricVehicle.stateOfCharge_kWh[i] >= floor_kWh[i] - tolerance_kWh, "below the floor at " + i);
+            assertTrue(electricVehicle.stateOfCharge_kWh[i] <= ceiling_kWh[i] + tolerance_kWh, "above the ceiling at " + i);
+            assertTrue(Math.abs(profile_kW[i]) <= maximumPower_kW + tolerance_kWh, "over the power at " + i);
         }
         assertStateOfChargeFollowsProfile(electricVehicle);
     }
@@ -89,7 +89,7 @@ public class BatterySchedulerBoundsTest {
         );
 
         assertTrue(profile_kW[1] + profile_kW[2] + profile_kW[3] + profile_kW[4] < 0, "the morning should be discharged");
-        assertTrue(electricVehicle.SOC_kWh[departureTimeStep] >= departureTarget_kWh - tolerance_kWh, "departure missed");
+        assertTrue(electricVehicle.stateOfCharge_kWh[departureTimeStep] >= departureTarget_kWh - tolerance_kWh, "departure missed");
     }
 
     @Test
@@ -114,8 +114,8 @@ public class BatterySchedulerBoundsTest {
      */
     private static VirtualBattery createElectricVehicle(double[] stateOfCharge_kWh, double[] profile_kW) {
         VirtualBattery electricVehicle = new VirtualBattery(
-                maxPower_kW,
-                maxPower_kW / 20,
+                maximumPower_kW,
+                maximumPower_kW / 20,
                 storageCapacity_kWh,
                 stateOfCharge_kWh[0] / storageCapacity_kWh,
                 1.0,
@@ -124,7 +124,7 @@ public class BatterySchedulerBoundsTest {
                 allowedOperatingTimes.length * timeStep_h,
                 allowedOperatingTimes.clone()
         );
-        electricVehicle.SOC_kWh = stateOfCharge_kWh.clone();
+        electricVehicle.stateOfCharge_kWh = stateOfCharge_kWh.clone();
         electricVehicle.profile_kW = profile_kW.clone();
         electricVehicle.setStateOfChargeBounds(floor_kWh.clone(), ceiling_kWh.clone());
         return electricVehicle;
@@ -137,7 +137,7 @@ public class BatterySchedulerBoundsTest {
             addedEnergy_kWh += (electricVehicle.profile_kW[i] - profileAfterV1G_kW[i]) * timeStep_h;
             assertEquals(
                     stateOfChargeAfterV1G_kWh[i] + addedEnergy_kWh,
-                    electricVehicle.SOC_kWh[i],
+                    electricVehicle.stateOfCharge_kWh[i],
                     tolerance_kWh,
                     "state of charge does not follow the profile at " + i
             );

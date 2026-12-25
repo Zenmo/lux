@@ -44,7 +44,7 @@ public class DistrictHeatingStationBuilder {
                 districtHeatingGC.energyModel = energyModel;
                 districtHeatingGC.onCreate();
 
-                districtHeatingGC.p_gridConnectionID = dataStation.gc_id();
+                districtHeatingGC.gridConnectionID = dataStation.gc_id();
 
                 double physicalCapacity_kW = dataStation.connection_capacity_electricity_kw() != null
                         ? dataStation.connection_capacity_electricity_kw()
@@ -55,53 +55,53 @@ public class DistrictHeatingStationBuilder {
                 double contractedFeedinCapacity_kW = dataStation.contracted_feed_in_capacity_electricity_kw() != null
                         ? dataStation.contracted_feed_in_capacity_electricity_kw()
                         : physicalCapacity_kW;
-                districtHeatingGC.v_liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
+                districtHeatingGC.liveConnectionMetaData.setCapacities_kW(contractedDeliveryCapacity_kW, contractedFeedinCapacity_kW, physicalCapacity_kW);
 
                 boolean physicalCapacityKnown = dataStation.connection_capacity_electricity_kw() != null && dataStation.connection_capacity_electricity_kw() > 0;
                 boolean contractedDeliveryCapacityKnown = dataStation.contracted_delivery_capacity_electricity_kw() != null;
                 boolean contractedFeedinCapacityKnown = dataStation.contracted_feed_in_capacity_electricity_kw() != null;
-                districtHeatingGC.v_liveConnectionMetaData.setCapacitiesKnown(contractedDeliveryCapacityKnown, contractedFeedinCapacityKnown, physicalCapacityKnown);
+                districtHeatingGC.liveConnectionMetaData.setCapacitiesKnown(contractedDeliveryCapacityKnown, contractedFeedinCapacityKnown, physicalCapacityKnown);
 
-                districtHeatingGC.p_ownerID = dataStation.owner_id();
-                districtHeatingGC.p_parentNodeElectricID = dataStation.gridnode_id();
-                districtHeatingGC.v_scenarioMetaData.heatNodeID = dataStation.heatnode_id();
-                districtHeatingGC.p_parentNodeHeatID = dataStation.heatnode_id();
+                districtHeatingGC.ownerID = dataStation.owner_id();
+                districtHeatingGC.parentNodeElectricID = dataStation.gridnode_id();
+                districtHeatingGC.scenarioMetaData.heatNodeID = dataStation.heatnode_id();
+                districtHeatingGC.parentNodeHeatID = dataStation.heatnode_id();
 
-                districtHeatingGC.p_latitude = dataStation.latitude();
-                districtHeatingGC.p_longitude = dataStation.longitude();
-                districtHeatingGC.setLatLon(districtHeatingGC.p_latitude, districtHeatingGC.p_longitude);
+                districtHeatingGC.latitude = dataStation.latitude();
+                districtHeatingGC.longitude = dataStation.longitude();
+                districtHeatingGC.setLatLon(districtHeatingGC.latitude, districtHeatingGC.longitude);
 
-                districtHeatingGC.v_isActive = dataStation.initially_active();
+                districtHeatingGC.isActive = dataStation.initially_active();
 
                 f_addDistrictHeatingAssetAndManagement(districtHeatingGC, dataStation, avgcData, energyModel);
 
                 ConnectionOwner owner;
-                if (!existing_actors.contains(districtHeatingGC.p_ownerID)) {
+                if (!existing_actors.contains(districtHeatingGC.ownerID)) {
                     owner = energyModel.addConnectionOwner();
                     owner.energyModel = energyModel;
                     owner.onCreate();
 
-                    owner.p_actorID = dataStation.owner_id();
-                    owner.b_dataSharingAgreed = true;
-                    existing_actors.add(owner.p_actorID);
+                    owner.actorID = dataStation.owner_id();
+                    owner.dataSharingAgreed = true;
+                    existing_actors.add(owner.actorID);
                 }
                 else {
-                    owner = findFirst(energyModel.getConnectionOwners(), p -> p.p_actorID.equals(dataStation.owner_id()));
+                    owner = findFirst(energyModel.getConnectionOwners(), p -> p.actorID.equals(dataStation.owner_id()));
                 }
 
-                districtHeatingGC.p_owner = owner;
+                districtHeatingGC.owner = owner;
 
-                existing_stations.add(districtHeatingGC.p_gridConnectionID);
+                existing_stations.add(districtHeatingGC.gridConnectionID);
             }
             else {
-                districtHeatingGC = findFirst(energyModel.DistrictHeatingSystems, p -> p.p_gridConnectionID.equals(dataStation.gc_id()));
+                districtHeatingGC = findFirst(energyModel.districtHeatingSystems, p -> p.gridConnectionID.equals(dataStation.gc_id()));
             }
 
             if (dataStation.polygon() != null) {
                 GISObject area = gisBuilder.f_createGISObject(dataStation.gc_name(), dataStation.latitude(), dataStation.longitude(), dataStation.polygon(), OL_GISObjectType.DISTRICTHEATING, energyModel);
 
-                area.c_containedGridConnections.add(districtHeatingGC);
-                districtHeatingGC.c_connectedGISObjects.add(area);
+                area.containedGridConnections.add(districtHeatingGC);
+                districtHeatingGC.connectedGISObjects.add(area);
             }
         }
     }
@@ -111,44 +111,44 @@ public class DistrictHeatingStationBuilder {
         if (heatingType == null) {
             throw new RuntimeException("District heating station " + dataStation.gc_id() + " has no heating_type.");
         }
-        districtHeatingGC.v_scenarioMetaData.initialHeatingType = heatingType;
+        districtHeatingGC.scenarioMetaData.initialHeatingType = heatingType;
         f_validateDistrictHeatingStorageConfig(dataStation);
         switch (heatingType) {
             case GAS_BURNER:
                 f_rejectUnsupportedHeatStorage(dataStation, heatingType);
                 double gasBurnerCapacity_kW = NullUtil.zeroIfNull(dataStation.capacity_heat_kw());
-                new EAConversionGasBurner(districtHeatingGC, gasBurnerCapacity_kW, avgcData.avgEfficiencyGasBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureGasBurner_degC());
-                districtHeatingGC.setHeatingManagement(new HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
+                new EAConversionGasBurner(districtHeatingGC, gasBurnerCapacity_kW, avgcData.averageEfficiencyGasBurner_fr(), energyModel.timeParameters, avgcData.averageOutputTemperatureGasBurner_degC());
+                districtHeatingGC.setHeatingManagement(new HeatingManagementDistrictHeating(districtHeatingGC, energyModel.timeParameters, heatingType));
                 break;
             case ELECTRIC_HEATPUMP:
                 f_rejectUnsupportedHeatStorage(dataStation, heatingType);
                 double heatPumpElectricCapacity_kW = dataStation.capacity_electricity_kw() != null && dataStation.capacity_electricity_kw() > 0
                         ? dataStation.capacity_electricity_kw()
                         : NullUtil.zeroIfNull(dataStation.capacity_heat_kw());
-                double baseTemperature_degC = energyModel.pp_ambientTemperature_degC.getCurrentValue();
-                new EAConversionHeatPump(districtHeatingGC, heatPumpElectricCapacity_kW, avgcData.avgEfficiencyHeatpump_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureElectricHeatpump_degC(), baseTemperature_degC, 0, 1, OL_AmbientTempType.AMBIENT_AIR);
-                districtHeatingGC.setHeatingManagement(new HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
+                double baseTemperature_degC = energyModel.ambientTemperatureProfilePointer_degC.getCurrentValue();
+                new EAConversionHeatPump(districtHeatingGC, heatPumpElectricCapacity_kW, avgcData.averageEfficiencyHeatpump_fr(), energyModel.timeParameters, avgcData.averageOutputTemperatureElectricHeatpump_degC(), baseTemperature_degC, 0, 1, OL_AmbientTempType.AMBIENT_AIR);
+                districtHeatingGC.setHeatingManagement(new HeatingManagementDistrictHeating(districtHeatingGC, energyModel.timeParameters, heatingType));
                 break;
             case HYBRID_HEATPUMP:
                 f_rejectUnsupportedHeatStorage(dataStation, heatingType);
                 double hybridHeatPumpElectricCapacity_kW = NullUtil.zeroIfNull(dataStation.capacity_electricity_kw());
                 double gasBurnerOutputCapacity_kW = NullUtil.zeroIfNull(dataStation.capacity_heat_kw());
-                double hybridBaseTemperature_degC = energyModel.pp_ambientTemperature_degC.getCurrentValue();
-                new EAConversionHeatPump(districtHeatingGC, hybridHeatPumpElectricCapacity_kW, avgcData.avgEfficiencyHeatpump_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureHybridHeatpump_degC(), hybridBaseTemperature_degC, 0, 1, OL_AmbientTempType.AMBIENT_AIR);
-                new EAConversionGasBurner(districtHeatingGC, gasBurnerOutputCapacity_kW, avgcData.avgEfficiencyGasBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureGasBurner_degC());
-                districtHeatingGC.setHeatingManagement(new HeatingManagementDistrictHeatingHybridHeatPump(districtHeatingGC, energyModel.p_timeParameters, heatingType));
+                double hybridBaseTemperature_degC = energyModel.ambientTemperatureProfilePointer_degC.getCurrentValue();
+                new EAConversionHeatPump(districtHeatingGC, hybridHeatPumpElectricCapacity_kW, avgcData.averageEfficiencyHeatpump_fr(), energyModel.timeParameters, avgcData.averageOutputTemperatureHybridHeatpump_degC(), hybridBaseTemperature_degC, 0, 1, OL_AmbientTempType.AMBIENT_AIR);
+                new EAConversionGasBurner(districtHeatingGC, gasBurnerOutputCapacity_kW, avgcData.averageEfficiencyGasBurner_fr(), energyModel.timeParameters, avgcData.averageOutputTemperatureGasBurner_degC());
+                districtHeatingGC.setHeatingManagement(new HeatingManagementDistrictHeatingHybridHeatPump(districtHeatingGC, energyModel.timeParameters, heatingType));
                 break;
             case HYDROGENBURNER:
                 f_rejectUnsupportedHeatStorage(dataStation, heatingType);
                 double hydrogenBurnerCapacity_kW = NullUtil.zeroIfNull(dataStation.capacity_heat_kw());
-                new EAConversionHydrogenBurner(districtHeatingGC, hydrogenBurnerCapacity_kW, avgcData.avgEfficiencyHydrogenBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureHydrogenBurner_degC());
-                districtHeatingGC.setHeatingManagement(new HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
+                new EAConversionHydrogenBurner(districtHeatingGC, hydrogenBurnerCapacity_kW, avgcData.averageEfficiencyHydrogenBurner_fr(), energyModel.timeParameters, avgcData.averageOutputTemperatureHydrogenBurner_degC());
+                districtHeatingGC.setHeatingManagement(new HeatingManagementDistrictHeating(districtHeatingGC, energyModel.timeParameters, heatingType));
                 break;
             case IRON_POWDER_BURNER:
                 f_rejectUnsupportedHeatStorage(dataStation, heatingType);
                 double ironPowderBurnerCapacity_kW = NullUtil.zeroIfNull(dataStation.capacity_heat_kw());
-                new EAConversionIronPowderBurner(districtHeatingGC, ironPowderBurnerCapacity_kW, avgcData.avgEfficiencyIronPowderBurner_fr(), energyModel.p_timeParameters, avgcData.avgOutputTemperatureIronPowderBurner_degC());
-                districtHeatingGC.setHeatingManagement(new HeatingManagementDistrictHeating(districtHeatingGC, energyModel.p_timeParameters, heatingType));
+                new EAConversionIronPowderBurner(districtHeatingGC, ironPowderBurnerCapacity_kW, avgcData.averageEfficiencyIronPowderBurner_fr(), energyModel.timeParameters, avgcData.averageOutputTemperatureIronPowderBurner_degC());
+                districtHeatingGC.setHeatingManagement(new HeatingManagementDistrictHeating(districtHeatingGC, energyModel.timeParameters, heatingType));
                 break;
             case ATES:
                 f_addATESAssetAndManagement(districtHeatingGC, dataStation, avgcData, energyModel);
@@ -180,9 +180,9 @@ public class DistrictHeatingStationBuilder {
                 dataStation.storage_capacity_kwh(),
                 avgcData.defaultATESTemperature_degC(),
                 initialStateOfCharge_fr,
-                energyModel.p_timeParameters
+                energyModel.timeParameters
         );
-        districtHeatingGC.setHeatingManagement(new HeatingManagementDistrictHeatingATES(districtHeatingGC, energyModel.p_timeParameters, OL_GridConnectionHeatingType.ATES));
+        districtHeatingGC.setHeatingManagement(new HeatingManagementDistrictHeatingATES(districtHeatingGC, energyModel.timeParameters, OL_GridConnectionHeatingType.ATES));
     }
 
     /**
@@ -249,8 +249,8 @@ public class DistrictHeatingStationBuilder {
         if (!f_hasHeatStorage(dataStation)) {
             return null;
         }
-        double minTemp_degC = avgcData.avgMinHeatBufferTemperature_degC();
-        double maxTemp_degC = avgcData.avgMaxHeatBufferTemperature_degC();
+        double minTemp_degC = avgcData.averageMinimumHeatBufferTemperature_degC();
+        double maxTemp_degC = avgcData.averageMaximumHeatBufferTemperature_degC();
         double deltaT_degC = maxTemp_degC - minTemp_degC;
         if (deltaT_degC <= 0) {
             throw new RuntimeException(
@@ -265,7 +265,7 @@ public class DistrictHeatingStationBuilder {
                 OL_EnergyAssetType.STORAGE_HEAT,
                 dataStation.storage_power_kw(),
                 0.0,
-                energyModel.p_timeParameters,
+                energyModel.timeParameters,
                 initialTemp_degC,
                 minTemp_degC,
                 maxTemp_degC,

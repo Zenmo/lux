@@ -22,13 +22,13 @@ public class CustomGCBuilder { // Will become abstract class.
      * Builds custom GridConnections, or adjusts existing ones.
      */
     public void buildCustomGC(EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, GISBuilder gisBuilder, AverageGCData avgc_data) {
-        GridConnection parentGC = findFirst(energyModel.UtilityConnections, company -> company.p_gridConnectionID.contains("school"));
+        GridConnection parentGC = findFirst(energyModel.utilityConnections, company -> company.gridConnectionID.contains("school"));
         if (parentGC != null) { // Temporary, till loader is extended in demo project.
             //Delete previous profile
-            findFirst(parentGC.c_profileAssets, profile -> profile.getAssetFlowCategory() == OL_AssetFlowCategories.fixedConsumptionElectric_kW).removeEnergyAsset();
+            findFirst(parentGC.profileAssets, profile -> profile.getAssetFlowCategory() == OL_AssetFlowCategories.fixedConsumptionElectric_kW).removeEnergyAsset();
             
             //Create new profile
-            new EAProfile(parentGC, OL_EnergyCarriers.ELECTRICITY, energyModel.findProfile("school"), OL_AssetFlowCategories.fixedConsumptionElectric_kW, energyModel.p_timeParameters);
+            new EAProfile(parentGC, OL_EnergyCarriers.ELECTRICITY, energyModel.findProfile("school"), OL_AssetFlowCategories.fixedConsumptionElectric_kW, energyModel.timeParameters);
             return;
         }
     }

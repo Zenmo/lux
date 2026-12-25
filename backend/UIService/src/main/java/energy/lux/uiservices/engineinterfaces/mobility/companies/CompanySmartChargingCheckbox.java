@@ -48,7 +48,7 @@ public class CompanySmartChargingCheckbox implements I_InputDefImplementation {
     // Reader
     public static double companySmartChargingOn(List<? extends GridConnection> companies) {
         for (GridConnection gc : companies) {
-            if (!gc.c_electricVehicles.isEmpty() && gc.getCurrentChargingType() != OL_ChargingAttitude.SIMPLE) {
+            if (!gc.electricVehicles.isEmpty() && gc.getCurrentChargingType() != OL_ChargingAttitude.SIMPLE) {
                 return 1;
             }
         }

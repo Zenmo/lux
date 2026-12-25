@@ -49,25 +49,25 @@ public class LiveSimulationTest {
         SimulationSession session = session();
         LiveSimulation liveSimulation = session.getLiveSimulation();
         Instant janFirst = liveSimulation.state().getTimeStamp();
-        int stepsPerDay = (int) Math.round(24 / energyModel.p_timeParameters.getTimeStep_h());
+        int stepsPerDay = (int) Math.round(24 / energyModel.timeParameters.getTimeStep_h());
 
         liveSimulation.start();
-        awaitUntil(() -> energyModel.v_timeStepsElapsed >= 2 * stepsPerDay);
+        awaitUntil(() -> energyModel.timeStepsElapsed >= 2 * stepsPerDay);
 
         // A rapid run while the live simulation is running: it waits for the tick in progress, and the live
         // simulation continues where it was afterwards.
-        int stepsBeforeRapidRun = energyModel.v_timeStepsElapsed;
+        int stepsBeforeRapidRun = energyModel.timeStepsElapsed;
         session.updateValues(new ValuesRequest(null, Map.of(), null), true, null);
-        assertTrue(energyModel.v_timeStepsElapsed >= stepsBeforeRapidRun, "the live position is restored");
+        assertTrue(energyModel.timeStepsElapsed >= stepsBeforeRapidRun, "the live position is restored");
 
-        awaitUntil(() -> energyModel.v_timeStepsElapsed >= 3 * stepsPerDay);
+        awaitUntil(() -> energyModel.timeStepsElapsed >= 3 * stepsPerDay);
         liveSimulation.pause();
 
-        int steps = energyModel.v_timeStepsElapsed;
+        int steps = energyModel.timeStepsElapsed;
         Thread.sleep(200);
-        assertEquals(steps, energyModel.v_timeStepsElapsed, "no tick after pause");
+        assertEquals(steps, energyModel.timeStepsElapsed, "no tick after pause");
         assertFalse(liveSimulation.state().getRunning());
-        assertEquals(steps, energyModel.v_liveData.data_totalDemand_kW.size(), "one live data point per tick");
+        assertEquals(steps, energyModel.liveData.totalDemand_kW.size(), "one live data point per tick");
         assertTrue(janFirst.compareTo(liveSimulation.state().getTimeStamp()) < 0, "time moved on");
     }
 
@@ -76,7 +76,7 @@ public class LiveSimulationTest {
     void liveTicksDoNotChangeTheRapidRun() throws InterruptedException {
         SimulationSession session = session();
         LiveSimulation liveSimulation = session.getLiveSimulation();
-        int stepsPerDay = (int) Math.round(24 / energyModel.p_timeParameters.getTimeStep_h());
+        int stepsPerDay = (int) Math.round(24 / energyModel.timeParameters.getTimeStep_h());
 
         rapidRun(session);
         double[] before = totals();
@@ -84,9 +84,9 @@ public class LiveSimulationTest {
         rapidRun(session);
         assertArrayEquals(before, totals(), "rapid run is repeatable");
 
-        int startStep = energyModel.v_timeStepsElapsed;
+        int startStep = energyModel.timeStepsElapsed;
         liveSimulation.start();
-        awaitUntil(() -> energyModel.v_timeStepsElapsed >= startStep + stepsPerDay);
+        awaitUntil(() -> energyModel.timeStepsElapsed >= startStep + stepsPerDay);
         liveSimulation.pause();
 
         rapidRun(session);
@@ -99,10 +99,10 @@ public class LiveSimulationTest {
 
     private static double[] totals() {
         return new double[] {
-                energyModel.v_totalEnergyConsumed_MWh,
-                energyModel.v_totalEnergyProduced_MWh,
-                energyModel.v_totalEnergyImport_MWh,
-                energyModel.v_totalEnergyExport_MWh,
+                energyModel.totalEnergyConsumed_MWh,
+                energyModel.totalEnergyProduced_MWh,
+                energyModel.totalEnergyImport_MWh,
+                energyModel.totalEnergyExport_MWh,
         };
     }
 

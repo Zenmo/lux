@@ -26,7 +26,7 @@ public class FlexAssetScheduler {
             double timeStep_h
     ) {
         double[] newLoadProfile_kW = Arrays.copyOf(previousLoadProfile_kW, previousLoadProfile_kW.length);
-        if (asset.maxPower_kW == 0) {
+        if (asset.maximumPower_kW == 0) {
             return newLoadProfile_kW;
         }
 
@@ -63,7 +63,7 @@ public class FlexAssetScheduler {
         int[] cheapestTimeIdxsSorted = argsort(localMarginalPriceCurve_eurpMWh);
         int i = 0;
 
-        while (asset.profile_kW[cheapestTimeIdxsSorted[i]] >= asset.maxPower_kW - slotConsideredFullMargin_kW
+        while (asset.profile_kW[cheapestTimeIdxsSorted[i]] >= asset.maximumPower_kW - slotConsideredFullMargin_kW
                 || !asset.allowedOperatingTimes[cheapestTimeIdxsSorted[i]]) {
             i++;
             // Bound on the number of slots, not on the last index: stopping a slot early made
@@ -82,7 +82,7 @@ public class FlexAssetScheduler {
             }
         }
 
-        double addedPower_kW = Math.min(asset.minPower_kW, workRemaining_kWh / timeStep_h);
+        double addedPower_kW = Math.min(asset.minimumPower_kW, workRemaining_kWh / timeStep_h);
 
         loadProfile_kW[cheapestTimeIdxsSorted[i]] += addedPower_kW;
         asset.profile_kW[cheapestTimeIdxsSorted[i]] += addedPower_kW;

@@ -57,8 +57,8 @@ public class HouseBuilder {
      * Per house: build the GCHouse + owner ("Woonhuis"+i), the pand/PBL/label/connection/address/location/PV
      * metadata, then attach the electricity + PV + car assets via {@link #f_addEnergyAssetsToHouses}. A post-loop
      * PV-potential backfill fills the slider metadata from roof surface. GIS building creation/styling and the
-     * zero_Interface legend are stripped (client-side); the {@code p_roofSurfaceArea_m2 = polygon_area_m2}
-     * assignment is KEPT (the backfill needs it) — headless has no pop_GIS_Buildings so the source's
+     * zero_Interface legend are stripped (client-side); the {@code roofSurfaceArea_m2 = polygon_area_m2}
+     * assignment is KEPT (the backfill needs it) — headless has no gisBuildings so the source's
      * new-building branch always fires, making the assignment unconditional here (equivalent).
      */
     public void f_createHouses(List<BuildingData> buildingDataHouses, EnergyModel energyModel,
@@ -76,19 +76,19 @@ public class HouseBuilder {
         for (BuildingData houseBuildingData : buildingDataHouses) {
             GCHouse GCH = energyModel.addHouse();
             GCH.energyModel = energyModel;
-            GCH.onCreate();                                                 // self-registers into c_gridConnections
+            GCH.onCreate();                                                 // self-registers into gridConnections
             ConnectionOwner COH = energyModel.addConnectionOwner();
             COH.energyModel = energyModel;
             COH.onCreate();
 
-            GCH.p_gridConnectionID = houseBuildingData.address_id();
-            GCH.p_annotation = houseBuildingData.annotation();
-            GCH.p_ownerID = "Woonhuis" + Integer.toString(i);              // aanname: huiseigenaar is eigenbaas
-            GCH.p_purposeBAG = houseBuildingData.purpose();
+            GCH.gridConnectionID = houseBuildingData.address_id();
+            GCH.annotation = houseBuildingData.annotation();
+            GCH.ownerID = "Woonhuis" + Integer.toString(i);              // aanname: huiseigenaar is eigenbaas
+            GCH.purposeBAG = houseBuildingData.purpose();
 
             // pand gegevens
-            GCH.p_buildYear = houseBuildingData.build_year();
-            GCH.p_eigenOprit = houseBuildingData.has_private_parking() != null ? houseBuildingData.has_private_parking() : false;
+            GCH.buildYear = houseBuildingData.build_year();
+            GCH.eigenOprit = houseBuildingData.has_private_parking() != null ? houseBuildingData.has_private_parking() : false;
 
             // PBL heating: only when the data allows it and the PBL inputs are known.
             boolean dataAvailablePBL = houseBuildingData.dwelling_type() != OL_PBL_DwellingType.UNKNOWN
@@ -96,7 +96,7 @@ public class HouseBuilder {
                     && houseBuildingData.local_factor() != null
                     && houseBuildingData.regional_climate_correction_factor() != null;
             if (houseBuildingData.use_pbl_data() && dataAvailablePBL) {
-                GCH.p_PBLParameters = new PBLParameters(houseBuildingData.dwelling_type(),
+                GCH.pblParameters = new PBLParameters(houseBuildingData.dwelling_type(),
                         houseBuildingData.ownership_type(), houseBuildingData.insulation_label(),
                         houseBuildingData.local_factor(), houseBuildingData.regional_climate_correction_factor());
             }
@@ -104,62 +104,62 @@ public class HouseBuilder {
             // Energy and insulation label: when only one is given, the other follows from it; when neither is,
             // both are estimated from the build year.
             if (houseBuildingData.energy_label() != null) {
-                GCH.p_energyLabel = houseBuildingData.energy_label();
-                GCH.p_insulationLabel = houseBuildingData.insulation_label() != null
+                GCH.energyLabel = houseBuildingData.energy_label();
+                GCH.insulationLabel = houseBuildingData.insulation_label() != null
                         ? houseBuildingData.insulation_label()
-                        : OL_GridConnectionInsulationLabel.valueOf(GCH.p_energyLabel.toString());
+                        : OL_GridConnectionInsulationLabel.valueOf(GCH.energyLabel.toString());
             } else if (houseBuildingData.insulation_label() != null) {
-                GCH.p_insulationLabel = houseBuildingData.insulation_label();
-                GCH.p_energyLabel = OL_GridConnectionEnergyLabel.valueOf(GCH.p_insulationLabel.toString());
+                GCH.insulationLabel = houseBuildingData.insulation_label();
+                GCH.energyLabel = OL_GridConnectionEnergyLabel.valueOf(GCH.insulationLabel.toString());
             } else {
-                GCH.p_energyLabel = f_estimateEnergyLabel(GCH.p_buildYear);
-                GCH.p_insulationLabel = OL_GridConnectionInsulationLabel.valueOf(GCH.p_energyLabel.toString());
+                GCH.energyLabel = f_estimateEnergyLabel(GCH.buildYear);
+                GCH.insulationLabel = OL_GridConnectionInsulationLabel.valueOf(GCH.energyLabel.toString());
             }
 
             // Connection data (contracted_capacity_kw null for Woonwijk -> fallback to avg house capacity 17.25).
             boolean gridConnectionCapacityKnown = houseBuildingData.contracted_capacity_kw() != null && houseBuildingData.contracted_capacity_kw() > 0;
-            double gridConnectionCapacity_kW = gridConnectionCapacityKnown ? houseBuildingData.contracted_capacity_kw() : avgc_data.avgHouseConnectionCapacity_kW();
-            GCH.v_liveConnectionMetaData.setCapacities_kW(gridConnectionCapacity_kW, gridConnectionCapacity_kW, gridConnectionCapacity_kW);
-            GCH.v_liveConnectionMetaData.setCapacitiesKnown(gridConnectionCapacityKnown, gridConnectionCapacityKnown, gridConnectionCapacityKnown);
+            double gridConnectionCapacity_kW = gridConnectionCapacityKnown ? houseBuildingData.contracted_capacity_kw() : avgc_data.averageHouseConnectionCapacity_kW();
+            GCH.liveConnectionMetaData.setCapacities_kW(gridConnectionCapacity_kW, gridConnectionCapacity_kW, gridConnectionCapacity_kW);
+            GCH.liveConnectionMetaData.setCapacitiesKnown(gridConnectionCapacityKnown, gridConnectionCapacityKnown, gridConnectionCapacityKnown);
 
             // Address + location (setLatLon is a compat no-op headless; GIS positioning is client-side).
-            GCH.p_address = new Address(houseBuildingData.streetname(), houseBuildingData.house_number(),
+            GCH.address = new Address(houseBuildingData.streetname(), houseBuildingData.house_number(),
                     houseBuildingData.house_letter(), houseBuildingData.house_addition(),
                     houseBuildingData.postalcode(), houseBuildingData.city());
-            GCH.p_longitude = houseBuildingData.longitude();
-            GCH.p_latitude = houseBuildingData.latitude();
-            GCH.setLatLon(GCH.p_latitude, GCH.p_longitude);
+            GCH.longitude = houseBuildingData.longitude();
+            GCH.latitude = houseBuildingData.latitude();
+            GCH.setLatLon(GCH.latitude, GCH.longitude);
 
-            GCH.p_parentNodeElectricID = houseBuildingData.gridnode_id();
-            GCH.v_scenarioMetaData.heatNodeID = houseBuildingData.heatnode_id();
+            GCH.parentNodeElectricID = houseBuildingData.gridnode_id();
+            GCH.scenarioMetaData.heatNodeID = houseBuildingData.heatnode_id();
 
-            COH.p_actorID = GCH.p_ownerID;
-            COH.p_detailedCompany = false;
-            GCH.p_owner = COH;
+            COH.actorID = GCH.ownerID;
+            COH.detailedCompany = false;
+            GCH.owner = COH;
 
             // GIS building branch per source f_createHouses (Functions.java:3469-3483): first house in a pand
             // creates the GISBuilding and takes the full roof; every next house in the SAME pand routes through
             // f_connectGCToExistingBuilding, which redistributes the pand roof to roof/n over all its GCs. The
-            // earlier headless strip ("no pop_GIS_Buildings") gave every shared-pand house the FULL roof ->
+            // earlier headless strip ("no gisBuildings") gave every shared-pand house the FULL roof ->
             // exactly n x too much PV after the backfill (+735.084945 MWh on Woonwijk-Huidige, 13 houses in 5
             // panden). Styling (source :3476-3479) stays stripped — presentation only.
-            GISBuilding existingHouseBuilding = findFirst(energyModel.pop_GIS_Buildings,
-                    gisBuilding -> gisBuilding.p_id != null && gisBuilding.p_id.equals(houseBuildingData.building_id()));
+            GISBuilding existingHouseBuilding = findFirst(energyModel.gisBuildings,
+                    gisBuilding -> gisBuilding.id != null && gisBuilding.id.equals(houseBuildingData.building_id()));
             if (existingHouseBuilding == null) {
                 gisBuilder.f_createGISBuilding(houseBuildingData, GCH, energyModel);
-                GCH.p_roofSurfaceArea_m2 = houseBuildingData.polygon_area_m2();
+                GCH.roofSurfaceArea_m2 = houseBuildingData.polygon_area_m2();
             } else {
                 gisBuilder.f_connectGCToExistingBuilding(GCH, existingHouseBuilding, houseBuildingData);
             }
 
-            GCH.p_floorSurfaceArea_m2 = houseBuildingData.address_floor_surface_m2();
+            GCH.floorSurfaceArea_m2 = houseBuildingData.address_floor_surface_m2();
 
             // PV metadata. Woonwijk leaves pv_installed_kwp/pv_potential_kwp null (builder comments them out) ->
-            // initialPV_kW = 0, PVPotential_kW = null (backfilled below). No house PV asset is created.
-            GCH.v_scenarioMetaData.initialPV_kW = NullUtil.zeroIfNull(houseBuildingData.pv_installed_kwp());
-            GCH.v_scenarioMetaData.PVPotential_kW = GCH.v_scenarioMetaData.initialPV_kW > 0
-                    ? GCH.v_scenarioMetaData.initialPV_kW : houseBuildingData.pv_potential_kwp();
-            GCH.v_scenarioMetaData.PVOrientation = houseBuildingData.pv_orientation() != null
+            // initialPV_kW = 0, pvPotential_kW = null (backfilled below). No house PV asset is created.
+            GCH.scenarioMetaData.initialPV_kW = NullUtil.zeroIfNull(houseBuildingData.pv_installed_kwp());
+            GCH.scenarioMetaData.pvPotential_kW = GCH.scenarioMetaData.initialPV_kW > 0
+                    ? GCH.scenarioMetaData.initialPV_kW : houseBuildingData.pv_potential_kwp();
+            GCH.scenarioMetaData.pvOrientation = houseBuildingData.pv_orientation() != null
                     ? houseBuildingData.pv_orientation() : avgc_data.defaultPVOrientation();
 
             f_addEnergyAssetsToHouses(GCH, houseBuildingData.electricity_consumption_kwhpa(), houseBuildingData.consumption_profile_pointer_id(),
@@ -171,10 +171,10 @@ public class HouseBuilder {
         }
 
         // PV-potential backfill (after all houses built, so roof surface is distributed correctly).
-        for (GCHouse GCH : energyModel.Houses) {
-            if (GCH.v_scenarioMetaData.PVPotential_kW == null) {
-                GCH.v_scenarioMetaData.PVPotential_kW =
-                        GCH.p_roofSurfaceArea_m2 * avgc_data.avgRatioRoofPotentialPV() * avgc_data.avgPVPower_kWpm2();
+        for (GCHouse GCH : energyModel.houses) {
+            if (GCH.scenarioMetaData.pvPotential_kW == null) {
+                GCH.scenarioMetaData.pvPotential_kW =
+                        GCH.roofSurfaceArea_m2 * avgc_data.averageRatioRoofPotentialPV() * avgc_data.averagePVPower_kWpm2();
             }
         }
     }
@@ -185,14 +185,14 @@ public class HouseBuilder {
                                           AverageGCData avgc_data, LoaderRandom random,
                                           PBLSpaceHeatingAndResidentsLookupTable spaceHeatingAndResidentsLookupTablePBL,
                                           PBLDHWAndCookingLookupTable DHWAndCookingLookupTablePBL, Map<Integer, List<DHWProfileData>> map_nrOfResidentsToDHWProfiles_data) {
-        GridNode gn = findFirst(energyModel.pop_gridNodes, x -> x.p_gridNodeID.equals(house.p_parentNodeElectricID));
-        if (gn.p_profileType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
+        GridNode gn = findFirst(energyModel.gridNodes, x -> x.gridNodeID.equals(house.parentNodeElectricID));
+        if (gn.profileType == OL_GridNodeProfileLoaderType.NO_PROFILE) {
             if (electricityDemand_kwhpa == null) {
-                double electricityOffset_kWhpa = Math.min(avgc_data.maxAvgHouseElectricityConsumptionOffset_kWhpa(), avgc_data.avgHouseElectricityConsumption_kWh_yr());
-                electricityDemand_kwhpa = random.uniform(avgc_data.avgHouseElectricityConsumption_kWh_yr() - electricityOffset_kWhpa, avgc_data.avgHouseElectricityConsumption_kWh_yr() + electricityOffset_kWhpa);
+                double electricityOffset_kWhpa = Math.min(avgc_data.maximumAverageHouseElectricityConsumptionOffset_kWhpa(), avgc_data.averageHouseElectricityConsumption_kWh_yr());
+                electricityDemand_kwhpa = random.uniform(avgc_data.averageHouseElectricityConsumption_kWh_yr() - electricityOffset_kWhpa, avgc_data.averageHouseElectricityConsumption_kWh_yr() + electricityOffset_kWhpa);
             }
             energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, "default_house_electricity_demand_fr", energyModel);
-        } else if (gn.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS) {
+        } else if (gn.profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_DISTRIBUTED_OVER_GCS) {
             // The house's share of the consumption of its grid node profile
             energyAssetCreator.f_addElectricityDemandProfile(house, electricityDemand_kwhpa, null, false, consumptionProfilePointerID, energyModel);
         }
@@ -210,9 +210,9 @@ public class HouseBuilder {
     }
 
     protected void f_addPVToHouses(GCHouse house, GridNode gn, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator) {
-        double installedRooftopSolar_kW = NullUtil.zeroIfNull(house.v_scenarioMetaData.initialPV_kW);
-        OL_PVOrientation pvOrientation = house.v_scenarioMetaData.PVOrientation;
-        if (gn.p_profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC || gn.p_profileType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC) {
+        double installedRooftopSolar_kW = NullUtil.zeroIfNull(house.scenarioMetaData.initialPV_kW);
+        OL_PVOrientation pvOrientation = house.scenarioMetaData.pvOrientation;
+        if (gn.profileType == OL_GridNodeProfileLoaderType.PREPROCESSED_LOAD_ON_VIRTUAL_GC || gn.profileType == OL_GridNodeProfileLoaderType.NET_LOAD_ON_VIRTUAL_GC) {
             installedRooftopSolar_kW = 0;
         }
         if (installedRooftopSolar_kW > 0) {
@@ -229,16 +229,16 @@ public class HouseBuilder {
      */
     protected void f_addCarsToHouses(GCHouse house, EnergyModel energyModel, EnergyAssetCreator energyAssetCreator, AverageGCData avgc_data,
                                    LoaderRandom random) {
-        double probabilityForLeftOverCar = house.p_eigenOprit ? v_probabilityForAdditionalCar_privateParking : v_probabilityForAdditionalCar_publicParking;
-        int amountOfOwnedCars = (int) Math.floor(avgc_data.avgNrOfCarsPerHouse()) + (random.randomTrue(probabilityForLeftOverCar) ? 1 : 0);
+        double probabilityForLeftOverCar = house.eigenOprit ? v_probabilityForAdditionalCar_privateParking : v_probabilityForAdditionalCar_publicParking;
+        int amountOfOwnedCars = (int) Math.floor(avgc_data.averageNumberOfCarsPerHouse()) + (random.randomTrue(probabilityForLeftOverCar) ? 1 : 0);
 
         for (int i = 0; i < amountOfOwnedCars; i++) {
             double tripTrackerScaling = 1;
             if (i > 0) {                                                    // 2+ cars: smaller avg travel distance
-                tripTrackerScaling *= avgc_data.avgAnnualTravelDistanceSecondVSFirstCar_fr();
+                tripTrackerScaling *= avgc_data.averageAnnualTravelDistanceSecondVersusFirstCar_fr();
             }
-            if (house.p_eigenOprit) {                                      // oprit -> chance to start with EV
-                if (random.randomTrue(avgc_data.ratioEVHousePersonalCars())) { // = agent p_shareOfElectricVehicleOwnership
+            if (house.eigenOprit) {                                      // oprit -> chance to start with EV
+                if (random.randomTrue(avgc_data.ratioElectricVehicleHousePersonalCars())) { // = agent p_shareOfElectricVehicleOwnership
                     EAElectricVehicle ev = energyAssetCreator.f_addElectricVehicle(house, OL_VehicleType.CAR, true, 0, 0, energyModel, avgc_data);
                     ev.getTripTracker().setAnnualDistance_km(ev.getTripTracker().getAnnualDistance_km() * tripTrackerScaling);
                     if (house.getCurrentChargingType() == OL_ChargingAttitude.NONE) {
@@ -270,9 +270,9 @@ public class HouseBuilder {
                 numberOfHousesPrivateParking++;
             }
         }
-        int totalCars = Utilities.roundToInt(avgc_data.avgNrOfCarsPerHouse() * totalNumberOfHouses);
+        int totalCars = Utilities.roundToInt(avgc_data.averageNumberOfCarsPerHouse() * totalNumberOfHouses);
         int numberOfHousesPublicParking = totalNumberOfHouses - numberOfHousesPrivateParking;
-        int baseCars = (int) Math.floor(avgc_data.avgNrOfCarsPerHouse());
+        int baseCars = (int) Math.floor(avgc_data.averageNumberOfCarsPerHouse());
         int leftOverCars = totalCars - baseCars * totalNumberOfHouses;
         int leftOverForPrivateParking = Math.min(leftOverCars, numberOfHousesPrivateParking);
         int leftOverForPublicParking = Math.max(0, leftOverCars - leftOverForPrivateParking);
@@ -300,29 +300,29 @@ public class HouseBuilder {
         if (gasDemand_m3pa != null) {
             annualNaturalGasConsumption_kwhpa = gasDemand_m3pa * avgc_data.gas_kWhpm3();
         } else {
-            double gasOffset_m3pa = Math.min(avgc_data.maxAvgHouseGasConsumptionOffset_m3pa(), avgc_data.avgHouseGasConsumption_m3_yr());
-            annualNaturalGasConsumption_kwhpa = random.uniform(avgc_data.avgHouseGasConsumption_m3_yr() - gasOffset_m3pa, avgc_data.avgHouseGasConsumption_m3_yr() + gasOffset_m3pa) * avgc_data.gas_kWhpm3();
+            double gasOffset_m3pa = Math.min(avgc_data.maximumAverageHouseGasConsumptionOffset_m3pa(), avgc_data.averageHouseGasConsumption_m3_yr());
+            annualNaturalGasConsumption_kwhpa = random.uniform(avgc_data.averageHouseGasConsumption_m3_yr() - gasOffset_m3pa, avgc_data.averageHouseGasConsumption_m3_yr() + gasOffset_m3pa) * avgc_data.gas_kWhpm3();
         }
 
         double spaceHeatingDemand_kwhpa;
         double hotWaterDemand_kWhpa;
         double cookingDemand_kWhpa;
         int numberOfResidents = 0;
-        if (house.p_PBLParameters != null) {
-            PBLSpaceHeatingAndResidentsData spaceHeatingDataObject = f_getPBLObject_spaceHeatingAndResidents(house.p_PBLParameters.getDwellingType(), house.p_buildYear, house.p_PBLParameters.getOwnershipType(), house.p_insulationLabel, spaceHeatingAndResidentsLookupTablePBL);
-            spaceHeatingDemand_kwhpa = f_getSpaceHeatingDemand_PBL_kWh(house.p_floorSurfaceArea_m2, spaceHeatingDataObject, house.p_PBLParameters.getLocalFactor(), house.p_PBLParameters.getRegionalClimateCorrectionFactor(), avgc_data);
+        if (house.pblParameters != null) {
+            PBLSpaceHeatingAndResidentsData spaceHeatingDataObject = f_getPBLObject_spaceHeatingAndResidents(house.pblParameters.getDwellingType(), house.buildYear, house.pblParameters.getOwnershipType(), house.insulationLabel, spaceHeatingAndResidentsLookupTablePBL);
+            spaceHeatingDemand_kwhpa = f_getSpaceHeatingDemand_PBL_kWh(house.floorSurfaceArea_m2, spaceHeatingDataObject, house.pblParameters.getLocalFactor(), house.pblParameters.getRegionalClimateCorrectionFactor(), avgc_data);
             
-            numberOfResidents = f_getNumberOfResidents_PBL(spaceHeatingDataObject, house.p_floorSurfaceArea_m2);
+            numberOfResidents = f_getNumberOfResidents_PBL(spaceHeatingDataObject, house.floorSurfaceArea_m2);
             
-            PBLDHWAndCookingData DHWAndCookingDataObject = f_getPBLObject_DHWAndCooking(house.p_buildYear, house.p_floorSurfaceArea_m2, numberOfResidents, DHWAndCookingLookupTablePBL);
+            PBLDHWAndCookingData DHWAndCookingDataObject = f_getPBLObject_DHWAndCooking(house.buildYear, house.floorSurfaceArea_m2, numberOfResidents, DHWAndCookingLookupTablePBL);
             hotWaterDemand_kWhpa = DHWAndCookingDataObject.dhw_gas_demand_m3pa() * avgc_data.gas_kWhpm3();
             cookingDemand_kWhpa = DHWAndCookingDataObject.cooking_gas_demand_m3pa() * avgc_data.gas_kWhpm3();
         } else {
             numberOfResidents = f_estimateHouseNmbrResidents(random);
 
-            spaceHeatingDemand_kwhpa = annualNaturalGasConsumption_kwhpa * avgc_data.avgSpaceHeatingTotalGasConsumptionShare_fr();
-            hotWaterDemand_kWhpa = annualNaturalGasConsumption_kwhpa * avgc_data.avgDHWTotalGasConsumptionShare_fr();
-            cookingDemand_kWhpa = annualNaturalGasConsumption_kwhpa * avgc_data.avgCookingTotalGasConsumptionShare_fr();
+            spaceHeatingDemand_kwhpa = annualNaturalGasConsumption_kwhpa * avgc_data.averageSpaceHeatingTotalGasConsumptionShare_fr();
+            hotWaterDemand_kWhpa = annualNaturalGasConsumption_kwhpa * avgc_data.averageDomesticHotWaterTotalGasConsumptionShare_fr();
+            cookingDemand_kWhpa = annualNaturalGasConsumption_kwhpa * avgc_data.averageCookingTotalGasConsumptionShare_fr();
 
             if (cookingDemand_kWhpa <= 0) { // If still 0 -> no gas consumption in house, make estimation for cooking
                 cookingDemand_kWhpa = f_estimateHouseCookingDemand_kWh(random);
@@ -332,7 +332,7 @@ public class HouseBuilder {
         // Get the house heating preferences
         HeatingPreferences heatingPreferences = f_getHouseHeatingPreferences(random);
 
-        energyAssetCreator.f_addBuildingHeatModel(house, house.p_floorSurfaceArea_m2, spaceHeatingDemand_kwhpa, heatingPreferences, energyModel, avgc_data, random);
+        energyAssetCreator.f_addBuildingHeatModel(house, house.floorSurfaceArea_m2, spaceHeatingDemand_kwhpa, heatingPreferences, energyModel, avgc_data, random);
 
         // Add hot water demand
         double maxHotWaterDemand_kW = 0;
@@ -342,22 +342,22 @@ public class HouseBuilder {
 
         // Add cooking demand
         if (cookingType == null || cookingType == OL_HouseholdCookingMethod.UNKNOWN) {
-            cookingType = avgc_data.avgHouseCookingMethod();
+            cookingType = avgc_data.averageHouseCookingMethod();
         }
         energyAssetCreator.f_addCookingAsset(house, cookingType, cookingDemand_kWhpa, energyModel);
 
         // Determine required heating capacity for the heating asset
         double maximalTemperatureDifference_K = 30.0; // Approximation
-        double maxHeatOutputPower_kW = house.p_BuildingThermalAsset.getLossFactor_WpK() * maximalTemperatureDifference_K / 1000 + maxHotWaterDemand_kW;
+        double maxHeatOutputPower_kW = house.buildingThermalAsset.getLossFactor_WpK() * maximalTemperatureDifference_K / 1000 + maxHotWaterDemand_kW;
 
         // Check if heating type is known: Else: take avgc
         if (heatingType == null || heatingType == OL_GridConnectionHeatingType.UNKNOWN) {
-            heatingType = avgc_data.avgHouseHeatingMethod();
+            heatingType = avgc_data.averageHouseHeatingMethod();
         }
-        house.v_scenarioMetaData.initialHeatingType = heatingType;
+        house.scenarioMetaData.initialHeatingType = heatingType;
         if (heatingType == OL_GridConnectionHeatingType.DISTRICTHEAT
                 || heatingType == OL_GridConnectionHeatingType.LT_DISTRICTHEAT) {
-            house.p_parentNodeHeatID = house.v_scenarioMetaData.heatNodeID;
+            house.parentNodeHeatID = house.scenarioMetaData.heatNodeID;
         }
 
         // Add heating asset

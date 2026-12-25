@@ -49,7 +49,7 @@ public class EnergyManagementNeighborhoodLocalBalanceExternal implements I_Energ
 
     public void manageFlexAssets(TimeVariables timeVariables) {
         if (!isChecked) {
-            this.checkConfiguration(GC.c_flexAssets);
+            this.checkConfiguration(GC.flexAssets);
         }
 
         if (this.getExternalAssetManagement(I_FlexProfileManagement.class) != null) {

@@ -36,14 +36,14 @@ public class BackupGeneratorManagementExternalSetpoint implements I_BackupGenera
 
     public void manageBackupGenerator(TimeVariables timeVariables) {
         // Get the backup generator asset
-        EAConversion backupGenerator = findFirst(gc.c_conversionAssets, asset -> asset.getEAType() == OL_EnergyAssetType.DIESEL_GENERATOR
+        EAConversion backupGenerator = findFirst(gc.conversionAssets, asset -> asset.getEAType() == OL_EnergyAssetType.DIESEL_GENERATOR
                 || asset.getEAType() == OL_EnergyAssetType.METHANE_GENERATOR
                 || asset.getEAType() == OL_EnergyAssetType.FUEL_CELL);
         // Calculate power fraction (if output capacity > 0) else: power fraction = 0.
         double backupGeneratorPowerFraction_fr = backupGenerator.getOutputCapacity_kW() > 0
                 ? this.backupGeneratorPowerSetpoint_kW / backupGenerator.getOutputCapacity_kW()
                 : 0;
-        // Update updateFlexAssetFlows of asset (and with that fm_currentBalanceFlows_kW of gc) with
+        // Update updateFlexAssetFlows of asset (and with that currentBalanceFlowsMap_kW of gc) with
         // found setpoint
         gc.updateFlexAssetFlows(backupGenerator, backupGeneratorPowerFraction_fr, timeVariables);
 

@@ -12,7 +12,7 @@ public class HeatReductionIncreaseUtil {
     public static double heatDemandReduction_pct(List<? extends GridConnection> gcs) {
         double totalBase_kWh = 0, totalSaved_kWh = 0;
         for (GridConnection gc : gcs) {
-            if (!gc.v_isActive) {
+            if (!gc.isActive) {
                 continue;
             }
             for (I_ProfileAsset p : gc.getAllProfileAssets()) {

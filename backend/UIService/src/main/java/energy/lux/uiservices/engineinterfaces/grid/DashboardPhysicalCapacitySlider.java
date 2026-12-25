@@ -45,8 +45,8 @@ public class DashboardPhysicalCapacitySlider implements I_InputDefImplementation
 
     // RangeReader
     private static double[] physicalCapacityRange_kW(EnergyModel em, GridConnection gc) {
-        CompanyScenarioCurrent current = em.c_scenarioMap_Current.get(gc.p_uid);
-        CompanyScenarioFuture future = em.c_scenarioMap_Future.get(gc.p_uid);
+        CompanyScenarioCurrent current = em.scenarioMapCurrent.get(gc.uid);
+        CompanyScenarioFuture future = em.scenarioMapFuture.get(gc.uid);
         double min = 0;
         double max = Math.max(CapacityUtil.GCCapacity_kW(gc, CapacityUtil.PHYSICAL), 10000);
         if (current != null) {

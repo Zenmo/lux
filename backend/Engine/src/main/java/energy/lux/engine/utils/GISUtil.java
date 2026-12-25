@@ -10,13 +10,13 @@ import static com.anylogic.engine.Utilities.getDistanceGIS;
 public class GISUtil {
 	
 	// Earth conversion factors (approximate for localized areas)
-	private static final double METERS_PER_DEG_LAT = 111320.0;
+	private static final double METERS_PER_DEGREE_LATITUDE = 111320.0;
 	
 	// Size on the map of one wind turbine: a wind park drawn in the model, or a turbine whose data has no shape
 	public static final double WIND_TURBINE_AREA_M2 = 1000;
 	
 	private static double metersPerDegreeLongitudeAt(double lat) {
-		return METERS_PER_DEG_LAT * Math.cos(Math.toRadians(lat));
+		return METERS_PER_DEGREE_LATITUDE * Math.cos(Math.toRadians(lat));
 	}
 	
 	public static double calculateManhattanDistance_m(double latitude1, double longitude1, double latitude2, double longitude2) {
@@ -37,7 +37,7 @@ public class GISUtil {
 		
 		double metersPerDegLon = metersPerDegreeLongitudeAt(lat);
 		
-		double offsetLat = halfSide_m / METERS_PER_DEG_LAT;
+		double offsetLat = halfSide_m / METERS_PER_DEGREE_LATITUDE;
 		double offsetLon = halfSide_m / metersPerDegLon;
 		
 		return new double[]{
@@ -61,8 +61,8 @@ public class GISUtil {
 		
 		double metersPerDegLon = metersPerDegreeLongitudeAt(lat);
 		
-		double apexOffsetLat = circumRadius_m / METERS_PER_DEG_LAT;
-		double baseOffsetLat = inRadius_m / METERS_PER_DEG_LAT;
+		double apexOffsetLat = circumRadius_m / METERS_PER_DEGREE_LATITUDE;
+		double baseOffsetLat = inRadius_m / METERS_PER_DEGREE_LATITUDE;
 		double baseOffsetLon = halfSide_m / metersPerDegLon;
 		
 		return new double[]{
@@ -83,7 +83,7 @@ public class GISUtil {
 		
 		double metersPerDegLon = metersPerDegreeLongitudeAt(lat);
 		
-		double offsetLat = halfDiagonal_m / METERS_PER_DEG_LAT;
+		double offsetLat = halfDiagonal_m / METERS_PER_DEGREE_LATITUDE;
 		double offsetLon = halfDiagonal_m / metersPerDegLon;
 		
 		return new double[]{
@@ -109,7 +109,7 @@ public class GISUtil {
 
 		for (int i = 0; i < numPoints; i++) {
 		    double angle = 2.0 * Math.PI * i / numPoints;
-		    double offsetLat = (radius_m * Math.sin(angle)) / METERS_PER_DEG_LAT;
+		    double offsetLat = (radius_m * Math.sin(angle)) / METERS_PER_DEGREE_LATITUDE;
 		    double offsetLon = (radius_m * Math.cos(angle)) / metersPerDegLon;
 		    
 		    polyCoords[2 * i] = lat + offsetLat;
@@ -150,9 +150,9 @@ public class GISUtil {
 		for (int i = 0; i < n; i++) {
 			int j = (i + 1) % n;
 			double xi = latLonPairs[2 * i + 1] * metersPerDegLon;
-			double yi = latLonPairs[2 * i] * METERS_PER_DEG_LAT;
+			double yi = latLonPairs[2 * i] * METERS_PER_DEGREE_LATITUDE;
 			double xj = latLonPairs[2 * j + 1] * metersPerDegLon;
-			double yj = latLonPairs[2 * j] * METERS_PER_DEG_LAT;
+			double yj = latLonPairs[2 * j] * METERS_PER_DEGREE_LATITUDE;
 			twiceArea += (xi * yj) - (xj * yi);
 		}
 		return Math.abs(twiceArea) / 2.0;

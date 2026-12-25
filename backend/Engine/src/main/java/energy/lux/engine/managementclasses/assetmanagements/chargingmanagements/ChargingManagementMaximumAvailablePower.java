@@ -20,7 +20,7 @@ public class ChargingManagementMaximumAvailablePower implements I_ChargingManage
     private GridConnection gc;
     private TimeParameters timeParameters;
     private OL_ChargingAttitude activeChargingType = OL_ChargingAttitude.MAX_POWER;
-    private boolean V2GActive = false;
+    private boolean v2gActive = false;
 
     /**
      * Default constructor
@@ -38,13 +38,13 @@ public class ChargingManagementMaximumAvailablePower implements I_ChargingManage
     }
 
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
-        double t_h = timeVariables.getT_h();
+        double t_h = timeVariables.getTime_h();
 
-        double remainingChargingPower_kW = gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW() - gc.fm_currentBalanceFlows_kW.get(
+        double remainingChargingPower_kW = gc.liveConnectionMetaData.getContractedDeliveryCapacity_kW() - gc.currentBalanceFlowsMap_kW.get(
                 ELECTRICITY
         );
-        if (gc.p_batteryAsset != null) {
-            remainingChargingPower_kW += gc.p_batteryAsset.getCapacityAvailable_kW();
+        if (gc.batteryAsset != null) {
+            remainingChargingPower_kW += gc.batteryAsset.getCapacityAvailable_kW();
         }
         ArrayList<I_ChargingRequest> copiedChargingRequestList =
                 new ArrayList<>(chargePoint.getCurrentActiveChargingRequests());
@@ -83,17 +83,17 @@ public class ChargingManagementMaximumAvailablePower implements I_ChargingManage
     }
 
     public void setV2GActive(boolean activateV2G) {
-        this.V2GActive = activateV2G;
-        this.gc.c_electricVehicles.forEach(
+        this.v2gActive = activateV2G;
+        this.gc.electricVehicles.forEach(
                 // NEEDED TO HAVE EV ASSET IN CORRECT assetFlowCatagory
         ev -> ev.setV2GActive(activateV2G));
-        this.gc.c_chargingSessions.forEach(
+        this.gc.chargingSessions.forEach(
                 // NEEDED TO HAVE CS ASSET IN CORRECT assetFlowCatagory
         cs -> cs.setV2GActive(activateV2G));
     }
 
     public boolean getV2GActive() {
-        return this.V2GActive;
+        return this.v2gActive;
     }
 
     public boolean supportsV2G() {

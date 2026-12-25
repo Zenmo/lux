@@ -62,8 +62,8 @@ public final class EnergyCostsChart {
     public static EnergyCosts ofConnections(EnergyModel energyModel, List<GridConnection> connections, boolean withCurrentSituation) {
         return chartOf(
                 energyModel,
-                resultsOf(connections, connection -> connection.v_rapidRunData),
-                withCurrentSituation ? resultsOf(connections, connection -> connection.v_originalRapidRunData) : null
+                resultsOf(connections, connection -> connection.rapidRunData),
+                withCurrentSituation ? resultsOf(connections, connection -> connection.originalRapidRunData) : null
         );
     }
 
@@ -93,7 +93,7 @@ public final class EnergyCostsChart {
             );
         }
         return new EnergyCosts(
-                energyModel.avgc_data.economicAVGC().getValueAddedTaxEnergy_fr(),
+                energyModel.averageGCData.economicAverageGC().getValueAddedTaxEnergy_fr(),
                 carriers.toArray(new EnergyCostCarrier[0])
         );
     }
@@ -115,7 +115,7 @@ public final class EnergyCostsChart {
                 && !(rapidRunData.assetsMetaData.parentAgent instanceof GCDistrictHeating)) {
             return false;
         }
-        return rapidRunData.am_totalBalanceAccumulators_kW.get(carrier) != null;
+        return rapidRunData.totalBalanceAccumulators_kW.get(carrier) != null;
     }
 
     private static CarrierMonths addedUp(EnergyModel energyModel, List<RapidRunData> results, OL_EnergyCarriers carrier) {
@@ -144,12 +144,12 @@ public final class EnergyCostsChart {
         if (!hasCosts(rapidRunData, carrier)) {
             return new CarrierMonths(importCosts_eur, exportRevenue_eur);
         }
-        Accumulator balance = rapidRunData.am_totalBalanceAccumulators_kW.get(carrier);
+        Accumulator balance = rapidRunData.totalBalanceAccumulators_kW.get(carrier);
         double[] balance_kW = balance.getTimeSeries_kW();
         double timeStep_h = balance.getSignalResolution_h();
-        double[] monthStartHours = energyModel.p_timeParameters.getMonthStartHours();
-        double runStartTime_h = energyModel.p_timeParameters.getRunStartTime_h();
-        AverageGCEconomicData economicData = energyModel.avgc_data.economicAVGC();
+        double[] monthStartHours = energyModel.timeParameters.getMonthStartHours();
+        double runStartTime_h = energyModel.timeParameters.getRunStartTime_h();
+        AverageGCEconomicData economicData = energyModel.averageGCData.economicAverageGC();
         double price_eurpkWh = economicData.getAverageCostOfEnergyCarrier_eurpkWh(carrier);
         double[] taken_kWh = new double[MONTHS_PER_YEAR];
 
@@ -176,7 +176,7 @@ public final class EnergyCostsChart {
                 continue;
             }
             if (carrier == OL_EnergyCarriers.ELECTRICITY) {
-                price_eurpkWh = energyModel.pp_dayAheadElectricityPricing_eurpMWh.getValue(time_h % HOURS_PER_YEAR) / 1000.0;
+                price_eurpkWh = energyModel.dayAheadElectricityPricingProfilePointer_eurpMWh.getValue(time_h % HOURS_PER_YEAR) / 1000.0;
             }
             if (balance_kW[step] > 0.0) {
                 importCosts_eur[month] += price_eurpkWh * balance_kW[step] * timeStep_h;
@@ -200,7 +200,7 @@ public final class EnergyCostsChart {
     private static List<RapidRunData> resultsOf(List<GridConnection> connections, Function<GridConnection, RapidRunData> resultsOf) {
         List<RapidRunData> results = new ArrayList<>();
         for (GridConnection connection : connections) {
-            RapidRunData connectionResults = connection.v_isActive ? resultsOf.apply(connection) : null;
+            RapidRunData connectionResults = connection.isActive ? resultsOf.apply(connection) : null;
             if (connectionResults != null) {
                 results.add(connectionResults);
             }

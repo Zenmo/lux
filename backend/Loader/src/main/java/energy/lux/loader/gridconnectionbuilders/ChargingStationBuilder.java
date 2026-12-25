@@ -26,44 +26,44 @@ public class ChargingStationBuilder {
             GCPublicCharger chargingStation = energyModel.addPublicCharger();
             chargingStation.energyModel = energyModel;
             chargingStation.onCreate();
-            chargingStation.p_gridConnectionID = dataChargingStation.gc_id();
-            chargingStation.p_ownerID = dataChargingStation.owner_id();
+            chargingStation.gridConnectionID = dataChargingStation.gc_id();
+            chargingStation.ownerID = dataChargingStation.owner_id();
             if (dataChargingStation.owner_id() == null) {
-                chargingStation.p_ownerID = "Publiek laadpunt " + laadpaal_nr;
+                chargingStation.ownerID = "Publiek laadpunt " + laadpaal_nr;
                 laadpaal_nr++;
             }
             ConnectionOwner owner = energyModel.addConnectionOwner();
             owner.energyModel = energyModel;
             owner.onCreate();
-            owner.p_actorID = chargingStation.p_ownerID;
-            owner.b_dataSharingAgreed = true;
-            chargingStation.p_owner = owner;
-            chargingStation.p_address = new Address(dataChargingStation.streetname(), dataChargingStation.house_number(),
+            owner.actorID = chargingStation.ownerID;
+            owner.dataSharingAgreed = true;
+            chargingStation.owner = owner;
+            chargingStation.address = new Address(dataChargingStation.streetname(), dataChargingStation.house_number(),
                     dataChargingStation.house_letter(), dataChargingStation.house_addition(),
                     dataChargingStation.postalcode(), dataChargingStation.city());
             if (dataChargingStation.connection_capacity_kw() != null) {
                 double connectionCapacity_kW = dataChargingStation.connection_capacity_kw();
-                chargingStation.v_liveConnectionMetaData.setCapacities_kW(connectionCapacity_kW, connectionCapacity_kW, connectionCapacity_kW);
-                chargingStation.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
+                chargingStation.liveConnectionMetaData.setCapacities_kW(connectionCapacity_kW, connectionCapacity_kW, connectionCapacity_kW);
+                chargingStation.liveConnectionMetaData.setCapacitiesKnown(true, true, true);
             }
-            chargingStation.p_parentNodeElectricID = dataChargingStation.gridnode_id();
-            chargingStation.v_isActive = dataChargingStation.initially_active();
+            chargingStation.parentNodeElectricID = dataChargingStation.gridnode_id();
+            chargingStation.isActive = dataChargingStation.initially_active();
 
-            chargingStation.p_latitude = dataChargingStation.latitude();
-            chargingStation.p_longitude = dataChargingStation.longitude();
-            chargingStation.setLatLon(chargingStation.p_latitude, chargingStation.p_longitude);
+            chargingStation.latitude = dataChargingStation.latitude();
+            chargingStation.longitude = dataChargingStation.longitude();
+            chargingStation.setLatLon(chargingStation.latitude, chargingStation.longitude);
 
-            int numberOfSockets = dataChargingStation.number_of_sockets() != null ? dataChargingStation.number_of_sockets() : avgc_data.defaultNrOfSocketsPerCharger();
-            double maxPowerPerSocket_kW = dataChargingStation.power_per_socket_kw() != null ? dataChargingStation.power_per_socket_kw() : avgc_data.avgEVMaxChargePowerCar_kW();
+            int numberOfSockets = dataChargingStation.number_of_sockets() != null ? dataChargingStation.number_of_sockets() : avgc_data.defaultNumberOfSocketsPerCharger();
+            double maxPowerPerSocket_kW = dataChargingStation.power_per_socket_kw() != null ? dataChargingStation.power_per_socket_kw() : avgc_data.averageElectricVehicleMaximumChargePowerCar_kW();
 
             // V1G/V2G capability is hardcoded true in the source (the randomTrue draws are commented out).
             boolean V1GCapable = true;
             boolean V2GCapable = true;
             chargingStation.setChargePoint(new ChargePoint(V1GCapable, V2GCapable, numberOfSockets, maxPowerPerSocket_kW));
-            chargingStation.setChargingManagement(new ChargingManagementSimple(chargingStation, energyModel.p_timeParameters));
+            chargingStation.setChargingManagement(new ChargingManagementSimple(chargingStation, energyModel.timeParameters));
 
             if (dataChargingStation.uses_charging_sessions()) {
-                if (!c_chargerProfiles_data.isEmpty() || !energyModel.c_chargerProfiles.isEmpty()) {
+                if (!c_chargerProfiles_data.isEmpty() || !energyModel.chargerProfiles.isEmpty()) {
                     int sessionSocketNr = 0;
                     List<ChargingSessionData> chargerProfile = f_getChargerProfile(c_chargerProfiles_data, energyModel, random, avgc_data);
                     for (int i = 0; i < numberOfSockets; i++) {
@@ -71,7 +71,7 @@ public class ChargingStationBuilder {
                             chargerProfile = f_getChargerProfile(c_chargerProfiles_data, energyModel, random, avgc_data);
                             sessionSocketNr = 0;
                         }
-                        new EAChargingSession(chargingStation, chargerProfile, sessionSocketNr, energyModel.p_timeParameters);
+                        new EAChargingSession(chargingStation, chargerProfile, sessionSocketNr, energyModel.timeParameters);
                         sessionSocketNr++;
                     }
                 } 
@@ -79,7 +79,7 @@ public class ChargingStationBuilder {
                     throw new RuntimeException("Trying to loadin charging stations that use charging sessions, without loading in the charging session profiles.");
                 }
             } else {
-                for (int k = 0; k < numberOfSockets * avgc_data.defaultNrOfVehiclesPerChargerSocket(); k++) {
+                for (int k = 0; k < numberOfSockets * avgc_data.defaultNumberOfVehiclesPerChargerSocket(); k++) {
                     energyAssetCreator.f_addElectricVehicle(chargingStation, dataChargingStation.vehicle_type(), true, 0, maxPowerPerSocket_kW, energyModel, avgc_data);
                 }
             }
@@ -87,8 +87,8 @@ public class ChargingStationBuilder {
             GISObject gisObject = gisBuilder.f_createGISObject( dataChargingStation.gc_name(), dataChargingStation.latitude(), dataChargingStation.longitude(), dataChargingStation.polygon(), OL_GISObjectType.CHARGER, energyModel);
             
             //Add to collections
-            gisObject.c_containedGridConnections.add(chargingStation);
-            chargingStation.c_connectedGISObjects.add(gisObject);
+            gisObject.containedGridConnections.add(chargingStation);
+            chargingStation.connectedGISObjects.add(gisObject);
         }
     }
 
@@ -98,9 +98,9 @@ public class ChargingStationBuilder {
         List<ChargingSessionData> chargerProfile;
         if (c_chargerProfiles_data.size() > 0) {
             chargerProfile = f_createNewChargerProfile(random.removeRandom(c_chargerProfiles_data), random, avgc_data);
-            energyModel.c_chargerProfiles.add(chargerProfile);
+            energyModel.chargerProfiles.add(chargerProfile);
         } else {
-            chargerProfile = random.getRandom(energyModel.c_chargerProfiles);
+            chargerProfile = random.getRandom(energyModel.chargerProfiles);
         }
         return chargerProfile;
     }

@@ -39,8 +39,8 @@ import java.util.List;
  *       ActionCodes — same convention as the collection-wide input effects: the server applies the batch and then runs
  *       {@code em.runRapidSimulation()} ONCE.</li>
  *   <li>NOT PORTED: {@code f_checkGISRegion} (source r.44-72) — an AnyLogic hit-test over
- *       {@code pop_GIS_Buildings.gisRegion.contains(x,y)}. That is presentation, not physics; the frontend
- *       owns the BAG shapes and supplies {@code p_gridConnectionID} directly. Owner decision 2026-07-17.</li>
+ *       {@code gisBuildings.gisRegion.contains(x,y)}. That is presentation, not physics; the frontend
+ *       owns the BAG shapes and supplies {@code gridConnectionID} directly. Owner decision 2026-07-17.</li>
  * </ul>
  *
  * <p>Governance: engine physics — faithful, bug-for-bug, not autonomously "improved" (CLAUDE.md).
@@ -195,54 +195,54 @@ public final class CapacitySharingEffects {
         switch (deliveryOrFeedin) {
             case DELIVERY:
                 for (int i = 0; i < 24; i++) {
-                    weekTestDelivery[i] = weekCapacities[i] - sendingGC.v_liveConnectionMetaData.getSharedDeliveryCapacityAtHourOfWeekDay_kW(i);
-                    weekendTestDelivery[i] = weekendCapacities[i] - sendingGC.v_liveConnectionMetaData.getSharedDeliveryCapacityAtHourOfWeekendDay_kW(i);
+                    weekTestDelivery[i] = weekCapacities[i] - sendingGC.liveConnectionMetaData.getSharedDeliveryCapacityAtHourOfWeekDay_kW(i);
+                    weekendTestDelivery[i] = weekendCapacities[i] - sendingGC.liveConnectionMetaData.getSharedDeliveryCapacityAtHourOfWeekendDay_kW(i);
                 }
                 maxSharedDeliveryCapacity_kW = Math.max(max(weekTestDelivery), max(weekendTestDelivery));
 
                 // Check if sendingGC has enough capacity with the original connection capacity
-                if (maxSharedDeliveryCapacity_kW > sendingGC.v_liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW()) {
-                    return CheckResult.fail("Invalid Capacity Sharing settings, " + sendingGC.p_ownerID
+                if (maxSharedDeliveryCapacity_kW > sendingGC.liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW()) {
+                    return CheckResult.fail("Invalid Capacity Sharing settings, " + sendingGC.ownerID
                             + " does not have a delivery capacity of " + maxSharedDeliveryCapacity_kW + " kW available",
-                            CapacitySharingRefusalReason.CAPACITY_SHARING_DELIVERY, sendingGC.p_ownerID, maxSharedDeliveryCapacity_kW);
+                            CapacitySharingRefusalReason.CAPACITY_SHARING_DELIVERY, sendingGC.ownerID, maxSharedDeliveryCapacity_kW);
                 }
                 return CheckResult.OK;
             case FEED_IN:
                 for (int i = 0; i < 24; i++) {
-                    weekTestFeedin[i] = weekCapacities[i] - sendingGC.v_liveConnectionMetaData.getSharedFeedinCapacityAtHourOfWeekDay_kW(i);
-                    weekendTestFeedin[i] = weekendCapacities[i] - sendingGC.v_liveConnectionMetaData.getSharedFeedinCapacityAtHourOfWeekendDay_kW(i);
+                    weekTestFeedin[i] = weekCapacities[i] - sendingGC.liveConnectionMetaData.getSharedFeedinCapacityAtHourOfWeekDay_kW(i);
+                    weekendTestFeedin[i] = weekendCapacities[i] - sendingGC.liveConnectionMetaData.getSharedFeedinCapacityAtHourOfWeekendDay_kW(i);
                 }
                 maxSharedFeedinCapacity_kW = Math.max(max(weekTestFeedin), max(weekendTestFeedin));
 
                 // Check if gc2 has enough capacity with the original connection capacity
-                if (maxSharedFeedinCapacity_kW > sendingGC.v_liveConnectionMetaData.getDefaultContractedFeedinCapacity_kW()) {
-                    return CheckResult.fail("Invalid Non-Firm ATO Settings, " + sendingGC.p_ownerID
+                if (maxSharedFeedinCapacity_kW > sendingGC.liveConnectionMetaData.getDefaultContractedFeedinCapacity_kW()) {
+                    return CheckResult.fail("Invalid Non-Firm ATO Settings, " + sendingGC.ownerID
                             + " does not have a feed in capacity of " + maxSharedFeedinCapacity_kW + " kW available",
-                            CapacitySharingRefusalReason.NON_FIRM_ATO_FEEDIN, sendingGC.p_ownerID, maxSharedFeedinCapacity_kW);
+                            CapacitySharingRefusalReason.NON_FIRM_ATO_FEEDIN, sendingGC.ownerID, maxSharedFeedinCapacity_kW);
                 }
                 return CheckResult.OK;
             case BOTH:
                 for (int i = 0; i < 24; i++) {
-                    weekTestDelivery[i] = weekCapacities[i] - sendingGC.v_liveConnectionMetaData.getSharedDeliveryCapacityAtHourOfWeekDay_kW(i);
-                    weekendTestDelivery[i] = weekendCapacities[i] - sendingGC.v_liveConnectionMetaData.getSharedDeliveryCapacityAtHourOfWeekendDay_kW(i);
+                    weekTestDelivery[i] = weekCapacities[i] - sendingGC.liveConnectionMetaData.getSharedDeliveryCapacityAtHourOfWeekDay_kW(i);
+                    weekendTestDelivery[i] = weekendCapacities[i] - sendingGC.liveConnectionMetaData.getSharedDeliveryCapacityAtHourOfWeekendDay_kW(i);
                 }
                 for (int i = 0; i < 24; i++) {
-                    weekTestFeedin[i] = weekCapacities[i] - sendingGC.v_liveConnectionMetaData.getSharedFeedinCapacityAtHourOfWeekDay_kW(i);
-                    weekendTestFeedin[i] = weekendCapacities[i] - sendingGC.v_liveConnectionMetaData.getSharedFeedinCapacityAtHourOfWeekendDay_kW(i);
+                    weekTestFeedin[i] = weekCapacities[i] - sendingGC.liveConnectionMetaData.getSharedFeedinCapacityAtHourOfWeekDay_kW(i);
+                    weekendTestFeedin[i] = weekendCapacities[i] - sendingGC.liveConnectionMetaData.getSharedFeedinCapacityAtHourOfWeekendDay_kW(i);
                 }
 
                 maxSharedDeliveryCapacity_kW = Math.max(max(weekTestDelivery), max(weekendTestDelivery));
                 maxSharedFeedinCapacity_kW = Math.max(max(weekTestFeedin), max(weekendTestFeedin));
 
                 // Check if sendingGC has enough capacity with the original connection capacity
-                if (maxSharedDeliveryCapacity_kW > sendingGC.v_liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW()) {
-                    return CheckResult.fail("Invalid Non-Firm ATO Settings, " + sendingGC.p_ownerID
+                if (maxSharedDeliveryCapacity_kW > sendingGC.liveConnectionMetaData.getDefaultContractedDeliveryCapacity_kW()) {
+                    return CheckResult.fail("Invalid Non-Firm ATO Settings, " + sendingGC.ownerID
                             + " does not have a delivery capacity of " + maxSharedDeliveryCapacity_kW + " kW available",
-                            CapacitySharingRefusalReason.NON_FIRM_ATO_DELIVERY, sendingGC.p_ownerID, maxSharedDeliveryCapacity_kW);
-                } else if (maxSharedFeedinCapacity_kW > sendingGC.v_liveConnectionMetaData.getDefaultContractedFeedinCapacity_kW()) {
-                    return CheckResult.fail("Invalid Non-Firm ATO Settings, " + sendingGC.p_ownerID
+                            CapacitySharingRefusalReason.NON_FIRM_ATO_DELIVERY, sendingGC.ownerID, maxSharedDeliveryCapacity_kW);
+                } else if (maxSharedFeedinCapacity_kW > sendingGC.liveConnectionMetaData.getDefaultContractedFeedinCapacity_kW()) {
+                    return CheckResult.fail("Invalid Non-Firm ATO Settings, " + sendingGC.ownerID
                             + " does not have a feed in capacity of " + maxSharedFeedinCapacity_kW + " kW available",
-                            CapacitySharingRefusalReason.NON_FIRM_ATO_FEEDIN, sendingGC.p_ownerID, maxSharedFeedinCapacity_kW);
+                            CapacitySharingRefusalReason.NON_FIRM_ATO_FEEDIN, sendingGC.ownerID, maxSharedFeedinCapacity_kW);
                 }
                 return CheckResult.OK;
             default:
@@ -295,7 +295,7 @@ public final class CapacitySharingEffects {
         }
 
         new CapacitySharingContract(receivingGC, sendingGC, sharedWeekDeliveryCapacity_kW, sharedWeekendDeliveryCapacity_kW,
-                sharedWeekFeedinCapacity_kW, sharedWeekendFeedinCapacity_kW, em.p_timeVariables);
+                sharedWeekFeedinCapacity_kW, sharedWeekendFeedinCapacity_kW, em.timeVariables);
         // (stripped: f_setTab(HUB) + f_resetCapacitySharingSettings + f_setScenarioToCustom + f_resetSettings
         //  — UI flow + the per-action recompute; the server batches one runRapidSimulation)
     }
@@ -308,7 +308,7 @@ public final class CapacitySharingEffects {
      */
     public static void removeAllCapacitySharingContracts(EnergyModel em) {
         for (GridConnection GC : em.getActiveGridConnections()) {
-            GC.v_liveConnectionMetaData.clearSharedCapacityManagers();
+            GC.liveConnectionMetaData.clearSharedCapacityManagers();
         }
     }
 
@@ -319,7 +319,7 @@ public final class CapacitySharingEffects {
     public static List<CapacitySharingContract> getAllCapacitySharingContracts(EnergyModel em) {
         List<CapacitySharingContract> contracts = new ArrayList<>();
         for (GridConnection GC : em.getActiveGridConnections()) {
-            for (CapacitySharingContract contract : GC.v_liveConnectionMetaData.getCapacitySharingContracts()) {
+            for (CapacitySharingContract contract : GC.liveConnectionMetaData.getCapacitySharingContracts()) {
                 if (!containsIdentical(contracts, contract)) {
                     contracts.add(contract);
                 }
@@ -340,7 +340,7 @@ public final class CapacitySharingEffects {
     /** True when any active GC carries a contract — the headless stand-in for the remove button's enabled flip. */
     public static boolean hasAnyCapacitySharingContract(EnergyModel em) {
         for (GridConnection GC : em.getActiveGridConnections()) {
-            if (GC.v_liveConnectionMetaData.hasCapacitySharingContract()) return true;
+            if (GC.liveConnectionMetaData.hasCapacitySharingContract()) return true;
         }
         return false;
     }

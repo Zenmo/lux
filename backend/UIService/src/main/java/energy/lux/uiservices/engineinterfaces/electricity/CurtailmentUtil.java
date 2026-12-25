@@ -25,7 +25,7 @@ public class CurtailmentUtil {
     ) {
         for (GridConnection GC : gcList) {
             if (activateCurtailment) {
-                GC.setExternalAssetManagement(new CurtailManagementContractCapacity(GC, em.p_timeParameters));
+                GC.setExternalAssetManagement(new CurtailManagementContractCapacity(GC, em.timeParameters));
             } else {
                 GC.removeExternalAssetManagement(I_CurtailManagement.class);
             }

@@ -60,20 +60,20 @@ public class PublicChargerSlider implements I_InputDefImplementation {
 
     public static boolean isChargingCentre(EnergyModel em, GCPublicCharger charger) {
         ChargePoint chargePoint = charger.getChargePoint();
-        return chargePoint != null && chargePoint.getNumberOfSockets() != null && chargePoint.getNumberOfSockets() > em.avgc_data.defaultNrOfSocketsPerCharger();
+        return chargePoint != null && chargePoint.getNumberOfSockets() != null && chargePoint.getNumberOfSockets() > em.averageGCData.defaultNumberOfSocketsPerCharger();
     }
 
     public static int nrOfChargersAtStation(EnergyModel em, GCPublicCharger charger) {
         if (!isChargingCentre(em, charger)) {
             return 1;
         }
-        return (int) Math.ceil((double) charger.getChargePoint().getNumberOfSockets() / em.avgc_data.defaultNrOfSocketsPerCharger());
+        return (int) Math.ceil((double) charger.getChargePoint().getNumberOfSockets() / em.averageGCData.defaultNumberOfSocketsPerCharger());
     }
 
     public static int nrOfActiveChargingCentreChargers(EnergyModel em, List<GCPublicCharger> chargers) {
         int nr = 0;
         for (GCPublicCharger c : chargers) {
-            if (c.v_isActive && isChargingCentre(em, c)) {
+            if (c.isActive && isChargingCentre(em, c)) {
                 nr += nrOfChargersAtStation(em, c);
             }
         }
@@ -92,7 +92,7 @@ public class PublicChargerSlider implements I_InputDefImplementation {
 
     // Reader
     public static double nrOfActivePublicChargers(EnergyModel em, List<GCPublicCharger> chargers) {
-        long activeSliderChargers = sliderChargers(em, chargers).stream().filter(c -> c.v_isActive).count();
+        long activeSliderChargers = sliderChargers(em, chargers).stream().filter(c -> c.isActive).count();
         return nrOfActiveChargingCentreChargers(em, chargers) + activeSliderChargers;
     }
 
@@ -110,7 +110,7 @@ public class PublicChargerSlider implements I_InputDefImplementation {
     public static List<GCPublicCharger> activeChargers(List<GCPublicCharger> chargers) {
         List<GCPublicCharger> out = new ArrayList<>();
         for (GCPublicCharger c : chargers) {
-            if (c.v_isActive) {
+            if (c.isActive) {
                 out.add(c);
             }
         }
@@ -128,33 +128,33 @@ public class PublicChargerSlider implements I_InputDefImplementation {
             List<GCPublicCharger> orderedPublicChargers
     ) {
         List<GCPublicCharger> sliderChargers = sliderChargers(em, gcListChargers);
-        int currentNbChargers = (int) sliderChargers.stream().filter(x -> x.v_isActive).count();
+        int currentNbChargers = (int) sliderChargers.stream().filter(x -> x.isActive).count();
         int nbChargersGoal = Math.max(0, Math.min(sliderChargers.size(), roundToInt(nrOfPublicChargers) - nrOfActiveChargingCentreChargers(em, gcListChargers)));
 
         while (currentNbChargers > nbChargersGoal) {
-            GCPublicCharger gc = findFirst(orderedPublicChargers, x -> x.v_isActive && !isChargingCentre(em, x));
+            GCPublicCharger gc = findFirst(orderedPublicChargers, x -> x.isActive && !isChargingCentre(em, x));
             if (gc != null) {
-                gc.setActive(false, em.p_timeParameters, em.p_timeVariables);
+                gc.setActive(false, em.timeParameters, em.timeVariables);
                 orderedPublicChargers.remove(gc);
                 orderedPublicChargers.add(0, gc);
                 currentNbChargers--;
 
-                for (EAFuelVehicle car : em.orderedCollections.mappingOfVehiclesPerCharger.get(gc.p_uid)) {
-                    car.reRegisterEnergyAsset(em.p_timeParameters);
+                for (EAFuelVehicle car : em.orderedCollections.mappingOfVehiclesPerCharger.get(gc.uid)) {
+                    car.reRegisterEnergyAsset(em.timeParameters);
                 }
             } else {
                 throw new RuntimeException("Charger slider error: there are not sufficient chargers to remove");
             }
         }
         while (currentNbChargers < nbChargersGoal) {
-            GCPublicCharger gc = findFirst(orderedPublicChargers, x -> !x.v_isActive && !isChargingCentre(em, x));
+            GCPublicCharger gc = findFirst(orderedPublicChargers, x -> !x.isActive && !isChargingCentre(em, x));
             if (gc != null) {
-                gc.setActive(true, em.p_timeParameters, em.p_timeVariables);
+                gc.setActive(true, em.timeParameters, em.timeVariables);
                 orderedPublicChargers.remove(gc);
                 orderedPublicChargers.add(0, gc);
                 currentNbChargers++;
 
-                for (EAFuelVehicle car : em.orderedCollections.mappingOfVehiclesPerCharger.get(gc.p_uid)) {
+                for (EAFuelVehicle car : em.orderedCollections.mappingOfVehiclesPerCharger.get(gc.uid)) {
                     //Needed, as triptracker is removed when removeEnergyAsset is called.
                     ActivityTrackerTrips tripTracker = car.getTripTracker();
                     car.removeEnergyAsset();

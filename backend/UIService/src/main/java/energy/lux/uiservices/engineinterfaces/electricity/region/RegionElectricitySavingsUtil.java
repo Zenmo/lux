@@ -13,7 +13,7 @@ public class RegionElectricitySavingsUtil {
         double totalBaseElec_kWh = 0;
         double totalSavedElec_kWh = 0;
         for (GCNeighborhood NBH : neighborhoods) {
-            EAConsumption elecConsumptionEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals(profileName));
+            EAConsumption elecConsumptionEA = findFirst(NBH.consumptionAssets, EA -> EA.getAssetName().equals(profileName));
             if (elecConsumptionEA != null) {
                 double base_kWh = elecConsumptionEA.getBaseConsumption_kWh();
                 totalBaseElec_kWh += base_kWh;
@@ -26,7 +26,7 @@ public class RegionElectricitySavingsUtil {
     public static void setElectricitySavings_pct(EnergyModel em, OL_Sectors sector, double sliderValue_pct, List<GCNeighborhood> neighborhoods) {
         String profileName = electricityDemandProfileName(sector);
         for (GCNeighborhood NBH : neighborhoods) {
-            EAConsumption elecConsumptionEA = findFirst(NBH.c_consumptionAssets, EA -> EA.getAssetName().equals(profileName));
+            EAConsumption elecConsumptionEA = findFirst(NBH.consumptionAssets, EA -> EA.getAssetName().equals(profileName));
             if (elecConsumptionEA != null) {
                 elecConsumptionEA.setProfileScaling_fr(1 - sliderValue_pct / 100.0);
             }

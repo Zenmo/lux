@@ -20,7 +20,7 @@ public class CompanyPVUtil {
     // Effect
     public static void setCompanyPV_kWp(EnergyModel em, double capacity_kWp, GridConnection gc) {
         if (capacity_kWp < 0) {
-            throw new RuntimeException("Tried to assign negative PV capacity to grid connection: " + gc.p_gridConnectionID);
+            throw new RuntimeException("Tried to assign negative PV capacity to grid connection: " + gc.gridConnectionID);
         }
         // The PV inside the measured load has no asset, so only the rest is placed.
         capacity_kWp = Math.max(0, capacity_kWp - gc.getPVInsideMeasuredLoad_kW());
@@ -38,7 +38,7 @@ public class CompanyPVUtil {
                     "Rooftop PV",
                     OL_EnergyCarriers.ELECTRICITY,
                     capacity_kWp,
-                    em.p_timeParameters,
+                    em.timeParameters,
                     profilePointer
             );
         }
@@ -59,7 +59,7 @@ public class CompanyPVUtil {
     }
 
     public static double pvAtStartup_kWp(GridConnection gc) {
-        return gc.v_scenarioMetaData.initialPV_kW;
+        return gc.scenarioMetaData.initialPV_kW;
     }
 
     private static void updateOrdering(EnergyModel em, GridConnection gc) {
@@ -69,11 +69,11 @@ public class CompanyPVUtil {
     }
 
     private static EAProduction pvAsset(GridConnection gc) {
-        return findFirst(gc.c_productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
+        return findFirst(gc.productionAssets, p -> p.getEAType() == OL_EnergyAssetType.PHOTOVOLTAIC);
     }
 
     private static ProfilePointer profilePointerFor(EnergyModel em, GridConnection gc) {
-        return getPVProfilePointer(em, gc.v_scenarioMetaData.PVOrientation, gc.p_gridConnectionID);
+        return getPVProfilePointer(em, gc.scenarioMetaData.pvOrientation, gc.gridConnectionID);
     }
 
     static ProfilePointer getPVProfilePointer(
@@ -84,10 +84,10 @@ public class CompanyPVUtil {
         ProfilePointer profilePointer = null;
         switch (pvtOrientation) {
             case EASTWEST:
-                profilePointer = em.pp_PVProduction15DegEastWest_fr;
+                profilePointer = em.pvProduction15DegreesEastWestProfilePointer_fr;
                 break;
             case SOUTH:
-                profilePointer = em.pp_PVProduction35DegSouth_fr;
+                profilePointer = em.pvProduction35DegreesSouthProfilePointer_fr;
                 break;
             case CUSTOM:
                 profilePointer = em.findProfile("GC: " + gridConnectionID + " custom pv profile");

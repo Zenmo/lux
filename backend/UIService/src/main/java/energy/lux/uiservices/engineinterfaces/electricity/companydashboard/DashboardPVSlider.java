@@ -46,7 +46,7 @@ public class DashboardPVSlider implements I_InputDefImplementation {
     // RangeReader
     public static double[] companyPVRange_kWp(EnergyModel em, GridConnection gc) {
         double min = CompanyPVUtil.pvAtStartup_kWp(gc);
-        double max = em.avgc_data.avgRatioRoofPotentialPV() * gc.p_roofSurfaceArea_m2 * em.avgc_data.avgPVPower_kWpm2();
+        double max = em.averageGCData.averageRatioRoofPotentialPV() * gc.roofSurfaceArea_m2 * em.averageGCData.averagePVPower_kWpm2();
         if (max <= min) {
             max = min + 1000;
         }

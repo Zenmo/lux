@@ -30,10 +30,10 @@ public class Accumulator {
     private double totalEnergy_kWh = 0;
     private double totalPositiveEnergy_kWh = 0;
     private double totalNegativeEnergy_kWh = 0;
-    private double maxPower_kW = 0;
-    private double minPower_kW = 0;
-    private int numStepsAdded = 0;
-    private int numStepsAddedThisEntry = 0;
+    private double maximumPower_kW = 0;
+    private double minimumPower_kW = 0;
+    private int numberOfStepsAdded = 0;
+    private int numberOfStepsAddedThisEntry = 0;
 
     // Used when signal resolution is different from the timestep
     /**
@@ -70,17 +70,17 @@ public class Accumulator {
         zeroAccumulator.sampleWeight_fr = this.sampleWeight_fr;
         if (hasTimeSeries) {
             zeroAccumulator.timeSeries = this.timeSeries.clone();
-            zeroAccumulator.maxPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
-            zeroAccumulator.minPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
+            zeroAccumulator.maximumPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
+            zeroAccumulator.minimumPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
         } else {
             zeroAccumulator.totalEnergy_kWh = this.totalEnergy_kWh;
             zeroAccumulator.totalNegativeEnergy_kWh = this.totalNegativeEnergy_kWh;
             zeroAccumulator.totalPositiveEnergy_kWh = this.totalPositiveEnergy_kWh;
-            zeroAccumulator.maxPower_kW = this.maxPower_kW;
-            zeroAccumulator.minPower_kW = this.minPower_kW;
+            zeroAccumulator.maximumPower_kW = this.maximumPower_kW;
+            zeroAccumulator.minimumPower_kW = this.minimumPower_kW;
         }
-        zeroAccumulator.numStepsAdded = this.numStepsAdded;
-        zeroAccumulator.numStepsAddedThisEntry = this.numStepsAddedThisEntry;
+        zeroAccumulator.numberOfStepsAdded = this.numberOfStepsAdded;
+        zeroAccumulator.numberOfStepsAddedThisEntry = this.numberOfStepsAddedThisEntry;
         return zeroAccumulator;
     }
 
@@ -93,9 +93,9 @@ public class Accumulator {
         totalEnergy_kWh = 0;
         totalPositiveEnergy_kWh = 0;
         totalNegativeEnergy_kWh = 0;
-        numStepsAdded = 0;
-        maxPower_kW = 0;
-        minPower_kW = 0;
+        numberOfStepsAdded = 0;
+        maximumPower_kW = 0;
+        minimumPower_kW = 0;
         if (hasTimeSeries) {
             // Allocate memory for timeSeries, only when timeSeries is used.
             timeSeries = new double[(int) Math.round(duration_h / signalResolution_h)];
@@ -105,23 +105,23 @@ public class Accumulator {
     public void addStep(double power_kW) {
         if (hasTimeSeries) {
             // averages multiple timesteps when timeSeries has longer resolution than timestep.
-            this.timeSeries[this.numStepsAdded] += power_kW * this.sampleWeight_fr;
+            this.timeSeries[this.numberOfStepsAdded] += power_kW * this.sampleWeight_fr;
         } else {
             totalEnergy_kWh += power_kW * this.timeStep_h;
             totalPositiveEnergy_kWh += Math.max(0.0, power_kW) * this.timeStep_h;
             totalNegativeEnergy_kWh += Math.min(0.0, power_kW) * this.timeStep_h;
         }
-        if (power_kW > maxPower_kW) {
-            maxPower_kW = power_kW;
+        if (power_kW > maximumPower_kW) {
+            maximumPower_kW = power_kW;
         }
-        if (power_kW < minPower_kW) {
-            minPower_kW = power_kW;
+        if (power_kW < minimumPower_kW) {
+            minimumPower_kW = power_kW;
         }
 
-        this.numStepsAddedThisEntry++;
-        if (this.numStepsAddedThisEntry == roundToInt(this.signalResolution_h / this.timeStep_h)) {
-            this.numStepsAddedThisEntry = 0;
-            this.numStepsAdded++;
+        this.numberOfStepsAddedThisEntry++;
+        if (this.numberOfStepsAddedThisEntry == roundToInt(this.signalResolution_h / this.timeStep_h)) {
+            this.numberOfStepsAddedThisEntry = 0;
+            this.numberOfStepsAdded++;
         }
     }
 
@@ -255,12 +255,12 @@ public class Accumulator {
         }
     }
 
-    public double getMaxPower_kW() {
-        return maxPower_kW;
+    public double getMaximumPower_kW() {
+        return maximumPower_kW;
     }
 
-    public double getMinPower_kW() {
-        return minPower_kW;
+    public double getMinimumPower_kW() {
+        return minimumPower_kW;
     }
 
     public double getSignalResolution_h() {
@@ -277,8 +277,8 @@ public class Accumulator {
                 for (int i = 0; i < timeSeries.length; i++) {
                     this.timeSeries[i] += acc.timeSeries[i];
                 }
-                this.maxPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
-                this.minPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
+                this.maximumPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
+                this.minimumPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
             } else if (this.signalResolution_h > acc.signalResolution_h
                     && this.signalResolution_h % acc.signalResolution_h == 0) {
                 // Average the smaller time step acc into the bigger one
@@ -291,8 +291,8 @@ public class Accumulator {
                     }
                     this.timeSeries[i] += averageAddedValue_kW;
                 }
-                this.maxPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
-                this.minPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
+                this.maximumPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
+                this.minimumPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
             } else {
                 throw new RuntimeException(
                         "Cannot add accumulator: resolutions must be equal or an integer multiple of each other "
@@ -307,8 +307,8 @@ public class Accumulator {
             // getSumPositive()...)
             this.totalPositiveEnergy_kWh = 0;
             this.totalNegativeEnergy_kWh = 0;
-            this.maxPower_kW = 0;
-            this.minPower_kW = 0;
+            this.maximumPower_kW = 0;
+            this.minimumPower_kW = 0;
         } else {
             throw new RuntimeException("Impossible to add these incompatible accumulators");
         }
@@ -321,8 +321,8 @@ public class Accumulator {
                 for (int i = 0; i < timeSeries.length; i++) {
                     this.timeSeries[i] -= acc.timeSeries[i];
                 }
-                this.maxPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
-                this.minPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
+                this.maximumPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
+                this.minimumPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
             } else if (this.signalResolution_h > acc.signalResolution_h
                     && this.signalResolution_h % acc.signalResolution_h == 0) {
                 for (int i = 0; i < timeSeries.length; i++) {
@@ -334,8 +334,8 @@ public class Accumulator {
                     }
                     this.timeSeries[i] -= averageSubtractedValue_kW;
                 }
-                this.maxPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
-                this.minPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
+                this.maximumPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
+                this.minimumPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
             } else {
                 throw new RuntimeException(
                         "Cannot subtract accumulator: resolutions must be equal or an integer multiple of each "
@@ -351,8 +351,8 @@ public class Accumulator {
             // getSumPositive()...)
             this.totalPositiveEnergy_kWh = 0;
             this.totalNegativeEnergy_kWh = 0;
-            this.maxPower_kW = 0;
-            this.minPower_kW = 0;
+            this.maximumPower_kW = 0;
+            this.minimumPower_kW = 0;
         } else {
             throw new RuntimeException("Impossible to subtract these incompatible accumulators");
         }

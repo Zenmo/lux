@@ -57,7 +57,7 @@ public class CustomSolarfarmAddButton implements I_InputDefDrawOnMapImplementati
                 GCEnergyProduction.class,
                 id,
                 OWNER,
-                gn.p_gridNodeID,
+                gn.gridNodeID,
                 null
         );
 
@@ -71,12 +71,12 @@ public class CustomSolarfarmAddButton implements I_InputDefDrawOnMapImplementati
         );
 
         double area_ha = GISUtil.polygonArea_m2(ring) / 10000.0;
-        double installedCapacity_kW = area_ha * energyModel.avgc_data.avgSolarFieldPower_kWppha();
+        double installedCapacity_kW = area_ha * energyModel.averageGCData.averageSolarFieldPower_kWppha();
         double maxContractedCapacity_kW = Math.ceil(installedCapacity_kW / 10.0) * 10.0;
 
-        solarpark.v_liveConnectionMetaData.setCapacities_kW(0.0, maxContractedCapacity_kW, maxContractedCapacity_kW);
-        solarpark.v_liveConnectionMetaData.setCapacitiesKnown(true, true, true);
-        solarpark.v_scenarioMetaData.PVOrientation = OL_PVOrientation.SOUTH;
+        solarpark.liveConnectionMetaData.setCapacities_kW(0.0, maxContractedCapacity_kW, maxContractedCapacity_kW);
+        solarpark.liveConnectionMetaData.setCapacitiesKnown(true, true, true);
+        solarpark.scenarioMetaData.pvOrientation = OL_PVOrientation.SOUTH;
 
         new EAProduction(
                 solarpark,
@@ -84,8 +84,8 @@ public class CustomSolarfarmAddButton implements I_InputDefDrawOnMapImplementati
                 "Custom PV",
                 OL_EnergyCarriers.ELECTRICITY,
                 installedCapacity_kW,
-                energyModel.p_timeParameters,
-                energyModel.pp_PVProduction35DegSouth_fr
+                energyModel.timeParameters,
+                energyModel.pvProduction35DegreesSouthProfilePointer_fr
         );
 
         CustomGcUtil.placeOnMap(solarpark, area);

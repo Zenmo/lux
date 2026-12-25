@@ -19,13 +19,13 @@ public class BatteryManagementLocalBalancing implements I_BatteryManagement {
     private TimeParameters timeParameters;
     // Parameters used:
     private double filterTimeScale_h = 5 * 24;
-    private double filterDiffGain_r;
+    private double filterDifferenceGain_r;
     private double initialValueGCdemandLowPassed_kW = 0.5;
     private double GCdemandLowPassed_kW = this.initialValueGCdemandLowPassed_kW;
     private double storedGCdemandLowPassed_kW;
-    private double SOC_setpoint_fr = 0.5;
+    private double stateOfChargeSetpoint_fr = 0.5;
     // If there are no other influences such as vehicles or production the battery will aim
-    // for this SOC_fr
+    // for this stateOfCharge_fr
     // private double feedbackGain_fr = 1.5; // This parameter determines how strongly to aim for the
     // SOC setpoint
     private double feedbackGain_kWpSOC;
@@ -42,9 +42,9 @@ public class BatteryManagementLocalBalancing implements I_BatteryManagement {
     public BatteryManagementLocalBalancing(GridConnection gc, TimeParameters timeParameters) {
         this.gc = gc;
         this.timeParameters = timeParameters;
-        this.filterDiffGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
+        this.filterDifferenceGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
         double feedbackGain_ph = 1.0 / 5;
-        this.feedbackGain_kWpSOC = gc.p_batteryAsset.getStorageCapacity_kWh() * feedbackGain_ph;
+        this.feedbackGain_kWpSOC = gc.batteryAsset.getStorageCapacity_kWh() * feedbackGain_ph;
     }
 
     public BatteryManagementLocalBalancing(
@@ -55,9 +55,9 @@ public class BatteryManagementLocalBalancing implements I_BatteryManagement {
     ) {
         this.gc = gc;
         this.timeParameters = timeParameters;
-        this.filterDiffGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
-        this.SOC_setpoint_fr = SOC_setpoint_fr;
-        this.feedbackGain_kWpSOC = gc.p_batteryAsset.getStorageCapacity_kWh() * feedbackGain_ph;
+        this.filterDifferenceGain_r = 1 / (filterTimeScale_h / timeParameters.getTimeStep_h());
+        this.stateOfChargeSetpoint_fr = SOC_setpoint_fr;
+        this.feedbackGain_kWpSOC = gc.batteryAsset.getStorageCapacity_kWh() * feedbackGain_ph;
     }
 
     public Agent getParentAgent() {
@@ -84,9 +84,9 @@ public class BatteryManagementLocalBalancing implements I_BatteryManagement {
      */
     public void manageBattery(TimeVariables timeVariables) {
         double currentBalanceBeforeBattery_kW = getBalanceElectricity_kW();
-        GCdemandLowPassed_kW += (currentBalanceBeforeBattery_kW - GCdemandLowPassed_kW) * filterDiffGain_r;
-        if (gc.p_batteryAsset != null && gc.p_batteryAsset.getStorageCapacity_kWh() > 0) {
-            double chargeSetpoint_kW = (SOC_setpoint_fr - gc.p_batteryAsset.getCurrentStateOfCharge_fr()) * feedbackGain_kWpSOC
+        GCdemandLowPassed_kW += (currentBalanceBeforeBattery_kW - GCdemandLowPassed_kW) * filterDifferenceGain_r;
+        if (gc.batteryAsset != null && gc.batteryAsset.getStorageCapacity_kWh() > 0) {
+            double chargeSetpoint_kW = (stateOfChargeSetpoint_fr - gc.batteryAsset.getCurrentStateOfCharge_fr()) * feedbackGain_kWpSOC
                     + balancingGain_fr * (GCdemandLowPassed_kW - currentBalanceBeforeBattery_kW);
             // Try to stay within the target connection capacity
             double v_allowedDeliveryCapacity_kW = getDeliveryCapacity_kW();
@@ -105,22 +105,22 @@ public class BatteryManagementLocalBalancing implements I_BatteryManagement {
                     availableChargePower_kW
             );
             gc.updateFlexAssetFlows(
-                    gc.p_batteryAsset,
-                    chargeSetpoint_kW / gc.p_batteryAsset.getCapacityElectric_kW(),
+                    gc.batteryAsset,
+                    chargeSetpoint_kW / gc.batteryAsset.getCapacityElectric_kW(),
                     timeVariables
             );
         }
     }
 
     private double getDeliveryCapacity_kW() {
-        return gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
+        return gc.liveConnectionMetaData.getContractedDeliveryCapacity_kW();
     }
 
     private double getFeedinCapacity_kW() {
-        return gc.v_liveConnectionMetaData.getContractedFeedinCapacity_kW();
+        return gc.liveConnectionMetaData.getContractedFeedinCapacity_kW();
     }
 
     private double getBalanceElectricity_kW() {
-        return gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
+        return gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
     }
 }

@@ -122,7 +122,7 @@ public class Loader {
 
         // Load the AVGC data. BEFORE the time parameters.
         AverageGCData avgc_data = avgcDataReader.buildAVGCData(project);
-        energyModel.avgc_data = avgc_data;
+        energyModel.averageGCData = avgc_data;
 
         //Initialize time parameters/variables
         initializeTimeParameters(project, energyModel);
@@ -147,7 +147,7 @@ public class Loader {
         //InitializeSpecificSliderGC (order: after GISRegions, before gridNodes)
         sliderGCBuilder.initializeSpecificSliderGC(db);
 
-        // pop_gridNodes (must precede GCs; fills gridNodeIDsInScope)
+        // gridNodes (must precede GCs; fills gridNodeIDsInScope)
         Set<String> GNIDsInScope = gridNodeBuilder.f_createGridNodes(db, project, energyAssetCreator, gisBuilder, energyModel);
 
         //Create Energy asset GCs
@@ -199,7 +199,7 @@ public class Loader {
      * Time parameters/variables on the engine.
      */
     protected void initializeTimeParameters(LoaderProjectSettings project, EnergyModel energyModel) {
-        energyModel.p_timeParameters = new TimeParameters(
+        energyModel.timeParameters = new TimeParameters(
                 project.time_step_h(),
                 project.start_year(),
                 project.run_start_time_h(),
@@ -207,6 +207,6 @@ public class Loader {
                 project.summer_week_number(),
                 project.winter_week_number());
 
-        energyModel.p_timeVariables = new TimeVariables(); // Maybe move to constructor of EnergyModel ?
+        energyModel.timeVariables = new TimeVariables(); // Maybe move to constructor of EnergyModel ?
     }
 }

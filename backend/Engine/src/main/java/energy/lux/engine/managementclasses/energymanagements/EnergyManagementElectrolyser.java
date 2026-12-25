@@ -46,7 +46,7 @@ public class EnergyManagementElectrolyser implements I_EnergyManagement {
 
     public void manageFlexAssets(TimeVariables timeVariables) {
         if (!isChecked) {
-            this.checkConfiguration(GC.c_flexAssets);
+            this.checkConfiguration(GC.flexAssets);
         }
         // 1. Call Electrolyser management
         if (this.getExternalAssetManagement(I_ElectrolyserManagement.class) != null) {

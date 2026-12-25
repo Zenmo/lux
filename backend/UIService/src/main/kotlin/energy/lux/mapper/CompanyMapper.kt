@@ -83,14 +83,14 @@ object CompanyMapper {
         val emitted = groups.sumOf { it.controls.size }
         val live = groups.sumOf { g -> g.controls.count { it.served } }
         return CompanyResponse(
-            id = gc.p_gridConnectionID,
+            id = gc.gridConnectionID,
             type = gc.javaClass.simpleName,
-            active = gc.v_isActive,
-            address = gc.p_address?.address,
-            owner = gc.p_ownerID,
-            physicalCapacity_kW = gc.v_liveConnectionMetaData.physicalCapacity_kW,
-            contractedDelivery_kW = gc.v_liveConnectionMetaData.contractedDeliveryCapacity_kW,
-            contractedFeedin_kW = gc.v_liveConnectionMetaData.contractedFeedinCapacity_kW,
+            active = gc.isActive,
+            address = gc.address?.address,
+            owner = gc.ownerID,
+            physicalCapacity_kW = gc.liveConnectionMetaData.physicalCapacity_kW,
+            contractedDelivery_kW = gc.liveConnectionMetaData.contractedDeliveryCapacity_kW,
+            contractedFeedin_kW = gc.liveConnectionMetaData.contractedFeedinCapacity_kW,
             ownedConnections = ownedConnections(gc),
             groups = groups,
             coverage = CompanyControlCoverage(
@@ -148,15 +148,15 @@ object CompanyMapper {
     }
 
     private fun ownedConnections(gc: GridConnection): List<CompanyOwnedConnection> {
-        val owner = gc.p_owner ?: return emptyList()
+        val owner = gc.owner ?: return emptyList()
         val out = ArrayList<CompanyOwnedConnection>()
         var i = 1
         for (owned in owner.getOwnedGridConnections()) {
             if (owned is GCUtility) {
                 out.add(
                     CompanyOwnedConnection(
-                        id = owned.p_gridConnectionID,
-                        label = "Aansluiting $i: " + (owned.p_address?.address ?: owned.p_gridConnectionID),
+                        id = owned.gridConnectionID,
+                        label = "Aansluiting $i: " + (owned.address?.address ?: owned.gridConnectionID),
                         selected = owned === gc,
                     )
                 )
@@ -184,8 +184,8 @@ object CompanyMapper {
      * could apply, and the row says so instead of pretending the choice does something.
      */
     private fun scenarioControls(em: EnergyModel, gc: GridConnection): List<CompanyControl> {
-        val tracked = em.c_scenarioMap_Current.containsKey(gc.p_uid) ||
-            em.c_scenarioMap_Future.containsKey(gc.p_uid)
+        val tracked = em.scenarioMapCurrent.containsKey(gc.uid) ||
+            em.scenarioMapFuture.containsKey(gc.uid)
         val scenarios = CompanyScenarioRadioButton.entries
         val control = radio(
             CompanyInputs.SCENARIO_RADIO_ID, "Selecteer een scenario", "Select a scenario",
@@ -301,7 +301,7 @@ object CompanyMapper {
     }
 
     private fun vehiclesOfType(gc: GridConnection, type: OL_VehicleType): Int =
-        gc.c_vehicleAssets.count { it.vehicleType == type }
+        gc.vehicleAssets.count { it.vehicleType == type }
 
     private data class TripDay(val id: String, val labelDutch: String, val labelEnglish: String, val day: OL_Days)
 

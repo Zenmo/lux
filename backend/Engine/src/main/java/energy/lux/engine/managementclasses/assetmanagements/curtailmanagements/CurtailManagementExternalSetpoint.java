@@ -50,7 +50,7 @@ public class CurtailManagementExternalSetpoint implements I_CurtailManagement {
     public void manageCurtailment(TimeVariables timeVariables) {
         // Follow external curtailment setpoint
         if (curtailmentSetpoint_kW > 0) {
-            for (EAProduction j_ea : gc.c_productionAssets) {
+            for (EAProduction j_ea : gc.productionAssets) {
                 FlowPacket flowPacket =
                         j_ea.curtailEnergyCarrierProduction(OL_EnergyCarriers.ELECTRICITY, curtailmentSetpoint_kW);
                 gc.removeFlows(flowPacket, j_ea);

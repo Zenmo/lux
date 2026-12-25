@@ -24,7 +24,7 @@ public class EnergyTaxesTest {
     void aHouseOnGasPaysThePublishedTaxPerCubicMetre() {
         Map<Integer, Double> publishedTax_eurpm3 = Map.of(2023, 0.4898, 2024, 0.58301, 2025, 0.57816, 2026, 0.60066);
         for (Map.Entry<Integer, Double> year : publishedTax_eurpm3.entrySet()) {
-            AverageGCEconomicData costs = averagesFor(year.getKey()).economicAVGC();
+            AverageGCEconomicData costs = averagesFor(year.getKey()).economicAverageGC();
 
             double expectedTax_eur = year.getValue() * AVG_HOUSE_GAS_M3;
             assertEquals(expectedTax_eur, gasTax_eur(costs, AVG_HOUSE_GAS_M3), expectedTax_eur * 1e-4, "gas tax of an average house in " + year.getKey());
@@ -33,7 +33,7 @@ public class EnergyTaxesTest {
 
     @Test
     void eachGasRateOnlyCountsForTheGasWithinItsBracket() {
-        AverageGCEconomicData costs = averagesFor(2025).economicAVGC();
+        AverageGCEconomicData costs = averagesFor(2025).economicAverageGC();
 
         double expectedAt200_000m3_eur = 170_000 * 0.57816 + 30_000 * 0.31573;
         assertEquals(expectedAt200_000m3_eur, gasTax_eur(costs, 200_000), expectedAt200_000m3_eur * 1e-4);
@@ -44,7 +44,7 @@ public class EnergyTaxesTest {
 
     @Test
     void eachElectricityRateOnlyCountsForTheElectricityWithinItsBracket() {
-        AverageGCEconomicData costs = averagesFor(2025).economicAVGC();
+        AverageGCEconomicData costs = averagesFor(2025).economicAverageGC();
         double yearly_kWh = 25_000;
 
         double tax_eur = costs.getEnergyTaxesEnergyCarrierImport_eurpkWh(OL_EnergyCarriers.ELECTRICITY, yearly_kWh) * yearly_kWh;
@@ -55,7 +55,7 @@ public class EnergyTaxesTest {
 
     @Test
     void withoutUseTheRateIsThatOfTheFirstBracket() {
-        AverageGCEconomicData costs = averagesFor(2025).economicAVGC();
+        AverageGCEconomicData costs = averagesFor(2025).economicAverageGC();
 
         assertEquals(0.10154, costs.getEnergyTaxesEnergyCarrierImport_eurpkWh(OL_EnergyCarriers.ELECTRICITY, 0), 0.0);
         assertEquals(0.59177, costs.getEnergyTaxesEnergyCarrierImport_eurpkWh(OL_EnergyCarriers.METHANE, 0) * 10, 1e-9);

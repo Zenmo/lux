@@ -17,7 +17,7 @@ public class ChargingManagementSimple implements I_ChargingManagement {
     private GridConnection gc;
     private TimeParameters timeParameters;
     private OL_ChargingAttitude activeChargingType = OL_ChargingAttitude.SIMPLE;
-    private boolean V2GActive = false;
+    private boolean v2gActive = false;
 
     /**
      * Default constructor
@@ -41,7 +41,7 @@ public class ChargingManagementSimple implements I_ChargingManagement {
     }
 
     public boolean getV2GActive() {
-        return this.V2GActive;
+        return this.v2gActive;
     }
 
     public boolean supportsV2G() {
@@ -61,12 +61,12 @@ public class ChargingManagementSimple implements I_ChargingManagement {
      */
     public void manageCharging(ChargePoint chargePoint, TimeVariables timeVariables) {
         for (I_ChargingRequest chargingRequest : chargePoint.getCurrentActiveChargingRequests()) {
-            double duration_h = chargingRequest.getLeaveTime_h() - timeVariables.getT_h();
+            double duration_h = chargingRequest.getLeaveTime_h() - timeVariables.getTime_h();
             if (duration_h <= 0) {
                 traceln(
-                        "ChargingRequest duration negative! leaveTime_h: %s, t_h %s",
+                        "ChargingRequest duration negative! leaveTime_h: %s, time_h %s",
                         chargingRequest.getLeaveTime_h(),
-                        timeVariables.getT_h()
+                        timeVariables.getTime_h()
                 );
             }
             chargePoint.charge(

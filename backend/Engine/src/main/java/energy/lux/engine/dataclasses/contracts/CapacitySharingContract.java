@@ -49,8 +49,8 @@ public class CapacitySharingContract {
         this.receivingGC = receivingGC;
         this.sendingGC = sendingGC;
 
-        receivingGC.v_liveConnectionMetaData.addCapacitySharingContract(this);
-        sendingGC.v_liveConnectionMetaData.addCapacitySharingContract(this);
+        receivingGC.liveConnectionMetaData.addCapacitySharingContract(this);
+        sendingGC.liveConnectionMetaData.addCapacitySharingContract(this);
 
         this.capacitySharingWeekdayDeliveryCapacity_kW = capacitySharingWeekdayDeliveryCapacity_kW;
         this.capacitySharingWeekenddayDeliveryCapacity_kW = capacitySharingWeekenddayDeliveryCapacity_kW;

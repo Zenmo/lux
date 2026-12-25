@@ -72,7 +72,7 @@ public interface I_EnergyManagement extends I_StoreStatesAndReset {
                                 "A heating asset of type "
                                 + asset.getClass()
                                 + " is found at GC "
-                                + ((GridConnection) asset.getOwner()).p_gridConnectionID
+                                + ((GridConnection) asset.getOwner()).gridConnectionID
                                 + " that has an EMS that does not have active heating management."
                         );
                     }

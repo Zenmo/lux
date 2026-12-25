@@ -25,7 +25,7 @@ public final class TimeParameters {
     private final double timeStep_h;
     private final int startYear;
     private final double[] monthStartHours;
-    private final int dayOfWeek1jan;
+    private final int dayOfWeek1January;
     private final double runStartTime_h;
     private final double runEndTime_h;
     private final int summerWeekNumber;
@@ -48,9 +48,9 @@ public final class TimeParameters {
         this.runEndTime_h = runEndTime_h;
         this.summerWeekNumber = summerWeekNumber;
         this.winterWeekNumber = winterWeekNumber;
-        this.dayOfWeek1jan = DayOfWeek.from(LocalDate.of(startYear, 1, 1)).getValue();
-        this.startOfSummerWeek_h = roundToInt(24 * (summerWeekNumber * 7 + (8 - dayOfWeek1jan) % 7));
-        this.startOfWinterWeek_h = roundToInt(24 * (winterWeekNumber * 7 + (8 - dayOfWeek1jan) % 7));
+        this.dayOfWeek1January = DayOfWeek.from(LocalDate.of(startYear, 1, 1)).getValue();
+        this.startOfSummerWeek_h = roundToInt(24 * (summerWeekNumber * 7 + (8 - dayOfWeek1January) % 7));
+        this.startOfWinterWeek_h = roundToInt(24 * (winterWeekNumber * 7 + (8 - dayOfWeek1January) % 7));
     }
 
     // Creator for deserialisation. (needed because of final fields!)
@@ -59,7 +59,7 @@ public final class TimeParameters {
             @JsonProperty("timeStep_h") double timeStep_h,
             @JsonProperty("startYear") int startYear,
             @JsonProperty("monthStartHours") double[] monthStartHours,
-            @JsonProperty("dayOfWeek1jan") int dayOfWeek1jan,
+            @JsonProperty("dayOfWeek1January") int dayOfWeek1jan,
             @JsonProperty("runStartTime_h") double runStartTime_h,
             @JsonProperty("runEndTime_h") double runEndTime_h,
             @JsonProperty("summerWeekNumber") int summerWeekNumber,
@@ -89,11 +89,11 @@ public final class TimeParameters {
     }
 
     public int getDayOfWeek1January() {
-        return dayOfWeek1jan;
+        return dayOfWeek1January;
     }
 
     public double getHoursSinceMondayAt1January_h() {
-        return (dayOfWeek1jan - 1) * 24.0;
+        return (dayOfWeek1January - 1) * 24.0;
     }
 
     public double getRunStartTime_h() {
@@ -170,8 +170,8 @@ public final class TimeParameters {
                 + startYear
                 + ", monthStartHours="
                 + java.util.Arrays.toString(monthStartHours)
-                + ", dayOfWeek1jan="
-                + dayOfWeek1jan
+                + ", dayOfWeek1January="
+                + dayOfWeek1January
                 + ", runStartTime_h="
                 + runStartTime_h
                 + ", runEndTime_h="
@@ -207,7 +207,7 @@ public final class TimeParameters {
     }
 
     /**
-     * @param hourOfYear hours since jan 1st 00:00 of the start year, like {@link TimeVariables#t_h}
+     * @param hourOfYear hours since jan 1st 00:00 of the start year, like {@link TimeVariables#time_h}
      */
     public Instant instantOfHourOfYear(double hourOfYear) {
         return startOfYear().plus(durationOfHours(hourOfYear));
@@ -217,7 +217,7 @@ public final class TimeParameters {
      * Calculate instant from number of passed steps.
      *
      * @param timeStepsElapsed steps since the run start,
-     *     like {@link energy.lux.engine.EnergyModel#v_timeStepsElapsed}
+     *     like {@link energy.lux.engine.EnergyModel#timeStepsElapsed}
      */
     public Instant instantOfTimeStep(int timeStepsElapsed) {
         return instantOfHourOfYear(runStartTime_h + timeStepsElapsed * timeStep_h);

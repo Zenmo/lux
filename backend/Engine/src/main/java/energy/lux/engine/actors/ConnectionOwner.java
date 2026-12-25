@@ -17,44 +17,44 @@ import java.util.*;
 public class ConnectionOwner extends Actor {
     public EnergyModel energyModel;
     public ZLink connections = new ZLink();
-    public double v_electricityVariablePrice_eurpkWh;
-    public TreeMap<Double, Double> v_priceBandsDelivery;
-    public double v_currentNodalPrice_eurpkWh = 0;
-    public DeliveryContract v_contractDelivery;
-    public TransportContract v_contractTransport;
-    public TaxContract v_contractTax;
-    public ConnectionContract v_contractConnection;
-    public TreeMap<Double, Double> v_priceBandsTransport;
-    public TreeMap<Double, Double> v_priceBandsTax;
-    public double v_methanePrice_eurpkWh;
-    public double v_hydrogenPrice_eurpkWh;
-    public double v_heatPrice_eurpkWh;
-    public EnergyCoop p_coopParent;
-    @JsonIgnore public tools.jackson.databind.node.ArrayNode p_actorContractList;
-    public Actor p_electricitySupplier;
-    public Actor p_gridOperator;
-    public Actor p_methaneSupplier;
-    public Actor p_hydrogenSupplier;
-    public Actor p_heatSupplier;
-    public boolean p_detailedCompany;
-    public String p_energyCoopID;
-    public boolean b_dataSharingAgreed = true;
-    public boolean b_dataIsAccessible = true;
-    public ArrayList<Contract> c_actorContracts = new ArrayList<>();
-    public ArrayList<GridConnection> c_ownedGridConnections = new ArrayList<>();
-    public ArrayList<GISBuilding> c_ownedBuildings = new ArrayList<>();
+    public double electricityVariablePrice_eurpkWh;
+    public TreeMap<Double, Double> priceBandsDelivery;
+    public double currentNodalPrice_eurpkWh = 0;
+    public DeliveryContract contractDelivery;
+    public TransportContract contractTransport;
+    public TaxContract contractTax;
+    public ConnectionContract contractConnection;
+    public TreeMap<Double, Double> priceBandsTransport;
+    public TreeMap<Double, Double> priceBandsTax;
+    public double methanePrice_eurpkWh;
+    public double hydrogenPrice_eurpkWh;
+    public double heatPrice_eurpkWh;
+    public EnergyCoop coopParent;
+    @JsonIgnore public tools.jackson.databind.node.ArrayNode actorContractList;
+    public Actor electricitySupplier;
+    public Actor gridOperator;
+    public Actor methaneSupplier;
+    public Actor hydrogenSupplier;
+    public Actor heatSupplier;
+    public boolean detailedCompany;
+    public String energyCoopID;
+    public boolean dataSharingAgreed = true;
+    public boolean dataIsAccessible = true;
+    public ArrayList<Contract> actorContracts = new ArrayList<>();
+    public ArrayList<GridConnection> ownedGridConnections = new ArrayList<>();
+    public ArrayList<GISBuilding> ownedBuildings = new ArrayList<>();
 
     public void resetStates() {
         // Reset energytotals
-        // v_totalElectricityUsed_kWh = v_totalHeatUsed_kWh = v_totalMethaneUsed_kWh =
-        // v_totalHydrogenUsed_kWh = v_totalPetroleumFuelUsed_kWh = 0;
+        // totalElectricityUsed_kWh = totalHeatUsed_kWh = totalMethaneUsed_kWh =
+        // totalHydrogenUsed_kWh = totalPetroleumFuelUsed_kWh = 0;
         // Reset finances
-        // v_balanceElectricity_eur = v_balanceElectricityDelivery_eur =
-        // v_balanceElectricityTransport_eur = v_balanceElectricityTax_eur = 0;
+        // balanceElectricity_eur = balanceElectricityDelivery_eur =
+        // balanceElectricityTransport_eur = balanceElectricityTax_eur = 0;
     }
 
     public ArrayList<GridConnection> getOwnedGridConnections() {
-        return this.c_ownedGridConnections;
+        return this.ownedGridConnections;
     }
 
     // ---- AdditionalClassCode ----
@@ -62,22 +62,22 @@ public class ConnectionOwner extends Actor {
     public void onCreate() {
         super.onCreate();
 
-        energyModel.c_actors.add(this);
-        energyModel.c_connectionOwners.add(this);
+        energyModel.actors.add(this);
+        energyModel.connectionOwners.add(this);
     }
 
     // ---- Functions ----
     public void connectToChild(GridConnection ConnectingChildNode) {
-        c_ownedGridConnections.add(ConnectingChildNode);
-        // v_ownedGridConnection = ConnectingChildNode;
+        ownedGridConnections.add(ConnectingChildNode);
+        // ownedGridConnection = ConnectingChildNode;
         // traceln("connectToChild in connectionOwner agent, connection contract type: " +
-        // v_contractConnection.connectionContractType);
-        /*if (v_contractConnection.connectionContractType.equals(OL_ConnectionContractType.NFATO)) {
-    	ConnectingChildNode.v_enable_nfATO_b = true;
-    	ConnectingChildNode.p_nfatoStart_h = v_contractConnection.nfATOstart_h;
-    	ConnectingChildNode.p_nfatoEnd_h = v_contractConnection.nfATOend_h;
-    	ConnectingChildNode.p_nfatoLvl_kW = v_contractConnection.nfATOpower_kW;
-    	traceln("Setting nfATO TRUE for gridConnection: " + ConnectingChildNode.p_gridNodeID);
+        // contractConnection.connectionContractType);
+        /*if (contractConnection.connectionContractType.equals(OL_ConnectionContractType.NFATO)) {
+    	ConnectingChildNode.enableNonFirmContract = true;
+    	ConnectingChildNode.nonFirmContractStart_h = contractConnection.nonFirmContractStart_h;
+    	ConnectingChildNode.nonFirmContractEnd_h = contractConnection.nonFirmContractEnd_h;
+    	ConnectingChildNode.nonFirmContractLevel_kW = contractConnection.nonFirmContractPower_kW;
+    	traceln("Setting nfATO TRUE for gridConnection: " + ConnectingChildNode.gridNodeID);
     }*/
     }
 
@@ -85,62 +85,62 @@ public class ConnectionOwner extends Actor {
         // setContractValues();
         // setInitPriceBands();
         // Connect to the coop that supplies this owner, if there is one
-        // traceln(p_actorID + " is looking for its supplier");
-        if (v_contractDelivery == null) {
-            throw new RuntimeException(String.format("Actor %s has no delivery contract", p_actorID));
+        // traceln(actorID + " is looking for its supplier");
+        if (contractDelivery == null) {
+            throw new RuntimeException(String.format("Actor %s has no delivery contract", actorID));
         }
-        EnergyCoop mySupplier = findFirst(energyModel.pop_energyCoops, p -> p.p_actorID.equals(
-                v_contractDelivery.contractScope
+        EnergyCoop mySupplier = findFirst(energyModel.energyCoops, p -> p.actorID.equals(
+                contractDelivery.contractScope
         ));
         if (mySupplier != null) {
             mySupplier.connectToChild(this, OL_EnergyCarriers.ELECTRICITY);
-            p_coopParent = mySupplier;
-            p_electricitySupplier = mySupplier;
+            coopParent = mySupplier;
+            electricitySupplier = mySupplier;
         } else {
             /*traceln(
       	"Connection owner %s --> connectToParentActor --> no parent actor found, this should not be happening. contract holder: %s, parent: %s",
       	this,
-      	v_contractDelivery.contractHolder,
-      	v_contractDelivery.contractScope
+      	contractDelivery.contractHolder,
+      	contractDelivery.contractScope
       );*/
         }
         // Connect to grid operator (can be a Coop!)
-        if (v_contractTransport == null) {
-            throw new RuntimeException(String.format("Actor %s has no transport contract", p_actorID));
+        if (contractTransport == null) {
+            throw new RuntimeException(String.format("Actor %s has no transport contract", actorID));
         }
         Actor myGridoperator =
-                findFirst(energyModel.pop_gridOperators, p -> p.p_actorID.equals(v_contractTransport.contractScope));
+                findFirst(energyModel.gridOperators, p -> p.actorID.equals(contractTransport.contractScope));
         if (myGridoperator == null) {
-            myGridoperator = findFirst(energyModel.pop_energyCoops, p -> p.p_actorID.equals(
-                    v_contractTransport.contractScope
+            myGridoperator = findFirst(energyModel.energyCoops, p -> p.actorID.equals(
+                    contractTransport.contractScope
             ));
         }
 
         if (myGridoperator != null) {
-            p_gridOperator = myGridoperator;
+            gridOperator = myGridoperator;
         } else {
             /*traceln(
           "Connection owner --> connectToParentActor --> no grid operator found, this should not be happening. contract holder: %s, operator: %s",
-          v_contractTransport.contractHolder,
-          v_contractTransport.contractScope
+          contractTransport.contractHolder,
+          contractTransport.contractScope
       );*/
         }
-        // traceln(p_actorID + " finished looking for supplier");
+        // traceln(actorID + " finished looking for supplier");
     }
 
     public void updateIncentives() {
-        if (v_contractDelivery.deliveryContractType == OL_DeliveryContractType.ELECTRICITY_VARIABLE) {
-            if (p_electricitySupplier instanceof EnergyCoop) {
-                v_electricityVariablePrice_eurpkWh = ((EnergyCoop) p_electricitySupplier).getVariableEnergyPrice();
+        if (contractDelivery.deliveryContractType == OL_DeliveryContractType.ELECTRICITY_VARIABLE) {
+            if (electricitySupplier instanceof EnergyCoop) {
+                electricityVariablePrice_eurpkWh = ((EnergyCoop) electricitySupplier).getVariableEnergyPrice();
             }
         }
         // Transport pricing (nodal pricing) is 'pushed' to the connectionOwner from the GridNode, so
         // don't have to ask for the price here.
-        /*if (v_contractTransport.transportContractType.equals(OL_TransportContractType.NODALPRICING)) {
-    	if (p_gridOperator instanceof GridOperator) {
-    		v_electricityVariablePrice_eurpkWh = ((GridOperator)p_gridOperator).getVariableEnergyPrice(v_electricityContractType, false);
-    	} else if (p_gridOperator instanceof EnergyCoop) {
-    		v_electricityVariablePrice_eurpkWh = ((EnergyCoop)p_gridOperator).getEnergyPrice(v_electricityContractType, false);
+        /*if (contractTransport.transportContractType.equals(OL_TransportContractType.NODALPRICING)) {
+    	if (gridOperator instanceof GridOperator) {
+    		electricityVariablePrice_eurpkWh = ((GridOperator)gridOperator).getVariableEnergyPrice(electricityContractType, false);
+    	} else if (gridOperator instanceof EnergyCoop) {
+    		electricityVariablePrice_eurpkWh = ((EnergyCoop)gridOperator).getEnergyPrice(electricityContractType, false);
     	}
     }*/
         // setElectricityPriceBands();
@@ -157,8 +157,8 @@ public class ConnectionOwner extends Actor {
         double heatDeliveryTax_eurpkWh = 0.0;
         double heatVAT_pct = 0.0;
         String defaultSupplier = "defaultSupplier";
-        if (p_energyCoopID != null) {
-            defaultSupplier = p_energyCoopID;
+        if (energyCoopID != null) {
+            defaultSupplier = energyCoopID;
         }
         String defaultGridOperator = "defaultGridOperator";
         String defaultGovernmentLayer = "defaultGovernmentLayer";
@@ -173,12 +173,12 @@ public class ConnectionOwner extends Actor {
         double taxDelivery_eurpkWh = 0.13;
         double taxFeedin_eurpkWh = 0.0;
         double proportionalTax_pct = 21;
-        /*if (p_actorID.equals("logistics0owner")){
-    	v_contractDelivery = new DeliveryContract("coop1", OL_DeliveryContractType.ELECTRICITY_FIXED, OL_EnergyCarriers.ELECTRICITY, deliveryPrice_eurpkWh, feedinPrice_eurpkWh, annualFee_eur);
+        /*if (actorID.equals("logistics0owner")){
+    	contractDelivery = new DeliveryContract("coop1", OL_DeliveryContractType.ELECTRICITY_FIXED, OL_EnergyCarriers.ELECTRICITY, deliveryPrice_eurpkWh, feedinPrice_eurpkWh, annualFee_eur);
     } else {
-    	v_contractDelivery = new DeliveryContract(defaultSupplier, OL_DeliveryContractType.ELECTRICITY_FIXED, OL_EnergyCarriers.ELECTRICITY, deliveryPrice_eurpkWh, feedinPrice_eurpkWh, annualFee_eur);
+    	contractDelivery = new DeliveryContract(defaultSupplier, OL_DeliveryContractType.ELECTRICITY_FIXED, OL_EnergyCarriers.ELECTRICITY, deliveryPrice_eurpkWh, feedinPrice_eurpkWh, annualFee_eur);
     }*/
-        v_contractDelivery = new DeliveryContract(
+        contractDelivery = new DeliveryContract(
                 defaultSupplier,
                 OL_DeliveryContractType.ELECTRICITY_FIXED,
                 OL_EnergyCarriers.ELECTRICITY,
@@ -187,7 +187,7 @@ public class ConnectionOwner extends Actor {
                 annualFee_eur
         );
 
-        v_contractTransport = new TransportContract(
+        contractTransport = new TransportContract(
                 defaultGridOperator,
                 OL_TransportContractType.DEFAULT,
                 OL_EnergyCarriers.ELECTRICITY,
@@ -196,7 +196,7 @@ public class ConnectionOwner extends Actor {
                 annualFee_eur
         );
 
-        v_contractConnection = new ConnectionContract(
+        contractConnection = new ConnectionContract(
                 defaultGridOperator,
                 OL_ConnectionContractType.DEFAULT,
                 OL_EnergyCarriers.ELECTRICITY,
@@ -206,7 +206,7 @@ public class ConnectionOwner extends Actor {
                 annualFee_eur
         );
 
-        v_contractTax = new TaxContract(
+        contractTax = new TaxContract(
                 defaultGovernmentLayer,
                 OL_EnergyCarriers.ELECTRICITY,
                 taxDelivery_eurpkWh,
@@ -215,81 +215,81 @@ public class ConnectionOwner extends Actor {
                 annualFee_eur
         );
 
-        c_actorContracts.add(v_contractDelivery);
-        c_actorContracts.add(v_contractTransport);
-        c_actorContracts.add(v_contractConnection);
-        c_actorContracts.add(v_contractTax);
+        actorContracts.add(contractDelivery);
+        actorContracts.add(contractTransport);
+        actorContracts.add(contractConnection);
+        actorContracts.add(contractTax);
         // Calculate nett gas and hydrogen price
-        v_methanePrice_eurpkWh = (methaneDeliveryPrice_eurpkWh + methaneDeliveryTax_eurpkWh) * (1 + methaneVAT_pct);
-        v_hydrogenPrice_eurpkWh = (hydrogenDeliveryPrice_eurpkWh + hydrogenDeliveryTax_eurpkWh) * (1
+        methanePrice_eurpkWh = (methaneDeliveryPrice_eurpkWh + methaneDeliveryTax_eurpkWh) * (1 + methaneVAT_pct);
+        hydrogenPrice_eurpkWh = (hydrogenDeliveryPrice_eurpkWh + hydrogenDeliveryTax_eurpkWh) * (1
                 + hydrogenVAT_pct);
-        v_heatPrice_eurpkWh = (heatDeliveryPrice_eurpkWh + heatDeliveryTax_eurpkWh) * (1 + heatVAT_pct);
+        heatPrice_eurpkWh = (heatDeliveryPrice_eurpkWh + heatDeliveryTax_eurpkWh) * (1 + heatVAT_pct);
     }
 
     double getElectricityPrice(double currentPowerDrawn_kW) {
         double price_eurpkWh = 0;
         if (currentPowerDrawn_kW >= 0) {
             // Delivery
-            /*if( v_priceBandsDelivery.ceilingKey(currentPowerDrawn_kW) == currentPowerDrawn_kW ){
-      	price += v_priceBandsDelivery.higherEntry( currentPowerDrawn_kW ).getValue();
+            /*if( priceBandsDelivery.ceilingKey(currentPowerDrawn_kW) == currentPowerDrawn_kW ){
+      	price += priceBandsDelivery.higherEntry( currentPowerDrawn_kW ).getValue();
       }
       else{
-      	price += v_priceBandsDelivery.ceilingEntry( currentPowerDrawn_kW ).getValue();
+      	price += priceBandsDelivery.ceilingEntry( currentPowerDrawn_kW ).getValue();
       }*/
-            price_eurpkWh += v_contractDelivery.deliveryPrice_eurpkWh + v_electricityVariablePrice_eurpkWh;
+            price_eurpkWh += contractDelivery.deliveryPrice_eurpkWh + electricityVariablePrice_eurpkWh;
             // Transport
-            /*if( v_priceBandsTransport.ceilingKey(currentPowerDrawn_kW) == currentPowerDrawn_kW ){
-      	price += v_priceBandsTransport.higherEntry( currentPowerDrawn_kW ).getValue();
+            /*if( priceBandsTransport.ceilingKey(currentPowerDrawn_kW) == currentPowerDrawn_kW ){
+      	price += priceBandsTransport.higherEntry( currentPowerDrawn_kW ).getValue();
       }
       else{
-      	price += v_priceBandsTransport.ceilingEntry( currentPowerDrawn_kW ).getValue();
+      	price += priceBandsTransport.ceilingEntry( currentPowerDrawn_kW ).getValue();
       }*/
-            price_eurpkWh += v_currentNodalPrice_eurpkWh;
+            price_eurpkWh += currentNodalPrice_eurpkWh;
             // Tax
-            /*if( v_priceBandsTax.ceilingKey(currentPowerDrawn_kW) == currentPowerDrawn_kW ){
-      	price += v_priceBandsTax.higherEntry( currentPowerDrawn_kW ).getValue();
+            /*if( priceBandsTax.ceilingKey(currentPowerDrawn_kW) == currentPowerDrawn_kW ){
+      	price += priceBandsTax.higherEntry( currentPowerDrawn_kW ).getValue();
       }
       else{
-      	price += v_priceBandsTax.ceilingEntry( currentPowerDrawn_kW ).getValue();
+      	price += priceBandsTax.ceilingEntry( currentPowerDrawn_kW ).getValue();
       }*/
-            price_eurpkWh += v_contractTax.deliveryTax_eurpkWh
-                    + v_contractTax.proportionalTax_pct // * (v_contractTax.deliveryTax_eurpkWh +
+            price_eurpkWh += contractTax.deliveryTax_eurpkWh
+                    + contractTax.proportionalTax_pct // * (contractTax.deliveryTax_eurpkWh +
             ;
-            // v_currentNodalPrice_eurpkWh +
-            // v_contractDelivery.deliveryPrice_eurpkWh +
-            // v_electricityVariablePrice_eurpkWh)
-            price_eurpkWh = price_eurpkWh * (1 + 0.01 * v_contractTax.proportionalTax_pct);
+            // currentNodalPrice_eurpkWh +
+            // contractDelivery.deliveryPrice_eurpkWh +
+            // electricityVariablePrice_eurpkWh)
+            price_eurpkWh = price_eurpkWh * (1 + 0.01 * contractTax.proportionalTax_pct);
         } else {
             // Delivery
-            /*if( v_priceBandsDelivery.ceilingKey(currentPowerDrawn_kW) == currentPowerDrawn_kW ){
-      	price += v_priceBandsDelivery.higherEntry( currentPowerDrawn_kW ).getValue();
+            /*if( priceBandsDelivery.ceilingKey(currentPowerDrawn_kW) == currentPowerDrawn_kW ){
+      	price += priceBandsDelivery.higherEntry( currentPowerDrawn_kW ).getValue();
       }
       else{
-      	price += v_priceBandsDelivery.floorEntry( currentPowerDrawn_kW ).getValue();
+      	price += priceBandsDelivery.floorEntry( currentPowerDrawn_kW ).getValue();
       }*/
-            price_eurpkWh += v_contractDelivery.feedinPrice_eurpkWh + v_electricityVariablePrice_eurpkWh;
+            price_eurpkWh += contractDelivery.feedinPrice_eurpkWh + electricityVariablePrice_eurpkWh;
             // Transport
-            /*if( v_priceBandsTransport.ceilingKey(currentPowerDrawn_kW) == currentPowerDrawn_kW ){
-      	price += v_priceBandsTransport.higherEntry( currentPowerDrawn_kW ).getValue();
+            /*if( priceBandsTransport.ceilingKey(currentPowerDrawn_kW) == currentPowerDrawn_kW ){
+      	price += priceBandsTransport.higherEntry( currentPowerDrawn_kW ).getValue();
       }
       else{
-      	price += v_priceBandsTransport.floorEntry( currentPowerDrawn_kW ).getValue();
+      	price += priceBandsTransport.floorEntry( currentPowerDrawn_kW ).getValue();
       }*/
-            price_eurpkWh += v_contractDelivery.deliveryPrice_eurpkWh + v_electricityVariablePrice_eurpkWh;
+            price_eurpkWh += contractDelivery.deliveryPrice_eurpkWh + electricityVariablePrice_eurpkWh;
             // Tax
-            /*if( v_priceBandsTax.ceilingKey(currentPowerDrawn_kW) == currentPowerDrawn_kW ){
-      	price += v_priceBandsTax.higherEntry( currentPowerDrawn_kW ).getValue();
+            /*if( priceBandsTax.ceilingKey(currentPowerDrawn_kW) == currentPowerDrawn_kW ){
+      	price += priceBandsTax.higherEntry( currentPowerDrawn_kW ).getValue();
       }
       else{
-      	price += v_priceBandsTax.floorEntry( currentPowerDrawn_kW ).getValue();
+      	price += priceBandsTax.floorEntry( currentPowerDrawn_kW ).getValue();
       }*/
-            price_eurpkWh += v_contractTax.feedinTax_eurpkWh
-                    + v_contractTax.proportionalTax_pct // * (v_contractTax.deliveryTax_eurpkWh +
+            price_eurpkWh += contractTax.feedinTax_eurpkWh
+                    + contractTax.proportionalTax_pct // * (contractTax.deliveryTax_eurpkWh +
             ;
-            // v_currentNodalPrice_eurpkWh +
-            // v_contractDelivery.deliveryPrice_eurpkWh +
-            // v_electricityVariablePrice_eurpkWh)
-            price_eurpkWh = price_eurpkWh * (1 + 0.01 * v_contractTax.proportionalTax_pct);
+            // currentNodalPrice_eurpkWh +
+            // contractDelivery.deliveryPrice_eurpkWh +
+            // electricityVariablePrice_eurpkWh)
+            price_eurpkWh = price_eurpkWh * (1 + 0.01 * contractTax.proportionalTax_pct);
         }
         // traceln(price_eurpkWh);
         return price_eurpkWh;
@@ -301,42 +301,42 @@ public class ConnectionOwner extends Actor {
         // 0;
         /*if( currentPowerDrawn_kW >= 0 ){
     	// Check if one of the pricebands is at a 'breakpoint'
-    	if( currentPowerDrawn_kW == v_priceBandsDelivery.ceilingKey( currentPowerDrawn_kW )){
-    		availablePowerDelivery = v_priceBandsDelivery.higherKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
+    	if( currentPowerDrawn_kW == priceBandsDelivery.ceilingKey( currentPowerDrawn_kW )){
+    		availablePowerDelivery = priceBandsDelivery.higherKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
     	} 	else {
-    		availablePowerDelivery = v_priceBandsDelivery.ceilingKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
+    		availablePowerDelivery = priceBandsDelivery.ceilingKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
     	}
-    	if( currentPowerDrawn_kW == v_priceBandsTransport.ceilingKey( currentPowerDrawn_kW )){
-    		availablePowerTransport = v_priceBandsTransport.higherKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
+    	if( currentPowerDrawn_kW == priceBandsTransport.ceilingKey( currentPowerDrawn_kW )){
+    		availablePowerTransport = priceBandsTransport.higherKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
     	} 	else {
-    		availablePowerTransport = v_priceBandsTransport.ceilingKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
+    		availablePowerTransport = priceBandsTransport.ceilingKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
     	}
-    	if( currentPowerDrawn_kW == v_priceBandsTax.ceilingKey( currentPowerDrawn_kW )){
-    		availablePowerTax = v_priceBandsTax.higherKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
+    	if( currentPowerDrawn_kW == priceBandsTax.ceilingKey( currentPowerDrawn_kW )){
+    		availablePowerTax = priceBandsTax.higherKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
     	} 	else {
-    		availablePowerTax = v_priceBandsTax.ceilingKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
+    		availablePowerTax = priceBandsTax.ceilingKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
     	}
     }
     else {
-    	if( currentPowerDrawn_kW == v_priceBandsDelivery.floorKey( currentPowerDrawn_kW )){
-    		availablePowerDelivery = v_priceBandsDelivery.higherKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
+    	if( currentPowerDrawn_kW == priceBandsDelivery.floorKey( currentPowerDrawn_kW )){
+    		availablePowerDelivery = priceBandsDelivery.higherKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
     	}
     	else {
-    		availablePowerDelivery = v_priceBandsDelivery.ceilingKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
+    		availablePowerDelivery = priceBandsDelivery.ceilingKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
     	}
 
-    	if( currentPowerDrawn_kW == v_priceBandsTransport.floorKey( currentPowerDrawn_kW )){
-    		availablePowerTransport = v_priceBandsTransport.higherKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
+    	if( currentPowerDrawn_kW == priceBandsTransport.floorKey( currentPowerDrawn_kW )){
+    		availablePowerTransport = priceBandsTransport.higherKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
     	}
     	else {
-    		availablePowerTransport = v_priceBandsTransport.ceilingKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
+    		availablePowerTransport = priceBandsTransport.ceilingKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
     	}
 
-    	if( currentPowerDrawn_kW == v_priceBandsTax.floorKey( currentPowerDrawn_kW )){
-    		availablePowerTax = v_priceBandsTax.higherKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
+    	if( currentPowerDrawn_kW == priceBandsTax.floorKey( currentPowerDrawn_kW )){
+    		availablePowerTax = priceBandsTax.higherKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
     	}
     	else {
-    		availablePowerTax = v_priceBandsTax.ceilingKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
+    		availablePowerTax = priceBandsTax.ceilingKey( currentPowerDrawn_kW ) - currentPowerDrawn_kW;
     	}
     }*/
         // availablePower = min(min(availablePowerDelivery, availablePowerTransport),
@@ -393,21 +393,21 @@ public class ConnectionOwner extends Actor {
     }
 
     double getMethanePrice() {
-        if (v_methanePrice_eurpkWh == 0.0) {
+        if (methanePrice_eurpkWh == 0.0) {
             throw new IllegalStateException(
                     "Missing methane contracts! No methane price available for this connection!"
             );
         }
-        return v_methanePrice_eurpkWh;
+        return methanePrice_eurpkWh;
     }
 
     double getHydrogenPrice() {
-        if (v_hydrogenPrice_eurpkWh == 0.0) {
+        if (hydrogenPrice_eurpkWh == 0.0) {
             throw new IllegalStateException(
                     "Missing hydrogen contracts! No hydrogen price available for this connection!"
             );
         }
-        return v_hydrogenPrice_eurpkWh;
+        return hydrogenPrice_eurpkWh;
     }
 
     public void initialize() {

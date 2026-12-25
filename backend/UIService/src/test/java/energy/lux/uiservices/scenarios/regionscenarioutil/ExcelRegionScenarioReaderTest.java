@@ -93,9 +93,9 @@ class ExcelRegionScenarioReaderTest {
         }
         Path file = write(cells.toArray(String[][]::new));
         GCNeighborhood nbh = new GCNeighborhood();
-        nbh.p_gridConnectionID = "nbh";
-        nbh.p_municipalityCode = "GM0228";
-        nbh.p_nbHouseholds = 100;
+        nbh.gridConnectionID = "nbh";
+        nbh.municipalityCode = "GM0228";
+        nbh.numberOfHouseholds = 100;
         ETMScenarioData etm = ETMScenarioData.builder()
                 .capacity_of_energy_flexibility_mv_batteries_electricity_MW(0)
                 .volume_of_energy_flexibility_mv_batteries_electricity_h(4)

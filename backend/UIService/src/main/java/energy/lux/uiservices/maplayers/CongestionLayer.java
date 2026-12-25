@@ -27,7 +27,7 @@ public final class CongestionLayer {
             return null;
         }
         Accumulator balance = balanceOf(gridNode);
-        double highest_kW = balance == null ? 0.0 : finiteOrZero(balance.getMaxPower_kW());
+        double highest_kW = balance == null ? 0.0 : finiteOrZero(balance.getMaximumPower_kW());
         return Math.max(highest_kW, 0.0) / capacity_kW;
     }
 
@@ -41,7 +41,7 @@ public final class CongestionLayer {
             return null;
         }
         Accumulator balance = balanceOf(gridNode);
-        double lowest_kW = balance == null ? 0.0 : finiteOrZero(balance.getMinPower_kW());
+        double lowest_kW = balance == null ? 0.0 : finiteOrZero(balance.getMinimumPower_kW());
         return Math.max(-lowest_kW, 0.0) / capacity_kW;
     }
 
@@ -78,8 +78,8 @@ public final class CongestionLayer {
 
     private static Double highestOf(GISObject building, Function<GridConnection, Double> loadOf) {
         Double highest = null;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (!gridConnection.v_isActive) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            if (!gridConnection.isActive) {
                 continue;
             }
             Double load = loadOf.apply(gridConnection);
@@ -91,7 +91,7 @@ public final class CongestionLayer {
     }
 
     private static Double capacityOf(GridNode gridNode) {
-        double capacity_kW = gridNode.p_capacity_kW;
+        double capacity_kW = gridNode.capacity_kW;
         return Double.isFinite(capacity_kW) && capacity_kW > 0 ? capacity_kW : null;
     }
 
@@ -100,9 +100,9 @@ public final class CongestionLayer {
      * electricity balance. Null before the first year run.
      */
     private static Accumulator balanceOf(GridNode gridNode) {
-        return gridNode.p_energyCarrier == OL_EnergyCarriers.HEAT
-                ? gridNode.acc_annualHeatBalance_kW
-                : gridNode.acc_annualElectricityBalance_kW;
+        return gridNode.energyCarrier == OL_EnergyCarriers.HEAT
+                ? gridNode.annualHeatBalanceAccumulator_kW
+                : gridNode.annualElectricityBalanceAccumulator_kW;
     }
 
     private static double finiteOrZero(double power_kW) {

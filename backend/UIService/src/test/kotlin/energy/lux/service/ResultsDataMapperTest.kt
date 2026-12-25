@@ -476,11 +476,11 @@ class ResultsDataMapperTest {
             java.util.EnumSet.of(OL_EnergyCarriers.ELECTRICITY),
             java.util.EnumSet.of(OL_AssetFlowCategories.pvProductionElectric_kW),
         )
-        val flowAcc = rapidRunData.am_assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
+        val flowAcc = rapidRunData.assetFlowsAccumulators_kW.get(OL_AssetFlowCategories.pvProductionElectric_kW)
         flowAcc.setTimeStep_h(1.0)
         flowAcc.addStep(100.0)
         flowAcc.addStep(200.0)
-        val balanceAcc = rapidRunData.am_totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
+        val balanceAcc = rapidRunData.totalBalanceAccumulators_kW.get(OL_EnergyCarriers.ELECTRICITY)
         balanceAcc.setTimeStep_h(1.0)
         repeat(24) { balanceAcc.addStep(-48.0) }
         repeat(24) { balanceAcc.addStep(12.0) }

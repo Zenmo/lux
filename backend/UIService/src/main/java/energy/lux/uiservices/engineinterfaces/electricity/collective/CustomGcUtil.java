@@ -29,11 +29,11 @@ public final class CustomGcUtil {
 
     /** The kind of a drawn asset: the type of its shape on the map. Null for a connection the user did not draw. */
     public static OL_GISObjectType kindOf(GridConnection gc) {
-        String id = gc.p_gridConnectionID;
+        String id = gc.gridConnectionID;
         boolean drawn = id != null
                 && (id.startsWith(SOLARFARM_ID_PREFIX) || id.startsWith(WINDFARM_ID_PREFIX) || id.startsWith(BATTERY_ID_PREFIX));
-        if (!drawn || gc.c_connectedGISObjects.isEmpty()) return null;
-        return gc.c_connectedGISObjects.get(0).p_GISObjectType;
+        if (!drawn || gc.connectedGISObjects.isEmpty()) return null;
+        return gc.connectedGISObjects.get(0).gisObjectType;
     }
 
     public static List<GridConnection> list(EnergyModel energyModel) {
@@ -46,15 +46,15 @@ public final class CustomGcUtil {
 
     public static GridConnection find(EnergyModel energyModel, String gcId) {
         for (GridConnection gc : list(energyModel)) {
-            if (gc.p_gridConnectionID.equals(gcId)) return gc;
+            if (gc.gridConnectionID.equals(gcId)) return gc;
         }
         return null;
     }
 
     /// The steps every new drawn asset goes through
     public static GridNode requireGridNode(EnergyModel energyModel, String gridNodeId) {
-        for (GridNode gn : energyModel.pop_gridNodes) {
-            if (gn.p_gridNodeID != null && gn.p_gridNodeID.equals(gridNodeId)) return gn;
+        for (GridNode gn : energyModel.gridNodes) {
+            if (gn.gridNodeID != null && gn.gridNodeID.equals(gridNodeId)) return gn;
         }
         throw new IllegalArgumentException("unknown gridNode: " + gridNodeId);
     }
@@ -62,9 +62,9 @@ public final class CustomGcUtil {
     public static int nextNumber(EnergyModel energyModel, String idPrefix) {
         int highest = 0;
         for (GridConnection gc : list(energyModel)) {
-            if (!gc.p_gridConnectionID.startsWith(idPrefix)) continue;
+            if (!gc.gridConnectionID.startsWith(idPrefix)) continue;
             try {
-                highest = Math.max(highest, Integer.parseInt(gc.p_gridConnectionID.substring(idPrefix.length())));
+                highest = Math.max(highest, Integer.parseInt(gc.gridConnectionID.substring(idPrefix.length())));
             } catch (NumberFormatException ignored) {
             }
         }
@@ -75,43 +75,43 @@ public final class CustomGcUtil {
                                                     OL_GISObjectType gisType, double[] ring, String annotation) {
         GISObject area = energyModel.addGISObject();
         area.energyModel = energyModel;
-        area.p_id = id;
-        area.p_GISObjectType = gisType;
-        area.p_annotation = annotation;
-        area.p_latitude = ring[0];
-        area.p_longitude = ring[1];
-        area.setLatLon(area.p_latitude, area.p_longitude);
-        area.p_GISRegion_coords = GISUtil.toPolygonString(ring);
+        area.id = id;
+        area.gisObjectType = gisType;
+        area.annotation = annotation;
+        area.latitude = ring[0];
+        area.longitude = ring[1];
+        area.setLatLon(area.latitude, area.longitude);
+        area.gisRegionCoordinates = GISUtil.toPolygonString(ring);
 
-        area.c_containedGridConnections.add(gc);
-        gc.c_connectedGISObjects.add(area);
+        area.containedGridConnections.add(gc);
+        gc.connectedGISObjects.add(area);
         return area;
     }
 
     public static void placeOnMap(GridConnection gc, GISObject area) {
-        gc.p_latitude = area.p_latitude;
-        gc.p_longitude = area.p_longitude;
-        gc.setLatLon(gc.p_latitude, gc.p_longitude);
+        gc.latitude = area.latitude;
+        gc.longitude = area.longitude;
+        gc.setLatLon(gc.latitude, gc.longitude);
     }
 
     /// Look-ups the settings share
     public static double solarfarmArea_ha(GridConnection gc) {
-        if (gc.c_connectedGISObjects.isEmpty()) return 0.0;
-        GISObject area = gc.c_connectedGISObjects.get(0);
-        double[] ring = GISBuilder.f_createGISObjectTokens(area.p_GISRegion_coords, area.p_GISObjectType);
+        if (gc.connectedGISObjects.isEmpty()) return 0.0;
+        GISObject area = gc.connectedGISObjects.get(0);
+        double[] ring = GISBuilder.f_createGISObjectTokens(area.gisRegionCoordinates, area.gisObjectType);
         return GISUtil.polygonArea_m2(ring) / 10000.0;
     }
 
     public static EAProduction productionAsset(GridConnection gc, OL_EnergyAssetType type) {
-        for (EAProduction ea : gc.c_productionAssets) {
+        for (EAProduction ea : gc.productionAssets) {
             if (ea.getEAType() == type) return ea;
         }
         return null;
     }
 
     public static String annotationOf(GridConnection gc) {
-        if (gc.c_connectedGISObjects.isEmpty()) return gc.p_gridConnectionID;
-        String annotation = gc.c_connectedGISObjects.get(0).p_annotation;
-        return annotation != null ? annotation : gc.p_gridConnectionID;
+        if (gc.connectedGISObjects.isEmpty()) return gc.gridConnectionID;
+        String annotation = gc.connectedGISObjects.get(0).annotation;
+        return annotation != null ? annotation : gc.gridConnectionID;
     }
 }

@@ -24,7 +24,7 @@ public class V2GUtil {
             if (!supportsV2G(GC)) {
                 continue;
             }
-            GC.activateV2GChargingMode(activateV2G, em.p_timeParameters, em.p_timeVariables);
+            GC.activateV2GChargingMode(activateV2G, em.timeParameters, em.timeVariables);
         }
         // (stripped UI staart)
         em.updateActiveAssetsMetaData();

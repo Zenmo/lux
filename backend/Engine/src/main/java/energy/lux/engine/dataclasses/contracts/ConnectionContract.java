@@ -17,10 +17,10 @@ public class ConnectionContract extends Contract implements Serializable {
     // public String contractScope; // Kan energySupplier of Coop zijn
     // Fixed of variable
     public OL_ConnectionContractType connectionContractType;
-    public double nfATOstart_h = 0;
-    public double nfATOend_h = 0;
-    public double nfATOpower_kW = 0;
-    public double idx;
+    public double nonFirmContractStart_h = 0;
+    public double nonFirmContractEnd_h = 0;
+    public double nonFirmContractPower_kW = 0;
+    public double index;
 
     public ConnectionContract() {
     }
@@ -42,9 +42,9 @@ public class ConnectionContract extends Contract implements Serializable {
         // Fixed or variable energy price?
         this.connectionContractType = contractType;
         this.energyCarrier = energyCarrier;
-        this.nfATOstart_h = nfATOstart_h;
-        this.nfATOend_h = nfATOend_h;
-        this.nfATOpower_kW = nfATOpower_kW;
+        this.nonFirmContractStart_h = nfATOstart_h;
+        this.nonFirmContractEnd_h = nfATOend_h;
+        this.nonFirmContractPower_kW = nfATOpower_kW;
         // this.contractType = OL_ContractType.CONNECTION;
         this.annualFee_eur = annualFee_eur;
     }

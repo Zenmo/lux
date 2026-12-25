@@ -61,8 +61,8 @@ public class HouseholdPrivateEVV2GCapabilitySlider implements I_InputDefImplemen
     public static double evV2GCapable_pct(List<GCHouse> houses) {
         List<EAElectricVehicle> evs = new ArrayList<>();
         for (GCHouse h : houses) {
-            if (h.v_isActive && h.p_eigenOprit) {
-                for (I_Vehicle v : h.c_vehicleAssets) {
+            if (h.isActive && h.eigenOprit) {
+                for (I_Vehicle v : h.vehicleAssets) {
                     if (v instanceof EAElectricVehicle ev) {
                         evs.add(ev);
                     }

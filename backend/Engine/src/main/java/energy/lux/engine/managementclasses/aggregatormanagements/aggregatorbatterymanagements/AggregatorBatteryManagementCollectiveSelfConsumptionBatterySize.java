@@ -33,7 +33,7 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionBatterySize
 
     public void manageExternalBatterySetpoints(TimeVariables timeVariables) {
         // Get all members that have a battery that is put on the external setpoint mode
-        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.getMemberGridConnectionsCollectionPointer(), GC -> GC.p_batteryAsset != null
+        List<GridConnection> memberedGCWithSetpointBatteries = findAll(energyCoop.getMemberGridConnectionsCollectionPointer(), GC -> GC.batteryAsset != null
                 && GC.getBatteryManagement() != null
                 && GC.getBatteryManagement() instanceof BatteryManagementExternalSetpoint);
 
@@ -42,21 +42,21 @@ public class AggregatorBatteryManagementCollectiveSelfConsumptionBatterySize
         for (GridConnection GC : energyCoop.getMemberGridConnectionsCollectionPointer()) {
             double currentBatteryPowerElectric = 0;
             if (memberedGCWithSetpointBatteries.contains(GC)) {
-                currentBatteryPowerElectric = GC.fm_currentAssetFlows_kW.get(
+                currentBatteryPowerElectric = GC.currentAssetFlowsMap_kW.get(
                         OL_AssetFlowCategories.batteriesChargingPower_kW
-                ) - GC.fm_currentAssetFlows_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
+                ) - GC.currentAssetFlowsMap_kW.get(OL_AssetFlowCategories.batteriesDischargingPower_kW);
                 // Get total active usable battery capacity
-                sumOfBatteryCapacities_kWh += GC.p_batteryAsset.getStorageCapacity_kWh();
+                sumOfBatteryCapacities_kWh += GC.batteryAsset.getStorageCapacity_kWh();
             }
-            collectiveChargeSetpoint_kW -= (GC.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric);
+            collectiveChargeSetpoint_kW -= (GC.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY) - currentBatteryPowerElectric);
         }
         // Generate setpoints and 'push' to memberGridConnections for next timestep
         for (int i = 0; i < memberedGCWithSetpointBatteries.size(); i++) {
             GridConnection GC = memberedGCWithSetpointBatteries.get(i);
-            if (GC.p_batteryAsset != null) {
+            if (GC.batteryAsset != null) {
                 ((BatteryManagementExternalSetpoint) GC.getBatteryManagement())
                     .setChargeSetpoint_kW(
-                            collectiveChargeSetpoint_kW * (GC.p_batteryAsset
+                            collectiveChargeSetpoint_kW * (GC.batteryAsset
                                 // Divide summed charge-power proportional
                                 .getStorageCapacity_kWh() / sumOfBatteryCapacities_kWh)
                     );

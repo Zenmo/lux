@@ -19,9 +19,9 @@ public class ActivityTrackerCooking extends ActivityTracker {
     private double powerFraction_fr = 0;
     private boolean cooking = false;
     private TimeParameters timeParameters;
-    private Integer CSVRowIndex = null;
-    private ArrayList<Double> initalStartTimes_h;
-    private ArrayList<Double> initalEndTimes_h;
+    private Integer csvRowIndex = null;
+    private ArrayList<Double> initialStartTimes_h;
+    private ArrayList<Double> initialEndTimes_h;
     private ArrayList<Double> storedStartTimes_h;
     private ArrayList<Double> storedEndTimes_h;
     protected ArrayList<Double> startTimes_h = new ArrayList<>();
@@ -40,9 +40,9 @@ public class ActivityTrackerCooking extends ActivityTracker {
             TimeParameters timeParameters,
             TimeVariables timeVariables
     ) {
-        this.CSVRowIndex = CSVRowIndex;
+        this.csvRowIndex = CSVRowIndex;
         this.hob = hob;
-        double time_h = timeVariables.getAnyLogicTime_h();
+        double time_h = timeVariables.getSimulationTime_h();
         this.timeParameters = timeParameters;
 
         cookingActivitiesCSV.close();
@@ -84,12 +84,12 @@ public class ActivityTrackerCooking extends ActivityTracker {
             }
         }
 
-        initalStartTimes_h = new ArrayList<>(startTimes_h);
-        initalEndTimes_h = new ArrayList<>(endTimes_h);
+        initialStartTimes_h = new ArrayList<>(startTimes_h);
+        initialEndTimes_h = new ArrayList<>(endTimes_h);
     }
 
     public void manageActivities(TimeVariables timeVariables) {
-        double time_h = timeVariables.getAnyLogicTime_h();
+        double time_h = timeVariables.getSimulationTime_h();
 
         if (cooking) {
             if (time_h >= endTimes_h.get(eventIndex)) {
@@ -152,8 +152,8 @@ public class ActivityTrackerCooking extends ActivityTracker {
         eventIndexStored = eventIndex;
         storedStartTimes_h = new ArrayList<>(startTimes_h);
         storedEndTimes_h = new ArrayList<>(endTimes_h);
-        startTimes_h = new ArrayList<>(initalStartTimes_h);
-        endTimes_h = new ArrayList<>(initalEndTimes_h);
+        startTimes_h = new ArrayList<>(initialStartTimes_h);
+        endTimes_h = new ArrayList<>(initialEndTimes_h);
         eventIndex = 0;
     }
 
@@ -167,7 +167,7 @@ public class ActivityTrackerCooking extends ActivityTracker {
     @Override
     public String toString() {
         String outputString = "ActivityTrackerCooking: \n";
-        outputString += "Based on CSV data with row index: " + CSVRowIndex + "\n";
+        outputString += "Based on CSV data with row index: " + csvRowIndex + "\n";
         return outputString;
     }
 

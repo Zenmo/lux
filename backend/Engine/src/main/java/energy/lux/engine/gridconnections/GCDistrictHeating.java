@@ -12,16 +12,16 @@ import java.util.*;
 public class GCDistrictHeating extends GridConnection {
     // PHASE2B port-gap fix: removed the extractor's shadow of GridConnection.energyModel/connections
     // (kept the subtype-specific fields below).
-    public boolean b_incentiveNationalPrice = false;
-    public boolean b_incentiveGridNodePrice = false;
-    public boolean b_incentiveCoopPrice = false;
-    public double v_bufferTemp_degC = 0;
-    public boolean b_residualHeatLTSource;
-    public double v_chpElectricityPrice;
-    public boolean b_validLocalBuffer = false;
-    public EAProduction p_residualHeatLTSource;
-    public EAStorageHeat p_DHheatStorage;
-    public ArrayList<Double> c_electricityPriceList = new ArrayList<>();
+    public boolean incentiveNationalPrice = false;
+    public boolean incentiveGridNodePrice = false;
+    public boolean incentiveCoopPrice = false;
+    public double bufferTemperature_degC = 0;
+    public boolean hasResidualHeatLowTemperatureSource;
+    public double chpElectricityPrice;
+    public boolean validLocalBuffer = false;
+    public EAProduction residualHeatLowTemperatureSource;
+    public EAStorageHeat districtHeatingStorage;
+    public ArrayList<Double> electricityPriceList = new ArrayList<>();
 
     // ---- AdditionalClassCode ----
     /*
@@ -31,30 +31,30 @@ public class GCDistrictHeating extends GridConnection {
   }
 
   @Override
-  public void connectToEA(EA j_ea){
-  	connectToEADefault(j_ea);
-  	connectToEADistrictHeating(j_ea);
+  public void connectToEA(EA ea){
+  	connectToEADefault(ea);
+  	connectToEADistrictHeating(ea);
   }
   */
     // ---- Functions ----
     public void setConfigurationBooleans() {
         // one time setting of booleans marking system configuration for use in transparant logic
         // switching
-        b_residualHeatLTSource = p_residualHeatLTSource instanceof EAProduction ? true : false;
+        hasResidualHeatLowTemperatureSource = residualHeatLowTemperatureSource instanceof EAProduction ? true : false;
         // Check if buffer is present and has physically correct parameters
-        if (p_DHheatStorage instanceof EAStorageHeat) {
-            if (p_DHheatStorage.getCapacityHeat_kW() > 0 & p_DHheatStorage.getCapacityHeat_kW() > 0) {
-                b_validLocalBuffer = true;
+        if (districtHeatingStorage instanceof EAStorageHeat) {
+            if (districtHeatingStorage.getCapacityHeat_kW() > 0 & districtHeatingStorage.getCapacityHeat_kW() > 0) {
+                validLocalBuffer = true;
             }
         }
         /*
-    // first update parameters of any heatpumps if present // [GH] This logic should only be run once, not every timestep! updateAmbientTemp should also be triggered from main.
-    for(EA e : c_energyAssets) {
+    // first update parameters of any heatpumps if present // [GH] This logic should only be run once, not every timestep! updateAmbientTemperature should also be triggered from main.
+    for(EA e : energyAssets) {
     	if(e instanceof EAConversionHeatPump) {
-    		if ( ((EAConversionHeatPump)e).getAmbientTemperatureType().equals("WATER") && b_residualHeatLTSource ) {
-    			//traceln("water ambientTempType for LTresidual heat with heatpump check!");
-    			((EAConversionHeatPump)e).setLinkedVariable(energyModel, "WATER", ((EAConversionHeatPump)e).p_linkedSourceEnergyAsset );
-    			e.updateAmbientTemperature( ((EAConversionHeatPump)e).p_baseTemperatureReference );
+    		if ( ((EAConversionHeatPump)e).getAmbientTemperatureType().equals("WATER") && hasResidualHeatLowTemperatureSource ) {
+    			//traceln("water ambientTemperatureType for LTresidual heat with heatpump check!");
+    			((EAConversionHeatPump)e).setLinkedVariable(energyModel, "WATER", ((EAConversionHeatPump)e).linkedSourceEnergyAsset );
+    			e.updateAmbientTemperature( ((EAConversionHeatPump)e).baseTemperatureReference );
     		}
     	}
     }

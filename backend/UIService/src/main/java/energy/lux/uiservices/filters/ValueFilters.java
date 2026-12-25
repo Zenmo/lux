@@ -23,9 +23,9 @@ public final class ValueFilters {
      */
     public static List<String> matchingIds(EnergyModel energyModel, ValueFilter filter, double threshold) {
         List<String> ids = new ArrayList<>();
-        for (GridConnection gridConnection : energyModel.c_gridConnections) {
+        for (GridConnection gridConnection : energyModel.gridConnections) {
             if (matches(gridConnection.getRapidRunData(), filter, threshold)) {
-                ids.add(gridConnection.p_gridConnectionID);
+                ids.add(gridConnection.gridConnectionID);
             }
         }
         return ids;

@@ -70,7 +70,7 @@ public class HeatingManagementDistrictHeatingATES implements I_HeatingManagement
         if (abs(currentHeatRequest_kW) > capacityHeat_kW + TOLERANCE_kW) {
             throw new RuntimeException(String.format(
                     "ATES of %s cannot follow the heat network: it asks %.3f kW, the ATES has %.3f kW.",
-                    gc.p_gridConnectionID,
+                    gc.gridConnectionID,
                     currentHeatRequest_kW,
                     capacityHeat_kW
             ));
@@ -84,7 +84,7 @@ public class HeatingManagementDistrictHeatingATES implements I_HeatingManagement
             throw new RuntimeException(String.format(
                     "ATES of %s cannot follow the heat network: it asks %.3f kW, the ATES gave %.3f kW. "
                     + "It is %s (%.0f of %.0f kWh left).",
-                    gc.p_gridConnectionID,
+                    gc.gridConnectionID,
                     currentHeatRequest_kW,
                     delivered_kW,
                     currentHeatRequest_kW > 0 ? "empty" : "full",
@@ -99,22 +99,22 @@ public class HeatingManagementDistrictHeatingATES implements I_HeatingManagement
         if (!validHeatingTypes.contains(this.currentHeatingType)) {
             throw new RuntimeException(this.getClass() + " does not support heating type: " + this.currentHeatingType);
         }
-        if (gc.p_parentNodeHeat == null) {
+        if (gc.parentNodeHeat == null) {
             throw new RuntimeException(
-                    this.getClass() + " requires the GC: " + gc.p_gridConnectionID + " to be connected to a GridNodeHeat"
+                    this.getClass() + " requires the GC: " + gc.gridConnectionID + " to be connected to a GridNodeHeat"
             );
         }
-        if (!(gc.p_heatBuffer instanceof EAStorageHeatATES atesAsset)) {
+        if (!(gc.heatBuffer instanceof EAStorageHeatATES atesAsset)) {
             throw new RuntimeException(
-                    this.getClass() + " requires an EAStorageHeatATES on GC: " + gc.p_gridConnectionID
+                    this.getClass() + " requires an EAStorageHeatATES on GC: " + gc.gridConnectionID
             );
         }
-        if (gc.p_BuildingThermalAsset != null) {
+        if (gc.buildingThermalAsset != null) {
             throw new RuntimeException(this.getClass() + " does not support a building asset.");
         }
-        if (!gc.c_heatingAssets.isEmpty()) {
+        if (!gc.heatingAssets.isEmpty()) {
             throw new RuntimeException(
-                    this.getClass() + " does not support heating assets besides the ATES on GC: " + gc.p_gridConnectionID
+                    this.getClass() + " does not support heating assets besides the ATES on GC: " + gc.gridConnectionID
             );
         }
         this.ates = atesAsset;

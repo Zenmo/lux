@@ -37,12 +37,12 @@ public class RegionScenarioData {
 	Integer urbanityDegree;
 
 	//Energy averages
-	Double avgElectricitFeedInHouseholds_kWhpHousehold;
+	Double averageElectricityFeedInHouseholds_kWhpHousehold;
 
 	//Rooftop solar
 	Double rooftopSolarRemainingPotentialCompanies_kW;
 	Double rooftopSolarRemainingPotentialHouses_kW;
-	Integer nbOfSolarInstallations;
+	Integer numberOfSolarInstallations;
 
 	//District heating scenarios
 	Double districtHeatingPrivate_h35;
@@ -55,11 +55,11 @@ public class RegionScenarioData {
 	Double districtHeatingVve_h50;
 	Double districtHeatingUtility_h50;
 	Double districtHeatingTotal_h50;
-	Double districtHeatingPrivate_totWEQ;
-	Double districtHeatingSocialHousing_totWEQ;
-	Double districtHeatingVve_totWEQ;
-	Double districtHeatingUtility_totWEQ;
-	Double districtHeatingTotal_totWEQ;
+	Double districtHeatingPrivate_totalWEQ;
+	Double districtHeatingSocialHousing_totalWEQ;
+	Double districtHeatingVve_totalWEQ;
+	Double districtHeatingUtility_totalWEQ;
+	Double districtHeatingTotal_totalWEQ;
 
 	//WarmteTransitie plan
 	String wtpActiedoelen;

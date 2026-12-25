@@ -55,18 +55,18 @@ public class ScenarioHydrogen implements I_Scenario {
 
     //Named-asset toggle
     private void f_projectSpecificScenarioSettings(EnergyModel energyModel) {
-        GridConnection scenarioElectrolyser = findFirst(energyModel.EnergyConversionSites, GC -> GC.p_gridConnectionID.equals("Electrolyser1"));
+        GridConnection scenarioElectrolyser = findFirst(energyModel.energyConversionSites, GC -> GC.gridConnectionID.equals("Electrolyser1"));
 
         //Unpause assets
-        scenarioElectrolyser.setActive(true, energyModel.p_timeParameters, energyModel.p_timeVariables);
+        scenarioElectrolyser.setActive(true, energyModel.timeParameters, energyModel.timeVariables);
     }
 
     //EV-truck -> H2 conversion loop
     private void f_convertEVTrucksToHydrogen(EnergyModel energyModel) {
-        if (energyModel.UtilityConnections.isEmpty()) { return; }
-        for (GridConnection GC : energyModel.UtilityConnections) {
-            CompanyScenarioCurrent cur = energyModel.c_scenarioMap_Current.get(GC.p_uid);
-            CompanyScenarioFuture fut = energyModel.c_scenarioMap_Future.get(GC.p_uid);
+        if (energyModel.utilityConnections.isEmpty()) { return; }
+        for (GridConnection GC : energyModel.utilityConnections) {
+            CompanyScenarioCurrent cur = energyModel.scenarioMapCurrent.get(GC.uid);
+            CompanyScenarioFuture fut = energyModel.scenarioMapFuture.get(GC.uid);
             if (cur == null || fut == null) { continue; }
 
             int newEVTrucksFutureScenario = fut.getPlannedElectricTrucks() - cur.getCurrentElectricTrucks();

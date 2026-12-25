@@ -31,20 +31,20 @@ public class HeatingManagementSimple implements I_HeatingManagement {
     private OL_GridConnectionHeatingType currentHeatingType;
     private EABuilding building;
     private EAConversion heatingAsset;
-    private EAConversionAirConditioner AC;
+    private EAConversionAirConditioner airConditioner;
     private HeatingPreferences heatingPreferences;
     private EAStorageHeat hotWaterBuffer;
     private List<EAProduction> ptAssets;
     private boolean hasPT = false;
     // PI control gains for AC
-    private double P_gain_kWpDegC = 1 * 1;
-    private double I_gain_kWphDegC = 0.1 * 2;
-    // private double I_state_hDegC = 0;
-    private double I_state_AC_hDegC = 0;
-    private boolean AC_active = false;
+    private double proportionalGain_kWpDegC = 1 * 1;
+    private double integralGain_kWphDegC = 0.1 * 2;
+    // private double integralState_hDegC = 0;
+    private double integralStateAirConditioner_hDegC = 0;
+    private boolean airConditionerActive = false;
     // Stored parameters
-    private double storedI_state_AC_hDegC;
-    private boolean AC_active_stored = false;
+    private double storedIntegralStateAirConditioner_hDegC;
+    private boolean airConditionerActiveStored = false;
 
     /**
      * Default constructor
@@ -67,7 +67,7 @@ public class HeatingManagementSimple implements I_HeatingManagement {
             this.initializeAssets();
         }
 
-        double hotWaterDemand_kW = gc.p_DHWAsset != null ? gc.p_DHWAsset.getLastFlows().get(OL_EnergyCarriers.HEAT) : 0;
+        double hotWaterDemand_kW = gc.domesticHotWaterAsset != null ? gc.domesticHotWaterAsset.getLastFlows().get(OL_EnergyCarriers.HEAT) : 0;
         if (hasPT) {
             // Adjust the hot water and overall heat demand with the buffer and pt
             double remainingHotWaterDemand_kW = HeatingFunctionLibrary.managePTAndHotWaterHeatBuffer(
@@ -75,12 +75,12 @@ public class HeatingManagementSimple implements I_HeatingManagement {
                     ptAssets,
                     hotWaterDemand_kW,
                     timeVariables,
-                    // also updates fm_currentBalanceFlows_kW(heat)!
+                    // also updates currentBalanceFlowsMap_kW(heat)!
                     gc
             );
         }
 
-        double heatDemand_kW = gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.HEAT);
+        double heatDemand_kW = gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.HEAT);
 
         double heatingAssetPower_kW = 0;
 
@@ -93,14 +93,14 @@ public class HeatingManagementSimple implements I_HeatingManagement {
                     heatingPreferences.getWindowOpenSetpoint_degc()
             );
             // Stookdagen approximation > boven 18 graden is niet verwarmen
-            double avgTemp24h_degC = gc.energyModel.pf_ambientTemperature_degC.getForecast();
-            if (avgTemp24h_degC > HeatingFunctionLibrary.heatingDaysAvgTempTreshold_degC) {
+            double avgTemp24h_degC = gc.energyModel.ambientTemperatureProfileForecaster_degC.getForecast();
+            if (avgTemp24h_degC > HeatingFunctionLibrary.heatingDaysAverageTemperatureThreshold_degC) {
                 buildingHeatingDemand_kW = max(0, heatingPreferences.getNightTimeSetPoint_degC() - buildingTemp_degC) * this.building.getHeatCapacity_JpK() / 3.6e6 / timeParameters.getTimeStep_h();
-                if (this.AC != null
-                        && !AC_active
+                if (this.airConditioner != null
+                        && !airConditionerActive
                         && buildingTemp_degC > heatingPreferences.getMaximumComfortTemperature_degC()) {
                     // traceln("Enabling airconditioner!");
-                    AC_active = true;
+                    airConditionerActive = true;
                 }
             } else /// On heating days
             {
@@ -120,10 +120,10 @@ public class HeatingManagementSimple implements I_HeatingManagement {
                         // Daytime and building temperature acceptable
                     }
                 }
-                if (AC_active) {
+                if (airConditionerActive) {
                     // traceln("Disabling airconditioner!");
-                    AC_active = false;
-                    I_state_AC_hDegC = 0;
+                    airConditionerActive = false;
+                    integralStateAirConditioner_hDegC = 0;
                 }
             }
             heatingAssetPower_kW = min(
@@ -143,33 +143,33 @@ public class HeatingManagementSimple implements I_HeatingManagement {
             // larger than heating asset capacity.
             double coolingPower_kW = 0;
 
-            if (AC_active) {
+            if (airConditionerActive) {
                 double deltaT_cooling_degC =
                         (building.getCurrentTemperature() - heatingPreferences.getMaximumComfortTemperature_degC());
                 if (deltaT_cooling_degC < -1) {
-                    this.AC_active = false;
+                    this.airConditionerActive = false;
                     // traceln("Building temp more than 1 degree below maxcomfort, turning off AC!");
                 } else {
-                    I_state_AC_hDegC = max(0, I_state_AC_hDegC + deltaT_cooling_degC * timeParameters
+                    integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + deltaT_cooling_degC * timeParameters
                         // max(0,...) to prevent buildup of negative
                         .getTimeStep_h());
                     // integrator during warm periods.
                     coolingPower_kW = min(
-                            AC.getOutputCapacity_kW(),
-                            max(0, (deltaT_cooling_degC * P_gain_kWpDegC * 2
+                            airConditioner.getOutputCapacity_kW(),
+                            max(0, (deltaT_cooling_degC * proportionalGain_kWpDegC * 2
                             // max(0,...), so only cooling allowed, no
-                            + I_state_AC_hDegC * I_gain_kWphDegC))
+                            + integralStateAirConditioner_hDegC * integralGain_kWphDegC))
                     );
                     // heating.
                     if (coolingPower_kW > 0) {
                         // traceln("Airconditioner active! Cooling power: %s kW, building temp: %s,
-                        // maxComfortTemp: %s", coolingPower_kW, buildingTemp_degC,
+                        // maximumComfortTemperature: %s", coolingPower_kW, buildingTemp_degC,
                         // heatingPreferences.getMaximumComfortTemperature_degC());
                         // traceln("Current building temperature: %s deg C", buildingTemp_degC);
-                        // traceln("MaxComfortTemp: %s", heatingPreferences.getMaximumComfortTemperature_degC());
+                        // traceln("MaximumComfortTemperature: %s", heatingPreferences.getMaximumComfortTemperature_degC());
                     }
                 }
-                gc.updateFlexAssetFlows(AC, coolingPower_kW / AC.getOutputCapacity_kW(), timeVariables);
+                gc.updateFlexAssetFlows(airConditioner, coolingPower_kW / airConditioner.getOutputCapacity_kW(), timeVariables);
             }
             // gc.updateFlexAssetFlows(building, heatIntoBuilding_kW / building.getCapacityHeat_kW(),
             // timeVariables);
@@ -195,9 +195,9 @@ public class HeatingManagementSimple implements I_HeatingManagement {
             throw new RuntimeException(this.getClass() + " does not support heating type: " + this.currentHeatingType);
         }
         List<EAProduction> ptAssets =
-                findAll(gc.c_productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOTHERMAL);
+                findAll(gc.productionAssets, ea -> ea.getEAType() == OL_EnergyAssetType.PHOTOTHERMAL);
         if (ptAssets.size() > 0) {
-            if (gc.p_DHWAsset == null) {
+            if (gc.domesticHotWaterAsset == null) {
                 throw new RuntimeException(
                         this.getClass() + " requires a hot water demand to make sense to use this heating management with PT."
                 );
@@ -205,37 +205,37 @@ public class HeatingManagementSimple implements I_HeatingManagement {
             this.ptAssets = ptAssets;
             this.hasPT = true;
         }
-        if (gc.p_heatBuffer != null) {
-            if (gc.p_DHWAsset == null || ptAssets.size() == 0) {
+        if (gc.heatBuffer != null) {
+            if (gc.domesticHotWaterAsset == null || ptAssets.size() == 0) {
                 throw new RuntimeException(
                         this.getClass() + " requires a hot water demand and PT to make sense to use this heating management with heatbuffer."
                 );
             }
-            this.hotWaterBuffer = gc.p_heatBuffer;
+            this.hotWaterBuffer = gc.heatBuffer;
         }
-        if (gc.p_BuildingThermalAsset != null) {
-            this.building = gc.p_BuildingThermalAsset;
+        if (gc.buildingThermalAsset != null) {
+            this.building = gc.buildingThermalAsset;
             if (this.heatingPreferences == null) {
                 heatingPreferences = new HeatingPreferences();
             }
         }
-        EAProfile heatProfile = findFirst(gc.c_profileAssets, x -> x.getEnergyCarrier() == OL_EnergyCarriers.HEAT);
+        EAProfile heatProfile = findFirst(gc.profileAssets, x -> x.getEnergyCarrier() == OL_EnergyCarriers.HEAT);
         EAFlexProfile heatFlexProfile =
-                findFirst(gc.c_flexProfileAssets, x -> x.getEnergyCarrier() == OL_EnergyCarriers.HEAT);
+                findFirst(gc.flexProfileAssets, x -> x.getEnergyCarrier() == OL_EnergyCarriers.HEAT);
         if (heatProfile == null && heatFlexProfile == null && this.building == null) {
             throw new RuntimeException(this.getClass() + " requires a heat demand asset.");
         }
-        if (gc.c_heatingAssets.size() == 0) {
+        if (gc.heatingAssets.size() == 0) {
             throw new RuntimeException(this.getClass() + " requires at least one heating asset.");
         }
-        if (gc.c_heatingAssets.size() > 1) {
+        if (gc.heatingAssets.size() > 1) {
             throw new RuntimeException(this.getClass() + " does not support more than one heating asset.");
         }
-        this.heatingAsset = gc.c_heatingAssets.get(0);
+        this.heatingAsset = gc.heatingAssets.get(0);
         if (heatingAsset instanceof EAConversionGasBurner) {
             this.currentHeatingType = OL_GridConnectionHeatingType.GAS_BURNER;
         } else if (heatingAsset instanceof EAConversionHeatPump) {
-            if (gc.p_parentNodeHeatID != null) {
+            if (gc.parentNodeHeatID != null) {
                 this.currentHeatingType = OL_GridConnectionHeatingType.LT_DISTRICTHEAT;
             } else {
                 this.currentHeatingType = OL_GridConnectionHeatingType.ELECTRIC_HEATPUMP;
@@ -250,18 +250,18 @@ public class HeatingManagementSimple implements I_HeatingManagement {
             throw new RuntimeException(this.getClass() + " Unsupported heating asset!");
         }
         if (gc instanceof GCHouse house) {
-            if (house.p_airco != null) {
+            if (house.airConditioner != null) {
                 if (this.building == null) {
                     throw new RuntimeException(
                             "AirConditioner can only be used in combination with EABuilding thermal model, but no "
                             + "EABuilding present on gridconnection!"
                     );
                 }
-                this.AC = house.p_airco;
+                this.airConditioner = house.airConditioner;
             } else {
-                this.AC = null;
-                this.AC_active = false;
-                this.I_state_AC_hDegC = 0;
+                this.airConditioner = null;
+                this.airConditionerActive = false;
+                this.integralStateAirConditioner_hDegC = 0;
             }
         }
 
@@ -289,14 +289,14 @@ public class HeatingManagementSimple implements I_HeatingManagement {
     }
 
     public void storeStatesAndReset() {
-        this.storedI_state_AC_hDegC = this.I_state_AC_hDegC;
-        this.I_state_AC_hDegC = 0;
-        this.AC_active_stored = this.AC_active;
+        this.storedIntegralStateAirConditioner_hDegC = this.integralStateAirConditioner_hDegC;
+        this.integralStateAirConditioner_hDegC = 0;
+        this.airConditionerActiveStored = this.airConditionerActive;
     }
 
     public void restoreStates() {
-        this.I_state_AC_hDegC = this.storedI_state_AC_hDegC;
-        this.AC_active = this.AC_active_stored;
+        this.integralStateAirConditioner_hDegC = this.storedIntegralStateAirConditioner_hDegC;
+        this.airConditionerActive = this.airConditionerActiveStored;
     }
 
     @Override

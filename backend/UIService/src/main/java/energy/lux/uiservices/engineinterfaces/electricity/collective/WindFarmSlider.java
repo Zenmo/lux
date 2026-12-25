@@ -55,7 +55,7 @@ public class WindFarmSlider implements I_InputDefImplementation {
             return 0;
         }
         double capacity_kW = 0;
-        for (EAProduction ea : gc.c_productionAssets) {
+        for (EAProduction ea : gc.productionAssets) {
             if (ea.getEAType() == OL_EnergyAssetType.WINDMILL) {
                 capacity_kW += ea.getCapacityElectric_kW();
             }
@@ -89,21 +89,21 @@ public class WindFarmSlider implements I_InputDefImplementation {
             List<GCEnergyProduction> gcListProduction
     ) {
         for (GCEnergyProduction gc : gcListProduction) {
-            for (EAProduction j_ea : gc.c_productionAssets) {
+            for (EAProduction j_ea : gc.productionAssets) {
                 if (j_ea.getEAType() == OL_EnergyAssetType.WINDMILL) {
                     if (!gc.isActive()) {
-                        gc.setActive(true, em.p_timeParameters, em.p_timeVariables);
+                        gc.setActive(true, em.timeParameters, em.timeVariables);
                     }
                     double allocatedWindPower_kW = roundToInt(1000 * allocatedWindPower_MW);
                     j_ea.setCapacityElectric_kW(allocatedWindPower_kW);
-                    gc.v_liveConnectionMetaData.setCapacities_kW(
-                            gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
+                    gc.liveConnectionMetaData.setCapacities_kW(
+                            gc.liveConnectionMetaData.getContractedDeliveryCapacity_kW(),
                             allocatedWindPower_kW,
                             allocatedWindPower_kW
                     );
 
                     if (allocatedWindPower_MW == 0) {
-                        gc.setActive(false, em.p_timeParameters, em.p_timeVariables);
+                        gc.setActive(false, em.timeParameters, em.timeVariables);
                     }
                     break;
                 }

@@ -23,16 +23,16 @@ public class LiveData {
     public EnumSet<OL_EnergyCarriers> activeProductionEnergyCarriers;
     public AssetsMetaData assetsMetaData;
     public ConnectionMetaData connectionMetaData;
-    public DataSetMap<OL_EnergyCarriers> dsm_liveDemand_kW = new DataSetMap(OL_EnergyCarriers.class);
-    public DataSetMap<OL_EnergyCarriers> dsm_liveSupply_kW = new DataSetMap(OL_EnergyCarriers.class);
-    public DataSet data_totalDemand_kW = new DataSet(672);
-    public DataSet data_totalSupply_kW = new DataSet(672);
-    public DataSet data_liveElectricityBalance_kW = new DataSet(672);
-    public DataSet data_gridCapacityDemand_kW = new DataSet(672);
-    public DataSet data_gridCapacitySupply_kW = new DataSet(672);
-    public DataSetMap<OL_AssetFlowCategories> dsm_liveAssetFlows_kW = new DataSetMap(OL_AssetFlowCategories.class);
-    public DataSet data_batteryStoredEnergyLiveWeek_MWh = new DataSet(672);
-    public DataSet data_batterySOC_fr = new DataSet(672);
+    public DataSetMap<OL_EnergyCarriers> liveDemandDataSetMap_kW = new DataSetMap(OL_EnergyCarriers.class);
+    public DataSetMap<OL_EnergyCarriers> liveSupplyDataSetMap_kW = new DataSetMap(OL_EnergyCarriers.class);
+    public DataSet totalDemand_kW = new DataSet(672);
+    public DataSet totalSupply_kW = new DataSet(672);
+    public DataSet liveElectricityBalance_kW = new DataSet(672);
+    public DataSet gridCapacityDemand_kW = new DataSet(672);
+    public DataSet gridCapacitySupply_kW = new DataSet(672);
+    public DataSetMap<OL_AssetFlowCategories> liveAssetFlowsDataSetMap_kW = new DataSetMap(OL_AssetFlowCategories.class);
+    public DataSet batteryStoredEnergyLiveWeek_MWh = new DataSet(672);
+    public DataSet batteryStateOfCharge_fr = new DataSet(672);
 
     /**
      * Default constructor
@@ -55,30 +55,30 @@ public class LiveData {
     ) {
         // Energy carrier flows
         for (OL_EnergyCarriers EC : activeConsumptionEnergyCarriers) {
-            this.dsm_liveDemand_kW.get(EC).add(AnyLogicTime_h, roundToDecimal(fm_currentConsumptionFlows_kW.get(EC), 3));
+            this.liveDemandDataSetMap_kW.get(EC).add(AnyLogicTime_h, roundToDecimal(fm_currentConsumptionFlows_kW.get(EC), 3));
         }
         for (OL_EnergyCarriers EC : activeProductionEnergyCarriers) {
-            this.dsm_liveSupply_kW.get(EC).add(AnyLogicTime_h, roundToDecimal(fm_currentProductionFlows_kW.get(EC), 3));
+            this.liveSupplyDataSetMap_kW.get(EC).add(AnyLogicTime_h, roundToDecimal(fm_currentProductionFlows_kW.get(EC), 3));
         }
         // Electricity balance
-        this.data_liveElectricityBalance_kW.add(
+        this.liveElectricityBalance_kW.add(
                 AnyLogicTime_h,
                 fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY)
         );
         // Total demand and supply
-        this.data_totalDemand_kW.add(AnyLogicTime_h, v_currentFinalEnergyConsumption_kW);
-        this.data_totalSupply_kW.add(AnyLogicTime_h, v_currentPrimaryEnergyProduction_kW);
+        this.totalDemand_kW.add(AnyLogicTime_h, v_currentFinalEnergyConsumption_kW);
+        this.totalSupply_kW.add(AnyLogicTime_h, v_currentPrimaryEnergyProduction_kW);
         // Live capacity datasets
-        this.data_gridCapacityDemand_kW.add(AnyLogicTime_h, connectionMetaData.getContractedDeliveryCapacity_kW());
-        this.data_gridCapacitySupply_kW.add(AnyLogicTime_h, -connectionMetaData.getContractedFeedinCapacity_kW());
+        this.gridCapacityDemand_kW.add(AnyLogicTime_h, connectionMetaData.getContractedDeliveryCapacity_kW());
+        this.gridCapacitySupply_kW.add(AnyLogicTime_h, -connectionMetaData.getContractedFeedinCapacity_kW());
         //// Gather specific electricity flows from corresponding energy assets
-        for (OL_AssetFlowCategories AC : dsm_liveAssetFlows_kW.keySet()) {
-            dsm_liveAssetFlows_kW.get(AC).add(AnyLogicTime_h, roundToDecimal(assetFlowsMap.get(AC), 3));
+        for (OL_AssetFlowCategories AC : liveAssetFlowsDataSetMap_kW.keySet()) {
+            liveAssetFlowsDataSetMap_kW.get(AC).add(AnyLogicTime_h, roundToDecimal(assetFlowsMap.get(AC), 3));
         }
         // Batteries
-        this.data_batteryStoredEnergyLiveWeek_MWh.add(AnyLogicTime_h, currentStoredEnergyBatteries_kWh / 1000);
+        this.batteryStoredEnergyLiveWeek_MWh.add(AnyLogicTime_h, currentStoredEnergyBatteries_kWh / 1000);
         if (currentInstalledBatteryCapacity_kWh > 0) {
-            this.data_batterySOC_fr.add(
+            this.batteryStateOfCharge_fr.add(
                     AnyLogicTime_h,
                     roundToDecimal(
                             currentStoredEnergyBatteries_kWh / currentInstalledBatteryCapacity_kWh,
@@ -86,7 +86,7 @@ public class LiveData {
                     )
             );
         } else {
-            this.data_batterySOC_fr.add(AnyLogicTime_h, 0);
+            this.batteryStateOfCharge_fr.add(AnyLogicTime_h, 0);
         }
     }
 
@@ -119,7 +119,7 @@ public class LiveData {
             this.activeEnergyCarriers.add(EC);
             this.activeProductionEnergyCarriers.add(EC);
             if (isInitialized) {
-                this.dsm_liveSupply_kW.put(EC, DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables));
+                this.liveSupplyDataSetMap_kW.put(EC, DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables));
             }
         }
     }
@@ -134,7 +134,7 @@ public class LiveData {
             this.activeEnergyCarriers.add(EC);
             this.activeConsumptionEnergyCarriers.add(EC);
             if (isInitialized) {
-                this.dsm_liveDemand_kW.put(EC, DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables));
+                this.liveDemandDataSetMap_kW.put(EC, DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables));
             }
         }
     }
@@ -148,7 +148,7 @@ public class LiveData {
         if (!this.assetsMetaData.activeAssetFlows.contains(AFC)) {
             this.assetsMetaData.activeAssetFlows.add(AFC);
             if (isInitialized) {
-                this.dsm_liveAssetFlows_kW.put(
+                this.liveAssetFlowsDataSetMap_kW.put(
                         AFC,
                         DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
                 );
@@ -157,14 +157,14 @@ public class LiveData {
             // Batteries and ATES systems have two AFC per EA, EVs can have a second AFC.
             if (AFC == OL_AssetFlowCategories.batteriesChargingPower_kW) {
                 this.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.batteriesDischargingPower_kW);
-                this.dsm_liveAssetFlows_kW.put(
+                this.liveAssetFlowsDataSetMap_kW.put(
                         OL_AssetFlowCategories.batteriesDischargingPower_kW,
                         DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
                 );
             }
             if (AFC == OL_AssetFlowCategories.heatIntoATES_kW) {
                 this.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.heatOutOfATES_kW);
-                this.dsm_liveAssetFlows_kW.put(
+                this.liveAssetFlowsDataSetMap_kW.put(
                         OL_AssetFlowCategories.heatOutOfATES_kW,
                         DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
                 );
@@ -173,7 +173,7 @@ public class LiveData {
                     && !this.assetsMetaData.activeAssetFlows.contains(OL_AssetFlowCategories.evChargingPower_kW)) {
                 // also add evCharging!
                 this.assetsMetaData.activeAssetFlows.add(OL_AssetFlowCategories.evChargingPower_kW);
-                this.dsm_liveAssetFlows_kW.put(
+                this.liveAssetFlowsDataSetMap_kW.put(
                         OL_AssetFlowCategories.evChargingPower_kW,
                         DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables)
                 );
@@ -197,7 +197,7 @@ public class LiveData {
         sb.append(this.assetsMetaData.activeAssetFlows);
         sb.append(System.lineSeparator());
         sb.append("Number of datapoints: ");
-        sb.append(this.data_totalDemand_kW.size());
+        sb.append(this.totalDemand_kW.size());
 
         return sb.toString();
     }
@@ -206,18 +206,18 @@ public class LiveData {
    * Used at model initialization.
    */
     public void createNewLiveDataSets(TimeParameters timeParameters, TimeVariables timeVariables) {
-        dsm_liveDemand_kW.createNewLiveDataSets(activeConsumptionEnergyCarriers, timeParameters, timeVariables);
-        dsm_liveSupply_kW.createNewLiveDataSets(activeProductionEnergyCarriers, timeParameters, timeVariables);
-        dsm_liveAssetFlows_kW.createNewLiveDataSets(assetsMetaData.activeAssetFlows, timeParameters, timeVariables);
+        liveDemandDataSetMap_kW.createNewLiveDataSets(activeConsumptionEnergyCarriers, timeParameters, timeVariables);
+        liveSupplyDataSetMap_kW.createNewLiveDataSets(activeProductionEnergyCarriers, timeParameters, timeVariables);
+        liveAssetFlowsDataSetMap_kW.createNewLiveDataSets(assetsMetaData.activeAssetFlows, timeParameters, timeVariables);
 
-        data_totalDemand_kW = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
-        data_totalSupply_kW = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
-        data_liveElectricityBalance_kW = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
-        data_gridCapacityDemand_kW = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
-        data_gridCapacitySupply_kW = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
+        totalDemand_kW = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
+        totalSupply_kW = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
+        liveElectricityBalance_kW = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
+        gridCapacityDemand_kW = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
+        gridCapacitySupply_kW = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
 
-        data_batteryStoredEnergyLiveWeek_MWh = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
-        data_batterySOC_fr = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
+        batteryStoredEnergyLiveWeek_MWh = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
+        batteryStateOfCharge_fr = DataSetConstructor.getNewLiveWeekDataSet(timeParameters, timeVariables);
     }
 
     /*
@@ -225,31 +225,31 @@ public class LiveData {
    */
     public void resetLiveDatasets() {
         for (OL_EnergyCarriers EC : activeConsumptionEnergyCarriers) {
-            if (dsm_liveDemand_kW.get(EC) != null) {
-                dsm_liveDemand_kW.get(EC).reset();
+            if (liveDemandDataSetMap_kW.get(EC) != null) {
+                liveDemandDataSetMap_kW.get(EC).reset();
             }
         }
 
         for (OL_EnergyCarriers EC : activeProductionEnergyCarriers) {
-            if (dsm_liveSupply_kW.get(EC) != null) {
-                dsm_liveSupply_kW.get(EC).reset();
+            if (liveSupplyDataSetMap_kW.get(EC) != null) {
+                liveSupplyDataSetMap_kW.get(EC).reset();
             }
         }
 
         for (OL_AssetFlowCategories AC : assetsMetaData.activeAssetFlows) {
             // First add missing assetFlow datasets if there are any
-            if (dsm_liveAssetFlows_kW.get(AC) != null) {
-                dsm_liveAssetFlows_kW.get(AC).reset();
+            if (liveAssetFlowsDataSetMap_kW.get(AC) != null) {
+                liveAssetFlowsDataSetMap_kW.get(AC).reset();
             }
         }
 
-        data_totalDemand_kW.reset();
-        data_totalSupply_kW.reset();
-        data_liveElectricityBalance_kW.reset();
-        data_gridCapacityDemand_kW.reset();
-        data_gridCapacitySupply_kW.reset();
+        totalDemand_kW.reset();
+        totalSupply_kW.reset();
+        liveElectricityBalance_kW.reset();
+        gridCapacityDemand_kW.reset();
+        gridCapacitySupply_kW.reset();
 
-        data_batteryStoredEnergyLiveWeek_MWh.reset();
-        data_batterySOC_fr.reset();
+        batteryStoredEnergyLiveWeek_MWh.reset();
+        batteryStateOfCharge_fr.reset();
     }
 }

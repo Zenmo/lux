@@ -16,16 +16,16 @@ import energy.lux.engine.optionlists.*;
  * EAConversionHeatPump
  */
 public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset {
-    private double COP_r;
+    private double coefficientOfPerformance_r;
     private double belowZeroHeatpumpEtaReductionFactor;
     protected double outputTemperature_degC;
     private double baseTemperature_degC;
     // for water-water heatpump functionality
     private double sourceAssetHeatPower_kW;
-    protected OL_AmbientTempType ambientTempType;
+    protected OL_AmbientTempType ambientTemperatureType;
     public double totalElectricityConsumed_kWh = 0;
-    public EA p_linkedSourceEnergyAsset;
-    public double p_baseTemperatureReference;
+    public EA linkedSourceEnergyAsset;
+    public double baseTemperatureReference;
 
     /**
      * Empty constructor for serialization
@@ -53,7 +53,7 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
         this.eta_r = eta_r;
         this.outputTemperature_degC = outputTemperature_degC;
 
-        this.ambientTempType = ambientTempType;
+        this.ambientTemperatureType = ambientTempType;
         this.energyAssetType = switch (ambientTempType) {
             case AMBIENT_AIR, BUILDING -> OL_EnergyAssetType.HEAT_PUMP_AIR;
             case FIXED -> OL_EnergyAssetType.HEAT_PUMP_GROUND;
@@ -61,7 +61,7 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
         };
         this.updateAmbientTemperature(this.baseTemperature_degC);
 
-        this.COP_r = calculateCoefficientOfPerformance(this.outputTemperature_degC, this.baseTemperature_degC);
+        this.coefficientOfPerformance_r = calculateCoefficientOfPerformance(this.outputTemperature_degC, this.baseTemperature_degC);
 
         this.sourceAssetHeatPower_kW = sourceAssetHeatPower_kW;
         this.belowZeroHeatpumpEtaReductionFactor = belowZeroHeatpumpEtaReductionFactor;
@@ -88,15 +88,15 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
             );
         }
 
-        this.COP_r = calculateCoefficientOfPerformance(this.outputTemperature_degC, this.baseTemperature_degC);
+        this.coefficientOfPerformance_r = calculateCoefficientOfPerformance(this.outputTemperature_degC, this.baseTemperature_degC);
         // water heatpump should take sourceAsset power transfer limitations into account (e.g. residual
         // heat). Ugly but effectively limiting heat power output.
         if (this.sourceAssetHeatPower_kW > 0) {
-            this.outputCapacity_kW = min(this.outputCapacity_kW, this.sourceAssetHeatPower_kW / (1 - (1 / COP_r)));
+            this.outputCapacity_kW = min(this.outputCapacity_kW, this.sourceAssetHeatPower_kW / (1 - (1 / coefficientOfPerformance_r)));
         } else {
-            this.outputCapacity_kW = this.inputCapacity_kW * this.COP_r;
+            this.outputCapacity_kW = this.inputCapacity_kW * this.coefficientOfPerformance_r;
             if (baseTemperature_degC < 0) {
-                this.COP_r = this.COP_r / this.belowZeroHeatpumpEtaReductionFactor;
+                this.coefficientOfPerformance_r = this.coefficientOfPerformance_r / this.belowZeroHeatpumpEtaReductionFactor;
             }
         }
     }
@@ -105,37 +105,37 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
         // water heatpump should take sourceAsset power transfer limitations into account (e.g. residual
         // heat). Ugly but effectively limiting heat power output.
         updateParameters(baseTemperature_degC, this.outputTemperature_degC);
-        this.COP_r = calculateCoefficientOfPerformance(this.outputTemperature_degC, this.baseTemperature_degC);
-        this.outputCapacity_kW = this.inputCapacity_kW * this.COP_r;
+        this.coefficientOfPerformance_r = calculateCoefficientOfPerformance(this.outputTemperature_degC, this.baseTemperature_degC);
+        this.outputCapacity_kW = this.inputCapacity_kW * this.coefficientOfPerformance_r;
     }
 
     public void setCoefficientOfPerformance(double COP_r) {
-        this.COP_r = COP_r;
-        this.outputCapacity_kW = this.inputCapacity_kW * this.COP_r;
+        this.coefficientOfPerformance_r = COP_r;
+        this.outputCapacity_kW = this.inputCapacity_kW * this.coefficientOfPerformance_r;
     }
 
     public double getCoefficientOfPerformance() {
-        return this.COP_r;
+        return this.coefficientOfPerformance_r;
     }
 
     @Override
     public void operate(double powerFraction_fr, TimeVariables timeVariables) {
         double electricityConsumption_kW = powerFraction_fr * this.inputCapacity_kW;
         this.totalElectricityConsumed_kWh += electricityConsumption_kW * this.timeParameters.getTimeStep_h();
-        double heatProduction_kW = electricityConsumption_kW * this.COP_r;
+        double heatProduction_kW = electricityConsumption_kW * this.coefficientOfPerformance_r;
         /*
     double heatConsumption_kW = 0;
-    if(this.ambientTempType.equals("WATER")) {
+    if(this.ambientTemperatureType.equals("WATER")) {
     	//traceln("test water heatpump EA code for heat consumption. WATER ambient temp type detected ");
-    	double maxAvailableSourcePower_kW = this.sourceAssetHeatPower_kW;
+    	double maximumAvailableSourcePower_kW = this.sourceAssetHeatPower_kW;
 
     	heatConsumption_kW = heatProduction_kW - electricityConsumption_kW;
     	//update effective energy production of source asset!
-    	this.p_linkedSourceEnergyAsset.v_powerFraction_fr += ( heatConsumption_kW / ((EAProduction)this.p_linkedSourceEnergyAsset).getCapacityHeat_kW() );
-    	this.ownerAsset.p_linkedSourceEnergyAsset.j_ea.heatProduction_kW += this.heatConsumption_kW;
+    	this.linkedSourceEnergyAsset.powerFraction_fr += ( heatConsumption_kW / ((EAProduction)this.linkedSourceEnergyAsset).getCapacityHeat_kW() );
+    	this.ownerAsset.linkedSourceEnergyAsset.ea.heatProduction_kW += this.heatConsumption_kW;
       	}
       	*/
-        if (this.ambientTempType == OL_AmbientTempType.HEAT_GRID) {
+        if (this.ambientTemperatureType == OL_AmbientTempType.HEAT_GRID) {
             this.energyUse_kW = 0;
             flowsMap.put(OL_EnergyCarriers.HEAT, -electricityConsumption_kW);
             flowsMap.put(OL_EnergyCarriers.ELECTRICITY, electricityConsumption_kW);
@@ -158,11 +158,11 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
     }
 
     public OL_AmbientTempType getAmbientTemperatureType() {
-        return this.ambientTempType;
+        return this.ambientTemperatureType;
     }
 
     public double calculateCoefficientOfPerformance(double outputTemperature_degC, double baseTemperature_degC) {
-        // double COP_r = this.eta_r * ( 273.15 + this.outputTemperature_degC ) / (
+        // double coefficientOfPerformance_r = this.eta_r * ( 273.15 + this.outputTemperature_degC ) / (
         // this.outputTemperature_degC - this.baseTemperature_degC );
         double deltaT =
                 max(
@@ -180,22 +180,22 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
     @Override
     public String toString() {
         return "EAConversionHeatPump: "
-                + "capElec_kW = "
+                + "inputCapacity_kW = "
                 + inputCapacity_kW
                 + ","
-                + "capHeat_kW = "
+                + "outputCapacity_kW = "
                 + outputCapacity_kW
                 + ","
-                + "baseT_degC = "
+                + "baseTemperature_degC = "
                 + baseTemperature_degC
                 + ","
-                + "ambTempType = "
-                + ambientTempType
+                + "ambientTemperatureType = "
+                + ambientTemperatureType
                 + ","
                 + "sourceAssetHeatPower_kW = "
                 + sourceAssetHeatPower_kW
                 + ","
-                + "outT_degC = "
+                + "outputTemperature_degC = "
                 + outputTemperature_degC;
     }
 

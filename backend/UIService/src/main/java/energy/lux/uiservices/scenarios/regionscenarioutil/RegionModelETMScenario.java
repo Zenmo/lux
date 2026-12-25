@@ -102,10 +102,10 @@ public abstract class RegionModelETMScenario extends RegionModelScenario {
 
     private FetchedScenario fetchAndBuild(int etmKey, EnergyModel energyModel, ExcelScenarioOverrides overrides) {
         ETMScenarioData etm = fetch(etmKey, energyModel);
-        List<GCNeighborhood> scope = etm.areaCode().startsWith("GM") ? findAll(energyModel.Neighborhoods, nbh -> etm.municipalityCode().equals(nbh.p_municipalityCode)) : energyModel.Neighborhoods;
-        Map<String, GCNBHScenarioSettings> settings = ETMScenarioSettingsBuilder.build(etm, scope, energyModel.avgc_data);
+        List<GCNeighborhood> scope = etm.areaCode().startsWith("GM") ? findAll(energyModel.neighborhoods, nbh -> etm.municipalityCode().equals(nbh.municipalityCode)) : energyModel.neighborhoods;
+        Map<String, GCNBHScenarioSettings> settings = ETMScenarioSettingsBuilder.build(etm, scope, energyModel.averageGCData);
         for (GCNeighborhood nbh : scope) {
-            settings.put(nbh.p_gridConnectionID, overrides.apply(nbh, settings.get(nbh.p_gridConnectionID), etm));
+            settings.put(nbh.gridConnectionID, overrides.apply(nbh, settings.get(nbh.gridConnectionID), etm));
         }
         return new FetchedScenario(etm, settings);
     }

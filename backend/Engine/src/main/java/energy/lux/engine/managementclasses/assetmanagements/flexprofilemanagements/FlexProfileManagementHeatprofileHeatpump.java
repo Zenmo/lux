@@ -23,7 +23,7 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
     private double[] flexProfileSetpointArray_fr;
     private int currentFlexProfileSetpointArrayIndex;
     private double forecastingDuration_h = 24;
-    private double maxFlexProfileShift_fr = 0.3;
+    private double maximumFlexProfileShift_fr = 0.3;
 
     // maximum shift per timestep.
     /**
@@ -40,18 +40,18 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
         this.timeParameters = timeParameters;
         this.flexProfileSetpointArray_fr = new double[roundToInt(forecastingDuration_h / timeParameters.getTimeStep_h())];
         Arrays.fill(flexProfileSetpointArray_fr, 1.0);
-        // Is not in sync with real t_h, but doesnt matter, forecast will reset at right time and
+        // Is not in sync with real time_h, but doesnt matter, forecast will reset at right time and
         this.currentFlexProfileSetpointArrayIndex = 0;
         // override.
     }
 
     public void manageFlexProfiles(TimeVariables timeVariables) {
-        if (timeVariables.getT_h() % forecastingDuration_h == 0) {
+        if (timeVariables.getTime_h() % forecastingDuration_h == 0) {
             createNewFlexProfileSetpointArray(timeVariables);
         }
 
         List<EAFlexProfile> flexibleHeatProfiles =
-                findAll(gc.c_flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.HEAT);
+                findAll(gc.flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.HEAT);
 
         gc.updateFlexAssetFlows(
                 flexibleHeatProfiles.get(0),
@@ -67,7 +67,7 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
 
     @Override
     public String toString() {
-        List<EAFlexProfile> flexProfiles = gc.c_flexProfileAssets;
+        List<EAFlexProfile> flexProfiles = gc.flexProfileAssets;
         StringBuilder flexProfilesString = new StringBuilder();
         for (EAFlexProfile flexProfile : flexProfiles) {
             flexProfilesString.append(System.lineSeparator());
@@ -87,7 +87,7 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
                     "Trying to set the max flex profile shift of FlexProfileManagementHeatprofileHeatpump to a negative value, not allowed!"
             );
         }
-        this.maxFlexProfileShift_fr = maxFlexProfileShift_fr;
+        this.maximumFlexProfileShift_fr = maxFlexProfileShift_fr;
     }
 
     //// Store and reset states
@@ -99,15 +99,15 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
         int numberOfTimeSteps = roundToInt(forecastingDuration_h / timeParameters.getTimeStep_h());
         // Get fixed nettobalance forecast
         double[] nettoBalanceForecastElectricity_kW = gc.getFixedAssetForecast(
-                timeVariables.getT_h(),
-                timeVariables.getT_h() + forecastingDuration_h,
+                timeVariables.getTime_h(),
+                timeVariables.getTime_h() + forecastingDuration_h,
                 OL_EnergyCarriers.ELECTRICITY,
                 timeParameters
         );
         // Get flexprofile netto Heat balance forecast
         double[] originalFlexprofileNettoHeatBalance_kW = new double[numberOfTimeSteps];
         List<EAFlexProfile> flexibleHeatProfiles =
-                findAll(gc.c_flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.HEAT);
+                findAll(gc.flexProfileAssets, flexProfile -> flexProfile.getEnergyCarrier() == OL_EnergyCarriers.HEAT);
 
         if (flexibleHeatProfiles.size() == 0
                 || flexibleHeatProfiles.size() > 1
@@ -122,22 +122,22 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
         originalFlexprofileNettoHeatBalance_kW = LUXMath.addArrays(
                 originalFlexprofileNettoHeatBalance_kW,
                 flexibleHeatProfiles.get(0).getForecast_kW(
-                        timeVariables.getT_h(),
-                        timeVariables.getT_h() + forecastingDuration_h
+                        timeVariables.getTime_h(),
+                        timeVariables.getTime_h() + forecastingDuration_h
                 )
         );
         // Convert flexprofile to (forecasted) electricity profile
         double[] originalFlexprofileNettoElectricityBalance_kW = new double[numberOfTimeSteps];
         // Calculate the actual power the heating asset would use (by calculating the efficiency) and
         // add to nettoBalance_kW
-        EAConversionHeatPump heatPump = (EAConversionHeatPump) gc.c_heatingAssets.get(0);
+        EAConversionHeatPump heatPump = (EAConversionHeatPump) gc.heatingAssets.get(0);
         double[] invCOP = new double[numberOfTimeSteps];
         // Todo -> Make work for other ambient temp types!
-        ProfilePointer ambientTemperatures = gc.energyModel.pp_ambientTemperature_degC;
+        ProfilePointer ambientTemperatures = gc.energyModel.ambientTemperatureProfilePointer_degC;
         for (int i = 0; i < numberOfTimeSteps; i++) {
             invCOP[i] = 1.0 / heatPump.calculateCoefficientOfPerformance(
                     heatPump.getOutputTemperature_degC(),
-                    ambientTemperatures.getValue(timeVariables.getT_h() + i * timeParameters.getTimeStep_h())
+                    ambientTemperatures.getValue(timeVariables.getTime_h() + i * timeParameters.getTimeStep_h())
             );
         }
         originalFlexprofileNettoElectricityBalance_kW = LUXMath.multiplyArrays(
@@ -157,8 +157,8 @@ public class FlexProfileManagementHeatprofileHeatpump implements I_FlexProfileMa
         // into the lowest valleys first -> (a) minimises the peak and (b) fills the
         // deepest (export) valleys first = maximises self-consumption.
         // f stays in [L, U]; heat is conserved.
-        final double L = 1.0 - maxFlexProfileShift_fr;
-        final double U = 1.0 + maxFlexProfileShift_fr;
+        final double L = 1.0 - maximumFlexProfileShift_fr;
+        final double U = 1.0 + maximumFlexProfileShift_fr;
 
         final double[] base = nettoBalanceForecastElectricity_kW;
         final double[] flexElec = originalFlexprofileNettoElectricityBalance_kW;

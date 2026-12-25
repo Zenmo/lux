@@ -27,7 +27,7 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
     private List<Double> forecastFixed_kW = new ArrayList<>();
     private List<Double> forecastTargetPowerFlows_kW = new ArrayList<>();
     private DataSet lastWeekTargetPowerFlows_kW = new DataSet(672);
-    private boolean b_forecast_lastWeekBased = false;
+    private boolean forecastLastWeekBased = false;
     // EMS functionality option: Determine forcast based on last weeks power.
     // Storing
     private List<Double> storedForecastFixed_kW = new ArrayList<>();
@@ -59,18 +59,18 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
     }
 
     public void manageElectrolyser(TimeVariables timeVariables) {
-        EAConversionElectrolyser electrolyserAsset = (EAConversionElectrolyser) findFirst(gc.c_conversionAssets, asset -> asset.getEAType() == OL_EnergyAssetType.ELECTROLYSER);
+        EAConversionElectrolyser electrolyserAsset = (EAConversionElectrolyser) findFirst(gc.conversionAssets, asset -> asset.getEAType() == OL_EnergyAssetType.ELECTROLYSER);
         // Consider GC its own limits
-        double allowedDeliveryCapacity_kW = gc.v_liveConnectionMetaData.getContractedDeliveryCapacity_kW();
+        double allowedDeliveryCapacity_kW = gc.liveConnectionMetaData.getContractedDeliveryCapacity_kW();
         double availableElectricPower_kW =
-                max(0, allowedDeliveryCapacity_kW - gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY));
+                max(0, allowedDeliveryCapacity_kW - gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY));
         // Define forecast time
         double forecast_time_h = electrolyserAsset.getStartUpTimeStandby_h() + 2 * timeParameters.getTimeStep_h();
         // Get current target values
         FlowsMap flowsMap = electrolyserAsset.getLastFlows();
         double previousElectrolyserConsumption_kW = max(0, flowsMap.get(OL_EnergyCarriers.ELECTRICITY));
         double currentTargetPowerFlow_kW = getTargetCurrentPowerFlow_kW() - previousElectrolyserConsumption_kW;
-        lastWeekTargetPowerFlows_kW.add(timeVariables.getT_h(), currentTargetPowerFlow_kW);
+        lastWeekTargetPowerFlows_kW.add(timeVariables.getTime_h(), currentTargetPowerFlow_kW);
         // Set the electrolyser state
         if (electrolyserAsset.usesElectrolyserStates()) {
             electrolyserStateControlSurplus(
@@ -158,11 +158,11 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
         if (this.target == null) {
             return 0;
         } else if (this.target == this.gc) {
-            return gc.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
+            return gc.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
         } else if (this.target instanceof GridNode targetGN) {
-            return targetGN.v_currentLoad_kW;
+            return targetGN.currentLoad_kW;
         } else if (this.target instanceof EnergyCoop targetCoop) {
-            return targetCoop.fm_currentBalanceFlows_kW.get(OL_EnergyCarriers.ELECTRICITY);
+            return targetCoop.currentBalanceFlowsMap_kW.get(OL_EnergyCarriers.ELECTRICITY);
         } else {
             throw new RuntimeException(
                     "Target found for ElectrolyserManagementPowerSurplus that is not supported ( " + this.target + " )!"
@@ -182,8 +182,8 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
                 + "Target: "
                 + this.target
                 + "\n"
-                + "b_forecast_lastWeekBased: "
-                + this.b_forecast_lastWeekBased;
+                + "forecastLastWeekBased: "
+                + this.forecastLastWeekBased;
     }
 
     //// Store and reset states
@@ -203,7 +203,7 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
             TimeParameters timeParameters,
             TimeVariables timeVariables
     ) {
-        double t_h = timeVariables.getT_h();
+        double t_h = timeVariables.getTime_h();
         if (forecastFixed_kW.size() == 0) {
             for (double fixed_kW : getTargetFixedForecast_kW(t_h, t_h + forecast_time_h)) {
                 forecastFixed_kW.add(fixed_kW);
@@ -218,7 +218,7 @@ public class ElectrolyserManagementPowerSurplus implements I_ElectrolyserManagem
 
             forecastTargetPowerFlows_kW.remove(0);
             int lastWeekIndex = lastWeekTargetPowerFlows_kW.size() - 1 - roundToInt((t_h - (forecastEndTime_h - 168)) / timeParameters.getTimeStep_h());
-            if (b_forecast_lastWeekBased && lastWeekIndex >= 0) {
+            if (forecastLastWeekBased && lastWeekIndex >= 0) {
                 double lastWeekTargetPowerFlow_kW = lastWeekTargetPowerFlows_kW.getY(lastWeekIndex);
                 double lastWeekFixed_kW = getTargetFixedForecastAt_kW(forecastEndTime_h - 168);
                 forecastTargetPowerFlows_kW.add(lastWeekTargetPowerFlow_kW - lastWeekFixed_kW + futureFixed_kW);

@@ -29,12 +29,12 @@ public class ElectricVehicleTimeline {
      * timestep
      */
     public record Settings(
-            double minimumDepartureSOC_kWh,
+            double minimumDepartureStateOfCharge_kWh,
             int departureMarginTimeSteps,
             int pluggedInDelayTimeSteps,
             int stateOfChargeReadDelayTimeSteps
     ) {}
-    public record Vehicle(double storageCapacity_kWh, double maxPower_kW, double energyConsumption_kWhpkm) {
+    public record Vehicle(double storageCapacity_kWh, double maximumPower_kW, double energyConsumption_kWhpkm) {
         // The charging capacity is the vehicle's, the charge point is ignored.
         public static Vehicle of(EAElectricVehicle ev) {
             return new Vehicle(
@@ -100,7 +100,7 @@ public class ElectricVehicleTimeline {
 
     /**
      * How the state of charge runs if the EV is not charged, from the timestep that starts at time_h, when it holds
-     * currentSOC_kWh, to the end of the timeline. currentSOC_kWh is the state of charge the energy management read
+     * currentStateOfCharge_kWh, to the end of the timeline. currentStateOfCharge_kWh is the state of charge the energy management read
      * when it decided on that timestep, the read delay before time_h. A trip that had ended by then is in it already;
      * every other trip takes its energy from its first timestep away on, or from time_h when it is underway then.
      */
@@ -207,7 +207,7 @@ public class ElectricVehicleTimeline {
     }
 
     private double departureTarget_kWh(ElectricVehicleTrip trip) {
-        double target_kWh = Math.max(trip.energyNeedAtDeparture_kWh(), settings.minimumDepartureSOC_kWh());
+        double target_kWh = Math.max(trip.energyNeedAtDeparture_kWh(), settings.minimumDepartureStateOfCharge_kWh());
         return Math.min(target_kWh, vehicle.storageCapacity_kWh());
     }
 

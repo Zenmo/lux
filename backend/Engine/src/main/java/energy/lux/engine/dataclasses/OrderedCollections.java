@@ -48,8 +48,8 @@ public class OrderedCollections {
     public List<I_Vehicle> orderedVehicles = new ArrayList<>();
     // Every vehicle of a driveway house, shuffled.
     public List<I_Vehicle> orderedVehiclesPrivateParking = new ArrayList<>();
-    // Company p_uid -> the vehicles added on top of its current fleet.
+    // Company uid -> the vehicles added on top of its current fleet.
     public Map<String, List<I_Vehicle>> additionalVehicles = new LinkedHashMap<>();
-    // Charger p_uid -> the petrol cars parked there at load, which an active charger then removed.
+    // Charger uid -> the petrol cars parked there at load, which an active charger then removed.
     public Map<String, List<EAFuelVehicle>> mappingOfVehiclesPerCharger = new LinkedHashMap<>();
 }

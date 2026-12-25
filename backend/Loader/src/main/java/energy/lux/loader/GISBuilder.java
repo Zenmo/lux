@@ -27,7 +27,7 @@ public class GISBuilder {
     public RemainingTotalsManager f_createGISRegions(List<NeighbourhoodData> c_neighbourhood_data, RemainingTotalsManager remainingTotalsManager, EnergyModel energyModel) {
         for (NeighbourhoodData NBH : c_neighbourhood_data) {
             GISObject gisObject = f_createGISObject(NBH.neighbourhoodcode(), NBH.latitude(), NBH.longitude(), NBH.polygon(), NBH.neighbourhoodtype(), energyModel);
-            gisObject.p_annotation = NBH.neighbourhoodname();
+            gisObject.annotation = NBH.neighbourhoodname();
 
 	        //Energy totals
             remainingTotalsManager.addNBH(NBH);
@@ -38,17 +38,17 @@ public class GISBuilder {
     public GISObject f_createGISObject(String name, double lat, double lon, String polygonString, OL_GISObjectType GISObjectType, EnergyModel energyModel){
         GISObject gisObject = energyModel.addGISObject();
 
-        gisObject.p_id = name;
-        gisObject.p_annotation = gisObject.p_id;
-        gisObject.p_GISObjectType = GISObjectType;
+        gisObject.id = name;
+        gisObject.annotation = gisObject.id;
+        gisObject.gisObjectType = GISObjectType;
 
         //position and coordinates
-        gisObject.p_latitude = lat;
-        gisObject.p_longitude = lon;
-        gisObject.setLatLon(gisObject.p_latitude, gisObject.p_longitude);		
+        gisObject.latitude = lat;
+        gisObject.longitude = lon;
+        gisObject.setLatLon(gisObject.latitude, gisObject.longitude);		
 
         //Store GISData
-        gisObject.p_GISRegion_coords = polygonString;
+        gisObject.gisRegionCoordinates = polygonString;
 
         return gisObject;
     }
@@ -58,32 +58,32 @@ public class GISBuilder {
         b.energyModel = energyModel;
         b.onCreate();
 
-        b.p_id = buildingData.building_id();
-        b.p_GISObjectType = OL_GISObjectType.BUILDING;
+        b.id = buildingData.building_id();
+        b.gisObjectType = OL_GISObjectType.BUILDING;
 
         // Adres data
-        b.p_annotation = buildingData.annotation();
+        b.annotation = buildingData.annotation();
 
         //Store polygon data
-        b.p_GISRegion_coords = buildingData.polygon();
-        b.GISRegion_coords_3D = buildingData.polygon_3d();
+        b.gisRegionCoordinates = buildingData.polygon();
+        b.gisRegionCoordinates3D = buildingData.polygon_3d();
         f_addRoofSurfaces(b, buildingData);
 
         // Lat/lon
         double[] bLatLon = f_buildingLatLon(buildingData.polygon(), buildingData.latitude(), buildingData.longitude());
-        b.p_latitude = bLatLon[0];
-        b.p_longitude = bLatLon[1];
-        b.setLatLon(b.p_latitude, b.p_longitude);
+        b.latitude = bLatLon[0];
+        b.longitude = bLatLon[1];
+        b.setLatLon(b.latitude, b.longitude);
 
         // Define roof surface area
-        b.p_roofSurfaceArea_m2 = NullUtil.zeroIfNull(buildingData.polygon_area_m2());
+        b.roofSurfaceArea_m2 = NullUtil.zeroIfNull(buildingData.polygon_area_m2());
 
         // Define floor surface area
-        b.p_floorSurfaceArea_m2 = NullUtil.zeroIfNull(buildingData.address_floor_surface_m2());
+        b.floorSurfaceArea_m2 = NullUtil.zeroIfNull(buildingData.address_floor_surface_m2());
 
         //Add to collections
-        b.c_containedGridConnections.add(parentGC);
-        parentGC.c_connectedGISObjects.add(b);
+        b.containedGridConnections.add(parentGC);
+        parentGC.connectedGISObjects.add(b);
 
         return b;
     }
@@ -110,15 +110,15 @@ public class GISBuilder {
 		
             GISParcel parcel = energyModel.addGISParcel();
             
-            parcel.p_id = dataParcel.parcel_id();
-            parcel.p_GISObjectType = OL_GISObjectType.PARCEL;
+            parcel.id = dataParcel.parcel_id();
+            parcel.gisObjectType = OL_GISObjectType.PARCEL;
 
-            parcel.p_latitude = dataParcel.latitude();
-            parcel.p_longitude = dataParcel.longitude();
-            parcel.setLatLon(parcel.p_latitude, parcel.p_longitude);	
+            parcel.latitude = dataParcel.latitude();
+            parcel.longitude = dataParcel.longitude();
+            parcel.setLatLon(parcel.latitude, parcel.longitude);	
 
             //Storing the polygon data	
-            parcel.p_GISRegion_coords = dataParcel.polygon();
+            parcel.gisRegionCoordinates = dataParcel.polygon();
         }
     }
 
@@ -126,13 +126,13 @@ public class GISBuilder {
         for (BuildingData remainingBuilding_data : c_remainingBuilding_data) {
 	
             GISBuilding building = energyModel.addGISBuilding();
-            building.p_id = remainingBuilding_data.building_id();
-            building.p_longitude = remainingBuilding_data.longitude();
-            building.p_latitude = remainingBuilding_data.latitude();
-            building.setLatLon(building.p_latitude, building.p_longitude);		
-            building.p_GISObjectType = OL_GISObjectType.REMAINING_BUILDING;
-            building.p_GISRegion_coords = remainingBuilding_data.polygon();
-            building.GISRegion_coords_3D = remainingBuilding_data.polygon_3d();
+            building.id = remainingBuilding_data.building_id();
+            building.longitude = remainingBuilding_data.longitude();
+            building.latitude = remainingBuilding_data.latitude();
+            building.setLatLon(building.latitude, building.longitude);		
+            building.gisObjectType = OL_GISObjectType.REMAINING_BUILDING;
+            building.gisRegionCoordinates = remainingBuilding_data.polygon();
+            building.gisRegionCoordinates3D = remainingBuilding_data.polygon_3d();
             f_addRoofSurfaces(building, remainingBuilding_data);
         }
     }
@@ -142,17 +142,17 @@ public class GISBuilder {
         for (CableData dataCable : c_cable_data) {
             GISObject gisObject = energyModel.addGISObject();
 
-            gisObject.p_id = dataCable.fid();
-            gisObject.p_annotation = dataCable.label();
-            gisObject.p_GISObjectType = dataCable.type();
+            gisObject.id = dataCable.fid();
+            gisObject.annotation = dataCable.label();
+            gisObject.gisObjectType = dataCable.type();
 
             //position and coordinates
-            gisObject.p_latitude = dataCable.latitude();
-            gisObject.p_longitude = dataCable.longitude();
-            gisObject.setLatLon(gisObject.p_latitude, gisObject.p_longitude);		
+            gisObject.latitude = dataCable.latitude();
+            gisObject.longitude = dataCable.longitude();
+            gisObject.setLatLon(gisObject.latitude, gisObject.longitude);		
 
             //Store GISData
-            gisObject.p_GISRegion_coords = dataCable.line();
+            gisObject.gisRegionCoordinates = dataCable.line();
         }
     }
 
@@ -160,30 +160,30 @@ public class GISBuilder {
     
     public void f_connectGCToExistingBuilding(GridConnection connectingGC, GISBuilding existingBuilding, BuildingData connectingBuildingData) {
         //Get the total roof surface of the building
-        double buildingRoofSurface = existingBuilding.p_roofSurfaceArea_m2;
+        double buildingRoofSurface = existingBuilding.roofSurfaceArea_m2;
 
         //Building roof surface removal from all earlier connected GC (so excluding the new one!)
-        int currentAmountOfConnectedGCWithBuilding = existingBuilding.c_containedGridConnections.size();
-        for (GridConnection earlierConnectedGC : existingBuilding.c_containedGridConnections) {
-            earlierConnectedGC.p_roofSurfaceArea_m2 -= buildingRoofSurface / currentAmountOfConnectedGCWithBuilding;
+        int currentAmountOfConnectedGCWithBuilding = existingBuilding.containedGridConnections.size();
+        for (GridConnection earlierConnectedGC : existingBuilding.containedGridConnections) {
+            earlierConnectedGC.roofSurfaceArea_m2 -= buildingRoofSurface / currentAmountOfConnectedGCWithBuilding;
 
-            if (earlierConnectedGC.p_roofSurfaceArea_m2 < 0) {
-                throw new RuntimeException("Negative roofsurface for GC: " + earlierConnectedGC.p_gridConnectionID + " after removal of earlier distributed building roofsurface. This should never be possible!");
+            if (earlierConnectedGC.roofSurfaceArea_m2 < 0) {
+                throw new RuntimeException("Negative roofsurface for GC: " + earlierConnectedGC.gridConnectionID + " after removal of earlier distributed building roofsurface. This should never be possible!");
             }
         }
 
         //Connect new GC to the building now
-        existingBuilding.c_containedGridConnections.add(connectingGC);
-        connectingGC.c_connectedGISObjects.add(existingBuilding);
+        existingBuilding.containedGridConnections.add(connectingGC);
+        connectingGC.connectedGISObjects.add(existingBuilding);
 
         //Adding the newly distributed roof surfaces to the gc (now including the new one!)
         int newAmountOfConnectedGCWithBuilding = currentAmountOfConnectedGCWithBuilding + 1;
-        for (GridConnection connectedGC : existingBuilding.c_containedGridConnections) {
-            connectedGC.p_roofSurfaceArea_m2 += buildingRoofSurface / newAmountOfConnectedGCWithBuilding;
+        for (GridConnection connectedGC : existingBuilding.containedGridConnections) {
+            connectedGC.roofSurfaceArea_m2 += buildingRoofSurface / newAmountOfConnectedGCWithBuilding;
         }
 
         //Also add the new connecting building data address floor surface
-        existingBuilding.p_floorSurfaceArea_m2 += connectingBuildingData.address_floor_surface_m2();
+        existingBuilding.floorSurfaceArea_m2 += connectingBuildingData.address_floor_surface_m2();
     }
 
     /**
@@ -213,7 +213,7 @@ public class GISBuilder {
      * malformed odd-token string throws exactly as AnyLogic does (bug-compatible).
      */
     // G3-U5: widened from private to public static (pure function, no instance state) so the /geo endpoint can
-    // parse the stored p_GISRegion_coords with the SAME verbatim parser the loader uses - one parser, one
+    // parse the stored gisRegionCoordinates with the SAME verbatim parser the loader uses - one parser, one
     // convention, no second implementation to drift.
     public static double[] f_createGISObjectTokens(String RegionCoords, OL_GISObjectType GISObjectType) {
         if (RegionCoords.startsWith("MultiPolygon")) {

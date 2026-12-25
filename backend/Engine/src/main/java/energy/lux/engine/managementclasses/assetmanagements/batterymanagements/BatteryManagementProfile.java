@@ -70,12 +70,12 @@ public class BatteryManagementProfile implements I_BatteryManagement {
      * This algorithm follows the set profile.
      */
     public void manageBattery(TimeVariables timeVariables) {
-        if (gc.p_batteryAsset != null
-                && gc.p_batteryAsset.getStorageCapacity_kWh() > 0
+        if (gc.batteryAsset != null
+                && gc.batteryAsset.getStorageCapacity_kWh() > 0
                 && batteryProfilePointer_kW != null) {
             gc.updateFlexAssetFlows(
-                    gc.p_batteryAsset,
-                    batteryProfilePointer_kW.getCurrentValue() / gc.p_batteryAsset.getCapacityElectric_kW(),
+                    gc.batteryAsset,
+                    batteryProfilePointer_kW.getCurrentValue() / gc.batteryAsset.getCapacityElectric_kW(),
                     timeVariables
             );
         }

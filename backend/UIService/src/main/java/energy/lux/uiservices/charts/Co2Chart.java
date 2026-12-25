@@ -51,7 +51,7 @@ public final class Co2Chart {
             )) {
                 continue;
             }
-            Accumulator balance = rapidRunData.am_totalBalanceAccumulators_kW.get(carrier);
+            Accumulator balance = rapidRunData.totalBalanceAccumulators_kW.get(carrier);
             if (balance == null) {
                 continue;
             }
@@ -67,15 +67,15 @@ public final class Co2Chart {
      * refused.
      */
     public static Co2Dto ofGridNode(EnergyModel energyModel, GridNode gridNode) {
-        OL_EnergyCarriers carrier = gridNode.p_energyCarrier;
+        OL_EnergyCarriers carrier = gridNode.energyCarrier;
         Accumulator balance;
         if (carrier == OL_EnergyCarriers.ELECTRICITY) {
-            balance = gridNode.acc_annualElectricityBalance_kW;
+            balance = gridNode.annualElectricityBalanceAccumulator_kW;
         } else if (carrier == OL_EnergyCarriers.HEAT) {
-            balance = gridNode.acc_annualHeatBalance_kW;
+            balance = gridNode.annualHeatBalanceAccumulator_kW;
         } else {
             throw new IllegalStateException(
-                    "grid node " + gridNode.p_gridNodeID + " keeps no balance for carrier " + carrier
+                    "grid node " + gridNode.gridNodeID + " keeps no balance for carrier " + carrier
             );
         }
         if (balance == null) {
@@ -128,10 +128,10 @@ public final class Co2Chart {
     ) {
         double[] balance_kW = balance.getTimeSeries_kW();
         double timeStep_h = balance.getSignalResolution_h();
-        double[] monthStartHours = energyModel.p_timeParameters.getMonthStartHours();
-        double runStartTime_h = energyModel.p_timeParameters.getRunStartTime_h();
+        double[] monthStartHours = energyModel.timeParameters.getMonthStartHours();
+        double runStartTime_h = energyModel.timeParameters.getRunStartTime_h();
         double emissionFactor_kgpkWh =
-                energyModel.avgc_data.map_avgLifeCycleCO2EmissionOfEnergyCarrier_kgpkWh().get(carrier);
+                energyModel.averageGCData.averageLifeCycleCO2EmissionOfEnergyCarrierMap_kgpkWh().get(carrier);
 
         double[] monthlyEmissions_kg = new double[MONTHS_PER_YEAR];
         // The month the run starts in.
@@ -159,7 +159,7 @@ public final class Co2Chart {
             }
 
             if (carrier == OL_EnergyCarriers.ELECTRICITY) {
-                emissionFactor_kgpkWh = energyModel.pp_CO2EmissionFactorElectricityImport_kgpkWh.getValue(
+                emissionFactor_kgpkWh = energyModel.co2EmissionFactorElectricityImportProfilePointer_kgpkWh.getValue(
                         time_h % HOURS_PER_YEAR
                 );
             }

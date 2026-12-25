@@ -24,7 +24,7 @@ public final class CustomCoop {
      */
     public static boolean isEnergyHub(EnergyCoop coop) {
         for (GridConnection member : coop.getMemberGridConnectionsCollectionPointer()) {
-            String id = member.p_gridConnectionID;
+            String id = member.gridConnectionID;
             if (GridConnectionFilters.EHUB_SOLAR_SLIDER_GC_ID.equals(id)
                     || GridConnectionFilters.EHUB_WIND_SLIDER_GC_ID.equals(id)
                     || GridConnectionFilters.EHUB_BATTERY_SLIDER_GC_ID.equals(id)) {

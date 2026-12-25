@@ -30,27 +30,27 @@ public class RoundTripSerializationStructureTest {
 
         EnergyModel back = SerializerUtil.deserialize(json, EnergyModel.class);
         assertNotNull(back);
-        assertEquals(em.c_gridConnections.size(), back.c_gridConnections.size(), "gridConnections");
-        assertEquals(em.pop_gridNodes.size(), back.pop_gridNodes.size(), "gridNodes");
-        assertEquals(em.c_actors.size(), back.c_actors.size(), "actors");
-        assertEquals(em.c_energyAssets.size(), back.c_energyAssets.size(), "energyAssets");
-        assertEquals(em.Neighborhoods.size(), back.Neighborhoods.size(), "Neighborhoods");
-        assertTrue(em.Neighborhoods.size() > 0, "the region must have neighbourhoods, otherwise this test proves nothing");
+        assertEquals(em.gridConnections.size(), back.gridConnections.size(), "gridConnections");
+        assertEquals(em.gridNodes.size(), back.gridNodes.size(), "gridNodes");
+        assertEquals(em.actors.size(), back.actors.size(), "actors");
+        assertEquals(em.energyAssets.size(), back.energyAssets.size(), "energyAssets");
+        assertEquals(em.neighborhoods.size(), back.neighborhoods.size(), "Neighborhoods");
+        assertTrue(em.neighborhoods.size() > 0, "the region must have neighbourhoods, otherwise this test proves nothing");
 
-        GCNeighborhood neighborhood = back.Neighborhoods.get(0);
+        GCNeighborhood neighborhood = back.neighborhoods.get(0);
         assertSame(back, neighborhood.energyModel, "back-reference must resolve to the same model instance");
-        assertEquals(em.Neighborhoods.get(0).p_uid, neighborhood.p_uid, "p_uid restored");
-        assertEquals(em.Neighborhoods.get(0).p_parentNodeHeatID, neighborhood.p_parentNodeHeatID, "heat grid parent restored");
+        assertEquals(em.neighborhoods.get(0).uid, neighborhood.uid, "uid restored");
+        assertEquals(em.neighborhoods.get(0).parentNodeHeatID, neighborhood.parentNodeHeatID, "heat grid parent restored");
     }
 
     @Test
     void theDeserialisedModelIsUsableAfterTheRebuildHook() {
         EnergyModel back = new SerializedScenario("t", "t", "t", "t", SerializerUtil.serialize(em)).applyScenario(em);
         assertNotNull(back);
-        assertSame(em.c_defaultHeatingStrategies, back.c_defaultHeatingStrategies, "heating strategies carried over");
-        assertTrue(back.b_isDeserialised, "rebuild hook must have run");
-        assertNotNull(back.Neighborhoods.get(0).v_liveData, "liveData rebuilt on a neighbourhood");
-        assertNotNull(back.pop_gridNodes.get(0).data_totalLoad_kW, "grid node chart datasets rebuilt");
-        assertEquals(em.c_forecasts.size(), back.c_forecasts.size(), "forecasts must not accumulate across deserialisation");
+        assertSame(em.defaultHeatingStrategies, back.defaultHeatingStrategies, "heating strategies carried over");
+        assertTrue(back.isDeserialised, "rebuild hook must have run");
+        assertNotNull(back.neighborhoods.get(0).liveData, "liveData rebuilt on a neighbourhood");
+        assertNotNull(back.gridNodes.get(0).totalLoad_kW, "grid node chart datasets rebuilt");
+        assertEquals(em.forecasts.size(), back.forecasts.size(), "forecasts must not accumulate across deserialisation");
     }
 }

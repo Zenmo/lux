@@ -23,14 +23,14 @@ public final class BuildingTypeLayer {
     public static BuildingType of(GISObject building) {
         boolean hasHouse = false;
         BuildingType company = null;
-        for (GridConnection gridConnection : building.c_containedGridConnections) {
-            if (!gridConnection.v_isActive) {
+        for (GridConnection gridConnection : building.containedGridConnections) {
+            if (!gridConnection.isActive) {
                 continue;
             }
             if (gridConnection instanceof GCHouse) {
                 hasHouse = true;
             } else if (gridConnection instanceof GCUtility) {
-                if (gridConnection.p_owner != null && gridConnection.p_owner.p_detailedCompany) {
+                if (gridConnection.owner != null && gridConnection.owner.detailedCompany) {
                     company = BuildingType.DETAILED_COMPANY;
                 } else if (company == null) {
                     company = BuildingType.GENERIC_COMPANY;
