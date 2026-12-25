@@ -98,8 +98,7 @@ public class J_ChargingManagementPriceScheduled implements I_ChargingManagement 
                 }
                 int length = (int) ceil(duration_h / timeParameters.getTimeStep_h());
                 // Can be negative if recharging is not needed for next trip!
-                double chargeNeedForNextTrip_kWh =
-                        chargingRequest.getStorageCapacity_kWh() - chargingRequest.getCurrentSOC_kWh();
+                double chargeNeedForNextTrip_kWh = chargingRequest.getRemainingChargeToFull_kWh();
                 double maxChargePower_kW = chargePoint.getMaxChargingCapacity_kW(chargingRequest);
                 // getValue repeats the year, for a departure after the last price
                 double[] priceCurve = new double[length];

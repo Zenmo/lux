@@ -93,6 +93,7 @@ public class J_EAStorageElectric extends J_EAStorage implements Serializable {
             energyUse_kW = -deltaEnergy_kWh / timeParameters.getTimeStep_h() * (1 - etaDischarge_r);
         }
         energyUsed_kWh += energyUse_kW * timeParameters.getTimeStep_h();
+        energyLost_kW = energyUse_kW;
 
         discharged_kWh += electricityProduction_kW * timeParameters
             // Not the change-in-SoC, but the energy flowing out of the

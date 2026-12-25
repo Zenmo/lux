@@ -65,6 +65,7 @@ public class J_EAConversionHob extends J_EAConversion {
         this.energyUse_kW = (energyInput_kW - heatProduction_kW);
         // This
         this.energyUsed_kWh += this.timeParameters.getTimeStep_h() * (energyInput_kW - heatProduction_kW);
+        this.energyLost_kW = energyInput_kW - heatProduction_kW;
         // represents
         // losses!
         flowsMap.put(this.energyCarrierConsumed, energyInput_kW);

@@ -78,7 +78,7 @@ public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
     //Specific Rapid run KPI's
     double totalHouseholdElectricityForHeatingConsumption_kWh = 0;
     double totalHouseholdMethaneForHeatingConsumption_kWh = 0;
-    double totalHouseholdDistrictHeatingImport_kWh = 0;
+    double totalHouseholdDistrictHeatDelivery_kWh = 0;
     double totalAgricultreEnergyForHeating_kWh = 0;
     double totalIndustryEnergyForHeating_kWh = 0;
     double totalServicesEnergyForHeating_kWh = 0;
@@ -229,11 +229,11 @@ public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
                 totalServicesEnergyForHeating_kWh += (((electricHPPowerDemand_services_kW + hybridHPPowerDemand_services_kW)/HP_COP) + (gasBurnerPowerDemand_services_kW / gasBurner.getEta_r())) * timeParameters.getTimeStep_h();
             }
 
-            //District heating
-            totalHouseholdDistrictHeatingImport_kWh += (districtHeatingPowerDemand_houses_kW/heatDeliverySet.getEta_r()) * timeParameters.getTimeStep_h();
-            totalAgricultreEnergyForHeating_kWh += (districtHeatingPowerDemand_agriculture_kW/heatDeliverySet.getEta_r()) * timeParameters.getTimeStep_h();
-            totalIndustryEnergyForHeating_kWh += (districtHeatingPowerDemand_industry_kW/heatDeliverySet.getEta_r()) * timeParameters.getTimeStep_h();
-            totalServicesEnergyForHeating_kWh += (districtHeatingPowerDemand_services_kW/heatDeliverySet.getEta_r()) * timeParameters.getTimeStep_h();
+            //District heating: the heat that arrives, so without the losses of the heat network
+            totalHouseholdDistrictHeatDelivery_kWh += districtHeatingPowerDemand_houses_kW * timeParameters.getTimeStep_h();
+            totalAgricultreEnergyForHeating_kWh += districtHeatingPowerDemand_agriculture_kW * timeParameters.getTimeStep_h();
+            totalIndustryEnergyForHeating_kWh += districtHeatingPowerDemand_industry_kW * timeParameters.getTimeStep_h();
+            totalServicesEnergyForHeating_kWh += districtHeatingPowerDemand_services_kW * timeParameters.getTimeStep_h();
 
             //Hydrogen
             totalIndustryEnergyForHeating_kWh += (hydrogenBurnerPowerDemand_kW/hydrogenBurner.getEta_r()) * timeParameters.getTimeStep_h();
@@ -242,7 +242,7 @@ public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
             double householdLTHeatpumpElectricityPower_kW = lowTempHeatgridPowerDemand_houses_kW/lowTempHeatGridHeatPump.getCOP();
             totalHouseholdElectricityForHeatingConsumption_kWh += householdLTHeatpumpElectricityPower_kW * timeParameters.getTimeStep_h();
             totalServicesEnergyForHeating_kWh += lowTempHeatgridPowerDemand_services_kW * timeParameters.getTimeStep_h();
-            totalHouseholdDistrictHeatingImport_kWh += (lowTempHeatgridPowerDemand_houses_kW - householdLTHeatpumpElectricityPower_kW) * timeParameters.getTimeStep_h();
+            totalHouseholdDistrictHeatDelivery_kWh += (lowTempHeatgridPowerDemand_houses_kW - householdLTHeatpumpElectricityPower_kW) * timeParameters.getTimeStep_h();
         }
 
         return powerDemandDivision_kW; //{Gasburner power request, HP power request, DH power request, Hydrogenburner power request, lowTempHeatgridPowerDemand};
@@ -456,8 +456,8 @@ public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
     public double getTotalHouseholdMethaneForHeatingConsumption_kWh() {
         return totalHouseholdMethaneForHeatingConsumption_kWh;
     }
-    public double getTotalHouseholdDistrictHeatingImport_kWh() {
-        return totalHouseholdDistrictHeatingImport_kWh;
+    public double getTotalHouseholdDistrictHeatDelivery_kWh() {
+        return totalHouseholdDistrictHeatDelivery_kWh;
     }
     public double getTotalAgricultreEnergyForHeating_kWh() {
         return totalAgricultreEnergyForHeating_kWh;
@@ -474,7 +474,7 @@ public class J_HeatingManagementNeighborhood implements I_HeatingManagement {
     public void storeStatesAndReset() {
         totalHouseholdElectricityForHeatingConsumption_kWh = 0;
         totalHouseholdMethaneForHeatingConsumption_kWh = 0;
-        totalHouseholdDistrictHeatingImport_kWh = 0;
+        totalHouseholdDistrictHeatDelivery_kWh = 0;
         totalAgricultreEnergyForHeating_kWh = 0;
         totalIndustryEnergyForHeating_kWh = 0;
         totalServicesEnergyForHeating_kWh = 0;

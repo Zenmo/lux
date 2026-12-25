@@ -592,7 +592,7 @@ public class EnergyAssetCreator {
         if (!isDefaultVehicle && maxChargingPower_kW > 0) {
             capacityElectricity_kW = maxChargingPower_kW;
         }
-        J_EAEV electricVehicle = new J_EAEV(parentGC, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_fr,
+        J_EAEV electricVehicle = new J_EAEV(parentGC, capacityElectricity_kW, storageCapacity_kWh, stateOfCharge_fr, avgcData.avgChargeEfficiencyEV_fr(),
                 energyModel.p_timeParameters, energyConsumption_kWhpkm, vehicleScaling, vehicleType, tripTracker);
         if (!isDefaultVehicle && annualTravelDistance_km > avgcData.minAnnualTravelDistanceSurveyVehicle_km()) {
             electricVehicle.getTripTracker().setAnnualDistance_km(annualTravelDistance_km);

@@ -54,6 +54,10 @@ public class RegionScenarioExportData {
 	Double electricity_exports_TJ;
 	Double hydrogen_imports_TJ;
 	Double hydrogen_exports_TJ;
+	Double electricity_storage_losses_TJ;
+	Double electricity_grid_losses_TJ;
+	Double electricity_curtailment_TJ;
+	Double heat_network_losses_TJ;
 	Double electricity_grid_capacity_import_kW;//For ETM Capacity == Peak value. We keep name the same!
 	Double electricity_grid_capacity_export_kW;//For ETM Capacity == Peak value. We keep name the same!
 	Double heat_grid_capacity_kW;//For ETM Capacity == Peak value. We keep name the same!
@@ -245,6 +249,10 @@ public class RegionScenarioExportData {
     	exportValuesMap.put("hybrid_heat_pump_cop_threshold", valueToString(hybrid_heat_pump_cop_threshold));
     	exportValuesMap.put("hybrid_heat_pump_gas_below_degC", valueToString(hybrid_heat_pump_gas_below_degC));
     	exportValuesMap.put("heat_pump_output_temperature_degC", valueToString(heat_pump_output_temperature_degC));
+    	exportValuesMap.put("electricity_storage_losses_TJ", valueToString(electricity_storage_losses_TJ));
+    	exportValuesMap.put("electricity_grid_losses_TJ", valueToString(electricity_grid_losses_TJ));
+    	exportValuesMap.put("electricity_curtailment_TJ", valueToString(electricity_curtailment_TJ));
+    	exportValuesMap.put("heat_network_losses_TJ", valueToString(heat_network_losses_TJ));
     	return exportValuesMap;
     }
     
@@ -346,6 +354,10 @@ public class RegionScenarioExportData {
 		exportRowNumberMap.put("heat_pump_output_temperature_degC", 148);
 		exportRowNumberMap.put("electricity_used_for_cooling_in_households_TJ", 149);
 		exportRowNumberMap.put("electricity_used_for_cooling_in_buildings_TJ", 150);
+		exportRowNumberMap.put("electricity_storage_losses_TJ", 153);
+		exportRowNumberMap.put("electricity_grid_losses_TJ", 154);
+		exportRowNumberMap.put("electricity_curtailment_TJ", 155);
+		exportRowNumberMap.put("heat_network_losses_TJ", 156);
 		return exportRowNumberMap;
 	}
     
@@ -481,6 +493,11 @@ public class RegionScenarioExportData {
         exportRowLabelMap.put(148, new ExportRowLabel(null, "heat_pump_output_temperature_degC", null, "degC", false));
         exportRowLabelMap.put(149, new ExportRowLabel("electricity_used_for_cooling_in_households", "electricity_used_for_cooling_in_households", "Waarvan koeling huishoudens", "TJ", false));
         exportRowLabelMap.put(150, new ExportRowLabel("electricity_used_for_cooling_in_buildings", "electricity_used_for_cooling_in_buildings", "Waarvan koeling gebouwen", "TJ", false));
+        exportRowLabelMap.put(152, new ExportRowLabel(null, null, "Verliezen", null, true));
+        exportRowLabelMap.put(153, new ExportRowLabel("electricity_storage_losses", "electricity_storage_losses", "Elektriciteit: batterijen", "TJ", false));
+        exportRowLabelMap.put(154, new ExportRowLabel("electricity_distribution_losses", "electricity_grid_losses", "Elektriciteit: net", "TJ", false));
+        exportRowLabelMap.put(155, new ExportRowLabel(null, "electricity_curtailment", "Elektriciteit: aftopping", "TJ", false));
+        exportRowLabelMap.put(156, new ExportRowLabel(null, "heat_network_losses", "Warmte: warmtenet", "TJ", false));
         return exportRowLabelMap;
     }
 

@@ -113,11 +113,8 @@ public class J_ChargingManagementOffPeak implements I_ChargingManagement {
                 ((hourOfTheDay - startTimeOfReducedChargingInterval_hr + 24) % 24) < intervalLength_hr;
 
         for (I_ChargingRequest chargingRequest : chargePoint.getCurrentActiveChargingRequests()) {
-            double chargeNeedForNextTrip_kWh =
-                    chargingRequest.getEnergyNeedForNextTrip_kWh() - chargingRequest
-                // Can be negative if recharging is not needed for next
-                .getCurrentSOC_kWh();
-            // trip!
+            // Can be negative if recharging is not needed for next trip!
+            double chargeNeedForNextTrip_kWh = chargingRequest.getRemainingChargeDemand_kWh();
             double chargeSetpoint_kW = 0;
             if (t_h >= chargePoint.getChargeDeadline_h(chargingRequest) && chargeNeedForNextTrip_kWh > 0) {
                 // Must-charge time at max charging power

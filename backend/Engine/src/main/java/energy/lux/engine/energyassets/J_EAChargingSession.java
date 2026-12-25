@@ -35,6 +35,7 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
     // Monitoring
     private double totalCharged_kWh = 0;
     private double totalDischarged_kWh = 0;
+    private double chargeEfficiency_fr = 1;
     // Stored live sim values
     private J_ChargingSessionData storedCurrentChargingSessionData;
     private double storedCurrentChargingSessionSOC_kWh;
@@ -56,13 +57,19 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
             I_AssetOwner owner,
             List<J_ChargingSessionData> chargingSessionDataList,
             int socketNb,
+            double chargeEfficiency_fr,
             J_TimeParameters timeParameters
     ) {
+        if (!(chargeEfficiency_fr > 0 && chargeEfficiency_fr <= 1)) {
+            throw new IllegalArgumentException("Charge efficiency should be larger than 0 and no larger than 1, but is " + chargeEfficiency_fr);
+        }
+        this.chargeEfficiency_fr = chargeEfficiency_fr;
         this.setOwner(owner);
         this.timeParameters = timeParameters;
         this.socketNb = socketNb;
         this.chargingSessionDataList = chargingSessionDataList;
 
+        this.energyAssetType = OL_EnergyAssetType.CHARGER;
         this.activeProductionEnergyCarriers.add(OL_EnergyCarriers.ELECTRICITY);
         this.activeConsumptionEnergyCarriers.add(OL_EnergyCarriers.ELECTRICITY);
         this.setV2GActive(this.V2GActive);
@@ -76,22 +83,24 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
             // capped between -1 and 1 does already happen in
             .getVehicleChargingCapacity_kW();
         // f_updateAllFlows()!
+        double timeStep_h = this.timeParameters.getTimeStep_h();
+        double v2gEfficiency_fr = chargeEfficiency_fr * chargeEfficiency_fr;
         double chargePower_kW = max(
                 min(
                         chargeSetpoint_kW,
-                        (this.getStorageCapacity_kWh() - this.getCurrentSOC_kWh()) / this.timeParameters.getTimeStep_h()
+                        (this.getStorageCapacity_kWh() - this.getCurrentSOC_kWh()) / timeStep_h
                 ),
-                -this.getCurrentSOC_kWh() / this.timeParameters
-                    // Limit charge power to stay within SoC 0-100
-                    .getTimeStep_h()
+                // Limit charge power to stay within SoC 0-100
+                -this.getCurrentSOC_kWh() * v2gEfficiency_fr / timeStep_h
         );
         // Round to floating point precision
         chargePower_kW = roundToDecimal(chargePower_kW, 10);
         // Bookkeeping of energy flows
         double electricityProduction_kW = max(-chargePower_kW, 0);
         double electricityConsumption_kW = max(chargePower_kW, 0);
-        this.currentChargingSessionSOC_kWh += chargePower_kW * this.timeParameters.getTimeStep_h();
-        this.currentSessionChargingBalance_kWh += chargePower_kW * this.timeParameters.getTimeStep_h();
+        this.currentChargingSessionSOC_kWh += (electricityConsumption_kW - electricityProduction_kW / v2gEfficiency_fr) * timeStep_h;
+        this.energyLost_kW = electricityConsumption_kW * (1 - chargeEfficiency_fr) + electricityProduction_kW * (1 / chargeEfficiency_fr - 1);
+        this.currentSessionChargingBalance_kWh += chargePower_kW * timeStep_h;
 
         updateChargingHistory(electricityProduction_kW, electricityConsumption_kW);
         // Update the EC flows map
@@ -213,6 +222,10 @@ public class J_EAChargingSession extends J_EAFlex implements I_ChargingRequest {
 
     public double getRemainingChargeDemand_kWh() {
         return (this.currentChargingSessionData.getEnergyNeededForNextTrip_kWh() * this.vehicleScaling) - getCurrentSOC_kWh();
+    }
+
+    public double getRemainingChargeToFull_kWh() {
+        return this.getStorageCapacity_kWh() - this.getCurrentSOC_kWh();
     }
 
     public double getRemainingAverageChargingDemand_kW(double t_h) {

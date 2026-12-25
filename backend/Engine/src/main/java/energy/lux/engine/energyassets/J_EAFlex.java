@@ -29,6 +29,7 @@ public abstract class J_EAFlex extends J_EA {
         J_FlowPacket flowPacket = new J_FlowPacket(
                 flowsMapCopy.cloneMap(this.flowsMap),
                 this.energyUse_kW,
+                this.energyLost_kW,
                 assetFlowsMapCopy.cloneMap(this.assetFlowsMap)
         );
         this.lastFlowsMap.cloneMap(this.flowsMap);

@@ -70,6 +70,7 @@ public class AVGCDataReader {
         avgcData.avgEVMaxChargePowerTruck_kW(getDouble(avgc, "avgEVMaxChargePowerTruck_kW"));
         avgcData.avgEVStorageTruck_kWh(getDouble(avgc, "avgEVStorageTruck_kWh"));
         avgcData.avgEVEnergyConsumptionTruck_kWhpkm(getDouble(avgc, "avgEVEnergyConsumptionTruck_kWhpkm"));
+        avgcData.avgChargeEfficiencyEV_fr(getDouble(avgc, "avgChargeEfficiencyEV_fr"));
         avgcData.avgGasolineConsumptionCar_kWhpkm(getDouble(avgc, "avgGasolineConsumptionCar_kWhpkm"));
         avgcData.avgDieselConsumptionCar_kWhpkm(getDouble(avgc, "avgDieselConsumptionCar_kWhpkm"));
         avgcData.avgDieselConsumptionVan_kWhpkm(getDouble(avgc, "avgDieselConsumptionVan_kWhpkm"));
