@@ -1041,11 +1041,11 @@ public class ISIEAggregatorEnergyManagement implements I_AggregatorEnergyManagem
                 currentSetpoint_degC = nightSetpoint_degC;
             }
 
-            // Same order of operations as manageHeating: filter first, then deltaT vs *previous* building temp
+            // Same order of operations as manageHeating: filter first, then temperature difference vs *previous* building temp
             simulatedFilteredSetpoint_degC += (timeStep_h / filterTimeScale_h) * (currentSetpoint_degC - simulatedFilteredSetpoint_degC);
-            double deltaT_degC = simulatedFilteredSetpoint_degC - simulatedBuildingTemperature_degC;
-            simulatedIntegralState_hDegC = max(0, simulatedIntegralState_hDegC + deltaT_degC * timeStep_h);
-            double heatingDemand_kW = max(0, deltaT_degC * proportionalGain_kWpDegC + simulatedIntegralState_hDegC * integralGain_kWphDegC);
+            double temperatureDifference_degC = simulatedFilteredSetpoint_degC - simulatedBuildingTemperature_degC;
+            simulatedIntegralState_hDegC = max(0, simulatedIntegralState_hDegC + temperatureDifference_degC * timeStep_h);
+            double heatingDemand_kW = max(0, temperatureDifference_degC * proportionalGain_kWpDegC + simulatedIntegralState_hDegC * integralGain_kWphDegC);
 
             buildingHeatDemandProfile_kW[i] = heatingDemand_kW;
 

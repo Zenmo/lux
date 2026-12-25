@@ -120,16 +120,16 @@ public class EAConversionAirConditioner extends EAConversion {
         // power divided by the input electric power.
         // double coefficientOfPerformance_r = this.eta_r * ( 273.15 + this.outputTemperature_degC ) / (
         // this.outputTemperature_degC - this.baseTemperature_degC );
-        double deltaT = max(
-                // Limit deltaT to 0-or-higher, meaning outside temp is
+        double temperatureDifference = max(
+                // Limit temperatureDifference to 0-or-higher, meaning outside temp is
                 0,
                 ambientTemperature_degC - buildingTemperature_degC
         );
         // equal or higher than inside temp. In reality, it can
         // happen that an AC runs with a lower outside temp,
         // but we 'cap' the COP this way.
-        double coefficientOfPerformance_r = 5 - 0.10 * deltaT // 'expert judgement'-curve, not based on manufacturer or measurement data
-                + 0.00126 * deltaT * deltaT;
+        double coefficientOfPerformance_r = 5 - 0.10 * temperatureDifference // 'expert judgement'-curve, not based on manufacturer or measurement data
+                + 0.00126 * temperatureDifference * temperatureDifference;
         // but on 'typical' efficiencies found online.
         // Ratio of cooling power (extracted heat) to input electric power.
         return coefficientOfPerformance_r;

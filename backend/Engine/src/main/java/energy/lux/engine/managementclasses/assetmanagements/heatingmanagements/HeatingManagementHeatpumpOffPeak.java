@@ -179,16 +179,16 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
         }
         // Smooth the setpoint signal
         this.filteredCurrentSetpoint_degC += 1 / (this.setpointFilterTimeScale_h / timeParameters.getTimeStep_h()) * (currentSetpoint_degC - this.filteredCurrentSetpoint_degC);
-        // Calculate the deltaT_degc
-        double deltaT_degC = this.filteredCurrentSetpoint_degC - building
-            // Positive deltaT when heating is needed
+        // Calculate the temperature difference
+        double temperatureDifference_degC = this.filteredCurrentSetpoint_degC - building
+            // Positive temperature difference when heating is needed
             .getCurrentTemperature();
         // PI control
-        integralState_hDegC = max(0, integralState_hDegC + deltaT_degC * timeParameters
+        integralState_hDegC = max(0, integralState_hDegC + temperatureDifference_degC * timeParameters
             // max(0,...) to prevent buildup of negative integrator
             .getTimeStep_h());
         // during warm periods.
-        double buildingHeatingDemand_kW = max(0, deltaT_degC * proportionalGain_kWpDegC + integralState_hDegC * integralGain_kWphDegC);
+        double buildingHeatingDemand_kW = max(0, temperatureDifference_degC * proportionalGain_kWpDegC + integralState_hDegC * integralGain_kWphDegC);
         // Set asset power
         double heatingAssetPower_kW = min(
                 heatingAsset.getOutputCapacity_kW(),
@@ -206,19 +206,19 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
 
         double coolingPower_kW = 0;
         if (airConditionerActive) {
-            double deltaTCooling_degC =
+            double temperatureDifferenceCooling_degC =
                     (building.getCurrentTemperature() - heatingPreferences.getMaximumComfortTemperature_degC());
-            if (deltaTCooling_degC < -1) {
+            if (temperatureDifferenceCooling_degC < -1) {
                 this.airConditionerActive = false;
                 // traceln("Building temp more than 1 degree below maxcomfort, turning off AC!");
             } else {
-                integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + deltaTCooling_degC * timeParameters
+                integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + temperatureDifferenceCooling_degC * timeParameters
                     // max(0,...) to prevent buildup of negative
                     .getTimeStep_h());
                 // integrator during warm periods.
                 coolingPower_kW = min(
                         airConditioner.getOutputCapacity_kW(),
-                        max(0, (deltaTCooling_degC * proportionalGain_kWpDegC * 2
+                        max(0, (temperatureDifferenceCooling_degC * proportionalGain_kWpDegC * 2
                         // max(0,...), so only cooling allowed, no
                         + integralStateAirConditioner_hDegC * integralGain_kWphDegC))
                 );
@@ -419,10 +419,10 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
         for (int i = intervalLength_timeSteps - 1; i >= 0; i--) {
             // Calculate how much the temperature will drop in this timestep (What about sun? -> neglect
             // for now)
-            double deltaT_degC = (indoorTemperature_degC - ambientTemperatureDuringInterval_degC[i]) * lossFactorPerTimeStep_kWhpK / buildingHeatCapacity_kWhpK;
-            // Note: Loop is in reverse direction, so we add the deltaT instead of subtract, as we want to
+            double temperatureDifference_degC = (indoorTemperature_degC - ambientTemperatureDuringInterval_degC[i]) * lossFactorPerTimeStep_kWhpK / buildingHeatCapacity_kWhpK;
+            // Note: Loop is in reverse direction, so we add the temperature difference instead of subtract, as we want to
             // find the required indoor temperature at start of interval
-            indoorTemperature_degC += deltaT_degC;
+            indoorTemperature_degC += temperatureDifference_degC;
         }
         // The found indoor temperature is now equal to the required indoor temperature at the start of
         // the no/reduced heating interval.
@@ -446,13 +446,13 @@ public class HeatingManagementHeatpumpOffPeak implements I_HeatingManagement {
             temperatureSetPointDuringIntervalStart = heatingPreferences.getNightTimeSetPoint_degC();
         }
 
-        double setpointAndPreHeatDeltaT_degC =
+        double setpointAndPreHeatTemperatureDifference_degC =
                 this.requiredTemperatureAtStartOfReducedHeatingInterval_degC - temperatureSetPointDuringIntervalStart;
-        if (setpointAndPreHeatDeltaT_degC <= 0) {
+        if (setpointAndPreHeatTemperatureDifference_degC <= 0) {
             this.preHeatDuration_hr = 0;
         } else {
             double totalAdditionalEnergyNeededToReachPreheatTemperature_kWh =
-                    setpointAndPreHeatDeltaT_degC * buildingHeatCapacity_kWhpK;
+                    setpointAndPreHeatTemperatureDifference_degC * buildingHeatCapacity_kWhpK;
             // Optional, can approximate this if needed, but then also have to account of
             this.preHeatDuration_hr = 2;
             // fluctuations due to hot water demand, we can add a tolerance of 0.5 hr or something.

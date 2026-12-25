@@ -16,7 +16,7 @@ import java.util.*;
 
 public class ConnectionOwner extends Actor {
     public EnergyModel energyModel;
-    public ZLink connections = new ZLink();
+    public AgentLink connections = new AgentLink();
     public double electricityVariablePrice_eurpkWh;
     public TreeMap<Double, Double> priceBandsDelivery;
     public double currentNodalPrice_eurpkWh = 0;

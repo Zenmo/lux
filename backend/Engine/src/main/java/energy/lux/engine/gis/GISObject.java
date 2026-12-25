@@ -15,7 +15,7 @@ import java.util.*;
 
 public class GISObject extends Agent {
     public EnergyModel energyModel;
-    public ZLink connections = new ZLink();
+    public AgentLink connections = new AgentLink();
     public GISRegion gisRegion;
     public double longitude;
     public double latitude;

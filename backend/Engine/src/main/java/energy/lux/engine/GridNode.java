@@ -24,7 +24,7 @@ import java.util.*;
 
 public class GridNode extends Agent {
     public EnergyModel energyModel;
-    public ZLink connections = new ZLink();
+    public AgentLink connections = new AgentLink();
     public DataSet liveLoad_kW;
     public DataSet liveCapacitySupply_kW;
     public DataSet liveCapacityDemand_kW;

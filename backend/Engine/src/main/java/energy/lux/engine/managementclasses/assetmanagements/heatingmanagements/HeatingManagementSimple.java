@@ -144,19 +144,19 @@ public class HeatingManagementSimple implements I_HeatingManagement {
             double coolingPower_kW = 0;
 
             if (airConditionerActive) {
-                double deltaTCooling_degC =
+                double temperatureDifferenceCooling_degC =
                         (building.getCurrentTemperature() - heatingPreferences.getMaximumComfortTemperature_degC());
-                if (deltaTCooling_degC < -1) {
+                if (temperatureDifferenceCooling_degC < -1) {
                     this.airConditionerActive = false;
                     // traceln("Building temp more than 1 degree below maxcomfort, turning off AC!");
                 } else {
-                    integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + deltaTCooling_degC * timeParameters
+                    integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + temperatureDifferenceCooling_degC * timeParameters
                         // max(0,...) to prevent buildup of negative
                         .getTimeStep_h());
                     // integrator during warm periods.
                     coolingPower_kW = min(
                             airConditioner.getOutputCapacity_kW(),
-                            max(0, (deltaTCooling_degC * proportionalGain_kWpDegC * 2
+                            max(0, (temperatureDifferenceCooling_degC * proportionalGain_kWpDegC * 2
                             // max(0,...), so only cooling allowed, no
                             + integralStateAirConditioner_hDegC * integralGain_kWphDegC))
                     );

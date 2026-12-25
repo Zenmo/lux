@@ -37,7 +37,7 @@ public class GridConnection extends Agent implements I_AssetOwner, I_EnergyData 
     // matching signatures, so declaring it here is faithful and lets the loader do `new
     // EAProduction(gc,...)`.
     public EnergyModel energyModel;
-    public ZLink connections = new ZLink();
+    public AgentLink connections = new AgentLink();
     public double previousPowerElectricity_kW = 0;
     public double currentEnergyCurtailed_kW;
     public double currentPrimaryEnergyProductionHeatpumps_kW;

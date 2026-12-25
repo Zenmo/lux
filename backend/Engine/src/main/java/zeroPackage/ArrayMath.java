@@ -2,7 +2,7 @@ package zeroPackage;
 
 import java.lang.Math;
 
-public class ZeroMath {
+public class ArrayMath {
     public static double arraySum(double[] array) {
         double sum = 0;
         for (double value : array) {

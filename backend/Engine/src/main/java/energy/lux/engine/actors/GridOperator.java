@@ -12,7 +12,7 @@ import java.util.*;
 
 public class GridOperator extends Actor {
     public EnergyModel energyModel;
-    public ZLink connections = new ZLink();
+    public AgentLink connections = new AgentLink();
     public double congestionAllowanceLevel_kW = 0;
     public double congestionPriceConsumption_eurpkWh;
     public double congestionThreshold_fr = 0.0;

@@ -164,12 +164,12 @@ public class EAConversionHeatPump extends EAConversion implements I_HeatingAsset
     public double calculateCoefficientOfPerformance(double outputTemperature_degC, double baseTemperature_degC) {
         // double coefficientOfPerformance_r = this.eta_r * ( 273.15 + this.outputTemperature_degC ) / (
         // this.outputTemperature_degC - this.baseTemperature_degC );
-        double deltaT =
+        double temperatureDifference =
                 max(
-                // Limit deltaT to at least 1 degree.
+                // Limit temperatureDifference to at least 1 degree.
         1,
                 outputTemperature_degC - baseTemperature_degC);
-        double coefficientOfPerformance_r = 8.74 - 0.190 * deltaT + 0.00126 * deltaT * deltaT;
+        double coefficientOfPerformance_r = 8.74 - 0.190 * temperatureDifference + 0.00126 * temperatureDifference * temperatureDifference;
         return coefficientOfPerformance_r;
     }
 

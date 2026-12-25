@@ -149,7 +149,7 @@ public class DistrictHeatingHybridTest {
 
         double heatpumpHeatHigh = heatpumpHigh.getLastFlows().get(OL_EnergyCarriers.HEAT);
         double burnerHeatHigh = burner.getLastFlows().get(OL_EnergyCarriers.HEAT);
-        assertTrue(heatpumpHigh.getCoefficientOfPerformance() > 3.0, "Expected COP > 3.0 at deltaT=30");
+        assertTrue(heatpumpHigh.getCoefficientOfPerformance() > 3.0, "Expected COP > 3.0 at a temperature difference of 30");
         assertTrue(heatpumpHeatHigh < 0.0, "Heat pump should supply heat (negative balance flow) when COP > 3.0");
         assertEquals(-100.0, heatpumpHeatHigh + burnerHeatHigh, 1e-6);
 
@@ -170,7 +170,7 @@ public class DistrictHeatingHybridTest {
                 districtHeatingLowCoefficientOfPerformance, TIME_PARAMETERS, OL_GridConnectionHeatingType.HYBRID_HEATPUMP);
         managementLow.manageHeating(timeVariables);
 
-        assertTrue(heatpumpLow.getCoefficientOfPerformance() <= 3.0, "Expected COP <= 3.0 at deltaT=50");
+        assertTrue(heatpumpLow.getCoefficientOfPerformance() <= 3.0, "Expected COP <= 3.0 at a temperature difference of 50");
         assertEquals(0.0, heatpumpLow.getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-9);
         assertEquals(-100.0, burnerLow.getLastFlows().get(OL_EnergyCarriers.HEAT), 1e-6);
 

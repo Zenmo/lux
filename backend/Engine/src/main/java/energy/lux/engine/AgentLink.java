@@ -17,6 +17,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreType;
  * <p><i>PORT-DOC (bucket B) - written for the lux2 port, not AnyLogic-era text.</i>
  */
 @JsonIgnoreType
-public class ZLink extends java.util.ArrayList<Agent> {
+public class AgentLink extends java.util.ArrayList<Agent> {
     public void connectTo(Object __a) {}
 }

@@ -20,7 +20,7 @@ import java.util.*;
 
 public class EnergyCoop extends Actor implements I_EnergyData {
     public EnergyModel energyModel;
-    public ZLink connections = new ZLink();
+    public AgentLink connections = new AgentLink();
     public double energyPassedThrough_kWh = 0;
     public double electricityVolume_kWh = 0;
     public double heatVolume_kWh = 0;

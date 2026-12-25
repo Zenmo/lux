@@ -113,15 +113,15 @@ public class HeatingManagementProportionalIntegralControlHybridHeatpump implemen
         // Smooth the setpoint signal
         this.filteredCurrentSetpoint_degC += 1 / (this.setpointFilterTimeScale_h / timeParameters.getTimeStep_h()) * (currentSetpoint_degC - this.filteredCurrentSetpoint_degC);
         // Determine the building heat demand using the found temp setpoint and PI controller
-        double deltaT_degC = this.filteredCurrentSetpoint_degC - building
-            // Positive deltaT when heating is needed
+        double temperatureDifference_degC = this.filteredCurrentSetpoint_degC - building
+            // Positive temperature difference when heating is needed
             .getCurrentTemperature();
 
-        integralState_hDegC = max(0, integralState_hDegC + deltaT_degC * timeParameters
+        integralState_hDegC = max(0, integralState_hDegC + temperatureDifference_degC * timeParameters
             // max(0,...) to prevent buildup of negative integrator
             .getTimeStep_h());
         // during warm periods.
-        buildingHeatingDemand_kW = max(0, deltaT_degC * proportionalGain_kWpDegC + integralState_hDegC * integralGain_kWphDegC);
+        buildingHeatingDemand_kW = max(0, temperatureDifference_degC * proportionalGain_kWpDegC + integralState_hDegC * integralGain_kWphDegC);
         // Set asset power based on the COP (All demand profiles (hot water, etc.) always go to the
         // gasburner!)
         double heatpumpAssetPower_kW = 0;
@@ -147,19 +147,19 @@ public class HeatingManagementProportionalIntegralControlHybridHeatpump implemen
         double coolingPower_kW = 0;
 
         if (airConditionerActive) {
-            double deltaTCooling_degC =
+            double temperatureDifferenceCooling_degC =
                     (building.getCurrentTemperature() - heatingPreferences.getMaximumComfortTemperature_degC());
-            if (deltaTCooling_degC < -1) {
+            if (temperatureDifferenceCooling_degC < -1) {
                 this.airConditionerActive = false;
                 // traceln("Building temp more than 1 degree below maxcomfort, turning off AC!");
             } else {
-                integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + deltaTCooling_degC * timeParameters
+                integralStateAirConditioner_hDegC = max(0, integralStateAirConditioner_hDegC + temperatureDifferenceCooling_degC * timeParameters
                     // max(0,...) to prevent buildup of negative
                     .getTimeStep_h());
                 // integrator during warm periods.
                 coolingPower_kW = min(
                         airConditioner.getOutputCapacity_kW(),
-                        max(0, (deltaTCooling_degC * proportionalGain_kWpDegC * 2
+                        max(0, (temperatureDifferenceCooling_degC * proportionalGain_kWpDegC * 2
                         // max(0,...), so only cooling allowed, no
                         + integralStateAirConditioner_hDegC * integralGain_kWphDegC))
                 );

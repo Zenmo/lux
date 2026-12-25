@@ -10,7 +10,7 @@ import energy.lux.engine.dataclasses.*;
 
 public class NationalEnergyMarket extends Actor {
     public EnergyModel energyModel;
-    public ZLink connections = new ZLink();
+    public AgentLink connections = new AgentLink();
     public double currentVariableElectricityPrice_eurpMWh;
 
     public void updateEnergyPrice(TimeParameters timeParameters, TimeVariables timeVariables) {

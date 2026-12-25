@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 import org.apache.commons.lang3.tuple.Triple;
 
 public class EnergyModel extends Agent implements I_EnergyData {
-    public ZLink connections = new ZLink();
+    public AgentLink connections = new AgentLink();
     public ArrayList<GridNode> gridNodes = new ArrayList<GridNode>();
 
     public GridNode addGridNode() {

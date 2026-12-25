@@ -65,23 +65,23 @@ public class Accumulator {
     }
 
     public Accumulator getClone() {
-        Accumulator zeroAccumulator =
+        Accumulator clonedAccumulator =
                 new Accumulator(this.hasTimeSeries, this.signalResolution_h, this.duration_h);
-        zeroAccumulator.sampleWeight_fr = this.sampleWeight_fr;
+        clonedAccumulator.sampleWeight_fr = this.sampleWeight_fr;
         if (hasTimeSeries) {
-            zeroAccumulator.timeSeries = this.timeSeries.clone();
-            zeroAccumulator.maximumPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
-            zeroAccumulator.minimumPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
+            clonedAccumulator.timeSeries = this.timeSeries.clone();
+            clonedAccumulator.maximumPower_kW = Arrays.stream(this.timeSeries).max().getAsDouble();
+            clonedAccumulator.minimumPower_kW = Arrays.stream(this.timeSeries).min().getAsDouble();
         } else {
-            zeroAccumulator.totalEnergy_kWh = this.totalEnergy_kWh;
-            zeroAccumulator.totalNegativeEnergy_kWh = this.totalNegativeEnergy_kWh;
-            zeroAccumulator.totalPositiveEnergy_kWh = this.totalPositiveEnergy_kWh;
-            zeroAccumulator.maximumPower_kW = this.maximumPower_kW;
-            zeroAccumulator.minimumPower_kW = this.minimumPower_kW;
+            clonedAccumulator.totalEnergy_kWh = this.totalEnergy_kWh;
+            clonedAccumulator.totalNegativeEnergy_kWh = this.totalNegativeEnergy_kWh;
+            clonedAccumulator.totalPositiveEnergy_kWh = this.totalPositiveEnergy_kWh;
+            clonedAccumulator.maximumPower_kW = this.maximumPower_kW;
+            clonedAccumulator.minimumPower_kW = this.minimumPower_kW;
         }
-        zeroAccumulator.numberOfStepsAdded = this.numberOfStepsAdded;
-        zeroAccumulator.numberOfStepsAddedThisEntry = this.numberOfStepsAddedThisEntry;
-        return zeroAccumulator;
+        clonedAccumulator.numberOfStepsAdded = this.numberOfStepsAdded;
+        clonedAccumulator.numberOfStepsAddedThisEntry = this.numberOfStepsAddedThisEntry;
+        return clonedAccumulator;
     }
 
     public void setTimeStep_h(double timeStep_h) {
@@ -454,7 +454,7 @@ public class Accumulator {
           Arrays.fill(temporaryTimeSeries, averageValue);
           return temporaryTimeSeries;
       } else {
-          return ZeroMath.arrayMultiply(timeSeries.clone(), this.signalResolution_h);
+          return ArrayMath.arrayMultiply(timeSeries.clone(), this.signalResolution_h);
       }
   } */
     public Double getY(int i) {

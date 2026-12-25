@@ -45,11 +45,11 @@ public class EAStorageHeatATES extends EAStorageHeat {
         this.ambientTemperatureType = OL_AmbientTempType.FIXED;
         this.minimumTemperature_degC = storageTemperature_degC - 1;
         this.maximumTemperature_degC = storageTemperature_degC + 1;
-        double deltaT_degC = this.maximumTemperature_degC - this.minimumTemperature_degC;
+        double temperatureDifference_degC = this.maximumTemperature_degC - this.minimumTemperature_degC;
         this.storageCapacity_kWh = validStorageCapacity_kWh(storageCapacity_kWh);
-        this.heatCapacity_JpK = this.storageCapacity_kWh * 3.6e6 / deltaT_degC;
+        this.heatCapacity_JpK = this.storageCapacity_kWh * 3.6e6 / temperatureDifference_degC;
         this.stateOfCharge_fr = validStateOfCharge_fr(initialStateOfCharge_fr);
-        this.initialTemperature_degC = this.minimumTemperature_degC + this.stateOfCharge_fr * deltaT_degC;
+        this.initialTemperature_degC = this.minimumTemperature_degC + this.stateOfCharge_fr * temperatureDifference_degC;
         this.temperature_degC = this.initialTemperature_degC;
         this.activeProductionEnergyCarriers.add(OL_EnergyCarriers.HEAT);
         this.activeConsumptionEnergyCarriers.add(OL_EnergyCarriers.HEAT);
