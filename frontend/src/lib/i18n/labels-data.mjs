@@ -1218,20 +1218,20 @@ export const LABELS = {
     // rows below are what's actually shown today — the filter registry reads the `note2` keys.
     // The old rows are stale duplicates, kept only until someone removes them.
     "filter.option.detailed.note2": {
-        nl: "Aansluitingen waarvan de eigenaar enquêtegegevens heeft ingevuld (p_owner.p_detailedCompany).",
-        en: "Grid connections whose owner filled in survey data (p_owner.p_detailedCompany).",
+        nl: "Aansluitingen waarvan de eigenaar enquêtegegevens heeft ingevuld.",
+        en: "Grid connections whose owner filled in survey data.",
     },
     "filter.option.nonDetailed.note2": {
         nl: "De keerzijde: alles waarvan de eigenaar géén enquêtegegevens heeft, of geen eigenaarsrecord.",
         en: "The flip side: everything whose owner has no survey data, or no owner record at all.",
     },
     "filter.option.hasTransport.note2": {
-        nl: "Aansluitingen die minstens één voertuig bezitten (c_vehicleAssets), geteld door de engine zelf.",
-        en: "Grid connections that own at least one vehicle (c_vehicleAssets), counted by the engine itself.",
+        nl: "Aansluitingen die minstens één voertuig bezitten, geteld door de engine zelf.",
+        en: "Grid connections that own at least one vehicle, counted by the engine itself.",
     },
     "filter.option.hasEv.note2": {
-        nl: "Aansluitingen met minstens één elektrisch voertuig (c_electricVehicles). Let op: de bron telt hier alleen echte EV-assets, dus een EV die in een kwartierprofiel is verwerkt telt niet mee — een bekende eigenschap van het origineel, bewust overgenomen.",
-        en: "Grid connections with at least one electric vehicle (c_electricVehicles). Note: the source counts only real EV assets here, so an EV already worked into a quarter-hour profile does not count — a known property of the original, deliberately carried over.",
+        nl: "Aansluitingen met minstens één elektrisch voertuig. Let op: de bron telt hier alleen echte EV-assets, dus een EV die in een kwartierprofiel is verwerkt telt niet mee — een bekende eigenschap van het origineel, bewust overgenomen.",
+        en: "Grid connections with at least one electric vehicle. Note: the source counts only real EV assets here, so an EV already worked into a quarter-hour profile does not count — a known property of the original, deliberately carried over.",
     },
     "filter.option.neighbourhood.note2": {
         nl: "De buurten uit het projectbestand zelf. Welke aansluiting in welke buurt valt, wordt op coördinaat bepaald: AnyLogic gebruikt daar zijn eigen GIS-laag voor, die er zonder AnyLogic niet is.",

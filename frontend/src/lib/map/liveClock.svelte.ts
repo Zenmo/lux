@@ -72,7 +72,7 @@ function closestSpeed(minutesPerSecond: number): number {
 
 /**
  * Convert a `Temporal.Instant` into hours since Jan 1st 00:00 in Europe/Amsterdam,
- * matching `J_TimeParameters.startOfYear()`.
+ * matching `TimeParameters.startOfYear()`.
  */
 export function hourOfYearFromInstant(instant: Temporal.Instant): {
     hour: number

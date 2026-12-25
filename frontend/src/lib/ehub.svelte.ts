@@ -316,7 +316,7 @@ export function resetCapacitySharingSettings(): void {
  *
  * OWNER-APPROVED DEVIATION (2026-07-17, recorded in `CapacitySharingEffects`): the source hit-tests
  * `pop_GIS_Buildings.gisRegion.contains(x, y)` inside AnyLogic. That is presentation, not physics, so it was not
- * ported; the frontend owns the shapes and supplies `p_gridConnectionID` directly. A pand with several
+ * ported; the frontend owns the shapes and supplies `gridConnectionID` directly. A pand with several
  * connections resolves to its first — the dropdown next to the map picks any of them precisely.
  *
  * @returns 'receiving' | 'sending' | 'ignored' — 'sending' means the caller must go back to DEFAULT.
